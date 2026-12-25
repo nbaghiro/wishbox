@@ -1,6 +1,6 @@
 # ADR 019: Naming and brand
 
-- **Status:** Accepted (Naib, 2026-12-25)
+- **Status:** Decided (Naib, 2026-12-25)
 - **Date:** 2026-12-25
 - **Sources:** build-plan.md D26 (section 1.4) and section 4.2; ui-and-brand.md sections 5, 6
   and 9; engine-readiness-2026-12-25.md sections 3 and 7; spec/abi-v1.md sections 9.1, 10, 11,
@@ -8,7 +8,8 @@
   realworld-worlds.md section 6.
 
 Naib decided on 2026-12-25 that the project is Wishbox in code and formats, set before anything
-freezes. The kid-facing helper names are still proposed and are listed under "Still open".
+freezes, and that Wishbox has one kid-facing helper, Nova. What isn't settled yet is listed under
+"Still open".
 
 ## Context
 
@@ -69,13 +70,24 @@ also changes the committed API snapshots.
   `@wishbox/brand`, and nothing in `crates/render`, game code or overlay styling imports
   `@wishbox/brand` (monorepo.md "Rules").
 
-### 5. Kid-facing names
+### 5. One kid-facing helper, Nova
 
-Until Naib decides the helper names (see "Still open"), specs use the role words "the builder"
-and "the playtester", and every kid-facing string that names a helper reads it from
-`packages/brand`. The answer then changes values in one place, not copy across the app. Lumen
-stays the engineering name of the review system in the meantime (the `lumen` crate, the LUM
-units, verdicts and claims in docs).
+Wishbox has one kid-facing helper, Nova, who builds the game and plays it to check it. Nova
+replaces Boo (the builder voice in older docs) and the two names proposed on 2026-12-24, Hatch
+for the builder and Tick for the playtester.
+
+- Kid-facing findings read as Nova speaking: "I played it, and the last jump is too high." Claim
+  cards use the same voice ("I finished it", "I won 7 of 10 runs"), as build-plan.md section 3.6
+  lists.
+- Lumen stays the internal engineering name of the review system: the `lumen` crate, the LUM
+  units, verdicts and claims in docs. It never appears in kid-facing copy.
+- Specs say Nova where they mean the helper's line in the UI. Where they mean the internal turn
+  agent or the review system, they use role words ("the builder agent", "Lumen").
+- `packages/brand` holds Nova's name and art. Every kid-facing string that names the helper reads
+  it from there, so a change after the trademark check is one value, not copy across the app.
+- The ghost cast (Wisp, Mallow, Peaches, Fern, Pages, Penny and the rest) stays only as an art set
+  games can use. None of the ghosts appears in the app, and the progress card names steps rather
+  than helpers.
 
 ## Reasons
 
@@ -85,13 +97,16 @@ units, verdicts and claims in docs).
   and TypeScript.
 - Keeping the ghosts as an art set keeps their value as characters without implying the app has
   a ghost style.
-- Reading helper names from `packages/brand` keeps a naming decision cheap to change.
+- One helper who builds and checks gives the chat one voice, so a kid doesn't have to work out
+  who is talking or why two characters disagree.
+- Reading Nova's name from `packages/brand` keeps the trademark check cheap to act on.
 
 ## What it rules out
 
 - Ghosties, `ghosties` or a `GH` or `GP` prefix in any package, crate, tag, magic, folder or
   kid-facing string.
 - Editing the archived snapshots to the new name.
+- A second kid-facing helper, and Boo, Hatch, Tick, Lumen or any ghost name in kid-facing copy.
 - Hard-coded helper names in kid-facing copy.
 - Wishbox brand tokens inside a game's look or its overlays.
 
@@ -107,23 +122,17 @@ units, verdicts and claims in docs).
 | `packages/brand` is Wishbox only, axe clean in the component playground | APP-1 |
 | `cargo public-api` and `api-extractor` snapshots under the `@wishbox` scope | P0-3 |
 
-No unit checks for a leftover Ghosties identifier. See "Still open", item 9.
+No unit checks for a leftover Ghosties identifier. See "Still open", item 3.
 
 ## Still open
 
-Proposed (pending Naib) in ui-and-brand.md section 6 and 9, not covered by his decision of
-2026-12-25. Agents build against the default until he answers.
+Proposed (pending Naib) or still to be done, not covered by his decisions of 2026-12-25. Agents
+build against the default until he answers.
 
 | # | Item | Default | Source |
 |---|---|---|---|
-| 1 | Hatch as the kid-facing builder | Hatch, the box robot of the brand sheet. Specs say "the builder"; strings read the name from `packages/brand` | ui-and-brand 6, 9 item 12 |
-| 2 | Tick as the kid-facing playtester | Tick, the round robot. Claim card copy reads "Tick finished it", with the name from `packages/brand` | ui-and-brand 3.3, 6, 9 item 10 |
-| 3 | Lumen as an engineering name only | The `lumen` crate, the LUM units and docs; never in kid-facing copy | ui-and-brand 6, 9 item 11 |
-| 4 | Boo retired as an app voice | Docs that say "Boo says" mean the builder | ui-and-brand 6, 9 item 13 |
-| 5 | The ghost cast as a game art set | The eight ghosts are an art set games can use for heroes and characters, in their three finishes | ui-and-brand 6, 9 item 13 |
-| 6 | The other six helpers | Wisp, Mallow, Peaches, Fern, Pages and Penny aren't shown in the app; the progress card names steps. Agent and tool names in code may keep them | ui-and-brand 6, 9 item 15 |
-| 7 | Trademark and domain checks | Needed for Wishbox, Hatch and Tick before the public launch; none is recorded yet | ui-and-brand 6, 9 item 16 |
-| 8 | Brand sheet colours and display face as production tokens | Used once reviewed; APP-1 builds 6 of its 8 days before the Wishbox design lands (estimate) | ui-and-brand 5.4, 9 item 17 |
-| 9 | A guard for leftover Ghosties identifiers | Proposed here: `tools/guard` (P0-2) rejects `ghosties` in any path or file outside `docs/design/`, case ignored | this ADR |
-| 10 | The pack `sim.bin` magic | world-packs.md 2.4 still gives `GPSB`, which looks like a leftover of the old name. Proposed here: `WBPS`, fixed before WPK-1 freezes the pack format | world-packs.md 2.4 |
-| 11 | `@wishbox/review` | ui-and-brand.md 6 names it, but the approved tree has no such package; review runs in `crates/lumen` through `@wishbox/engine`. Default: no `@wishbox/review` package, and ui-and-brand.md 6 is corrected when it next changes | ui-and-brand 6; monorepo.md |
+| 1 | Trademark, domain and app-store name checks | Needed for Wishbox and Nova before the public launch; none is recorded yet | ui-and-brand 6, 9 item 16 |
+| 2 | Brand sheet colours and display face as production tokens | Used once reviewed; APP-1 builds 6 of its 8 days before the Wishbox design lands (estimate) | ui-and-brand 5.4, 9 item 17 |
+| 3 | A guard for leftover Ghosties identifiers | Proposed here: `tools/guard` (P0-2) rejects `ghosties` in any path or file outside `docs/design/`, case ignored | this ADR |
+| 4 | The pack `sim.bin` magic | world-packs.md 2.4 still gives `GPSB`, which looks like a leftover of the old name. Proposed here: `WBPS`, fixed before WPK-1 freezes the pack format | world-packs.md 2.4 |
+| 5 | `@wishbox/review` | ui-and-brand.md 6 used to name it, but the approved tree has no such package; review runs in `crates/lumen` through `@wishbox/engine`. Default: no `@wishbox/review` package. ui-and-brand.md 6 was corrected on 2026-12-25 | ui-and-brand 6; monorepo.md |

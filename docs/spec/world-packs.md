@@ -246,7 +246,7 @@ The review instance and the `Session` object load the same bytes the same way. O
 ### 3.5 Upgrading a pinned pack
 
 - **Contract.** A recipe never moves to a new pack on its own when the sim part differs. Moving is a `set` op on `pins.worldPack`, which re-resolves every pack space, runs the anchor check in things-and-players.md 8.5 in the same op, and produces a version that goes through review and tape replay like any other edit.
-- **Proposed (pending Naib):** a look-only rebuild (same `PackSimHash`) is applied by the server as a `set` on `pins.worldPack.hash`, queued like an art arrival (M6), the next time the game is opened. A sim change is offered, never applied: Boo says the place has been updated, and the kid or a grown-up chooses whether to move.
+- **Proposed (pending Naib):** a look-only rebuild (same `PackSimHash`) is applied by the server as a `set` on `pins.worldPack.hash`, queued like an art arrival (M6), the next time the game is opened. A sim change is offered, never applied: Nova says the place has been updated, and the kid or a grown-up chooses whether to move.
 - **Contract.** Every pack that a stored version pins is kept, both parts, for as long as that version exists, as the CDN already keeps every engine build a live share references (eng-doc 6.8). Pack files are shared across recipes by hash, so this costs one copy per pack version.
 
 ## 4. Collision
@@ -262,7 +262,7 @@ The manifest and recipes write the registry's `SpaceKind` ids, `heightfield` and
 
 Pack spaces use the 3D rows of the mode and space table in kernel-contracts.md 2.6: `none`, `path` on declared paths, `char3d`, `vehicle`, `forces`, `rigid`, `rope` and `ballistic`, on either kind.
 
-**Proposed (pending Naib):** the first packs are 3D only, and validation enforces it. A thing or spawner in a pack space with mode `plat2d` or `free2d` fails with `mode-space-incompatible`, naming the thing, the mode and the pack space, even though the table allows those modes in an ordinary free area. The turn pipeline returns it to the model as a repairable error, and the repair is to use a library world. Boo tells the kid the pack is 3D only for now.
+**Proposed (pending Naib):** the first packs are 3D only, and validation enforces it. A thing or spawner in a pack space with mode `plat2d` or `free2d` fails with `mode-space-incompatible`, naming the thing, the mode and the pack space, even though the table allows those modes in an ordinary free area. The turn pipeline returns it to the model as a repairable error, and the repair is to use a library world. Nova tells the kid the pack is 3D only for now.
 
 A 2D game set in a pack (a side view along the Tokyo street, a top-down jungle map) needs a 2D slice of the space with its own 2D collision, which the pipeline could build later as an extra space in the same pack. When that exists, the slice is its own space in the manifest and the rule above applies only to the 3D spaces.
 
