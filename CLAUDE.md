@@ -23,6 +23,7 @@ change after that commit.
 - the harness oracles (`harness/sessions/oracles.ts`, `harness/sessions/oracles/`, and the same
   under `harness/sessions/src/`), which the tests agent writes; the driver, faults and shrinker
   beside them are build code
+- the workspace `Cargo.toml` and every `crates/*/Cargo.toml`, which carry the lint inheritance
 - interface entry files (`crates/*/src/lib.rs`, `packages/*/src/index.ts`) and the public API
   snapshots (`crates/*/public-api.txt`, `packages/*/etc/*.api.md`), which change only through an
   approved interface PR
@@ -38,8 +39,15 @@ change after that commit.
 - 4-space indentation and double quotes everywhere. Rust uses rustfmt; TypeScript uses Prettier
   from `packages/config`.
 - Every TypeScript config lives in `packages/config` (ESLint, Prettier, `tsconfig`, Knip and
-  Stryker). The root `eslint.config.js` is a one-line re-export of `@wishbox/config/eslint`,
-  kept because ESLint only looks for its config at the root; don't add rules to it.
+  Stryker). The root `eslint.config.js` is a one-line re-export of `@wishbox/config/eslint`, so
+  the command line finds it; don't add rules to it. ESLint and Prettier look for a config from
+  each file's own folder upwards, so a config deeper in the tree would replace the shared one for
+  the files beside it. The guard rejects any `eslint.config.*`, `.prettierrc*`,
+  `prettier.config.*`, `.editorconfig`, `clippy.toml`, `rustfmt.toml` (dotted or not) or
+  `.cargo/config.toml` outside the root and `packages/config`, and any `tsconfig` that turns a
+  strict flag off.
+- Every crate and tool manifest has `[lints] workspace = true` and lowers no level; the guard
+  fails one without it.
 - Comments only where the code can't say it.
 - No suppressions of any kind: no `#[allow]`, `#[expect]`, `eslint-disable`, `@ts-ignore`,
   `@ts-expect-error`, `@ts-nocheck`, `any` or `as unknown as`. Fix the code instead. The guard
@@ -136,12 +144,12 @@ export async function* runTurn(ctx: TurnContext, turn: Turn, deps: TurnDeps) {
 |---|---|
 | Install | `pnpm install` (also sets `core.hooksPath` to `.githooks`) |
 | Validate | `pnpm validate --tier <quick\|pre-commit\|commit\|nightly\|weekly\|release>` runs the suites `harness/suites.toml` registers for that tier and writes `harness/reports/<tier>-<sha>.json`. A unit's agents run `--tier quick --changed` (until HAR-10, `--changed` runs the whole quick tier). CI runs `quick` on push and pull request, `commit` and `nightly` nightly, `weekly` weekly and `release` at a gate. A suite with no command is a job no unit has built yet |
-| Pre-commit | runs on `git commit` through `.githooks/pre-commit`: Prettier, ESLint and `tsc` on staged files, the guard on staged files, `cargo fmt` and clippy on touched crates, codegen drift when `crates/schema` changes, unit tests of touched packages |
+| Pre-commit | runs on `git commit`: `.githooks/pre-commit` calls `pnpm validate --tier pre-commit`, whose suites run Prettier, ESLint and `tsc` on staged files, the guard on staged files, `cargo fmt` and clippy on touched crates, codegen drift when `crates/schema` changes, unit tests of touched packages |
 | Per commit, TypeScript | `pnpm check` (Turborepo: tests, lint, types, format and the guard over the repo), `pnpm knip`, `api-extractor run` in each package with an `api-extractor.json`, V8 coverage with `pnpm turbo run test -- --coverage.enabled --coverage.provider=v8 --coverage.reporter=json '--coverage.include=src/**'` |
 | Per commit, Rust | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --release`, `cargo deny check`, `cargo vet --locked`, `cargo machete`, `cargo public-api`, `cargo llvm-cov`, `cargo wasm` (the release wasm build, with build-std and `-Cpanic=immediate-abort`) |
 | Planted violations | `bash tools/guard/plants/plant.sh` writes each ABI-15 and A8 violation into the `tools/guard/plants` scratch crate and a scratch repo, and fails unless clippy or the guard rejects each one. The crate is a workspace member for its lints but not a default member. Until `crates/engine` exists, the native host and wasm jobs build it instead |
 | Mutation | `pnpm turbo run mutate` (Stryker, failing under `mutation_changed` in `budgets.toml`; nightly with `--incremental`), `cargo mutants` (nightly with `--in-diff`, weekly in full). A package whose tests run its command line in a child process uses `@wishbox/config/stryker-cli`, which runs every test for every mutant |
-| Guard | `node tools/guard/src/cli.ts --staged`, `--all`, `--registry` (the invariant registry), `--protected <base>` (protected files changed in `<base>..HEAD`, renames and deletions included), `--known-failures <outcomes.json>` (each case in `known-failures.toml` still fails), `--drift <dir> -- <command>` (codegen drift; the hook and the commit tier both run `--drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}`), `--coverage <report.json>...` (line coverage per crate and package against `budgets.toml` `[coverage]`) |
+| Guard | `node tools/guard/src/cli.ts --staged`, `--all`, `--registry` (the invariant registry), `--protected <base>` (protected files changed in `<base>..HEAD`, renames and deletions included), `--known-failures <outcomes.json>` (each case in `known-failures.toml` still fails), `--drift <dir> -- <command>` (codegen drift; the pre-commit, quick and commit tiers all run `--drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}`), `--coverage <report.json>...` (line coverage per crate and package against `budgets.toml` `[coverage]`) |
 | Local stack | `docker compose -f infra/compose.yaml up -d` (Postgres on 8473, object storage on 8474 and 8475, Mailpit on 8476 and 8477, the fault proxy on 8478) |
 
 The nightly, weekly and gate tiers run in `.github/workflows/`; `gate.yml` calls the per-commit,

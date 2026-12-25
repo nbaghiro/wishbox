@@ -3,15 +3,43 @@
 # missing. A suite with no command is a 6.9 job no unit has built yet, with `unit` naming the one
 # that builds it where the plan says. HAR-10 replaces the runner and keeps these entries.
 #
-# CI calls only `pnpm validate` (6.10), so this file is the one list of what each tier runs. The
-# nightly workflow runs the commit tier on x86-64 and aarch64, Linux and macOS, which is where the
-# native host build gets its four targets. The release tier holds the gate's own runs; gate.yml
-# and the milestone step run the commit, nightly and weekly tiers first.
+# CI and .githooks/pre-commit call only `pnpm validate` (6.10), so this file is the one list of
+# what each tier runs. The pre-commit suites read the staged files; quick runs the same checks on
+# the whole tree. CI runs quick on Linux x86-64 and aarch64, and the nightly workflow runs the
+# commit tier on both architectures, Linux and macOS, which gives the native host its four
+# targets. The release tier holds the gate's own runs; gate.yml and the milestone step run the
+# commit, nightly and weekly tiers first.
 
 [[suite]]
-name = "pre-commit hook"
+name = "format, staged"
 tiers = ["pre-commit"]
-command = "sh .githooks/pre-commit"
+command = "s=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' '*.json' '*.yml' '*.yaml' ':!docs' ':!packages/spec'); [ -z \"$s\" ] || printf '%s\\n' \"$s\" | xargs pnpm exec prettier --check --ignore-path packages/config/prettierignore"
+
+[[suite]]
+name = "lint and types, staged"
+tiers = ["pre-commit"]
+command = "s=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' ':!docs' ':!packages/spec'); [ -z \"$s\" ] || { printf '%s\\n' \"$s\" | xargs pnpm exec eslint --max-warnings 0 && pnpm run --silent typecheck; }"
+
+[[suite]]
+name = "rust format and clippy, staged crates"
+tiers = ["pre-commit"]
+command = "r=$(git diff --cached --name-only --diff-filter=ACMR -- '*.rs' '*Cargo.toml'); [ -z \"$r\" ] && exit 0; cargo fmt --all --check || exit 1; for c in $(printf '%s\\n' \"$r\" | sed -n 's|^crates/\\([^/]*\\)/.*|\\1|p' | sort -u); do cargo clippy --manifest-path \"crates/$c/Cargo.toml\" --all-targets --locked -- -D warnings || exit 1; done"
+
+[[suite]]
+name = "guard, staged"
+tiers = ["pre-commit"]
+command = "node tools/guard/src/cli.ts --staged"
+
+[[suite]]
+name = "codegen drift, staged schema"
+tiers = ["pre-commit"]
+needs = ["crates/cli/Cargo.toml", "packages/spec/package.json"]
+command = "git diff --cached --quiet -- crates/schema && exit 0; node tools/guard/src/cli.ts --drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}"
+
+[[suite]]
+name = "unit tests, touched packages"
+tiers = ["pre-commit"]
+command = "pnpm exec turbo run test --filter='...[HEAD]' --output-logs=errors-only"
 
 [[suite]]
 name = "check"
@@ -30,7 +58,7 @@ command = "node tools/guard/src/cli.ts --registry"
 
 [[suite]]
 name = "rust"
-tiers = ["commit"]
+tiers = ["quick", "commit"]
 command = "cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --release --locked"
 
 [[suite]]
@@ -50,7 +78,7 @@ command = 'm=crates/engine/Cargo.toml; [ -f "$m" ] || m=tools/guard/plants/Cargo
 
 [[suite]]
 name = "native host build"
-tiers = ["commit"]
+tiers = ["quick", "commit"]
 command = 'm=crates/engine/Cargo.toml; [ -f "$m" ] || m=tools/guard/plants/Cargo.toml; cargo build --release --locked --manifest-path "$m"'
 
 [[suite]]
@@ -65,7 +93,7 @@ command = 'for s in crates/*/public-api.txt; do [ -f "$s" ] || continue; cargo p
 
 [[suite]]
 name = "codegen drift"
-tiers = ["commit"]
+tiers = ["quick", "commit"]
 needs = ["crates/cli/Cargo.toml", "packages/spec/package.json"]
 command = "node tools/guard/src/cli.ts --drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}"
 

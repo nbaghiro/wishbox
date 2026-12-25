@@ -1,5 +1,6 @@
-# Pushes and pull requests (build-plan.md 6.10): the quick tier of harness/suites.toml. The commit
-# tier runs nightly on main and once per milestone. gate.yml calls this workflow too.
+# Pushes and pull requests (build-plan.md 6.10): the quick tier of harness/suites.toml on x86-64
+# and aarch64, so the native host builds on both per commit. The commit tier runs nightly on main
+# and once per milestone. gate.yml calls this workflow too.
 name: ci
 
 on:
@@ -20,7 +21,11 @@ env:
 
 jobs:
     quick:
-        runs-on: ubuntu-24.04
+        strategy:
+            fail-fast: false
+            matrix:
+                runner: ["ubuntu-24.04", "ubuntu-24.04-arm"]
+        runs-on: ${{ matrix.runner }}
         steps:
             - uses: actions/checkout@v5
             - uses: pnpm/action-setup@v4
@@ -29,10 +34,11 @@ jobs:
                   node-version: 24
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
+            - run: rustup toolchain install
             - run: pnpm validate --tier quick
             - if: always()
               uses: actions/upload-artifact@v4
               with:
-                  name: validate-quick
+                  name: validate-quick-${{ matrix.runner }}
                   path: harness/reports/
                   if-no-files-found: ignore

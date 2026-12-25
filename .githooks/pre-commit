@@ -1,41 +1,7 @@
 #!/bin/sh
-# The pre-commit tier (build-plan.md 6.9): format, lint and types for what the commit touches,
-# the guard, codegen drift when crates/schema changes, and the touched packages' unit tests.
+# The pre-commit tier (build-plan.md 6.9, 6.10): the guard, format, lint, types and unit tests on
+# what the commit touches, as harness/suites.toml registers them.
 set -eu
 
-root=$(git rev-parse --show-toplevel)
-cd "$root"
-
-staged=$(git diff --cached --name-only --diff-filter=ACMR)
-[ -n "$staged" ] || exit 0
-
-node tools/guard/src/cli.ts --staged
-
-pretty=$(printf '%s\n' "$staged" | grep -E '\.(ts|tsx|js|mjs|cjs|json|ya?ml)$' | grep -Ev '^(docs|packages/spec)/' || true)
-if [ -n "$pretty" ]; then
-    printf '%s\n' "$pretty" | xargs pnpm exec prettier --check --ignore-path packages/config/prettierignore
-fi
-
-scripts=$(printf '%s\n' "$staged" | grep -E '\.(ts|tsx|js|mjs|cjs)$' | grep -Ev '^(docs|packages/spec)/' || true)
-if [ -n "$scripts" ]; then
-    printf '%s\n' "$scripts" | xargs pnpm exec eslint --max-warnings 0
-    pnpm run --silent typecheck
-fi
-
-rust=$(printf '%s\n' "$staged" | grep -E '(\.rs|^crates/[^/]+/Cargo\.toml)$' || true)
-if [ -n "$rust" ]; then
-    if ! command -v cargo >/dev/null 2>&1; then
-        echo "pre-commit: Rust files are staged but cargo is not installed (see rust-toolchain.toml)" >&2
-        exit 1
-    fi
-    cargo fmt --all --check
-    crates=$(printf '%s\n' "$rust" | sed -n 's|^crates/\([^/]*\)/.*|\1|p' | sort -u)
-    for crate in $crates; do
-        cargo clippy --manifest-path "crates/$crate/Cargo.toml" --all-targets -- -D warnings
-    done
-    if printf '%s\n' "$rust" | grep -q '^crates/schema/' && [ -d crates/cli ]; then
-        node tools/guard/src/cli.ts --drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}
-    fi
-fi
-
-pnpm exec turbo run test --filter='...[HEAD]' --output-logs=errors-only
+cd "$(git rev-parse --show-toplevel)"
+exec pnpm validate --tier pre-commit
