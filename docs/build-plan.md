@@ -1784,6 +1784,12 @@ every merge, and each gate report.
     `--tier commit` once, then `--tier release` for the gate. Failures go to a repair batch
     for the units they implicate, and the full run repeats once after it. The gate report
     quotes the final run.
+  - **What `quick` contains.** The pre-commit checks in full (not only touched files), Rust
+    and TypeScript unit tests for what changed, and the native host build for x86-64 and aarch64,
+    so the native build stays per commit as D1 and A1 require. It leaves out the session harness,
+    the determinism matrix, end-to-end flows, mutation and evals.
+  - **Direction of calls.** `.githooks/pre-commit` calls `pnpm validate --tier pre-commit`. The
+    command never calls the hook, and `harness/suites.toml` registers suites, not hooks.
   - **CI.** Pushes and pull requests run `--tier quick`. The nightly schedule runs
     `--tier commit` and `--tier nightly` on main, so regressions surface within a day without
     holding up the build. Weekly runs `--tier weekly`.
