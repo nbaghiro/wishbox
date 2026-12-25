@@ -1217,7 +1217,7 @@ days cover the six providers of waves 3 to 5.
 | SIM-11 (new) | `rigid` box stacking and `rope` as in-house kernel modes that meet the arena rules (kernel-contracts.md section 3), for wave 3. Rapier stays deferred (D13) | SIM-5 | 6 | kernel-contracts.md 3.5 tests; no allocation after load under the counting allocator; snapshot and restore of a stack equal a straight run |
 | LUM-2L (later modes, new) | Declared velocity sources and over-approximation for `vehicle`, `forces` and `ballistic`; `rigid` and `rope` declare they can never prove (lumen#28) | LUM-2, SIM-10, SIM-11 | 4 (estimate) | O2 per commit with these modes; a chaotic-mode checker returning Proved fails |
 | LUM-6L (later schemes, new) | Bot actions for `place`, `steer` and `aim`, each with its wave, and for the `code` and `bag` schemes in wave 2 (lumen-composed.md section 10.1) | LUM-6 | 8 (lumen-composed.md section 10): about 2 each for `place`, `steer` and `aim`, about 1 each for `code` and `bag` (estimate) | A game per scheme from its wave's acceptance scripts has nonzero bot wins; the Night Library parity seeds are won through `choice` seat events only (ui-and-brand.md section 7) |
-| CON-1L and CON-7L (later waves, new) | For each of waves 2 to 5: the registry entries and presets the wave needs, its acceptance scripts and one golden base per family | Their wave 1 parts and the wave's modes and providers; CON-7L also LUM-6L, for the wave's bot actions | 30: CON-1L 12 (about 3 per wave for entries and presets) and CON-7L 18 (about 1.5 per family for scripts, twelve families), estimate | As CON-1 and CON-7, per wave |
+| CON-1L and CON-7L (later waves, new) | For each of waves 2 to 5: the registry entries and presets the wave needs, its acceptance scripts and one golden base per family | Their wave 1 parts and the wave's modes and providers; CON-7L also CON-1L for the wave and LUM-6L, for the wave's bot actions | 30: CON-1L 12 (about 3 per wave for entries and presets) and CON-7L 18 (about 1.5 per family for scripts, twelve families), estimate | As CON-1 and CON-7, per wave |
 | CON-8L (later waves, new) | The remaining fifteen demos as block recipes with broken variants, one wave at a time | CON-8 | 15 (estimate) | As CON-8, per wave |
 | DAT-6 | Consent provider integration and direct notice (O4); an R1 unit, built early in M4 so it's tested well before G4; the consent parts of APP-6 | DAT-5, APP-6 | 4 | Sandbox flow passes; no child account without consent |
 | DAT-7 | Email: consent, share approval, deletion confirmation | DAT-5 | 2 | Mailpit captures every template in e2e |
@@ -1812,7 +1812,9 @@ gate; their gate is the e2e flows.
 - The five milestone gates: G0 (Phase 0), G1 (the engine runs the two slice bases, the goose's
   top-down collect game and Lantern Peaks, and a typed sentence becomes a playable game), G2 (Lumen and mechanics on real games), G3 (a kid can make, change
   and play a game in the wave 1 families), G4 (ready for families, one of the eight R1 gates in releases-and-turns.md section 1.4). The R0 checks
-  after G3 and the R1 and R2 gates are releases-and-turns.md section 1's, proposed there. Each gate
+  after G3 and the R1 and R2 gates are releases-and-turns.md section 1's, proposed there. The
+  workflow also stops at the LIVE gate after G4, which opens live play at home (L1) and with
+  friends (L3) once LIV-3 to LIV-5 pass (O27). Each gate
   has a report with measured numbers, a preview deployment to try, and the open decisions it
   raised. Approval is recorded in `docs/plan-status.json`; the workflow won't start a
   milestone's units without the previous gate's approval.
@@ -1901,7 +1903,7 @@ still fails verification after two repair rounds (added 2026-12-25). In a repair
 agent fixes the test side first, then the build agent fixes the code, then a fresh reviewer checks
 again; the build agent still may not change tests or budgets. P0-8 runs as a spike: throwaway code under `spikes/P0-8/` and a
 report with its measurements. The gates are G0 to G4 plus the R0 checks between G3 and G4 and
-L3 after G4 (section 5.2). The workflow starts M4 units only after the R0 checks are approved,
+the LIVE gate after G4, which opens live play at home (L1) and with friends (L3) once LIV-3 to LIV-5 pass (section 5.2, O27). The workflow starts M4 units only after the R0 checks are approved,
 so the wave 2 parity work that section 5.3.5 places in the R0 weeks is started by hand if Naib
 wants it there. Approving a gate means adding its id to `gates` in `docs/plan-status.json` and
 committing.

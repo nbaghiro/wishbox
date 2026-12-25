@@ -20,15 +20,15 @@ const MAX_BATCHES = (args && args.maxBatches) || 40;
 const PER_BATCH = 3;
 
 // Gates in order. "R0" is the R0 checks on Naib's devices after G3 (releases-and-turns.md 1.3);
-// "L3" is live play with friends, built after G4 inside R1 (build-plan.md O27).
+// "LIVE" is live play at home (L1) and with friends (L3), built after G4 inside R1 (build-plan.md O27).
 const GATES = [
-    { id: "G0", milestone: "M0", title: "Phase 0: decisions, skeleton, mechanics spike, blocks spike, determinism proof" },
+    { id: "G0", milestone: "M0", title: "Phase 0" },
     { id: "G1", milestone: "M1", title: "The engine runs the two slice bases (the goose's top-down collect game and Lantern Peaks), and a typed sentence becomes a playable game" },
     { id: "G2", milestone: "M2", title: "Lumen and mechanics on real games" },
     { id: "G3", milestone: "M3", title: "A kid can make, change and play a game in the wave 1 families" },
     { id: "R0", milestone: "R0", title: "The R0 checks on Naib's devices, the home build" },
-    { id: "G4", milestone: "M4", title: "Ready for families, one of the eight R1 gates" },
-    { id: "L3", milestone: "R1", title: "Live play with friends, inside R1" },
+    { id: "G4", milestone: "M4", title: "Ready for families, one of the eight R1 gates in releases-and-turns.md section 1.4" },
+    { id: "LIVE", milestone: "R1", title: "Live play at home (L1) and with friends (L3), inside R1" },
 ];
 
 // kind "build": tests first, then build, then verify.
@@ -253,9 +253,10 @@ const SYNC_SCHEMA = {
     type: "object",
     properties: {
         matches: { type: "boolean" },
-        differences: { type: "array", items: { type: "string" } },
+        blocking: { type: "array", items: { type: "string" } },
+        wording: { type: "array", items: { type: "string" } },
     },
-    required: ["matches", "differences"],
+    required: ["matches", "blocking", "wording"],
 };
 
 const SPIKE_SCHEMA = {
@@ -470,8 +471,11 @@ which still calls them ART-1 to ART-11), its milestone, its dependencies and its
 section 5.1, the gate names in section 7.2, and the ADR gate (engine ADRs, per-lane ADRs and the
 calendar ADR) against section 7.6. TRN-11 is
 split here into TRN-11a and TRN-11b, and the later-wave rows are LUM-2L, LUM-6L, LUM-12L,
-LUM-14L, CON-1L, CON-7L and CON-8L, as section 5.2 names them. Report every difference.
-Don't change anything.
+LUM-14L, CON-1L, CON-7L and CON-8L, as section 5.2 names them. Put a difference in "blocking"
+only if it changes what gets built or when: a unit missing or extra, a wrong milestone, lane,
+kind or dependency, a gate missing, out of order or on the wrong milestone, or a wrong ADR gate.
+Put differences in titles, wording or naming in "wording". Set matches to true when "blocking"
+is empty. Don't change anything.
 
 Units: ${JSON.stringify(UNITS.map((u) => ({ id: u.id, m: u.m, lane: u.lane, deps: u.deps })))}
 Gates: ${JSON.stringify(GATES)}
@@ -481,9 +485,12 @@ Calendar ADR, for M2 onward: ${CALENDAR_ADR}`,
     { label: "sync", schema: SYNC_SCHEMA, effort: "high" },
 );
 
-if (!sync || !sync.matches) {
+if (!sync || sync.blocking.length > 0) {
     log("The workflow's units or gates don't match build-plan.md. Update build-workflow.js first.");
-    return { stopped: "sync", differences: sync ? sync.differences : ["sync agent failed"] };
+    return { stopped: "sync", blocking: sync ? sync.blocking : ["sync agent failed"], wording: sync ? sync.wording : [] };
+}
+if (sync.wording.length > 0) {
+    log(`Sync: ${sync.wording.length} wording differences, not blocking: ${sync.wording.join(" | ")}`);
 }
 
 phase("Status");
