@@ -5,13 +5,16 @@
     "type": "module",
     "exports": "./src/index.ts",
     "scripts": {
-        "test": "vitest run"
+        "test": "vitest run",
+        "mutate": "stryker run ../../packages/config/stryker.config.js"
     },
     "dependencies": {
         "smol-toml": "1.9.1"
     },
     "devDependencies": {
+        "@stryker-mutator/core": "10.2.0",
         "@types/node": "26.6.12",
+        "@vitest/coverage-v8": "5.1.2",
         "eslint": "10.17.0",
         "prettier": "3.10.3",
         "vitest": "5.1.2",

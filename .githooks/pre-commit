@@ -34,7 +34,7 @@ if [ -n "$rust" ]; then
         cargo clippy --manifest-path "crates/$crate/Cargo.toml" --all-targets -- -D warnings
     done
     if printf '%s\n' "$rust" | grep -q '^crates/schema/' && [ -d crates/cli ]; then
-        cargo run --quiet --bin wbx -- codegen --check
+        node tools/guard/src/cli.ts --drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}
     fi
 fi
 

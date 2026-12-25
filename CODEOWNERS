@@ -1,5 +1,6 @@
 # The founder approves interfaces, ADRs, budgets, corpus expectations, cassettes, guard
-# exceptions, dependencies and CI (build-plan.md 7.2). Later lines win.
+# exceptions, dependencies, CI and every config that can switch a check off (build-plan.md
+# 7.2). Later lines win.
 
 /budgets.toml                           @nbaghiro
 /tools/guard/exceptions.toml            @nbaghiro
@@ -14,9 +15,11 @@
 /docs/spec/                             @nbaghiro
 
 /crates/*/src/lib.rs                    @nbaghiro
+/crates/*/public-api.txt                @nbaghiro
 /crates/*/Cargo.toml                    @nbaghiro
 /crates/engine/src/abi.rs               @nbaghiro
 /packages/*/src/index.ts                @nbaghiro
+/packages/*/etc/                        @nbaghiro
 /packages/*/package.json                @nbaghiro
 /apps/*/package.json                    @nbaghiro
 /tools/*/package.json                   @nbaghiro
@@ -27,10 +30,15 @@
 /pnpm-lock.yaml                         @nbaghiro
 /pnpm-workspace.yaml                    @nbaghiro
 /rust-toolchain.toml                    @nbaghiro
+/.cargo/                                @nbaghiro
+/rustfmt.toml                           @nbaghiro
 /clippy.toml                            @nbaghiro
 /deny.toml                              @nbaghiro
 /supply-chain/                          @nbaghiro
+/eslint.config.js                       @nbaghiro
+/turbo.json                             @nbaghiro
 /packages/config/                       @nbaghiro
+/infra/                                 @nbaghiro
 /.github/                               @nbaghiro
 /.githooks/                             @nbaghiro
 /CLAUDE.md                              @nbaghiro

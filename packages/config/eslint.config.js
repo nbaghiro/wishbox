@@ -61,6 +61,10 @@ export default tseslint.config(
             "**/node_modules/**",
             "**/dist/**",
             "**/.turbo/**",
+            "**/coverage/**",
+            "**/reports/mutation/**",
+            "**/.stryker-tmp/**",
+            "**/stryker-setup-*.js",
             "docs/**",
             "packages/spec/**",
         ],
@@ -89,15 +93,6 @@ export default tseslint.config(
             "@typescript-eslint/no-explicit-any": "error",
             "@typescript-eslint/consistent-type-imports": "error",
             "no-console": "error",
-        },
-    },
-    {
-        // Tests narrow parsed TOML, JSON and YAML by assertion and build matchers from
-        // placeholder characters.
-        files: ["**/tests/**/*.ts"],
-        rules: {
-            "@typescript-eslint/no-unnecessary-type-assertion": "off",
-            "no-control-regex": "off",
         },
     },
     {

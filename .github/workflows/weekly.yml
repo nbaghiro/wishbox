@@ -42,3 +42,26 @@ jobs:
                   for target in $(cargo fuzz list); do
                       cargo fuzz run "$target" -- -max_total_time=28800
                   done
+
+    mutation:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 720
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - name: Stryker on every package, against the floor in budgets.toml
+              run: pnpm turbo run mutate
+            - if: hashFiles('crates/*/Cargo.toml') != ''
+              uses: taiki-e/install-action@v2
+              with:
+                  tool: cargo-mutants
+            - name: cargo mutants on the whole workspace
+              if: hashFiles('crates/*/Cargo.toml') != ''
+              run: |
+                  rustup toolchain install
+                  cargo mutants --workspace

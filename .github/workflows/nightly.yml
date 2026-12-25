@@ -62,3 +62,35 @@ jobs:
                   for wasm in "$RUNNER_TEMP"/first/*.wasm; do
                       cmp "$wasm" "target/wasm32-unknown-unknown/release/$(basename "$wasm")"
                   done
+
+    mutation:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 180
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  fetch-depth: 0
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - uses: actions/cache@v4
+              with:
+                  path: "**/reports/mutation/incremental.json"
+                  key: stryker-${{ github.run_id }}
+                  restore-keys: stryker-
+            - name: Stryker on the mutants in changed code, against the floor in budgets.toml
+              run: pnpm turbo run mutate -- --incremental
+            - if: hashFiles('crates/*/Cargo.toml') != ''
+              uses: taiki-e/install-action@v2
+              with:
+                  tool: cargo-mutants
+            - name: cargo mutants on the lines changed in the last day
+              if: hashFiles('crates/*/Cargo.toml') != ''
+              run: |
+                  rustup toolchain install
+                  since=$(git rev-list -n 1 --before="24 hours ago" HEAD)
+                  git diff "$since" HEAD -- crates > "$RUNNER_TEMP/changed.diff"
+                  cargo mutants --workspace --in-diff "$RUNNER_TEMP/changed.diff"

@@ -6,3 +6,7 @@ docs/
 *.md
 pnpm-lock.yaml
 packages/spec/
+coverage/
+reports/mutation/
+.stryker-tmp/
+stryker-setup-*.js

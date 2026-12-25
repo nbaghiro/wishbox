@@ -6,3 +6,7 @@ dist/
 .env.*
 *.log
 .DS_Store
+reports/mutation/
+.stryker-tmp/
+coverage/
+stryker-setup-*.js

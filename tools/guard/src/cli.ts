@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
     checkInvariants,
+    checkKnownFailures,
     driftCheck,
     parseInvariants,
     parseKnownFailures,
@@ -10,13 +11,14 @@ import {
     scanRepo,
     scanStaged,
 } from "./index.ts";
-import type { Violation } from "./index.ts";
+import type { Outcome, Violation } from "./index.ts";
 
 const usage = [
     "usage: guard --staged",
     "       guard --all",
     "       guard --protected <base>",
     "       guard --registry",
+    "       guard --known-failures <outcomes.json>   (a JSON object of case to pass or fail)",
     "       guard --drift <dir> -- <command> [args...]   ({out} names the fresh folder)",
     "",
 ].join("\n");
@@ -32,6 +34,25 @@ function report(lines: string[], heading: string): number {
 function violations(found: Violation[]): number {
     const lines = found.map((v) => `${v.path}:${String(v.line)}: ${v.rule}: ${v.message}`);
     return report(lines, `guard: ${String(found.length)} violation(s)`);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseOutcomes(text: string): Map<string, Outcome> {
+    const parsed: unknown = JSON.parse(text);
+    if (!isRecord(parsed)) {
+        throw new Error("outcomes: expected a JSON object of case to pass or fail");
+    }
+    const outcomes = new Map<string, Outcome>();
+    for (const [name, value] of Object.entries(parsed)) {
+        if (value !== "pass" && value !== "fail") {
+            throw new Error(`outcomes: ${name} must be pass or fail`);
+        }
+        outcomes.set(name, value);
+    }
+    return outcomes;
 }
 
 function git(root: string, args: string[]): string {
@@ -60,6 +81,16 @@ async function main(args: string[]): Promise<number> {
         return report(
             checkInvariants(root, invariants),
             "guard: the invariant registry is incomplete",
+        );
+    }
+    if (mode === "--known-failures" && rest.length === 1 && rest[0] !== undefined) {
+        const failures = parseKnownFailures(
+            readFileSync(join(root, "harness/corpus/known-failures.toml"), "utf8"),
+        );
+        const outcomes = parseOutcomes(readFileSync(resolve(root, rest[0]), "utf8"));
+        return report(
+            checkKnownFailures(failures, outcomes),
+            "guard: known-failures.toml no longer matches the corpus",
         );
     }
     const [dir, separator, command, ...commandArgs] = rest;

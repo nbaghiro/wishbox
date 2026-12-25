@@ -61,13 +61,13 @@ const floatFunctions = [
 const rustRules: { rule: string; pattern: RegExp; message: string }[] = [
     {
         rule: "suppression",
-        pattern: new RegExp(w("#!?\\[\\s*(al", "low|exp", "ect)\\s*\\("), "g"),
+        pattern: new RegExp(w("#\\s*!?\\s*\\[\\s*(al", "low|exp", "ect)\\s*\\("), "g"),
         message: "lint attributes are not allowed; fix the code or change the lint table",
     },
     {
         rule: "suppression",
         pattern: new RegExp(
-            w("#!?\\[\\s*cfg_attr\\s*\\([^\\]]*\\b(al", "low|exp", "ect)\\s*\\("),
+            w("#\\s*!?\\s*\\[\\s*cfg_attr\\s*\\([^\\]]*\\b(al", "low|exp", "ect)\\s*\\("),
             "g",
         ),
         message: "lint attributes are not allowed, conditional ones included",
@@ -89,7 +89,12 @@ const rustRules: { rule: string; pattern: RegExp; message: string }[] = [
     },
 ];
 
-const floatMethod = new RegExp(`\\bf(32|64)\\s*::\\s*(${floatFunctions.join("|")})\\b`, "g");
+const floatPath = new RegExp(`\\bf(32|64)\\s*>?\\s*::\\s*(${floatFunctions.join("|")})\\b`, "g");
+
+// Integers share these names, so only the float-only functions are caught in method form.
+const integerNames = new Set(["min", "max", "clamp", "signum", "rem_euclid", "div_euclid"]);
+const floatOnly = floatFunctions.filter((name) => !integerNames.has(name));
+const floatCall = new RegExp(`\\.\\s*(${floatOnly.join("|")})\\s*\\(`, "g");
 const f32Type = new RegExp(w("\\bf3", "2\\b"), "g");
 const mathFile = "crates/sim/src/math.rs";
 const f32Crates = /^crates\/(sim|script|lumen)\//;
@@ -105,9 +110,15 @@ const tsSuppressions: { pattern: RegExp; message: string }[] = [
     },
 ];
 
+// The any type after anything that starts a type, unless it is a property key or a call.
 const anyPatterns: RegExp[] = [
-    new RegExp(w("(:|\\bas|<|\\||&)\\s*an", "y\\b(?!\\s*[:(])"), "g"),
-    new RegExp(w(",\\s*an", "y\\s*[>\\]]"), "g"),
+    new RegExp(
+        w(
+            "([:<|&,=[(]|=>|\\b(as|extends|keyof|satisfies|readonly|is)\\b)\\s*an",
+            "y\\b(?![$]|\\s*\\??\\s*[:(])",
+        ),
+        "g",
+    ),
     new RegExp(w("\\bas\\s+unknown\\s+", "as\\b"), "g"),
 ];
 
@@ -446,7 +457,7 @@ function scanRust(
         }
     }
     if (path !== mathFile) {
-        for (const index of matches(floatMethod, code)) {
+        for (const index of [...matches(floatPath, code), ...matches(floatCall, code)]) {
             add(
                 index,
                 "float-method",
@@ -508,22 +519,45 @@ function scanScript(
     }
 }
 
+const lintsHeader = /^\s*\[\s*(workspace\s*\.\s*)?lints\b/;
+const lintsKey = /^\s*(workspace\s*\.\s*)?lints\s*\./;
+const allowLevel = /=\s*["']allow["']/;
+
+function scanCargoLints(
+    text: string,
+    add: (index: number, rule: string, message: string) => void,
+): void {
+    let inLints = false;
+    let offset = 0;
+    for (const line of text.split("\n")) {
+        if (/^\s*\[/.test(line)) {
+            inLints = lintsHeader.test(line);
+        }
+        if ((inLints || lintsKey.test(line)) && allowLevel.test(line)) {
+            add(offset, "suppression", "lint tables deny, forbid or inherit; they never allow");
+        }
+        offset += line.length + 1;
+    }
+}
+
 function scanManifest(
     path: string,
     text: string,
     add: (index: number, rule: string, message: string) => void,
 ): void {
     const name = posix.basename(path);
-    const libraries =
-        name === "Cargo.toml"
-            ? [w("mock", "all")]
-            : name === "package.json"
-              ? [...mockLibraries]
-              : [];
-    for (const library of libraries) {
-        const quoted = name === "package.json" ? `"${library}"\\s*:` : `^\\s*${library}\\s*=`;
-        for (const index of matches(new RegExp(quoted, "gm"), text)) {
+    if (name === "Cargo.toml") {
+        scanCargoLints(text, add);
+        const library = w("mock", "all");
+        const pattern = new RegExp(`^\\s*(\\[[^\\]\\n]*\\.)?["']?${library}["']?\\s*[=.\\]]`, "gm");
+        for (const index of matches(pattern, text)) {
             add(index, "mocking", `${library} is a mocking library and is not a dependency`);
+        }
+    } else if (name === "package.json") {
+        for (const library of mockLibraries) {
+            for (const index of matches(new RegExp(`"${library}"\\s*:`, "g"), text)) {
+                add(index, "mocking", `${library} is a mocking library and is not a dependency`);
+            }
         }
     }
 }
@@ -654,6 +688,10 @@ const protectedPatterns: RegExp[] = [
     /^harness\/cassettes\//,
     /(^|\/)tests\//,
     /\.(test|spec)\.[cm]?[jt]sx?$/,
+    /^crates\/[^/]+\/src\/lib\.rs$/,
+    /^packages\/[^/]+\/src\/index\.ts$/,
+    /^crates\/[^/]+\/public-api\.txt$/,
+    /^packages\/[^/]+\/etc\/[^/]+\.api\.md$/,
 ];
 
 export function protectedChanges(changed: Iterable<string>): string[] {

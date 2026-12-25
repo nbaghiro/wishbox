@@ -12,6 +12,7 @@
         "//#typecheck": {},
         "//#format": {},
         "//#guard": {},
+        "mutate": { "dependsOn": ["^build"], "cache": false },
         "check": {
             "dependsOn": ["test", "//#lint", "//#typecheck", "//#format", "//#guard"]
         },
