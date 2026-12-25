@@ -200,6 +200,83 @@ describe("the invariant registry (section 6.1 principle 2)", () => {
         expect(problems.map((p) => p.split(":")[0]).sort()).toEqual(["dot", "prefix", "rust-it"]);
     });
 
+    // An invariant counts as checked only by a test that runs (section 6.1 principle 2).
+    it("counts only tests that run, not skipped or todo tests or plain functions", () => {
+        const dir = scratch();
+        write(
+            dir,
+            "a.test.ts",
+            [
+                'it("runs", () => {});',
+                'test("runs too", () => {});',
+                'it.skip("skipped", () => {});',
+                'test.skip("skipped too", () => {});',
+                'it.todo("later");',
+                'test.todo("later too");',
+                'describe.skip("off", () => {\n    it("inside a skipped group", () => {});\n});',
+                "",
+            ].join("\n"),
+        );
+        write(
+            dir,
+            "b.rs",
+            [
+                "#[test]",
+                "fn runs() {}",
+                "",
+                "#[test]",
+                "#[should_panic]",
+                "fn panics() {}",
+                "",
+                "proptest! {",
+                "    #[test]",
+                "    fn holds(x in 0..10u32) {}",
+                "}",
+                "",
+                "#[test]",
+                "#[ignore]",
+                "fn ignored() {}",
+                "",
+                '#[ignore = "slow"]',
+                "#[test]",
+                "fn ignored_with_reason() {}",
+                "",
+                "fn helper() {}",
+                "",
+            ].join("\n"),
+        );
+        const entry = (id: string, test: string, name: string): string =>
+            `[[invariant]]\nid = "${id}"\nstatement = "s"\nsource = "D8"\ntest = "${test}"\nname = "${name}"\n`;
+        const toml = [
+            entry("ts-runs", "a.test.ts", "runs"),
+            entry("ts-runs-too", "a.test.ts", "runs too"),
+            entry("ts-skip", "a.test.ts", "skipped"),
+            entry("ts-skip-too", "a.test.ts", "skipped too"),
+            entry("ts-todo", "a.test.ts", "later"),
+            entry("ts-todo-too", "a.test.ts", "later too"),
+            entry("ts-group", "a.test.ts", "inside a skipped group"),
+            entry("rs-runs", "b.rs", "runs"),
+            entry("rs-panics", "b.rs", "panics"),
+            entry("rs-prop", "b.rs", "holds"),
+            entry("rs-ignored", "b.rs", "ignored"),
+            entry("rs-ignored-reason", "b.rs", "ignored_with_reason"),
+            entry("rs-helper", "b.rs", "helper"),
+        ].join("\n");
+        const problems = checkInvariants(dir, parseInvariants(toml));
+        expect(problems.map((p) => p.split(":")[0]).sort()).toEqual(
+            [
+                "rs-helper",
+                "rs-ignored",
+                "rs-ignored-reason",
+                "ts-group",
+                "ts-skip",
+                "ts-skip-too",
+                "ts-todo",
+                "ts-todo-too",
+            ].sort(),
+        );
+    });
+
     it("is complete in the repo", () => {
         const text = readFileSync(join(root, "harness/invariants.toml"), "utf8");
         const invariants = parseInvariants(text);

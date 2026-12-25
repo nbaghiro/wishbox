@@ -173,6 +173,76 @@ describe("suppressions (D8, A8)", () => {
         expect(scanFile("crates/sim/Cargo.toml", src, []).map((v) => v.line)).toEqual([5]);
     });
 
+    // D8 blocks every suppression, so lint levels lowered through rustflags count too.
+    it("rejects rustflags in .cargo/config.toml that allow a lint or cap the lint levels", () => {
+        const a = j("-", "A");
+        const cap = j("--cap-", "lints");
+        const plants = [
+            `[build]\nrustflags = ["${a}", "clippy::float_cmp"]\n`,
+            `[build]\nrustflags = ["${a}clippy::unwrap_used"]\n`,
+            `[build]\nrustflags = ["-Zunstable-options", "${a}", "dead_code"]\n`,
+            `[target.wasm32-unknown-unknown]\nrustflags = ["${a}", "unsafe_code"]\n`,
+            `[target.'cfg(all())']\nrustflags = ["${j("--al", "low")}", "clippy::panic"]\n`,
+            `[target.'cfg(all())']\nrustflags = ["${j("--al", "low")}=clippy::panic"]\n`,
+            `[build]\nrustflags = ["${cap}", "${j("al", "low")}"]\n`,
+            `[build]\nrustflags = ["${cap}=warn"]\n`,
+            `[build]\nrustflags = "${a} clippy::todo"\n`,
+            `[env]\nRUSTFLAGS = "${a} clippy::todo"\n`,
+        ];
+        for (const src of plants) {
+            expect(rules(".cargo/config.toml", src), src).toContain("suppression");
+        }
+    });
+
+    it("leaves the committed rustflags and other cargo settings alone", () => {
+        const src = [
+            "# lint levels come from Cargo.toml, never from rustflags such as -A",
+            "[alias]",
+            'wasm = ["build", "--release", "--target", "wasm32-unknown-unknown"]',
+            "",
+            "[target.wasm32-unknown-unknown]",
+            'rustflags = ["-Zunstable-options", "-Cpanic=immediate-abort", "-Dwarnings"]',
+            "",
+        ].join("\n");
+        expect(rules(".cargo/config.toml", src)).toEqual([]);
+    });
+
+    it("rejects formatter skips in Rust and TypeScript", () => {
+        const rust = [
+            j("#[rust", "fmt::skip]\nfn table() {}\n"),
+            j("#![rust", "fmt::skip]\n"),
+            j("#[ rust", "fmt :: skip ]\nconst T: [u8; 2] = [1, 2];\n"),
+            j("#[rust", "fmt::skip::macros(vec)]\nfn a() {}\n"),
+            j("#[cfg_attr(test, rust", "fmt::skip)]\nfn b() {}\n"),
+        ];
+        for (const src of rust) {
+            expect(rules("crates/sim/src/step.rs", src), src).toContain("suppression");
+        }
+        const ts = [
+            j("// pretti", "er-ignore\nexport const grid = [1,0,\n    0,1];\n"),
+            j("/* pretti", "er-ignore */\nexport const a = 1;\n"),
+            j("export const b = {\n    // pretti", "er-ignore\n    c: [1,2],\n};\n"),
+        ];
+        for (const src of ts) {
+            expect(rules("packages/client/src/index.ts", src), src).toContain("suppression");
+        }
+        const tsx = j("export const v = (\n    <div>\n        {/* pretti", "er-ignore */}\n");
+        expect(rules("apps/web/src/stage.tsx", tsx)).toContain("suppression");
+        expect(rules("infra/compose.yaml", j("# pretti", "er-ignore\nservices: {}\n"))).toContain(
+            "suppression",
+        );
+    });
+
+    it("leaves the formatter words alone in strings and in Rust comments", () => {
+        expect(
+            rules("crates/sim/src/step.rs", j('const S: &str = "#[rust', 'fmt::skip]";\n')),
+        ).toEqual([]);
+        expect(rules("crates/sim/src/step.rs", j("// no rust", "fmt::skip here\n"))).toEqual([]);
+        expect(
+            rules("packages/client/src/index.ts", j('export const s = "pretti', 'er-ignore";\n')),
+        ).toEqual([]);
+    });
+
     it("rejects a planted ESLint directive in every comment form", () => {
         const forms = [
             j("/* eslint-", "disable */\n"),
@@ -1016,6 +1086,29 @@ describe("files a build branch may not change (section 7.1, monorepo.md Rules)",
             "packages/engine/etc/old/engine.api.md",
         ];
         expect(protectedChanges(lookalikes)).toEqual([]);
+    });
+
+    // The tests agent writes the harness oracles (7.1 step 2); monorepo.md keeps them in
+    // harness/sessions beside the driver, which the build agent writes.
+    it("lists the harness oracles but not the driver, faults or shrinker beside them", () => {
+        const oracles = [
+            "harness/sessions/src/oracles.ts",
+            "harness/sessions/oracles.ts",
+            "harness/sessions/src/oracles/o3.ts",
+            "harness/sessions/oracles/o12.ts",
+        ];
+        expect(protectedChanges(oracles)).toEqual(oracles);
+        const beside = [
+            "harness/sessions/src/driver.ts",
+            "harness/sessions/src/shrinker.ts",
+            "harness/sessions/src/index.ts",
+            "harness/sessions/faults/proxy.ts",
+            "harness/sessions/package.json",
+            "docs/harness/sessions/src/oracles.ts",
+            "vendor/harness/sessions/oracles.ts",
+            "harness/sessionsx/src/oracles.ts",
+        ];
+        expect(protectedChanges(beside)).toEqual([]);
     });
 });
 

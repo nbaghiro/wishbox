@@ -178,10 +178,10 @@ name = "builds the native host on x86-64 and aarch64, Linux and macOS, beside wa
 
 [[invariant]]
 id = "6.9.per-commit-check"
-statement = "Every push and pull request runs pnpm install and pnpm check"
+statement = "Every push and pull request runs pnpm install and the quick tier, which holds pnpm check"
 source = "P0-2 acceptance, build-plan.md 6.9"
 test = "tools/guard/tests/repo.test.ts"
-name = "runs pnpm install and pnpm check on every push and pull request"
+name = "runs pnpm install and the quick tier, which holds pnpm check, on every push and pull request"
 
 [[invariant]]
 id = "6.9.scheduled-tiers"
@@ -311,21 +311,77 @@ name = "registers each 6.9 job that has no unit yet as a suite of its tier (sect
 
 [[invariant]]
 id = "6.9.per-commit-checks"
-statement = "The per-commit tier runs knip, both public API diffs, coverage and the instruction-count budget"
+statement = "The commit tier of harness/suites.toml runs knip, both public API diffs, coverage, the instruction-count budget and the supply-chain checks"
 source = "build-plan.md 6.9, 7.3"
 test = "tools/guard/tests/repo.test.ts"
-name = "runs knip, both public API diffs, coverage and the instruction-count budget per commit"
+name = "registers knip, both public API diffs, coverage and the instruction-count budget in the commit tier"
 
 [[invariant]]
 id = "6.9.mutation-tiers"
 statement = "Mutation testing runs on changed files nightly and in full weekly, for Rust and TypeScript"
 source = "build-plan.md 6.9, 7.3"
 test = "tools/guard/tests/repo.test.ts"
-name = "runs mutation testing on changed files nightly and in full weekly"
+name = "registers mutation testing on changed code nightly and in full weekly"
 
 [[invariant]]
 id = "P0-2.one-drift-command"
-statement = "The hook and CI check codegen drift through the same command"
+statement = "The hook and the commit tier check codegen drift through the same command"
 source = "build-plan.md 6.9, monorepo.md Generated code"
 test = "tools/guard/tests/repo.test.ts"
-name = "checks codegen drift through one command in the hook and in CI"
+name = "checks codegen drift through one command in the hook and in the suites"
+
+[[invariant]]
+id = "6.10.validate-only"
+statement = "Every CI job calls pnpm validate with a tier and nothing else, apart from installing the toolchain and starting the stack"
+source = "build-plan.md 6.10"
+test = "tools/guard/tests/repo.test.ts"
+name = "calls pnpm validate with a tier and nothing else in every job (section 6.10)"
+
+[[invariant]]
+id = "6.10.validate-tiers"
+statement = "pnpm validate runs every suite registered for its tier and no other, in the file's order"
+source = "build-plan.md 6.10"
+test = "tools/guard/tests/validate.test.ts"
+name = "runs every suite registered for the tier and no other, in the file's order"
+
+[[invariant]]
+id = "6.10.validate-fails"
+statement = "A failing suite fails pnpm validate, and the report is still written"
+source = "build-plan.md 6.10, HAR-10"
+test = "tools/guard/tests/validate.test.ts"
+name = "fails the tier when one suite fails, still runs the rest and writes the report"
+
+[[invariant]]
+id = "6.9.fuzz-reproducible"
+statement = "Fuzzing runs nightly and weekly and the reproducible wasm check nightly, as registered suites"
+source = "build-plan.md 6.9, 6.10"
+test = "tools/guard/tests/repo.test.ts"
+name = "registers fuzzing nightly and weekly and the reproducible wasm check nightly"
+
+[[invariant]]
+id = "7.1.protected-oracles"
+statement = "The harness oracles are protected from build agents like the tests"
+source = "build-plan.md 7.1 steps 2 and 3, monorepo.md Layout"
+test = "tools/guard/tests/guard.test.ts"
+name = "lists the harness oracles but not the driver, faults or shrinker beside them"
+
+[[invariant]]
+id = "D8.rustflags"
+statement = "No rustflags in .cargo/config.toml allow a lint or cap the lint levels"
+source = "D8, A8"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects rustflags in .cargo/config.toml that allow a lint or cap the lint levels"
+
+[[invariant]]
+id = "D8.formatter-skips"
+statement = "No rustfmt or Prettier skip directive anywhere"
+source = "D8"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects formatter skips in Rust and TypeScript"
+
+[[invariant]]
+id = "6.1.registry-runs"
+statement = "The invariant registry counts only tests that run, not skipped or todo tests or plain functions"
+source = "build-plan.md 6.1 principle 2"
+test = "tools/guard/tests/registry.test.ts"
+name = "counts only tests that run, not skipped or todo tests or plain functions"

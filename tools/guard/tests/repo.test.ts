@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, matchesGlob, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import prettier from "prettier";
@@ -149,9 +149,8 @@ describe("the Rust toolchain (P0-2, D1 as amended)", () => {
         for (const member of defaults) {
             expect(member).not.toMatch(/^tools\//);
         }
-        const named = readdirSync(join(root, ".github/workflows"))
-            .map((f) => readFileSync(join(root, ".github/workflows", f), "utf8"))
-            .flatMap((body) => body.match(/\btools\/[\w./-]*(Cargo\.toml|\.sh)\b/g) ?? []);
+        const named =
+            text("harness/suites.toml").match(/\btools\/[\w./-]*(Cargo\.toml|\.sh)\b/g) ?? [];
         expect(named.length).toBeGreaterThan(0);
         for (const path of named) {
             expect(path).toMatch(/^tools\/guard\//);
@@ -202,6 +201,29 @@ describe("the TypeScript workspace (P0-2, D8, monorepo.md)", () => {
         ]) {
             expect(options[flag], flag).toBe(true);
         }
+    });
+
+    // The Solid apps and packages (monorepo.md) are .tsx, and `pnpm typecheck` must read them.
+    it("type-checks the Solid .tsx files with the workspace's compiler options", () => {
+        const config = json("packages/config/tsconfig.json");
+        const include = (config["include"] ?? []) as string[];
+        const reads = (path: string): boolean =>
+            include.some((glob) => matchesGlob(path, glob.replace(/^(\.\.\/)+/, "")));
+        for (const path of [
+            "apps/web/src/stage.tsx",
+            "packages/ui/src/index.tsx",
+            "packages/overlays/src/panel.tsx",
+            "packages/client/src/index.ts",
+            "tools/guard/src/index.ts",
+        ]) {
+            expect(reads(path), path).toBe(true);
+        }
+        const options = {
+            ...table(json("packages/config/tsconfig.base.json")["compilerOptions"]),
+            ...table(config["compilerOptions"] ?? {}),
+        };
+        expect(options["jsx"]).toBe("preserve");
+        expect(options["jsxImportSource"]).toBe("solid-js");
     });
 
     it("resolves Prettier to four spaces, double quotes, semicolons and width 100", async () => {
@@ -376,10 +398,13 @@ describe("hooks, agents and the local stack (D19, section 7.4, O16)", () => {
     });
 });
 
-describe("CI tiers (section 6.9, A1, A5)", () => {
-    type Step = { if?: string; run?: string };
+describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
+    type Step = { if?: string; run?: string; uses?: string };
     type Job = { "runs-on"?: unknown; strategy?: unknown; uses?: string; steps?: Step[] };
     type Workflow = { on?: unknown; jobs?: Record<string, Job> };
+    type Suite = { name: string; tiers: string[]; command: string; needs: string[] };
+
+    const tierNames = ["quick", "pre-commit", "commit", "nightly", "weekly", "release"];
 
     const dir = join(root, ".github/workflows");
     const workflows = (): { file: string; body: string; parsed: Workflow }[] =>
@@ -406,11 +431,106 @@ describe("CI tiers (section 6.9, A1, A5)", () => {
         return Array.isArray(schedule) ? schedule.map((s: Table) => String(s["cron"])) : [];
     };
 
-    it("runs pnpm install and pnpm check on every push and pull request", () => {
-        const perCommit = workflows().filter((w) => {
-            const t = triggers(w.parsed);
+    const kindOf = (w: Workflow, kind: "commit" | "nightly" | "weekly"): boolean => {
+        const t = triggers(w);
+        if (kind === "commit") {
             return "push" in t && "pull_request" in t;
-        });
+        }
+        const days = crons(w).map((c) => c.trim().split(/\s+/)[4] ?? "");
+        return days.some((d) => (kind === "nightly" ? d === "*" : /^\d$/.test(d)));
+    };
+
+    const suites = (): Suite[] => {
+        const list = toml("harness/suites.toml")["suite"];
+        expect(Array.isArray(list)).toBe(true);
+        return (list as Table[]).map((entry) => ({
+            name: String(entry["name"]),
+            tiers: (entry["tiers"] ?? []) as string[],
+            command: typeof entry["command"] === "string" ? entry["command"] : "",
+            needs: (entry["needs"] ?? []) as string[],
+        }));
+    };
+
+    // A command's text with the repo files it names, so a suite may call a script or a scratch
+    // crate. Tests and docs are left out, since they describe the plants rather than plant them.
+    function filesUnder(path: string): string[] {
+        if (statSync(path).isFile()) {
+            return [path];
+        }
+        return readdirSync(path).flatMap((name) => filesUnder(join(path, name)));
+    }
+
+    function withReferences(body: string): string {
+        const named = [...new Set(body.match(/[\w.-]+(?:\/[\w.-]+)+/g) ?? [])]
+            .map((p) => join(root, p))
+            .filter((p) => existsSync(p))
+            .flatMap((p) => (p.endsWith("Cargo.toml") ? filesUnder(dirname(p)) : filesUnder(p)))
+            .filter((p) => !/\/(tests|docs|node_modules)\/|\.test\.|\.md$/.test(p));
+        return [body, ...[...new Set(named)].map((p) => readFileSync(p, "utf8"))].join("\n");
+    }
+
+    const inTier = (tier: string): Suite[] => suites().filter((s) => s.tiers.includes(tier));
+    const tierText = (tier: string): string =>
+        inTier(tier)
+            .map((s) => withReferences(s.command))
+            .join("\n");
+
+    // Each `pnpm validate --tier <tier>` the steps of a kind of workflow run.
+    const validated = (kind: "commit" | "nightly" | "weekly"): string[] =>
+        workflows()
+            .filter(({ parsed }) => kindOf(parsed, kind))
+            .flatMap(({ parsed }) => Object.values(parsed.jobs ?? {}))
+            .flatMap((job) => (job.steps ?? []).map((s) => s.run ?? ""))
+            .flatMap((run) => [...run.matchAll(/pnpm validate --tier ([\w-]+)/g)])
+            .map((m) => m[1] ?? "");
+
+    const setup = [
+        /^pnpm install( --frozen-lockfile)?$/,
+        /^rustup toolchain install$/,
+        /^docker compose -f infra\/compose\.yaml up -d --wait$/,
+    ];
+    const validateLine = new RegExp(`^pnpm validate --tier (${tierNames.join("|")})$`);
+
+    it("calls pnpm validate with a tier and nothing else in every job (section 6.10)", () => {
+        const problems: string[] = [];
+        for (const { file, parsed } of workflows()) {
+            for (const [id, job] of Object.entries(parsed.jobs ?? {})) {
+                if (job.uses !== undefined) {
+                    if (!/^\.\/\.github\/workflows\/[\w-]+\.ya?ml$/.test(job.uses)) {
+                        problems.push(`${file} ${id}: calls ${job.uses}`);
+                    }
+                    continue;
+                }
+                let calls = 0;
+                for (const step of job.steps ?? []) {
+                    if (step.run === undefined) {
+                        continue;
+                    }
+                    const lines = step.run
+                        .split("\n")
+                        .map((line) => line.trim())
+                        .filter((line) => line.length > 0 && !line.startsWith("#"));
+                    for (const line of lines) {
+                        if (validateLine.test(line)) {
+                            calls += 1;
+                            if (step.if !== undefined) {
+                                problems.push(`${file} ${id}: runs "${line}" only if ${step.if}`);
+                            }
+                        } else if (!setup.some((p) => p.test(line))) {
+                            problems.push(`${file} ${id}: runs "${line}"`);
+                        }
+                    }
+                }
+                if (calls === 0) {
+                    problems.push(`${file} ${id}: never calls pnpm validate`);
+                }
+            }
+        }
+        expect(problems).toEqual([]);
+    });
+
+    it("runs pnpm install and the quick tier, which holds pnpm check, on every push and pull request", () => {
+        const perCommit = workflows().filter((w) => kindOf(w.parsed, "commit"));
         expect(perCommit.length).toBeGreaterThan(0);
         const runs = perCommit.flatMap((w) =>
             Object.values(w.parsed.jobs ?? {}).flatMap((job) =>
@@ -418,7 +538,8 @@ describe("CI tiers (section 6.9, A1, A5)", () => {
             ),
         );
         expect(runs.some((r) => /pnpm install/.test(r))).toBe(true);
-        expect(runs.some((r) => /pnpm check/.test(r))).toBe(true);
+        expect(validated("commit")).toContain("quick");
+        expect(inTier("quick").some((s) => /\bpnpm check\b/.test(s.command))).toBe(true);
     });
 
     it("has nightly and weekly schedules", () => {
@@ -443,76 +564,96 @@ describe("CI tiers (section 6.9, A1, A5)", () => {
             "macos-15": ["macos", "arm64"],
             "macos-latest": ["macos", "arm64"],
         };
-        const nativeJobs = workflows().flatMap((w) =>
-            Object.entries(w.parsed.jobs ?? {})
-                .filter(([id]) => /native/i.test(id))
-                .map(([, job]) => JSON.stringify(job)),
-        );
-        expect(nativeJobs.length).toBeGreaterThan(0);
+        const native = (tier: string): boolean =>
+            inTier(tier).some(
+                (s) => /\bcargo build\b/.test(s.command) && !/wasm32/.test(s.command),
+            );
+        const nativeTiers = tierNames.filter(native);
+        expect(nativeTiers.length, "a suite builds the native host").toBeGreaterThan(0);
         const seen = new Set<string>();
-        for (const body of nativeJobs) {
-            for (const [label, [os, arch]] of Object.entries(labels)) {
-                if (body.includes(`"${label}"`)) {
-                    seen.add(os);
-                    seen.add(arch);
+        for (const { parsed } of workflows()) {
+            for (const job of Object.values(parsed.jobs ?? {})) {
+                const runs = (job.steps ?? []).map((s) => s.run ?? "").join("\n");
+                const tiers = [...runs.matchAll(/pnpm validate --tier ([\w-]+)/g)].map(
+                    (m) => m[1] ?? "",
+                );
+                if (!tiers.some((t) => nativeTiers.includes(t))) {
+                    continue;
+                }
+                const body = JSON.stringify({ on: job["runs-on"], strategy: job.strategy });
+                for (const [label, [os, arch]] of Object.entries(labels)) {
+                    if (body.includes(`"${label}"`)) {
+                        seen.add(os);
+                        seen.add(arch);
+                    }
                 }
             }
         }
         expect([...seen].sort()).toEqual(["arm64", "linux", "macos", "x64"]);
-        expect(workflows().some((w) => w.body.includes("wasm32-unknown-unknown"))).toBe(true);
+        const commit = tierText("commit");
+        const alias = /\bcargo wasm\b/.test(commit) ? text(".cargo/config.toml") : "";
+        expect(`${commit}\n${alias}`).toMatch(/wasm32-unknown-unknown/);
     });
 
-    // The jobs' steps only, so a comment naming a tool doesn't count as running it.
-    const tier = (kind: "commit" | "nightly" | "weekly"): string =>
-        workflows()
-            .filter(({ parsed }) => {
-                const t = triggers(parsed);
-                if (kind === "commit") {
-                    return "push" in t && "pull_request" in t;
-                }
-                const days = crons(parsed).map((c) => c.trim().split(/\s+/)[4] ?? "");
-                return days.some((d) => (kind === "nightly" ? d === "*" : /^\d$/.test(d)));
-            })
-            .map(({ parsed }) => JSON.stringify(parsed.jobs ?? {}))
-            .join("\n");
-
-    it("runs knip, both public API diffs, coverage and the instruction-count budget per commit", () => {
-        const commit = tier("commit");
+    it("registers knip, both public API diffs, coverage and the instruction-count budget in the commit tier", () => {
+        const commit = tierText("commit");
         expect(commit).toMatch(/\bknip\b/);
         expect(commit).toMatch(/api-extractor/);
         expect(commit).toMatch(/cargo public-api/);
         expect(commit).toMatch(/cargo llvm-cov/);
         expect(commit).toMatch(/coverage-v8|coverage\.provider[= ]v8/);
         expect(commit).toMatch(/instruction/i);
+        expect(commit).toMatch(/cargo deny/);
+        expect(commit).toMatch(/cargo vet/);
+        expect(commit).toMatch(/cargo machete/);
     });
 
-    it("runs mutation testing on changed files nightly and in full weekly", () => {
-        const nightly = tier("nightly");
-        const weekly = tier("weekly");
+    it("registers mutation testing on changed code nightly and in full weekly", () => {
+        const guard = table(json("tools/guard/package.json")["scripts"]);
+        expect(String(guard["mutate"])).toMatch(/stryker/);
+        const stryker = /stryker|\brun mutate\b/i;
+        const nightly = tierText("nightly");
+        const weekly = tierText("weekly");
         for (const [name, body] of [
             ["nightly", nightly],
             ["weekly", weekly],
         ]) {
-            expect(body, name).toMatch(/stryker/i);
+            expect(body, name).toMatch(stryker);
             expect(body, name).toMatch(/cargo mutants/);
         }
-        expect(nightly).toMatch(/--in-diff|--since|--incremental|changed/);
+        const changed = /--in-diff|--since|--incremental|changed/;
+        const nightlyMutation = inTier("nightly").filter((s) =>
+            /stryker|\brun mutate\b|cargo mutants/i.test(s.command),
+        );
+        expect(nightlyMutation.length).toBeGreaterThan(0);
+        for (const s of nightlyMutation) {
+            expect(withReferences(s.command), s.name).toMatch(changed);
+        }
     });
 
-    it("checks codegen drift through one command in the hook and in CI", () => {
+    it("registers fuzzing nightly and weekly and the reproducible wasm check nightly", () => {
+        expect(tierText("nightly")).toMatch(/cargo fuzz/);
+        expect(tierText("weekly")).toMatch(/cargo fuzz/);
+        const reproducible = inTier("nightly").some((s) => {
+            const body = withReferences(s.command);
+            return (
+                /cargo wasm\b|wasm32-unknown-unknown/.test(body) && /\bcmp\b|\bdiff\b/.test(body)
+            );
+        });
+        expect(reproducible).toBe(true);
+    });
+
+    it("checks codegen drift through one command in the hook and in the suites", () => {
         const hook = readFileSync(join(root, ".githooks/pre-commit"), "utf8")
             .split("\n")
             .filter((line) => !line.trim().startsWith("#"));
-        const ci = workflows().flatMap(({ parsed }) =>
-            Object.values(parsed.jobs ?? {}).flatMap((job) =>
-                (job.steps ?? []).flatMap((s) => (s.run ?? "").split("\n")),
-            ),
-        );
-        const commands = [...hook, ...ci]
+        const registered = suites().flatMap((s) => s.command.split(/\s*(?:&&|;)\s*/));
+        const commands = [...hook, ...registered]
             .map((line) => line.trim())
             .filter((line) => /\bcodegen\b/.test(line));
         expect(commands.length).toBeGreaterThanOrEqual(2);
         expect(new Set(commands).size, commands.join("\n")).toBe(1);
+        expect(inTier("commit").some((s) => /\bcodegen\b/.test(s.command))).toBe(true);
     });
 
     it("leaves the protected-file check to the reviewer on the branch, with no unit pull requests (7.1 step 3)", () => {
@@ -521,6 +662,7 @@ describe("CI tiers (section 6.9, A1, A5)", () => {
             expect(body, file).not.toMatch(/head_ref[^\n]*unit\//);
             expect(body, file).not.toMatch(/Wishbox-Agent/);
         }
+        expect(text("harness/suites.toml")).not.toContain("--protected");
     });
 
     it("builds wasm with the immediate-abort panic strategy, not the retired std feature", () => {
@@ -528,33 +670,6 @@ describe("CI tiers (section 6.9, A1, A5)", () => {
         expect(config).not.toMatch(/build-std-features=[^"]*panic_immediate_abort/);
         expect(`${config}\n${text("Cargo.toml")}`).toMatch(/immediate-abort/);
     });
-
-    // A job's text with the repo files it names, so a step may call a script or a scratch crate.
-    // Tests and docs are left out, since they describe the plants rather than plant them.
-    function filesUnder(path: string): string[] {
-        if (statSync(path).isFile()) {
-            return [path];
-        }
-        return readdirSync(path).flatMap((name) => filesUnder(join(path, name)));
-    }
-
-    function withReferences(job: Job): string {
-        const body = JSON.stringify(job);
-        const named = [...new Set(body.match(/[\w.-]+(?:\/[\w.-]+)+/g) ?? [])]
-            .map((p) => join(root, p))
-            .filter((p) => existsSync(p))
-            .flatMap((p) => (p.endsWith("Cargo.toml") ? filesUnder(dirname(p)) : filesUnder(p)))
-            .filter((p) => !/\/(tests|docs|node_modules)\/|\.test\.|\.md$/.test(p));
-        return [body, ...[...new Set(named)].map((p) => readFileSync(p, "utf8"))].join("\n");
-    }
-
-    const perCommitJobs = (): Job[] =>
-        workflows()
-            .filter(({ parsed }) => {
-                const t = triggers(parsed);
-                return "push" in t && "pull_request" in t;
-            })
-            .flatMap(({ parsed }) => Object.values(parsed.jobs ?? {}));
 
     it("plants each float violation of ABI-15 in a scratch crate and runs clippy on it now", () => {
         const plants: [string, RegExp][] = [
@@ -565,36 +680,32 @@ describe("CI tiers (section 6.9, A1, A5)", () => {
             ["the method form x.min(y)", /\b\w+\s*\.\s*min\s*\(\s*\w+\s*\)/],
             ["a float as cast", /\bas\s+[iu](8|16|32|64|128|size)\b/],
         ];
-        const jobs = perCommitJobs().map(withReferences);
+        const commit = inTier("commit");
+        const bodies = commit.map((s) => withReferences(s.command));
         const missing = plants
-            .filter(
-                ([, plant]) => !jobs.some((body) => /cargo clippy/.test(body) && plant.test(body)),
-            )
+            .filter(([, plant]) => !bodies.some((b) => /cargo clippy/.test(b) && plant.test(b)))
             .map(([name]) => name);
-        expect(missing, "plants no per-commit clippy job carries").toEqual([]);
-        const planting = perCommitJobs().filter((job) => {
-            const body = withReferences(job);
+        expect(missing, "plants no commit-tier clippy suite carries").toEqual([]);
+        const planting = commit.filter((s) => {
+            const body = withReferences(s.command);
             return /cargo clippy/.test(body) && plants.every(([, plant]) => plant.test(body));
         });
         expect(planting.length).toBeGreaterThan(0);
-        for (const job of planting) {
-            for (const step of (job.steps ?? []).filter((s) => /clippy/.test(s.run ?? ""))) {
-                expect(step.if ?? "", step.run).not.toMatch(/crates\//);
+        for (const s of planting) {
+            for (const need of s.needs) {
+                expect(need, s.name).not.toMatch(/^crates\//);
             }
         }
     });
 
-    it("fails a per-commit job when coverage falls below the budgets.toml [coverage] lines", () => {
-        const gated = perCommitJobs().filter((job) => {
-            const steps = JSON.stringify(job.steps ?? []);
-            return /llvm-cov|coverage/.test(steps) && /budgets\.toml/.test(withReferences(job));
-        });
+    it("fails a commit-tier suite when coverage falls below the budgets.toml [coverage] lines", () => {
+        const gated = inTier("commit").filter(
+            (s) =>
+                /llvm-cov|coverage/.test(s.command) &&
+                /budgets\.toml/.test(withReferences(s.command)),
+        );
         expect(gated.length).toBeGreaterThan(0);
     });
-
-    // Each `pnpm validate --tier <tier>` a workflow's steps run, by the kind of trigger.
-    const validated = (kind: "commit" | "nightly" | "weekly"): string[] =>
-        [...tier(kind).matchAll(/pnpm validate --tier ([\w-]+)/g)].map((m) => m[1] ?? "");
 
     it("calls one validation command with a tier from every schedule (section 6.10)", () => {
         const scripts = table(json("package.json")["scripts"]);
@@ -607,25 +718,24 @@ describe("CI tiers (section 6.9, A1, A5)", () => {
     });
 
     it("registers each 6.9 job that has no unit yet as a suite of its tier (section 6.10)", () => {
-        const tiers = ["quick", "pre-commit", "commit", "nightly", "weekly", "release"];
-        const suites: Table[] = [];
+        const all: Table[] = [];
         const collect = (value: unknown): void => {
             if (Array.isArray(value)) {
                 value.forEach(collect);
             } else if (typeof value === "object" && value !== null) {
                 const entry = value as Table;
                 if (Array.isArray(entry["tiers"])) {
-                    suites.push(entry);
+                    all.push(entry);
                 }
                 Object.values(entry).forEach(collect);
             }
         };
         expect(existsSync(join(root, "harness/suites.toml"))).toBe(true);
         collect(toml("harness/suites.toml"));
-        expect(suites.length).toBeGreaterThan(0);
-        for (const suite of suites) {
+        expect(all.length).toBeGreaterThan(0);
+        for (const suite of all) {
             for (const t of suite["tiers"] as unknown[]) {
-                expect(tiers, JSON.stringify(suite)).toContain(t);
+                expect(tierNames, JSON.stringify(suite)).toContain(t);
             }
         }
         const jobs: [string, RegExp, string][] = [
@@ -637,7 +747,7 @@ describe("CI tiers (section 6.9, A1, A5)", () => {
             ["spec examples compiled and run", /spec[\s_-]*example/i, "commit"],
         ];
         for (const [name, pattern, wanted] of jobs) {
-            const found = suites.some(
+            const found = all.some(
                 (s) =>
                     pattern.test(JSON.stringify(s)) && (s["tiers"] as unknown[]).includes(wanted),
             );
@@ -661,5 +771,9 @@ describe("CI tiers (section 6.9, A1, A5)", () => {
                 expect(triggers(workflow?.parsed ?? {}), tier).toHaveProperty("workflow_call");
             }
         }
+        const runs = Object.values(gateJobs)
+            .flatMap((job) => (job.steps ?? []).map((s) => s.run ?? ""))
+            .join("\n");
+        expect(runs).toMatch(/pnpm validate --tier release/);
     });
 });
