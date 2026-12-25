@@ -1068,7 +1068,7 @@ playable game".**
 | HAR-1 | Simulation harness driver, lockstep mode, oracles O1 to O5 at engine level, seeds and replay | P0 | 6 | Plants a known bug from the corpus and finds and replays it |
 | HAR-2 | Model plumbing: cassette recorder and strict replayer, live client with budget, fault-injection stand-in | DAT-2 | 4 | Cassette miss fails with a re-record message; stand-in limited to the fault tier by an import rule |
 | HAR-6 | Determinism runners at full tiers (6.7) | SIM-9 | 3 | Nightly matrix green on seven targets, with the workerd canary |
-| HAR-10 (new) | The validation loop (section 6.10): `pnpm validate --tier <pre-commit|commit|nightly|weekly|release>`, one entry point that runs every suite registered in `harness/suites.toml` for that tier against the real stack from `infra/compose.yaml`; the e2e framework in `harness/flows` (Playwright, no route interception, fixtures that start the stack and seed data) and its first flows at engine level (a recipe from the corpus is loaded, played with a recorded tape to a win in `sim.wasm` and the native host, and reviewed, through `@wishbox/engine` exactly as the app will call it); the CI jobs and the pre-commit hook call this command and nothing else | P0 | 4 | `pnpm validate --tier commit` runs locally and in CI with the same result; a planted failure in any registered suite fails it; adding a suite is one entry in `suites.toml`; the engine-level flows pass on the P0-3 skeleton |
+| HAR-10 (new) | The validation loop (section 6.10): `pnpm validate --tier <quick|pre-commit|commit|nightly|weekly|release>` (with `--changed` to limit `quick` to the suites of what a branch touched), one entry point that runs every suite registered in `harness/suites.toml` for that tier against the real stack from `infra/compose.yaml`; the e2e framework in `harness/flows` (Playwright, no route interception, fixtures that start the stack and seed data) and its first flows at engine level (a recipe from the corpus is loaded, played with a recorded tape to a win in `sim.wasm` and the native host, and reviewed, through `@wishbox/engine` exactly as the app will call it); the CI jobs and the pre-commit hook call this command and nothing else | P0 | 4 | `pnpm validate --tier commit` runs locally and in CI with the same result; a planted failure in any registered suite fails it; adding a suite is one entry in `suites.toml`; the engine-level flows pass on the P0-3 skeleton |
 | OPS-1 | Local stack: Postgres 18, object storage, Mailpit, fault proxy, `wrangler dev` for `apps/live` | P0 | 2 | `pnpm dev` brings it up on the O16 ports |
 | CON-1 | Catalogue v1: registry entries for the allowlist with stops and quantity tags, presets as block bundles, the golden bases for `new-game` version 1 (the slice's two first, with Lantern Peaks written as a block recipe from the prototype's level data converted at 48 px per unit and rounded to the catalogue's stops (kernel-contracts.md 1.4), independently of SIM-8), knob catalogue entries, as data in `catalog/` at the repo root | SCH-9 | 5 | Every stop valid, tagged and inside its tag's plausible range (kernel-contracts.md 1.6 item 4, SCH-9's check); periods on the grid (D7); every preset copies into an empty recipe with fresh ids and ranks and validates; no preset name appears in schema or Lumen code |
 | CON-5 | Corpus: the slice bases, one case per verdict row and per finding, broken recipes, the four prototype defects, the cases of lumen-composed.md section 11.2 | SIM-6 | 4 | Expected verdicts reviewed by the founder |
@@ -1775,9 +1775,18 @@ every merge, and each gate report.
   registers for that tier, in the order of section 6.9. A suite is a command plus its tiers, so
   the loop grows as units land and never needs a second runner.
 - **The same everywhere.** CI's jobs (`.github/workflows/`) call the command with a tier and
-  nothing else, so a green local run and a green CI run mean the same thing. The workflow's
-  integration step runs `--tier commit` after each merge and leaves main at the last green
-  merge if it fails; the gate step runs `--tier release` and puts its results in the report.
+  nothing else, so a green local run and a green CI run mean the same thing.
+- **Run deliberately, once per milestone.** Full runs are expensive, so the build doesn't repeat
+  them between steps (decided by Naib, 2026-12-25):
+  - **During a milestone.** A unit's own agents run its tests and `--tier quick --changed`.
+    After each merge the integration step runs `--tier quick --changed` only.
+  - **At the end of a milestone.** When its last unit is merged, the workflow runs
+    `--tier commit` once, then `--tier release` for the gate. Failures go to a repair batch
+    for the units they implicate, and the full run repeats once after it. The gate report
+    quotes the final run.
+  - **CI.** Pushes and pull requests run `--tier quick`. The nightly schedule runs
+    `--tier commit` and `--tier nightly` on main, so regressions surface within a day without
+    holding up the build. Weekly runs `--tier weekly`.
 - **Grows from the first unit.** Before the app exists, the end-to-end suites are engine-level:
   corpus recipes loaded, played to a win with recorded tapes and reviewed through
   `@wishbox/engine`, in `sim.wasm` and the native host. From APP-3 and TRN-1 the product flows of
@@ -1854,7 +1863,8 @@ gate; their gate is the e2e flows.
 - Every unit that adds or changes something a kid, a grown-up or the app can do adds or extends
   its end-to-end coverage in the same branch: a flow in `harness/flows`, an action or oracle in
   `harness/sessions`, or an engine-level flow, registered in `harness/suites.toml`. The reviewer
-  checks this, and `pnpm validate --tier commit` passes on the branch.
+  checks that the coverage exists and that `pnpm validate --tier quick --changed` passes on the
+  branch. The full suite runs once at the end of the milestone (section 6.10).
 
 ### 7.4 Repo conventions for agents
 

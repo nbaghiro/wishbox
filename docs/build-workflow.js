@@ -335,6 +335,23 @@ const GATE_SCHEMA = {
     required: ["report", "summary", "openDecisions"],
 };
 
+const FULL_SCHEMA = {
+    type: "object",
+    properties: {
+        green: { type: "boolean" },
+        failures: {
+            type: "array",
+            items: {
+                type: "object",
+                properties: { suite: { type: "string" }, units: { type: "array", items: { type: "string" } }, problem: { type: "string" } },
+                required: ["suite", "units", "problem"],
+            },
+        },
+        report: { type: "string" },
+    },
+    required: ["green", "failures", "report"],
+};
+
 const CONTEXT = `You are working in the Wishbox monorepo at ${REPO}.
 The plan of record is docs/build-plan.md; the layout and rules are docs/monorepo.md and
 CLAUDE.md. The live specs are in docs/spec/; docs/design/ is the archive of older design docs.
@@ -446,10 +463,42 @@ function integratePrompt(passed) {
 
 These unit branches passed review: ${passed.map((u) => "unit/" + u.id).join(", ")}.
 In the main checkout, check out main, then rebase each onto main in this order and merge it, running
-\`pnpm validate --tier commit\` after each merge (build-plan.md section 6.10; before HAR-10 has
-landed, run the per-commit tier of section 6.9 by hand instead). If a merge conflicts or main goes red, stop, leave main at the
+only \`pnpm validate --tier quick --changed\` after each merge (build-plan.md section 6.10; before
+HAR-10 has landed, run the pre-commit checks and the merged units' own tests instead). Don't run
+the full suite here; it runs once at the end of the milestone. If a merge conflicts or main goes red, stop, leave main at the
 last green merge and report the problem. Add each merged unit to "done" in
 docs/plan-status.json and commit that. Return the units merged and whether main is green.`;
+}
+
+function fullRunPrompt(gate, attempt) {
+    return `${CONTEXT}
+
+Every unit of milestone ${gate.milestone} is merged. This is the milestone's full validation run
+(build-plan.md section 6.10), attempt ${attempt}. In the main checkout on main, run
+\`pnpm validate --tier commit\` (or, before HAR-10 has landed, the per-commit tier of section 6.9
+by hand). Don't fix anything. Return whether it is green, each failing suite with the units its
+failure implicates and the problem, and the path of the run's report file.`;
+}
+
+function milestoneFixPrompt(gate, failures, role) {
+    const who = role === "tests"
+        ? "You are the tests agent. Fix only failures that belong to tests, oracles or fixtures, deriving expectations from the plan and the ADRs. Leave implementation code alone."
+        : "You are the build agent. The tests agent has already fixed the test side. Fix the implementation until the failing suites pass. You may not edit tests, budgets.toml, corpus expectations, cassettes, known-failures.toml or tools/guard/exceptions.toml.";
+    return `${CONTEXT}
+
+Milestone ${gate.milestone}'s full validation run failed: ${JSON.stringify(failures)}
+${who} Work on branch fix/${gate.id} (create it from main if it doesn't exist, otherwise check it
+out). Run only the failing suites and \`pnpm validate --tier quick --changed\` while you work.
+Commit with single-line messages, then run git checkout --detach.`;
+}
+
+function fixIntegratePrompt(gate) {
+    return `${CONTEXT}
+
+In the main checkout, check out main, rebase fix/${gate.id} onto it and merge it, then run
+\`pnpm validate --tier quick --changed\`. If the merge conflicts or main goes red, stop, leave main
+at its previous commit and report the problem. Don't change docs/plan-status.json. Return the
+branch merged and whether main is green.`;
 }
 
 function gatePrompt(gate) {
@@ -661,6 +710,24 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
     const open = UNITS.filter((u) => u.m === gate.milestone && !done.has(u.id));
     if (open.length === 0) {
         phase("Gate report");
+        let full = await agent(fullRunPrompt(gate, 1), { label: `${gate.id} full run`, schema: FULL_SCHEMA });
+        if (full && !full.green) {
+            log(`${gate.id} full run failed in ${full.failures.length} suite(s); one repair batch, then one more run.`);
+            await agent(milestoneFixPrompt(gate, full.failures, "tests"), { label: `${gate.id} tests fix`, isolation: "worktree" });
+            await agent(milestoneFixPrompt(gate, full.failures, "build"), { label: `${gate.id} fix`, isolation: "worktree" });
+            const merged = await agent(fixIntegratePrompt(gate), {
+                label: `${gate.id} integrate fix`,
+                schema: INTEGRATE_SCHEMA,
+            });
+            if (!merged || !merged.mainGreen) {
+                return { stopped: "milestone fix", full, merged, history };
+            }
+            full = await agent(fullRunPrompt(gate, 2), { label: `${gate.id} full run 2`, schema: FULL_SCHEMA });
+        }
+        if (!full || !full.green) {
+            log(`${gate.id} full run is still red. Stopping before the gate report.`);
+            return { stopped: "full run", full, history };
+        }
         const report = await agent(gatePrompt(gate), { label: `${gate.id} report`, schema: GATE_SCHEMA });
         log(`${gate.id} report written. Approve it in docs/plan-status.json to continue.`);
         return { waitingFor: gate.id, report, history };
