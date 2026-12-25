@@ -352,7 +352,7 @@ function testsPrompt(u) {
 ${unitBrief(u)}
 
 You write the tests for this unit before anyone implements it. Create branch unit/${u.id} from
-main. Write the unit's tests and any new harness oracles named in its acceptance criteria and
+main (if it already exists from an earlier run, check it out and continue from it). Write the unit's tests and any new harness oracles named in its acceptance criteria and
 in the resolutions it cites, register each invariant in harness/invariants.toml, and commit.
 Derive every expectation from the plan and the ADRs, never from existing implementation code.
 Use real collaborators only; the allowed stand-ins are listed in the plan's section 6.1.
@@ -388,6 +388,37 @@ and write the results to docs/reports/${u.id}.md, naming the machine, the networ
 workload for every number. Stay inside the live spend cap the row or its spec sets. Say which
 targets were met and which were missed, and for a miss, quote the rule the plan gives for it.
 Keep claims inside the evidence. Commit, then run git checkout --detach.`;
+}
+
+const REPAIR_ROUNDS = 2;
+
+function testsFixPrompt(u, problems) {
+    return `${CONTEXT}
+
+${unitBrief(u)}
+
+A reviewer rejected this unit. Its problems: ${JSON.stringify(problems)}
+You are the tests agent. Check out unit/${u.id}. Fix only the problems that belong to the tests,
+harness oracles or invariants: test files that fail lint (fix the test file, never loosen a
+config), missing tests that would kill the surviving mutants the reviewer named, tests that echo
+the implementation instead of the plan, and missing oracles. Derive every expectation from the
+plan and the ADRs. Leave implementation code alone. Commit with single-line messages, then run
+git checkout --detach. Return whether you changed anything and what.`;
+}
+
+function fixPrompt(u, problems) {
+    return `${CONTEXT}
+
+${unitBrief(u)}
+
+A reviewer rejected this unit. Its problems: ${JSON.stringify(problems)}
+The tests agent has already fixed the test side. You are the build agent. Check out
+unit/${u.id} and fix every remaining problem in the implementation and config until its tests
+and every applicable CI tier pass. Remove any suppression rather than adding one. You may not
+edit the tests, budgets.toml, corpus expectations, cassettes, known-failures.toml or
+tools/guard/exceptions.toml. If a problem can't be fixed without changing a frozen interface,
+report interfaceChangeNeeded. Commit with single-line imperative messages, then run
+git checkout --detach.`;
 }
 
 function verifyPrompt(u) {
@@ -521,6 +552,10 @@ function readyUnits(gate) {
 }
 
 async function runUnit(u) {
+    const seeded = args && args.repair && args.repair[u.id];
+    if (seeded) {
+        return repairUnit(u, { pass: false, problems: seeded });
+    }
     if (u.kind === "spike") {
         const spike = await agent(spikePrompt(u), {
             label: `${u.id} spike`,
@@ -561,7 +596,40 @@ async function runUnit(u) {
     if (!verdict) {
         return { unit: u, pass: false, problems: ["reviewer failed"] };
     }
-    return { unit: u, pass: verdict.pass, problems: verdict.problems, criteria: verdict.criteria };
+    return repairUnit(u, verdict);
+}
+
+async function repairUnit(u, verdict) {
+    let current = verdict;
+    for (let round = 1; !current.pass && round <= REPAIR_ROUNDS; round++) {
+        log(`${u.id} failed review; repair round ${round} of ${REPAIR_ROUNDS}.`);
+        await agent(testsFixPrompt(u, current.problems), {
+            label: `${u.id} tests fix ${round}`,
+            phase: batchTitle,
+            isolation: "worktree",
+        });
+        const fixed = await agent(fixPrompt(u, current.problems), {
+            label: `${u.id} fix ${round}`,
+            phase: batchTitle,
+            schema: BUILD_SCHEMA,
+            isolation: "worktree",
+        });
+        if (!fixed || fixed.interfaceChangeNeeded) {
+            return { unit: u, pass: false, problems: ["repair stopped: " + (fixed ? fixed.notes : "agent failed")] };
+        }
+        const again = await agent(verifyPrompt(u), {
+            label: `${u.id} verify ${round + 1}`,
+            phase: batchTitle,
+            schema: VERIFY_SCHEMA,
+            isolation: "worktree",
+            effort: "high",
+        });
+        if (!again) {
+            return { unit: u, pass: false, problems: ["reviewer failed"] };
+        }
+        current = again;
+    }
+    return { unit: u, pass: current.pass, problems: current.problems, criteria: current.criteria };
 }
 
 let batchTitle = "Build batch";
