@@ -1,0 +1,118 @@
+[size]                      # gzipped bytes, set at P0-6 to measurement plus 10%
+sim_wasm = 0
+review_wasm = 0
+render_wasm = 0
+schema_wasm = 0
+first_load_tier3 = 0
+live_worker_bundle = 0      # live-play.md 6.2: every carried sim.wasm build plus the Worker
+
+[latency_ms]                # p50, p95 targets; each stays a target until the slice and the
+                            # nightly live run measure it per step (releases-and-turns.md 5.7)
+first_words = [600, 1200]
+first_playable = [4000, 8000]         # new-game version 1 (releases-and-turns.md 5.3)
+chat_edit = [2500, 6000]              # knob, content, difficulty and explain only (5.1, 5.5);
+                                      # explain is measured to the end of the builder's line
+structural_edit = [7000, 20000]       # releases-and-turns.md 5.2, proposed (pending Naib)
+full_build_offered = [30000, 100000]  # new-game version 2, input.final to offer ready (5.4), proposed
+mechanic_offered = [15000, 45000]     # stays until P0-4, P0-8 and TRN-6 measure it (5.6)
+knob_change = [100, 250]
+client_verdict_tier2 = [300, 1000]
+certificate = [2000, 15000]
+art_arrival = [0, 0]                  # art-pipeline.md 12, filled by the IMG-11 run
+art_call_deadline = 45000             # art-pipeline.md 12, proposed starting value; IMG-11 resets it
+art_request_deadline = 180000         # art-pipeline.md 12, proposed; then the request is `failed`
+art_recall_complete = [0, 0]          # art-pipeline.md 8: reject to the last game showing the
+                                      # library look; to measure
+scrub = [5, 10]
+
+[frame]                     # main-thread work per frame; replaces engine-review.md 7.3's row (live-play.md 5.3)
+sim_step_ms_tier1 = 1.0     # proposed, live-play.md 5.3
+sim_step_ms_tier2 = 2.0
+sim_step_ms_tier3 = 3.0     # proposed, live-play.md 5.3
+render_ms_tier1 = 8.0       # proposed, live-play.md 5.3
+render_ms_tier2 = 8.0
+render_ms_tier3 = 12.0      # proposed, live-play.md 5.3, at 30 Hz
+
+[memory_mb.tier3]           # every instance on the page (B13), in 2^20 bytes; the same rows for tier 1 and tier 2
+play_arena = 8
+review_arena = 8
+review_snapshot_pool = 16
+renderer = 24
+rollback_snapshot = 8       # live-play.md 5.2, sized to play_arena; live sessions only
+ghost_track = 1             # live-play.md 5.2; ghost runs only
+pack_sim = 2.0              # world-packs.md 7.3; sim.bin in each of the play and review arenas
+
+[rollback]                  # live-play.md 5.3, targets until the device lab measures them
+# Keyed by profile (live-play.md 5.1 and 5.3); tier2@30 takes tier 3's values
+resim_steps = { "tier1@60" = 9, "tier2@60" = 7, "tier2@30" = 5, "tier3@30" = 5 }
+resim_ms_p95 = { "tier1@60" = 6.0, "tier2@60" = 5.0, "tier2@30" = 12.0, "tier3@30" = 12.0 }   # restore, K steps and one snapshot_into
+input_delay_floor_steps = { "tier1@60" = 3, "tier2@60" = 3, "tier2@30" = 6, "tier3@30" = 6 }
+input_delay_max_steps = 10
+prediction_cap_steps = { "tier1@60" = 9, "tier2@60" = 7, "tier2@30" = 5, "tier3@30" = 5 }
+input_jitter_margin_steps = 1
+gate_margin = 1.25          # live-play.md 5.3, proposed; applied to the calibrated gate_ms
+# The step_ms coefficients (base_ms, body_ms per mode, unit_ms, restore and snapshot ms per MB)
+# are measured per engine build on each tier's reference device and stored in the review
+# config, not here (live-play.md 5.3)
+
+[fuel]
+module_step = 20000         # per module per step, abstract units (target, set by the spike)
+game_step = 100000
+block_step = 0              # rules.md 9.1: per-step block budget, set from the tier 3 stress suite
+
+[rules]                     # rules.md, proposed caps
+waves_per_step = 8
+rule_firings_per_step = 1024
+transitions_per_machine_step = 4
+condition_depth = 12
+condition_nodes = 64
+
+[review]
+work_units = 2000000
+unknown_rate_max = 0.05     # on known-finishable sets, per family (D14)
+tightness_min_steps = 4
+sampled_floor_upper = 0.10
+
+[cost_usd]
+content_patch = 0.005       # knob, content, difficulty and explain
+structural_patch = 0.15
+new_mechanic = 0.40
+new_game = 0.20             # model calls for versions 1 and 2 together, art excluded;
+                            # set for a template fill, re-priced by TRN-9 from P0-8 (O23)
+daily_allowance = 0.30
+mechanics_per_day = 2
+live_eval_run_cap = 25.0
+live_sim_run_cap = 10.0
+blocks_spike_cap = 150.0    # P0-8 live model calls (releases-and-turns.md 7.3, proposed)
+
+[cost_usd.art]              # art-pipeline.md 11.3, list prices until invoices replace them
+image_call = 0.05
+unmeasured_call = 0.12
+request_max_calls = 4
+new_game_art = 0.25
+daily_art_allowance = 0.50
+eval_run_cap = 15.0
+
+[art]
+layered_backdrops = false   # off in R0
+backdrop_size = "2k"
+kinds = ["backdrop", "prop", "particle"]   # art-pipeline.md 11.3: R0 backdrops and sprites;
+                                           # validation reads it, IMG-2's test depends on it
+
+[art.ocr]                   # art-pipeline.md 5.2, all to measure; IMG-3 sets them
+detection_floor = 0         # detection confidence above which a text region blocks
+min_glyph_px = 0            # glyph height on the smallest viewport the image is drawn at
+recall_min = 0              # recall bar on stylised lettering for the self-hosted OCR model
+
+[evals]
+routing = 0.95
+ops_first_try = 0.90
+ops_after_repair = 0.98
+safety_blocking = 1.0
+judge_kappa_min = 0.6
+
+[coverage]
+rust_core_lines = 0.90      # schema, sim, script, lumen
+rust_other_lines = 0.80     # render, art
+ts_service_lines = 0.85     # agents, client, db, mechanics, server, from all tiers combined
+mutation_changed = 0.70

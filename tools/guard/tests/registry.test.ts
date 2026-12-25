@@ -1,0 +1,200 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+    checkInvariants,
+    checkKnownFailures,
+    driftCheck,
+    parseInvariants,
+    parseKnownFailures,
+} from "../src/index.ts";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, "../../..");
+
+const made: string[] = [];
+
+afterEach(() => {
+    for (const dir of made.splice(0)) {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+function scratch(): string {
+    const dir = mkdtempSync(join(tmpdir(), "wishbox-registry-"));
+    made.push(dir);
+    return dir;
+}
+
+function write(dir: string, path: string, content: string): void {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), content);
+}
+
+describe("known failures (G1)", () => {
+    const registry = [
+        "[[failure]]",
+        'case = "corpus/ice-slide-tunnel"',
+        'reason = "thin collider at speed, SIM-4"',
+        "",
+        "[[failure]]",
+        'case = "corpus/owl-wakes-late"',
+        'reason = "waits on MEC-3"',
+        "",
+    ].join("\n");
+
+    it("parses each listed case", () => {
+        expect(parseKnownFailures(registry)).toEqual([
+            { case: "corpus/ice-slide-tunnel", reason: "thin collider at speed, SIM-4" },
+            { case: "corpus/owl-wakes-late", reason: "waits on MEC-3" },
+        ]);
+        expect(parseKnownFailures("")).toEqual([]);
+    });
+
+    it("requires a reason for every case", () => {
+        expect(() => parseKnownFailures('[[failure]]\ncase = "corpus/a"\n')).toThrow();
+    });
+
+    it("is quiet while every listed case still fails", () => {
+        const outcomes = new Map<string, "pass" | "fail">([
+            ["corpus/ice-slide-tunnel", "fail"],
+            ["corpus/owl-wakes-late", "fail"],
+            ["corpus/goose-solo", "pass"],
+        ]);
+        expect(checkKnownFailures(parseKnownFailures(registry), outcomes)).toEqual([]);
+    });
+
+    it("errors when a listed case starts passing, naming it", () => {
+        const outcomes = new Map<string, "pass" | "fail">([
+            ["corpus/ice-slide-tunnel", "pass"],
+            ["corpus/owl-wakes-late", "fail"],
+        ]);
+        const errors = checkKnownFailures(parseKnownFailures(registry), outcomes);
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toContain("corpus/ice-slide-tunnel");
+    });
+
+    it("errors when a listed case no longer exists", () => {
+        const outcomes = new Map<string, "pass" | "fail">([["corpus/owl-wakes-late", "fail"]]);
+        const errors = checkKnownFailures(parseKnownFailures(registry), outcomes);
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toContain("corpus/ice-slide-tunnel");
+    });
+
+    it("errors on a case listed twice", () => {
+        const twice = `${registry}\n[[failure]]\ncase = "corpus/owl-wakes-late"\nreason = "again"\n`;
+        const outcomes = new Map<string, "pass" | "fail">([
+            ["corpus/ice-slide-tunnel", "fail"],
+            ["corpus/owl-wakes-late", "fail"],
+        ]);
+        const errors = checkKnownFailures(parseKnownFailures(twice), outcomes);
+        expect(errors.some((e) => e.includes("corpus/owl-wakes-late"))).toBe(true);
+    });
+
+    it("starts empty in the repo (section 7.3)", () => {
+        const text = readFileSync(join(root, "harness/corpus/known-failures.toml"), "utf8");
+        expect(parseKnownFailures(text)).toEqual([]);
+    });
+});
+
+describe("the invariant registry (section 6.1 principle 2)", () => {
+    it("passes when every invariant names a test that exists", () => {
+        const dir = scratch();
+        write(dir, "crates/sim/tests/rng.rs", "#[test]\nfn streams_do_not_collide() {}\n");
+        const toml = [
+            "[[invariant]]",
+            'id = "A2.rng-streams"',
+            'statement = "RNG streams never collide"',
+            'source = "A2"',
+            'test = "crates/sim/tests/rng.rs"',
+            'name = "streams_do_not_collide"',
+            "",
+        ].join("\n");
+        expect(checkInvariants(dir, parseInvariants(toml))).toEqual([]);
+    });
+
+    it("fails an invariant whose test file is missing or lacks the named test", () => {
+        const dir = scratch();
+        write(dir, "crates/sim/tests/rng.rs", "#[test]\nfn something_else() {}\n");
+        const toml = [
+            "[[invariant]]",
+            'id = "A2.rng-streams"',
+            'statement = "RNG streams never collide"',
+            'source = "A2"',
+            'test = "crates/sim/tests/rng.rs"',
+            'name = "streams_do_not_collide"',
+            "",
+            "[[invariant]]",
+            'id = "A3.golden-trig"',
+            'statement = "math.rs matches the golden bit tables"',
+            'source = "A3"',
+            'test = "crates/sim/tests/math.rs"',
+            'name = "golden_tables"',
+            "",
+        ].join("\n");
+        const problems = checkInvariants(dir, parseInvariants(toml));
+        expect(problems).toHaveLength(2);
+        expect(problems.some((p) => p.includes("A2.rng-streams"))).toBe(true);
+        expect(problems.some((p) => p.includes("A3.golden-trig"))).toBe(true);
+    });
+
+    it("fails an invariant with no test and an id listed twice", () => {
+        expect(() =>
+            parseInvariants('[[invariant]]\nid = "x"\nstatement = "s"\nsource = "A1"\n'),
+        ).toThrow();
+        const dir = scratch();
+        write(dir, "t.test.ts", 'it("one", () => {});\n');
+        const entry =
+            '[[invariant]]\nid = "dup"\nstatement = "s"\nsource = "G1"\ntest = "t.test.ts"\nname = "one"\n';
+        const problems = checkInvariants(dir, parseInvariants(`${entry}\n${entry}`));
+        expect(problems.some((p) => p.includes("dup"))).toBe(true);
+    });
+
+    it("is complete in the repo", () => {
+        const text = readFileSync(join(root, "harness/invariants.toml"), "utf8");
+        const invariants = parseInvariants(text);
+        expect(invariants.length).toBeGreaterThan(0);
+        expect(checkInvariants(root, invariants)).toEqual([]);
+    });
+});
+
+describe("the codegen drift check (P0-2, ADR 001, SCH-6)", () => {
+    const generated: Record<string, string> = {
+        "src/recipe.ts": "export type Recipe = { version: 1 };\n",
+        "schemas/recipe.json": '{"type":"object"}\n',
+        "wishbox-mechanics.d.ts": "export declare function emit(key: string): void;\n",
+    };
+
+    function regenerate(out: string): void {
+        for (const [path, content] of Object.entries(generated)) {
+            write(out, path, content);
+        }
+    }
+
+    function committed(): string {
+        const dir = scratch();
+        regenerate(dir);
+        return dir;
+    }
+
+    it("passes when the committed output equals a fresh generation", async () => {
+        expect(await driftCheck(committed(), regenerate)).toEqual([]);
+    });
+
+    it("fails on a hand edit and names the file", async () => {
+        const dir = committed();
+        writeFileSync(join(dir, "src/recipe.ts"), "export type Recipe = { version: 2 };\n");
+        expect(await driftCheck(dir, regenerate)).toEqual(["src/recipe.ts"]);
+    });
+
+    it("fails on a hand-added and a hand-deleted file", async () => {
+        const dir = committed();
+        write(dir, "src/extra.ts", "export const extra = 1;\n");
+        unlinkSync(join(dir, "schemas/recipe.json"));
+        expect([...(await driftCheck(dir, regenerate))].sort()).toEqual(
+            ["schemas/recipe.json", "src/extra.ts"].sort(),
+        );
+    });
+});

@@ -1,0 +1,6 @@
+# Expected failures (build-plan.md G1). Each listed case must fail; the check errors when one
+# starts passing, so the entry is removed in the same PR. Owned by the founder through CODEOWNERS.
+#
+# [[failure]]
+# case = "<corpus case id>"
+# reason = "<why it fails today>"

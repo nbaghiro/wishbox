@@ -1,0 +1,421 @@
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { ESLint } from "eslint";
+import prettier from "prettier";
+import { parse as parseToml } from "smol-toml";
+import { describe, expect, it } from "vitest";
+import { parse as parseYaml } from "yaml";
+import { parseExceptions } from "../src/index.ts";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, "../../..");
+
+type Table = Record<string, unknown>;
+
+function text(path: string): string {
+    return readFileSync(join(root, path), "utf8");
+}
+
+function toml(path: string): Table {
+    return parseToml(text(path)) as Table;
+}
+
+function json(path: string): Table {
+    return JSON.parse(text(path)) as Table;
+}
+
+function table(value: unknown): Table {
+    expect(typeof value).toBe("object");
+    expect(value).not.toBeNull();
+    return value as Table;
+}
+
+function level(value: unknown): unknown {
+    return typeof value === "object" && value !== null ? (value as Table)["level"] : value;
+}
+
+describe("the Rust toolchain (P0-2, D1 as amended)", () => {
+    it("pins one nightly with wasm32 and the native host targets", () => {
+        const toolchain = table(toml("rust-toolchain.toml")["toolchain"]);
+        expect(toolchain["channel"]).toMatch(/^nightly-\d{4}-\d{2}-\d{2}$/);
+        const targets = toolchain["targets"] as string[];
+        expect(targets).toContain("wasm32-unknown-unknown");
+        expect(targets.some((t) => t.startsWith("x86_64-"))).toBe(true);
+        expect(targets.some((t) => t.startsWith("aarch64-"))).toBe(true);
+        const components = toolchain["components"] as string[];
+        expect(components).toEqual(expect.arrayContaining(["rustfmt", "clippy"]));
+    });
+
+    it("sets the shared lints at the workspace root (A8, monorepo.md Strictness)", () => {
+        const lints = table(table(toml("Cargo.toml")["workspace"])["lints"]);
+        const clippy = table(lints["clippy"]);
+        for (const name of [
+            "pedantic",
+            "unwrap_used",
+            "expect_used",
+            "panic",
+            "todo",
+            "unimplemented",
+            "dbg_macro",
+            "print_stdout",
+            "float_cmp",
+            "allow_attributes",
+        ]) {
+            expect(level(clippy[name]), name).toBe("deny");
+        }
+        expect(level(table(lints["rust"])["unsafe_code"])).toBe("forbid");
+    });
+
+    it("bans hash maps and the unpinned float methods in clippy.toml (A3, A8, abi-v1.md 2.4)", () => {
+        const clippy = toml("clippy.toml");
+        const paths = (key: string): string[] =>
+            (clippy[key] as unknown[]).map((entry) =>
+                typeof entry === "string" ? entry : String((entry as Table)["path"]),
+            );
+        const types = paths("disallowed-types");
+        const hashed = ["Map", "Set"].map((kind) => `std::collections::Hash${kind}`);
+        expect(types).toEqual(expect.arrayContaining(hashed));
+        const banned = [
+            "sin",
+            "cos",
+            "tan",
+            "asin",
+            "acos",
+            "atan",
+            "atan2",
+            "sinh",
+            "cosh",
+            "tanh",
+            "asinh",
+            "acosh",
+            "atanh",
+            "exp",
+            "exp2",
+            "exp_m1",
+            "ln",
+            "log",
+            "log2",
+            "log10",
+            "ln_1p",
+            "powf",
+            "powi",
+            "cbrt",
+            "hypot",
+            "mul_add",
+            "min",
+            "max",
+            "clamp",
+            "signum",
+            "rem_euclid",
+            "div_euclid",
+        ];
+        const allowed = ["sqrt", "abs", "copysign", "floor", "ceil", "trunc", "round_ties_even"];
+        const methods = paths("disallowed-methods");
+        for (const float of ["f32", "f64"]) {
+            for (const name of banned) {
+                expect(methods, `${float}::${name}`).toContain(`${float}::${name}`);
+            }
+            for (const name of allowed) {
+                expect(methods, `${float}::${name}`).not.toContain(`${float}::${name}`);
+            }
+        }
+    });
+
+    it("never enables SIMD or the native CPU (abi-v1.md 2.4 item 4)", () => {
+        const config = text(".cargo/config.toml");
+        expect(config).not.toMatch(/simd128|relaxed-simd|target-cpu\s*=\s*native/);
+    });
+
+    it("formats Rust with four spaces", () => {
+        const fmt = toml("rustfmt.toml");
+        expect(fmt["hard_tabs"] ?? false).toBe(false);
+        expect(fmt["tab_spaces"] ?? 4).toBe(4);
+    });
+
+    it("configures cargo deny and cargo vet", () => {
+        const deny = toml("deny.toml");
+        for (const section of ["licenses", "advisories", "bans", "sources"]) {
+            expect(deny[section], section).toBeDefined();
+        }
+        expect(existsSync(join(root, "supply-chain/config.toml"))).toBe(true);
+    });
+});
+
+describe("the TypeScript workspace (P0-2, D8, monorepo.md)", () => {
+    it("runs check from the root with pnpm and enables the hooks on install (D19)", () => {
+        const pkg = json("package.json");
+        expect(pkg["private"]).toBe(true);
+        expect(String(pkg["packageManager"])).toMatch(/^pnpm@\d+\.\d+\.\d+/);
+        const scripts = table(pkg["scripts"]);
+        expect(typeof scripts["check"]).toBe("string");
+        expect(String(scripts["prepare"])).toContain("core.hooksPath .githooks");
+    });
+
+    it("includes the guard in the pnpm workspace", () => {
+        const workspace = parseYaml(text("pnpm-workspace.yaml")) as { packages: string[] };
+        const matches = workspace.packages.some(
+            (glob) => glob === "tools/guard" || glob === "tools/*",
+        );
+        expect(matches).toBe(true);
+        expect(workspace.packages).toEqual(expect.arrayContaining(["packages/*", "apps/*"]));
+    });
+
+    it("has a Turborepo task graph with a check task", () => {
+        const turbo = json("turbo.json");
+        expect(Object.keys(table(turbo["tasks"]))).toContain("check");
+    });
+
+    it("keeps the strict compiler options in packages/config", () => {
+        const options = table(json("packages/config/tsconfig.base.json")["compilerOptions"]);
+        for (const flag of [
+            "strict",
+            "noUncheckedIndexedAccess",
+            "exactOptionalPropertyTypes",
+            "noImplicitOverride",
+            "noPropertyAccessFromIndexSignature",
+            "verbatimModuleSyntax",
+        ]) {
+            expect(options[flag], flag).toBe(true);
+        }
+    });
+
+    it("resolves Prettier to four spaces, double quotes, semicolons and width 100", async () => {
+        const config = await prettier.resolveConfig(join(root, "tools/guard/tests/repo.test.ts"));
+        expect(config).toMatchObject({
+            tabWidth: 4,
+            singleQuote: false,
+            semi: true,
+            printWidth: 100,
+        });
+    });
+
+    it("resolves ESLint with no inline config, no any and no console", async () => {
+        const eslint = new ESLint({ cwd: root });
+        const config = (await eslint.calculateConfigForFile(
+            join(root, "tools/guard/src/index.ts"),
+        )) as { linterOptions?: { noInlineConfig?: boolean }; rules?: Record<string, unknown> };
+        expect(config.linterOptions?.noInlineConfig).toBe(true);
+        const severity = (rule: string): unknown => {
+            const value = config.rules?.[rule];
+            return Array.isArray(value) ? value[0] : value;
+        };
+        expect([2, "error"]).toContain(severity("@typescript-eslint/no-explicit-any"));
+        expect([2, "error"]).toContain(severity("no-console"));
+    });
+});
+
+describe("the founder-owned files (sections 6.8 and 7.2, G1, A8)", () => {
+    it("holds every budget section and line of section 6.8", () => {
+        const plan = text("docs/build-plan.md");
+        const start = plan.indexOf("### 6.8 Budgets as tests");
+        const block = /```toml\n([\s\S]*?)```/.exec(plan.slice(start));
+        expect(block).not.toBeNull();
+        const planned = parseToml(block?.[1] ?? "") as Table;
+        const budgets = toml("budgets.toml");
+        const keys = (t: Table, prefix = ""): string[] =>
+            Object.entries(t).flatMap(([k, v]) =>
+                typeof v === "object" && v !== null && !Array.isArray(v)
+                    ? keys(v as Table, `${prefix}${k}.`)
+                    : [`${prefix}${k}`],
+            );
+        expect(keys(budgets).sort()).toEqual(keys(planned).sort());
+    });
+
+    it("lists only the ABI module as a guard exception", () => {
+        const exceptions = parseExceptions(text("tools/guard/exceptions.toml"));
+        expect(exceptions.length).toBeGreaterThan(0);
+        for (const e of exceptions) {
+            expect(e.path).toBe("crates/engine/src/abi.rs");
+            expect(e.reason.length).toBeGreaterThan(0);
+            expect(e.approver.length).toBeGreaterThan(0);
+        }
+    });
+
+    it("puts the protected files behind the founder in CODEOWNERS", () => {
+        const rulesInOrder = text("CODEOWNERS")
+            .split("\n")
+            .map((line) => line.trim())
+            .filter((line) => line.length > 0 && !line.startsWith("#"))
+            .map((line) => {
+                const [pattern = "", ...owners] = line.split(/\s+/);
+                return { pattern, owners };
+            });
+        const matches = (pattern: string, path: string): boolean => {
+            const anchored = pattern.startsWith("/");
+            const body = pattern.replace(/^\//, "");
+            const source = body
+                .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+                .replace(/\*\*/g, "\u0000")
+                .replace(/\*/g, "[^/]*")
+                .replace(/\u0000/g, ".*");
+            const dir = body.endsWith("/") ? ".*" : "(/.*)?";
+            const re = new RegExp(
+                `${anchored || body.includes("/") ? "^" : "(^|/)"}${source}${dir}$`,
+            );
+            return re.test(path);
+        };
+        const owners = (path: string): string[] => {
+            let found: string[] = [];
+            for (const rule of rulesInOrder) {
+                if (matches(rule.pattern, path)) {
+                    found = rule.owners;
+                }
+            }
+            return found;
+        };
+        for (const path of [
+            "budgets.toml",
+            "tools/guard/exceptions.toml",
+            "harness/corpus/known-failures.toml",
+            "harness/corpus/verdicts/goose-solo.json",
+            "harness/cassettes/turns/abc.json",
+            "docs/adr/001-plan-of-record.md",
+            "pnpm-lock.yaml",
+            "Cargo.lock",
+            "CODEOWNERS",
+        ]) {
+            expect(owners(path), path).toContain("@nbaghiro");
+        }
+    });
+});
+
+describe("hooks, agents and the local stack (D19, section 7.4, O16)", () => {
+    it("has an executable pre-commit hook that runs the guard", () => {
+        const hook = join(root, ".githooks/pre-commit");
+        expect(statSync(hook).mode & 0o111).not.toBe(0);
+        expect(readFileSync(hook, "utf8")).toContain("guard");
+    });
+
+    it("has a CLAUDE.md that points to the plan and names the files agents may not edit", () => {
+        const claude = text("CLAUDE.md");
+        for (const needle of [
+            "docs/build-plan.md",
+            "docs/monorepo.md",
+            "budgets.toml",
+            "known-failures.toml",
+            "exceptions.toml",
+        ]) {
+            expect(claude, needle).toContain(needle);
+        }
+    });
+
+    it("binds the local stack to the O16 ports only", () => {
+        type Port = string | number | { published?: string | number };
+        const compose = parseYaml(text("infra/compose.yaml")) as {
+            services: Record<string, { image?: string; ports?: Port[] }>;
+        };
+        const hostPorts = (service: { ports?: Port[] }): number[] =>
+            (service.ports ?? []).map((p) => {
+                if (typeof p === "object") {
+                    return Number(p.published);
+                }
+                const parts = String(p).split(":");
+                return Number(parts.length >= 2 ? parts[parts.length - 2] : parts[0]);
+            });
+        const services = Object.values(compose.services);
+        const all = services.flatMap(hostPorts);
+        for (const port of all) {
+            expect(port).toBeGreaterThanOrEqual(8470);
+            expect(port).toBeLessThanOrEqual(8479);
+            expect(port).not.toBe(8471);
+        }
+        const postgres = services.find((s) => (s.image ?? "").startsWith("postgres:18"));
+        expect(postgres).toBeDefined();
+        expect(hostPorts(postgres ?? {})).toContain(8473);
+        const mailpit = services.find((s) => (s.image ?? "").includes("mailpit"));
+        expect(hostPorts(mailpit ?? {})).toEqual(expect.arrayContaining([8476, 8477]));
+        const storage = services.find((s) => {
+            const ports = hostPorts(s);
+            return ports.includes(8474) && ports.includes(8475);
+        });
+        expect(storage).toBeDefined();
+        expect(all).toContain(8478);
+    });
+});
+
+describe("CI tiers (section 6.9, A1, A5)", () => {
+    type Job = { "runs-on"?: unknown; strategy?: unknown; steps?: { run?: string }[] };
+    type Workflow = { on?: unknown; jobs?: Record<string, Job> };
+
+    const dir = join(root, ".github/workflows");
+    const workflows = (): { file: string; body: string; parsed: Workflow }[] =>
+        readdirSync(dir)
+            .filter((f) => f.endsWith(".yml") || f.endsWith(".yaml"))
+            .map((file) => {
+                const body = readFileSync(join(dir, file), "utf8");
+                return { file, body, parsed: parseYaml(body) as Workflow };
+            });
+
+    const triggers = (w: Workflow): Table => {
+        const on = w.on;
+        if (typeof on === "string") {
+            return { [on]: null };
+        }
+        if (Array.isArray(on)) {
+            return Object.fromEntries(on.map((k: string) => [k, null]));
+        }
+        return (on ?? {}) as Table;
+    };
+
+    const crons = (w: Workflow): string[] => {
+        const schedule = triggers(w)["schedule"];
+        return Array.isArray(schedule) ? schedule.map((s: Table) => String(s["cron"])) : [];
+    };
+
+    it("runs pnpm install and pnpm check on every push and pull request", () => {
+        const perCommit = workflows().filter((w) => {
+            const t = triggers(w.parsed);
+            return "push" in t && "pull_request" in t;
+        });
+        expect(perCommit.length).toBeGreaterThan(0);
+        const runs = perCommit.flatMap((w) =>
+            Object.values(w.parsed.jobs ?? {}).flatMap((job) =>
+                (job.steps ?? []).map((s) => s.run ?? ""),
+            ),
+        );
+        expect(runs.some((r) => /pnpm install/.test(r))).toBe(true);
+        expect(runs.some((r) => /pnpm check/.test(r))).toBe(true);
+    });
+
+    it("has nightly and weekly schedules", () => {
+        const all = workflows().flatMap((w) => crons(w.parsed));
+        const fields = all.map((c) => c.trim().split(/\s+/));
+        expect(fields.some((f) => f[2] === "*" && f[4] === "*")).toBe(true);
+        expect(fields.some((f) => f[2] === "*" && f[4] !== undefined && /^\d$/.test(f[4]))).toBe(
+            true,
+        );
+    });
+
+    it("builds the native host on x86-64 and aarch64, Linux and macOS, beside wasm32", () => {
+        const labels: Record<string, [string, string]> = {
+            "ubuntu-latest": ["linux", "x64"],
+            "ubuntu-24.04": ["linux", "x64"],
+            "ubuntu-22.04": ["linux", "x64"],
+            "ubuntu-24.04-arm": ["linux", "arm64"],
+            "ubuntu-22.04-arm": ["linux", "arm64"],
+            "macos-13": ["macos", "x64"],
+            "macos-15-intel": ["macos", "x64"],
+            "macos-14": ["macos", "arm64"],
+            "macos-15": ["macos", "arm64"],
+            "macos-latest": ["macos", "arm64"],
+        };
+        const nativeJobs = workflows().flatMap((w) =>
+            Object.entries(w.parsed.jobs ?? {})
+                .filter(([id]) => /native/i.test(id))
+                .map(([, job]) => JSON.stringify(job)),
+        );
+        expect(nativeJobs.length).toBeGreaterThan(0);
+        const seen = new Set<string>();
+        for (const body of nativeJobs) {
+            for (const [label, [os, arch]] of Object.entries(labels)) {
+                if (body.includes(`"${label}"`)) {
+                    seen.add(os);
+                    seen.add(arch);
+                }
+            }
+        }
+        expect([...seen].sort()).toEqual(["arm64", "linux", "macos", "x64"]);
+        expect(workflows().some((w) => w.body.includes("wasm32-unknown-unknown"))).toBe(true);
+    });
+});

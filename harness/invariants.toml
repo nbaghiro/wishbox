@@ -1,0 +1,240 @@
+# Every invariant mapped to the test that checks it (build-plan.md section 6.1, principle 2).
+# CI fails if an entry names a test file that doesn't exist or doesn't contain the named test.
+
+[[invariant]]
+id = "D8.no-rust-suppressions"
+statement = "No allow or expect lint attribute appears anywhere in Rust"
+source = "D8, A8"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects a planted allow attribute in Rust"
+
+[[invariant]]
+id = "D8.no-eslint-directives"
+statement = "No ESLint disabling comment appears in any form"
+source = "D8"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects a planted ESLint directive in every comment form"
+
+[[invariant]]
+id = "D8.no-ts-directives"
+statement = "No TypeScript checker directive appears anywhere"
+source = "D8"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects every TypeScript directive"
+
+[[invariant]]
+id = "D8.no-any"
+statement = "No any annotation, any cast or double cast through unknown"
+source = "D8"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects an any annotation, an any cast and a double cast"
+
+[[invariant]]
+id = "6.1.no-mocking-libraries"
+statement = "No mocking library is used, in TypeScript or Rust"
+source = "build-plan.md 6.1 principle 1"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects each mocking library"
+
+[[invariant]]
+id = "A8.no-hash-maps"
+statement = "No std hash map or hash set in Rust"
+source = "A8"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects a planted hash map and hash set"
+
+[[invariant]]
+id = "A3.float-functions-only-in-math"
+statement = "No float transcendental function is called by path outside sim/src/math.rs"
+source = "A3, A8"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects a planted float sine outside math.rs"
+
+[[invariant]]
+id = "ABI-15.f32-only-in-math"
+statement = "The 32-bit float type appears in sim, script and lumen only in math.rs"
+source = "abi-v1.md 2.4 item 3, ADR 010"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects the 32-bit float type in sim, script and lumen outside math.rs"
+
+[[invariant]]
+id = "ABI-15.clippy-float-bans"
+statement = "clippy.toml bans hash maps and every unpinned float method, and allows the exactly defined ones"
+source = "A3, A8, abi-v1.md 2.4 item 2"
+test = "tools/guard/tests/repo.test.ts"
+name = "bans hash maps and the unpinned float methods in clippy.toml"
+
+[[invariant]]
+id = "A8.workspace-lints"
+statement = "The Rust workspace denies the strict clippy lints and forbids unsafe code"
+source = "A8, monorepo.md Strictness"
+test = "tools/guard/tests/repo.test.ts"
+name = "sets the shared lints at the workspace root"
+
+[[invariant]]
+id = "ABI-15.no-simd"
+statement = "The cargo config never enables SIMD or the native target CPU"
+source = "abi-v1.md 2.4 item 4"
+test = "tools/guard/tests/repo.test.ts"
+name = "never enables SIMD or the native CPU"
+
+[[invariant]]
+id = "D8.unsafe-only-in-abi"
+statement = "Unsafe code is allowed only in crates/engine/src/abi.rs, through its exception, which covers no other lint"
+source = "D8, A8"
+test = "tools/guard/tests/guard.test.ts"
+name = "lets the listed file use the listed lint only"
+
+[[invariant]]
+id = "A8.exceptions-only-abi"
+statement = "The guard exceptions list only crates/engine/src/abi.rs, each entry with a reason and an approver"
+source = "A8, monorepo.md Strictness"
+test = "tools/guard/tests/repo.test.ts"
+name = "lists only the ABI module as a guard exception"
+
+[[invariant]]
+id = "monorepo.import-boundaries"
+statement = "Each restricted import is allowed only from the package that owns it"
+source = "monorepo.md Packages and apps, ui-and-brand.md 7, ADR 019"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects each import outside its allowed package"
+
+[[invariant]]
+id = "ADR-019.no-old-name"
+statement = "The old product name appears in no code or path outside docs/design"
+source = "ADR 019 still open item 9"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects the old name in code and in paths, case ignored"
+
+[[invariant]]
+id = "7.1.build-branch-protected-files"
+statement = "A build branch can't change tests, budgets, cassettes, known failures or guard exceptions"
+source = "build-plan.md 7.1 step 3, monorepo.md Strictness"
+test = "tools/guard/tests/guard.test.ts"
+name = "lists every protected path in a change"
+
+[[invariant]]
+id = "D8.no-override-flag"
+statement = "The guard command has no override flag"
+source = "monorepo.md Strictness"
+test = "tools/guard/tests/guard.test.ts"
+name = "has no override flag"
+
+[[invariant]]
+id = "P0-2.guard-rejects-plants"
+statement = "The guard command fails on each planted violation and names the file"
+source = "P0-2 acceptance, A8"
+test = "tools/guard/tests/guard.test.ts"
+name = "fails on each planted violation in the staged files and names the file"
+
+[[invariant]]
+id = "D8.repo-passes-guard"
+statement = "The committed repo passes the guard"
+source = "D8"
+test = "tools/guard/tests/guard.test.ts"
+name = "passes the guard"
+
+[[invariant]]
+id = "G1.known-failures-must-fail"
+statement = "A known failure that starts passing is an error naming the case"
+source = "G1"
+test = "tools/guard/tests/registry.test.ts"
+name = "errors when a listed case starts passing, naming it"
+
+[[invariant]]
+id = "G1.known-failures-exist"
+statement = "A known failure whose case no longer exists is an error"
+source = "G1"
+test = "tools/guard/tests/registry.test.ts"
+name = "errors when a listed case no longer exists"
+
+[[invariant]]
+id = "6.1.invariant-registry-complete"
+statement = "Every invariant in this file names a test that exists"
+source = "build-plan.md 6.1 principle 2, 6.9 per commit"
+test = "tools/guard/tests/registry.test.ts"
+name = "is complete in the repo"
+
+[[invariant]]
+id = "P0-2.codegen-drift"
+statement = "The codegen drift check fails on a hand edit"
+source = "P0-2 acceptance, ADR 001"
+test = "tools/guard/tests/registry.test.ts"
+name = "fails on a hand edit and names the file"
+
+[[invariant]]
+id = "D1.toolchain"
+statement = "One pinned nightly carries wasm32 and the native host targets"
+source = "D1 as amended, P0-2"
+test = "tools/guard/tests/repo.test.ts"
+name = "pins one nightly with wasm32 and the native host targets"
+
+[[invariant]]
+id = "A1.native-host-ci"
+statement = "CI builds the native host on x86-64 and aarch64, Linux and macOS, beside wasm32"
+source = "A1, A5, D1 as amended, ADR 011"
+test = "tools/guard/tests/repo.test.ts"
+name = "builds the native host on x86-64 and aarch64, Linux and macOS, beside wasm32"
+
+[[invariant]]
+id = "6.9.per-commit-check"
+statement = "Every push and pull request runs pnpm install and pnpm check"
+source = "P0-2 acceptance, build-plan.md 6.9"
+test = "tools/guard/tests/repo.test.ts"
+name = "runs pnpm install and pnpm check on every push and pull request"
+
+[[invariant]]
+id = "6.9.scheduled-tiers"
+statement = "The nightly and weekly tiers are scheduled"
+source = "build-plan.md 6.9"
+test = "tools/guard/tests/repo.test.ts"
+name = "has nightly and weekly schedules"
+
+[[invariant]]
+id = "6.8.budgets-single-source"
+statement = "budgets.toml holds every section and line of the plan's section 6.8"
+source = "build-plan.md 6.8, G1"
+test = "tools/guard/tests/repo.test.ts"
+name = "holds every budget section and line of section 6.8"
+
+[[invariant]]
+id = "7.2.codeowners"
+statement = "The founder owns budgets, guard exceptions, corpus, cassettes, ADRs, lockfiles and CODEOWNERS"
+source = "build-plan.md 7.2, G1, ADR 001"
+test = "tools/guard/tests/repo.test.ts"
+name = "puts the protected files behind the founder in CODEOWNERS"
+
+[[invariant]]
+id = "O16.local-ports"
+statement = "The local stack binds only ports in the O16 block, never 8471"
+source = "O16"
+test = "tools/guard/tests/repo.test.ts"
+name = "binds the local stack to the O16 ports only"
+
+[[invariant]]
+id = "D19.pre-commit-hook"
+statement = "An executable pre-commit hook runs the guard and install enables it through core.hooksPath"
+source = "D19"
+test = "tools/guard/tests/repo.test.ts"
+name = "has an executable pre-commit hook that runs the guard"
+
+[[invariant]]
+id = "D8.typescript-strict"
+statement = "The base tsconfig turns on every strict flag the plan names"
+source = "D8, monorepo.md Strictness"
+test = "tools/guard/tests/repo.test.ts"
+name = "keeps the strict compiler options in packages/config"
+
+[[invariant]]
+id = "D8.format"
+statement = "Prettier resolves to four spaces, double quotes, semicolons and width 100"
+source = "D8, monorepo.md Rules"
+test = "tools/guard/tests/repo.test.ts"
+name = "resolves Prettier to four spaces, double quotes, semicolons and width 100"
+
+[[invariant]]
+id = "D8.eslint"
+statement = "ESLint resolves with no inline config, no any and no console"
+source = "D8, monorepo.md Strictness"
+test = "tools/guard/tests/repo.test.ts"
+name = "resolves ESLint with no inline config, no any and no console"

@@ -1,0 +1,8 @@
+# Owned by the founder through CODEOWNERS. Expected to hold only crates/engine/src/abi.rs,
+# whose lint level comes from crates/engine/Cargo.toml [lints] (build-plan.md A8, D8).
+
+[[exception]]
+path = "crates/engine/src/abi.rs"
+lint = "unsafe_code"
+reason = "The one audited module for the unsafe pointer handling at the WebAssembly boundary and the C ABI (build-plan.md D8, A8; monorepo.md, engine crate)"
+approver = "Naib"
