@@ -1829,8 +1829,10 @@ gate; their gate is the e2e flows.
    unit's files) before implementation starts.
 3. **Implement.** A build agent in its own worktree implements until the unit's tests and every
    applicable CI tier pass. It may not edit the tests, `budgets.toml`, the corpus's expected
-   verdicts, cassettes, `known-failures.toml` or `exceptions.toml`; the guard rejects such
-   changes from a build branch.
+   verdicts, cassettes, `known-failures.toml` or `exceptions.toml`. The tests agent reports the
+   commit its work ends at, and the reviewer runs `guard --protected <that commit>` on the unit's
+   branch: any later change to those files fails review. The check is structural, with no commit
+   trailers and no dependence on pull requests (decided 2026-12-25, with the one-branch rule).
 4. **Verify.** A reviewer agent that wrote neither tests nor code checks the branch against the
    unit's acceptance criteria and the standard done criteria, runs the tiers itself and reports
    evidence per criterion.

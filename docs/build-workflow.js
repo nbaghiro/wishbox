@@ -277,9 +277,10 @@ const TESTS_SCHEMA = {
         branch: { type: "string" },
         files: { type: "array", items: { type: "string" } },
         failForTheRightReason: { type: "boolean" },
+        testsCommit: { type: "string" },
         notes: { type: "string" },
     },
-    required: ["branch", "files", "failForTheRightReason"],
+    required: ["branch", "files", "failForTheRightReason", "testsCommit"],
 };
 
 const BUILD_SCHEMA = {
@@ -381,7 +382,8 @@ or an engine-level flow) and register it in harness/suites.toml, as build-plan.m
 requires. Run the tests and confirm they fail for the right reason (an assertion or a missing function
 inside this unit's files), not because something unrelated is broken. Before you finish, run
 git checkout --detach so the branch is free for the next agent. Return the branch, the files
-you wrote and whether they fail for the right reason.`;
+you wrote, whether they fail for the right reason, and the full SHA of your last commit as
+testsCommit.`;
 }
 
 function buildPrompt(u, tests) {
@@ -414,6 +416,16 @@ Keep claims inside the evidence. Commit, then run git checkout --detach.`;
 
 const REPAIR_ROUNDS = 2;
 
+const TESTS_FIX_SCHEMA = {
+    type: "object",
+    properties: {
+        changed: { type: "boolean" },
+        notes: { type: "string" },
+        testsCommit: { type: "string" },
+    },
+    required: ["changed", "testsCommit"],
+};
+
 function testsFixPrompt(u, problems) {
     return `${CONTEXT}
 
@@ -425,7 +437,8 @@ harness oracles or invariants: test files that fail lint (fix the test file, nev
 config), missing tests that would kill the surviving mutants the reviewer named, tests that echo
 the implementation instead of the plan, and missing oracles. Derive every expectation from the
 plan and the ADRs. Leave implementation code alone. Commit with single-line messages, then run
-git checkout --detach. Return whether you changed anything and what.`;
+git checkout --detach. Return whether you changed anything, what, and the full SHA of the
+branch's last commit after yours as testsCommit.`;
 }
 
 function fixPrompt(u, problems) {
@@ -443,7 +456,7 @@ report interfaceChangeNeeded. Commit with single-line imperative messages, then 
 git checkout --detach.`;
 }
 
-function verifyPrompt(u) {
+function verifyPrompt(u, testsCommit) {
     return `${CONTEXT}
 
 ${unitBrief(u)}
@@ -454,8 +467,12 @@ the plan's row for this unit, every resolution it cites, and the standard done c
 section 7.3: tiers green (run them yourself), public API diff empty or matching an approved
 interface PR, budgets met, coverage and mutation floors on changed code, no suppressions, no
 mocks, no edits outside allowed paths, tests that check the plan's intent rather than echo the
-implementation. Give evidence for each criterion (a command and its result, or a file and
-line). Pass only if every criterion is met. Don't commit anything.`;
+implementation. Also run the protected-files check: \`git diff --name-only ${testsCommit}..unit/${u.id}\` must
+list no test file, harness oracle, budgets.toml, corpus expectation, cassette,
+known-failures.toml or tools/guard/exceptions.toml (tools/guard's --protected mode does this
+check; run it with ${testsCommit} as the base). The tests agent's commits end at ${testsCommit};
+any later change to those files is a fail. Give evidence for each criterion (a command and its
+result, or a file and line). Pass only if every criterion is met. Don't commit anything.`;
 }
 
 function integratePrompt(passed) {
@@ -618,8 +635,9 @@ function readyUnits(gate) {
 async function runUnit(u) {
     const seeded = args && args.repair && args.repair[u.id];
     if (seeded) {
-        return repairUnit(u, { pass: false, problems: seeded });
+        return repairUnit(u, { pass: false, problems: seeded }, "main");
     }
+    let base = "main";
     if (u.kind === "spike") {
         const spike = await agent(spikePrompt(u), {
             label: `${u.id} spike`,
@@ -640,6 +658,7 @@ async function runUnit(u) {
         if (!tests || !tests.failForTheRightReason) {
             return { unit: u, pass: false, problems: ["tests not ready: " + (tests ? tests.notes : "agent failed")] };
         }
+        base = tests.testsCommit;
         const built = await agent(buildPrompt(u, tests), {
             label: `${u.id} build`,
             phase: batchTitle,
@@ -650,7 +669,7 @@ async function runUnit(u) {
             return { unit: u, pass: false, problems: ["build not green: " + (built ? built.notes : "agent failed")] };
         }
     }
-    const verdict = await agent(verifyPrompt(u), {
+    const verdict = await agent(verifyPrompt(u, base), {
         label: `${u.id} verify`,
         phase: batchTitle,
         schema: VERIFY_SCHEMA,
@@ -660,18 +679,23 @@ async function runUnit(u) {
     if (!verdict) {
         return { unit: u, pass: false, problems: ["reviewer failed"] };
     }
-    return repairUnit(u, verdict);
+    return repairUnit(u, verdict, base);
 }
 
-async function repairUnit(u, verdict) {
+async function repairUnit(u, verdict, firstBase) {
+    let base = firstBase;
     let current = verdict;
     for (let round = 1; !current.pass && round <= REPAIR_ROUNDS; round++) {
         log(`${u.id} failed review; repair round ${round} of ${REPAIR_ROUNDS}.`);
-        await agent(testsFixPrompt(u, current.problems), {
+        const testsFixed = await agent(testsFixPrompt(u, current.problems), {
             label: `${u.id} tests fix ${round}`,
             phase: batchTitle,
+            schema: TESTS_FIX_SCHEMA,
             isolation: "worktree",
         });
+        if (testsFixed && testsFixed.testsCommit) {
+            base = testsFixed.testsCommit;
+        }
         const fixed = await agent(fixPrompt(u, current.problems), {
             label: `${u.id} fix ${round}`,
             phase: batchTitle,
@@ -681,7 +705,7 @@ async function repairUnit(u, verdict) {
         if (!fixed || fixed.interfaceChangeNeeded) {
             return { unit: u, pass: false, problems: ["repair stopped: " + (fixed ? fixed.notes : "agent failed")] };
         }
-        const again = await agent(verifyPrompt(u), {
+        const again = await agent(verifyPrompt(u, base), {
             label: `${u.id} verify ${round + 1}`,
             phase: batchTitle,
             schema: VERIFY_SCHEMA,
