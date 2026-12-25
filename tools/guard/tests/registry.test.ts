@@ -277,6 +277,122 @@ describe("the invariant registry (section 6.1 principle 2)", () => {
         );
     });
 
+    it("counts a test that follows a skipped group, and none inside one in any spelling", () => {
+        const dir = scratch();
+        write(
+            dir,
+            "a.test.ts",
+            [
+                'describe.skip("off", () => {',
+                '    it("inside", () => {',
+                "        expect(f(1)).toBe((2));",
+                "    });",
+                "});",
+                "",
+                'it("after the group", () => {});',
+                "",
+                'describe.concurrent.skip("off too", () => {',
+                '    it("inside a concurrent group", () => {});',
+                "});",
+                "",
+                'describe.skip ("spaced", () => {',
+                '    it("inside a spaced group", () => {});',
+                "});",
+                "",
+                'describe.todo("later", () => {',
+                '    it("inside a todo group", () => {});',
+                "});",
+                "",
+                'describe("on", () => {',
+                '    it("inside a running group", () => {});',
+                "});",
+                "",
+                '// it("in a comment", () => {});',
+                "const s = 'it(\"in a string\", () => {})';",
+                'test("last", () => {});',
+                "",
+            ].join("\n"),
+        );
+        const entry = (id: string, name: string): string =>
+            `[[invariant]]\nid = "${id}"\nstatement = "s"\nsource = "D8"\ntest = "a.test.ts"\nname = "${name}"\n`;
+        const toml = [
+            entry("inside", "inside"),
+            entry("after", "after the group"),
+            entry("concurrent", "inside a concurrent group"),
+            entry("spaced", "inside a spaced group"),
+            entry("todo-group", "inside a todo group"),
+            entry("running-group", "inside a running group"),
+            entry("comment", "in a comment"),
+            entry("string", "in a string"),
+            entry("last", "last"),
+        ].join("\n");
+        const problems = checkInvariants(dir, parseInvariants(toml));
+        expect(problems.map((p) => p.split(":")[0]).sort()).toEqual(
+            ["comment", "concurrent", "inside", "spaced", "string", "todo-group"].sort(),
+        );
+    });
+
+    it("reads every spelling of the Rust test and ignore attributes", () => {
+        const dir = scratch();
+        write(
+            dir,
+            "c.rs",
+            [
+                "# [test]",
+                "fn hash_spaced() {}",
+                "",
+                "#[ test ]",
+                "fn bracket_spaced() {}",
+                "",
+                "#[tokio::test]",
+                "async fn runner() {}",
+                "",
+                "#[tokio :: test]",
+                "async fn runner_spaced() {}",
+                "",
+                '#[tokio:: test(flavor = "current_thread")]',
+                "async fn runner_args() {}",
+                "",
+                "#[test ]",
+                "fn closing_spaced() {}",
+                "",
+                "#[test]",
+                "# [ignore]",
+                "fn ignored_hash_spaced() {}",
+                "",
+                "#[test]",
+                "#[ ignore ]",
+                "fn ignored_bracket_spaced() {}",
+                "",
+                "#[testing]",
+                "fn not_a_test() {}",
+                "",
+                "#[test]",
+                "#[ignored_by_nobody]",
+                "fn not_ignored() {}",
+                "",
+            ].join("\n"),
+        );
+        const entry = (name: string): string =>
+            `[[invariant]]\nid = "${name}"\nstatement = "s"\nsource = "D8"\ntest = "c.rs"\nname = "${name}"\n`;
+        const names = [
+            "hash_spaced",
+            "bracket_spaced",
+            "runner",
+            "runner_spaced",
+            "runner_args",
+            "closing_spaced",
+            "ignored_hash_spaced",
+            "ignored_bracket_spaced",
+            "not_a_test",
+            "not_ignored",
+        ];
+        const problems = checkInvariants(dir, parseInvariants(names.map(entry).join("\n")));
+        expect(problems.map((p) => p.split(":")[0]).sort()).toEqual(
+            ["ignored_bracket_spaced", "ignored_hash_spaced", "not_a_test"].sort(),
+        );
+    });
+
     it("is complete in the repo", () => {
         const text = readFileSync(join(root, "harness/invariants.toml"), "utf8");
         const invariants = parseInvariants(text);

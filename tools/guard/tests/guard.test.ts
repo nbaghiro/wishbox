@@ -163,14 +163,14 @@ describe("suppressions (D8, A8)", () => {
     it("leaves an allow outside the lint tables alone and reports the lint's own line", () => {
         const allow = j("al", "low");
         for (const src of [
-            `[package.metadata.policy]\nmode = "${allow}"\n`,
-            `[package]\nmetadata.lints.mode = "${allow}"\n`,
-            `[lints.clippy]\npedantic = "deny"\n\n[features]\nmode = "${allow}"\n`,
+            `[package.metadata.policy]\nmode = "${allow}"\n\n[lints]\nworkspace = true\n`,
+            `[package]\nmetadata.lints.mode = "${allow}"\n\n[lints]\nworkspace = true\n`,
+            `[lints]\nworkspace = true\n\n[features]\nmode = "${allow}"\n`,
         ]) {
             expect(rules("crates/sim/Cargo.toml", src), src).toEqual([]);
         }
-        const src = `[package]\nname = "sim"\n\n[lints.clippy]\nfloat_cmp = "${allow}"\n`;
-        expect(scanFile("crates/sim/Cargo.toml", src, []).map((v) => v.line)).toEqual([5]);
+        const src = `[workspace]\nmembers = []\n\n[workspace.lints.clippy]\nfloat_cmp = "${allow}"\n`;
+        expect(scanFile("Cargo.toml", src, []).map((v) => v.line)).toEqual([5]);
     });
 
     // D8 blocks every suppression, so lint levels lowered through rustflags count too.
@@ -207,6 +207,23 @@ describe("suppressions (D8, A8)", () => {
         expect(rules(".cargo/config.toml", src)).toEqual([]);
     });
 
+    it("reads rustflags only from .cargo/config.toml and skips only whole-line comments", () => {
+        const a = j("-", "A");
+        const flags = `[build]\nrustflags = ["${a}", "dead_code"]\n`;
+        for (const path of [
+            ".cargo/config.toml.orig",
+            "docs/cargo-config.toml",
+            "infra/compose.yaml",
+            "tools/guard/exceptions.toml",
+        ]) {
+            expect(rules(path, flags), path).toEqual([]);
+        }
+        const indented = `[build]\n    # never pass ${a} here\nrustflags = ["-Dwarnings"]\n`;
+        expect(rules(".cargo/config.toml", indented)).toEqual([]);
+        const hashInFlag = `[build]\nrustflags = ["--cfg=a#b", "${a}", "dead_code"]\n`;
+        expect(rules(".cargo/config.toml", hashInFlag)).toContain("suppression");
+    });
+
     it("rejects formatter skips in Rust and TypeScript", () => {
         const rust = [
             j("#[rust", "fmt::skip]\nfn table() {}\n"),
@@ -238,6 +255,14 @@ describe("suppressions (D8, A8)", () => {
             rules("crates/sim/src/step.rs", j('const S: &str = "#[rust', 'fmt::skip]";\n')),
         ).toEqual([]);
         expect(rules("crates/sim/src/step.rs", j("// no rust", "fmt::skip here\n"))).toEqual([]);
+        const clean = [
+            'pub const RUST_EDITION: &str = "2024";',
+            "pub fn rustc_version() -> u32 { 1 }",
+            "pub fn skip(n: u32) -> u32 { crate::fmt::skip(n) }",
+            "pub fn trusted() -> bool { self::rustfmt_like::skip_none() }",
+            "",
+        ].join("\n");
+        expect(rules("crates/sim/src/step.rs", clean)).toEqual([]);
         expect(
             rules("packages/client/src/index.ts", j('export const s = "pretti', 'er-ignore";\n')),
         ).toEqual([]);
@@ -267,6 +292,176 @@ describe("suppressions (D8, A8)", () => {
         expect(found).toHaveLength(1);
         expect(found[0]?.line).toBe(3);
         expect(found[0]?.path).toBe("packages/db/src/index.ts");
+    });
+});
+
+// A config deeper in the tree replaces or relaxes the root one for the files beside it, so the
+// configs live only where monorepo.md puts them: Rust configs at the root and TypeScript configs
+// in packages/config, with the root eslint.config.js as a re-export (A8, D8).
+describe("configs outside their places (A8, D8, monorepo.md Configs)", () => {
+    it("rejects a nested ESLint, Prettier or EditorConfig file", () => {
+        const plants: [string, string][] = [
+            ["apps/zzreview/eslint.config.js", "export default [];\n"],
+            ["packages/client/eslint.config.mjs", "export default [];\n"],
+            ["harness/sessions/eslint.config.cjs", "module.exports = [];\n"],
+            ["tools/guard/eslint.config.ts", "export default [];\n"],
+            ["apps/web/src/eslint.config.mts", "export default [];\n"],
+            ["apps/zzreview/.prettierrc", '{ "tabWidth": 2 }\n'],
+            ["packages/client/.prettierrc.json", '{ "tabWidth": 2 }\n'],
+            ["apps/web/.prettierrc.yaml", "tabWidth: 2\n"],
+            ["crates/sim/.prettierrc.toml", "tabWidth = 2\n"],
+            ["packages/db/.prettierrc.js", "export default { tabWidth: 2 };\n"],
+            ["packages/db/prettier.config.js", "export default { tabWidth: 2 };\n"],
+            ["tools/guard/prettier.config.mjs", "export default { tabWidth: 2 };\n"],
+            ["apps/web/.editorconfig", "[*]\nindent_size = 2\n"],
+            ["packages/client/src/.editorconfig", "[*]\nindent_style = tab\n"],
+        ];
+        for (const [path, src] of plants) {
+            expect(rules(path, src), path).toContain("suppression");
+        }
+    });
+
+    it("rejects a Rust config anywhere but the root", () => {
+        const plants: [string, string][] = [
+            ["tools/guard/plants/clippy.toml", ""],
+            ["crates/sim/clippy.toml", "disallowed-types = []\n"],
+            ["crates/sim/.clippy.toml", ""],
+            ["crates/sim/rustfmt.toml", "tab_spaces = 2\n"],
+            ["crates/engine/src/.rustfmt.toml", "max_width = 200\n"],
+            ["crates/sim/.cargo/config.toml", '[build]\ntarget-dir = "out"\n'],
+            ["tools/guard/plants/.cargo/config.toml", "[build]\njobs = 1\n"],
+        ];
+        for (const [path, src] of plants) {
+            expect(rules(path, src), path).toContain("suppression");
+        }
+    });
+
+    it("rejects a tsconfig that turns off a strict flag", () => {
+        const flags = [
+            "strict",
+            "noImplicitAny",
+            "strictNullChecks",
+            "strictFunctionTypes",
+            "strictBindCallApply",
+            "strictPropertyInitialization",
+            "noImplicitThis",
+            "useUnknownInCatchVariables",
+            "alwaysStrict",
+            "noUncheckedIndexedAccess",
+            "exactOptionalPropertyTypes",
+            "noImplicitOverride",
+            "noPropertyAccessFromIndexSignature",
+            "noImplicitReturns",
+            "noFallthroughCasesInSwitch",
+            "noUnusedLocals",
+            "noUnusedParameters",
+        ];
+        for (const path of [
+            "packages/client/tsconfig.json",
+            "apps/web/tsconfig.build.json",
+            "packages/config/tsconfig.json",
+        ]) {
+            for (const flag of flags) {
+                const src = JSON.stringify(
+                    {
+                        extends: "@wishbox/config/tsconfig.base.json",
+                        compilerOptions: { types: ["node"], [flag]: false },
+                    },
+                    null,
+                    4,
+                );
+                expect(rules(path, `${src}\n`), `${path}: ${flag}`).toContain("suppression");
+            }
+        }
+    });
+
+    it("accepts the configs where they belong and names that only look like them", () => {
+        const placed: [string, string][] = [
+            ["eslint.config.js", 'export { default } from "@wishbox/config/eslint";\n'],
+            ["packages/config/eslint.config.js", "export default [];\n"],
+            ["packages/config/prettier.config.js", "export default { tabWidth: 4 };\n"],
+            ["clippy.toml", "too-many-arguments-threshold = 7\n"],
+            ["rustfmt.toml", "tab_spaces = 4\n"],
+            [".cargo/config.toml", '[build]\nrustflags = ["-Dwarnings"]\n'],
+            [
+                "packages/config/tsconfig.base.json",
+                '{\n    "compilerOptions": {\n        "strict": true,\n        "noUnusedLocals": true\n    }\n}\n',
+            ],
+            [
+                "packages/config/tsconfig.json",
+                '{\n    "extends": "./tsconfig.base.json",\n    "compilerOptions": { "types": ["node"] }\n}\n',
+            ],
+            ["packages/client/src/eslint-config.ts", "export const rules = 1;\n"],
+            ["packages/client/src/prettier.ts", "export const width = 4;\n"],
+            ["crates/sim/src/rustfmt.rs", "pub fn width() -> u32 {\n    4\n}\n"],
+            ["docs/clippy.toml.md", "The root clippy.toml sets the thresholds.\n"],
+            ["crates/sim/.cargo/config.toml.md", "Cargo configs sit at the root.\n"],
+        ];
+        for (const [path, src] of placed) {
+            expect(rules(path, src), path).toEqual([]);
+        }
+    });
+});
+
+// D8 sets every lint level once, in the workspace. A crate that doesn't inherit the table builds
+// with the defaults, which suppresses every lint the workspace denies.
+describe("crate manifests inherit the workspace lints (D8)", () => {
+    const pkg = '[package]\nname = "sim"\nversion.workspace = true\n';
+
+    it("rejects a crate or tool manifest that doesn't inherit the workspace lints", () => {
+        const missing = [
+            pkg,
+            `${pkg}\n[lints]\nworkspace = false\n`,
+            `${pkg}\n# [lints]\n# workspace = true\n`,
+            `${pkg}\n[lints.clippy]\npedantic = "deny"\n`,
+            `${pkg}\n[package.metadata.lints]\nworkspace = true\n`,
+        ];
+        for (const path of [
+            "crates/sim/Cargo.toml",
+            "crates/engine/Cargo.toml",
+            "tools/guard/plants/Cargo.toml",
+            "tools/bench/Cargo.toml",
+        ]) {
+            for (const src of missing) {
+                expect(rules(path, src), `${path}: ${src}`).toContain("suppression");
+            }
+        }
+    });
+
+    it("rejects a crate manifest that lowers a lint level", () => {
+        for (const level of ["warn", j("al", "low")]) {
+            for (const src of [
+                `${pkg}\n[lints]\nworkspace = true\n\n[lints.clippy]\nfloat_cmp = "${level}"\n`,
+                `${pkg}\n[lints]\nworkspace = true\n\n[lints.rust]\nunsafe_code = "${level}"\n`,
+                `${pkg}\n[lints]\nworkspace = true\nclippy.unwrap_used = { level = "${level}" }\n`,
+            ]) {
+                expect(rules("crates/sim/Cargo.toml", src), src).toContain("suppression");
+            }
+        }
+    });
+
+    it("accepts a crate that inherits the lints, in either TOML form", () => {
+        for (const src of [
+            `${pkg}\n[lints]\nworkspace = true\n`,
+            `lints = { workspace = true }\n\n${pkg}`,
+            `${pkg}\n[lints]\nworkspace = true\n\n[dev-dependencies]\nproptest = "1.7"\n`,
+        ]) {
+            for (const path of ["crates/sim/Cargo.toml", "tools/guard/plants/Cargo.toml"]) {
+                expect(rules(path, src), `${path}: ${src}`).toEqual([]);
+            }
+        }
+    });
+
+    it("doesn't ask the workspace manifest to inherit from itself", () => {
+        const workspace = [
+            "[workspace]",
+            'members = ["crates/*"]',
+            "",
+            "[workspace.lints.clippy]",
+            'unwrap_used = "deny"',
+            "",
+        ].join("\n");
+        expect(rules("Cargo.toml", workspace)).toEqual([]);
     });
 });
 
@@ -693,9 +888,8 @@ describe("mocking libraries in manifests and loaders (section 6.1)", () => {
     it("accepts the real test tools", () => {
         const pkg = '{ "devDependencies": { "vitest": "5.1.2", "@playwright/test": "1.60.0" } }\n';
         expect(rules("packages/db/package.json", pkg)).toEqual([]);
-        expect(rules("crates/sim/Cargo.toml", '[dev-dependencies]\nproptest = "1.7"\n')).toEqual(
-            [],
-        );
+        const crate = '[dev-dependencies]\nproptest = "1.7"\n\n[lints]\nworkspace = true\n';
+        expect(rules("crates/sim/Cargo.toml", crate)).toEqual([]);
         expect(rules("packages/client/tests/h.test.ts", "const f = vi.fn();\n")).toEqual([]);
     });
 });
@@ -914,6 +1108,9 @@ describe("violation reports", () => {
             ["crates/sim/Cargo.toml", j("[dev-dependencies]\nmock", 'all = "0.13"\n')],
             [j("notes/ghos", "ties.txt"), "plain\n"],
             ["apps/web/src/index.ts", j('export const n = "ghos', 'ties";\n')],
+            ["crates/sim/src/step.rs", j("#[rust", "fmt::skip]\nfn t() {}\n")],
+            ["packages/client/src/index.ts", j("// pretti", "er-ignore\nexport const a = 1;\n")],
+            [".cargo/config.toml", j('[build]\nrustflags = ["-', 'A", "dead_code"]\n')],
         ];
         for (const [path, src] of plants) {
             const found = scanFile(path, src, []);
@@ -1107,8 +1304,26 @@ describe("files a build branch may not change (section 7.1, monorepo.md Rules)",
             "docs/harness/sessions/src/oracles.ts",
             "vendor/harness/sessions/oracles.ts",
             "harness/sessionsx/src/oracles.ts",
+            "harness/sessions/oracles.ts.orig",
+            "harness/sessions/src/oracles.tsx",
+            "harness/sessions/src/oracles.ts.bak",
         ];
         expect(protectedChanges(beside)).toEqual([]);
+    });
+
+    // The manifests carry the lint inheritance D8 relies on, so a build branch can't drop it.
+    it("lists the workspace manifest and every crate manifest", () => {
+        const manifests = ["Cargo.toml", "crates/sim/Cargo.toml", "crates/engine/Cargo.toml"];
+        expect(protectedChanges(manifests)).toEqual(manifests);
+        const lookalikes = [
+            "Cargo.lock",
+            "Cargo.toml.bak",
+            "vendor/Cargo.toml",
+            "crates/sim/Cargo.toml.orig",
+            "crates/sim/src/Cargo.toml.md",
+            "docs/crates/sim/Cargo.toml",
+        ];
+        expect(protectedChanges(lookalikes)).toEqual([]);
     });
 });
 
