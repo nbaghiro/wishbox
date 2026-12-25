@@ -197,7 +197,7 @@ wishbox/
     overlays/              in-game DOM widgets: choices, panel, palette, code, bag, end card
     images/                the whole image lane: provider adapters (nb3, gpt26), safety gates,
                            post-processing, asset store, art cost, provider config, telemetry
-    brand/                 Wishbox only: tokens, fonts, the mark, app icons, Hatch and Tick art
+    brand/                 Wishbox only: tokens, fonts, the mark, app icons, Nova's name and art
   apps/
     web/                   the product: home, builder, play, embed, grown-up pages (Solid)
     server/                one image, roles api | jobs | engine-pool (TypeScript + the wasm builds);
@@ -329,7 +329,7 @@ Each package exposes its interface from `src/index.ts` only.
 | `@wishbox/ui` | Solid components for the Wishbox app | Tokens, controls, card shell, accessible primitives |
 | `@wishbox/overlays` | Interactive in-game widgets as DOM over the stage (ui-and-brand.md section 2); one renderer of the frame's widget layout, which a native renderer can follow too | `GameOverlays(props: { widgets: FrameWidgets, seat, tokens: OverlayTokens, send })`: reads the frame's widget section, places each overlay from its placement hint and `anchor(key)`, takes focus from the frame's default focus and focus order, maps keys and gamepad buttons to the navigation actions `move`, `confirm` and `back`, and sends `choice` seat events and Pad writes back through `@wishbox/engine` |
 | `@wishbox/images` | The whole image lane, server only (art-pipeline.md section 9.2): provider adapters, safety gates, post-processing, the asset store, arrival and art cost | `ImageProvider` for `nb3` and `gpt26`, the per-kind provider config, failover, one telemetry shape, and the lane's job steps that the `jobs` role runs |
-| `@wishbox/brand` | Wishbox identity | Tokens, fonts, the mark, app icons, Hatch and Tick art |
+| `@wishbox/brand` | Wishbox identity | Tokens, fonts, the mark, app icons, Nova's name and art |
 | `apps/web` | The product | Routes for home, builder, play, embed, grown-up |
 | `apps/server` | One deployable with three roles | `api` (HTTP and SSE), `jobs` (runner; it calls `@wishbox/images` for the image lane, and holds the pack store until `apps/packs` exists), `engine-pool` (review, certify, layout tools, compile) |
 | `apps/live` | The live layer on Cloudflare (live-play.md section 4), created by LIV-3 | One Worker with `Player`, `Room` and `Session` Durable Objects; verifies signed tickets; relays per-seat inputs; steps the bundled `sim.wasm` builds on confirmed inputs and compares hashes; writes results to AWS through an outbox. No database connection |

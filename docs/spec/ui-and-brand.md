@@ -31,7 +31,7 @@ Each statement carries one of four labels, as in [kernel-contracts.md](kernel-co
 - Studio cards stop being a fixed list of thirteen platformer cards. A card is a Wishbox frame around widgets, and each widget is backed by a block (a thing, stat, schedule, slot, graph or control) or by one of Lumen's claims. A defend game gets a schedule card for its waves for the same reason a rhythm game gets one for its chart: both have a Schedule block.
 - Each family gets one acceptance script when it opens, and a family isn't allowlisted until its script passes.
 - The rule that the app's colours come from the game's world is dropped. The app is Wishbox everywhere outside the game; the game's own content, including its overlays, takes the game's look. Finish palettes move from `packages/brand` to `crates/art`.
-- Wishbox is the product and the project name in code and formats (decided; the codename Ghosties was retired on 2026-12-25). Everything else in the naming section is proposed: Tick as the kid-facing playtester, Hatch as the kid-facing builder, Lumen as the review system's engineering name, and Boo retired as an app voice.
+- Wishbox is the product and the project name in code and formats (decided; the codename Ghosties was retired on 2026-12-25). Wishbox has one kid-facing helper, Nova, who builds the game and plays it to check it (decided, 2026-12-25). Lumen is the review system's engineering name only, and the ghost cast is an art set that stays out of the app.
 
 ---
 
@@ -261,14 +261,14 @@ The cards that aren't about one block stay, with generic contents:
 
 **Contract.** The review returns a list of claims: one per win or lose rule (so composite goals give several), one per side in a game with several players, and the standard checks (doing nothing loses, no trap, fair for both sides). Each claim gets its own card, showing:
 
-- the claim as a sentence generated from its rule ("Tick can reach the door before the timer runs out");
+- the claim as a sentence generated from its rule in Nova's voice ("I can reach the door before the timer runs out");
 - its class from build-plan.md section 3.6 (Proved, Sampled, Refuted, Unknown, Fault, and NoGoal for a sandbox) and the kid-facing line for that class;
 - the evidence: a still with the spot marked, the path, and a button to watch the tape;
 - the findings, and fix buttons whose ops are ready to apply.
 
 **Proposed (pending Naib):** a turn shows at most three claim cards, failing claims first, and the rest collapse into one "more checks" row that opens them. A game with no goal (sandbox and toys, M13) gets claim cards for look and performance only.
 
-**Proposed (pending Naib):** the card copy in build-plan.md section 3.6 changes its subject to Tick ("Tick finished it", "Tick won N of M runs"), following section 6. It depends on open decision 10 (Tick as the playtester's name). Until Naib answers, the copy is written with the playtester's name as one string in `packages/brand`, so a different name changes one value.
+**Decided (Naib, 2026-12-25):** claim card copy is Nova speaking in the first person ("I finished it", "I won N of M runs", "I played it, and the last jump is too high"), with Nova's name and art from `packages/brand` beside the line. build-plan.md section 3.6 carries the copy. **Proposed (pending Naib):** the share card, which people outside the family see, names Nova in the third person ("Nova finished it").
 
 ### 3.4 Rules every card widget follows
 
@@ -290,7 +290,7 @@ Every script has these steps, adapted to the family:
 
 1. A kid's sentence on the home prompt makes the first version.
 2. The plan card and the family's main block cards appear, filled from the engine.
-3. Tick plays it; one claim card per claim.
+3. Nova plays it; one claim card per claim.
 4. A number change through a card control, with no model call.
 5. A structural change through the chat.
 6. A seeded problem gives a finding, and the kid picks a fix button.
@@ -346,36 +346,35 @@ The Wishbox theme can be dark or light (the brand sheet has both) as an app sett
 
 **Contract.** monorepo.md used to put "the finishes' palettes" in `packages/brand`. They're in `crates/art`, which already owns `finish.rs` and `tokens.rs`, and reach TypeScript through `wbx codegen` into `@wishbox/spec` like every other catalogue type. The host reads overlay tokens from there.
 
-`packages/brand` then holds only Wishbox: colour tokens, fonts, the mark and app icons, and the Hatch and Tick art. The colour tokens from the brand sheet are Ink `#0B0C0F`, Spark `#FFC82E`, White `#FFFFFF`, Surface `#1D2027`, Mist `#F2F3F5`, Line `#DADDE3`, Red `#C9252C` (errors only) and Green `#13803F` (things Tick has checked), and the display face is Unbounded. These are the values in the design direction, not yet reviewed for production. An import rule keeps game code and the renderer from importing `@wishbox/brand`, so no game can pick up the app's colours by accident.
+`packages/brand` then holds only Wishbox: colour tokens, fonts, the mark and app icons, and Nova's name and art. The colour tokens from the brand sheet are Ink `#0B0C0F`, Spark `#FFC82E`, White `#FFFFFF`, Surface `#1D2027`, Mist `#F2F3F5`, Line `#DADDE3`, Red `#C9252C` (errors only) and Green `#13803F` (things Nova has checked), and the display face is Unbounded. These are the values in the design direction, not yet reviewed for production. An import rule keeps game code and the renderer from importing `@wishbox/brand`, so no game can pick up the app's colours by accident.
 
 ---
 
 ## 6. Naming and brand ADR (M12)
 
-**Status.** Wishbox as the brand is decided (realworld-worlds.md section 6). Every other row is proposed, 2026-12-24.
+**Status.** Decided (Naib, 2026-12-25), and recorded in ADR 019. A trademark and app-store name check for Nova is still needed before the public launch.
 
-**Context.** The docs were written for a product called Ghosties, with a cast of eight ghosts who each had a job: Boo builds, Lumen playtests, Fern lays out levels, and so on (art-brief.md). The product is now Wishbox, a neutral platform where art styles belong to games. The Wishbox brand sheet draws two helpers, Hatch (a box robot who builds) and Tick (a round robot who checks), and no ghosts. Nothing written says how the old names map to the new ones, so production docs say "Boo says" and "Lumen's card" while the brand says Hatch and Tick.
+**Context.** The docs were written for a product called Ghosties, with a cast of eight ghosts who each had a job: Boo builds, Lumen playtests, Fern lays out levels, and so on (art-brief.md). The product is now Wishbox, a neutral platform where art styles belong to games. An earlier brand sheet drew two helpers, Hatch (a box robot who builds) and Tick (a round robot who checks), and this section proposed them on 2026-12-24. Naib chose one helper instead, Nova, who does both jobs.
 
 **Decision.**
 
 | Name | What it is | Where it appears | Status |
 |---|---|---|---|
 | Wishbox | The product, the app and the brand | everything kids, parents and the site see; `packages/brand` | Decided |
-| Tick | The kid-facing playtester character, who plays every version first and reports what got in the way | the chat, claim cards, the play page, the share card | Proposed (pending Naib); the round 14 brand sheet draws it, like Hatch |
-| Lumen | The engineering name of the review system: the `lumen` crate, `@wishbox/review`, the LUM work units, verdicts and claims in docs | code and docs only, never kid-facing copy | Proposed (pending Naib) |
-| Hatch | The kid-facing builder character, the role Boo had: talks with the kid, builds the game and makes each change | the chat, the home page, cards from the builder | Proposed (pending Naib); the brand sheet draws it, but only Wishbox has been decided |
-| Boo | Retired as a voice in the app. Docs that say "Boo says" mean the builder, which the UI calls Hatch | old docs; the ghost cast | Proposed (pending Naib) |
+| Nova | The one kid-facing helper. Nova talks with the kid, builds the game and makes each change, then plays every version first and says what got in the way ("I played it, and the last jump is too high") | the chat, the home page, claim cards, the play page, the share card; name and art in `packages/brand` | Decided (Naib, 2026-12-25); trademark and app-store name check pending |
+| Lumen | The engineering name of the review system: the `lumen` crate, the LUM work units, verdicts and claims in docs. Nova's findings come from Lumen's claims, but the kid never sees the name | code and docs only, never kid-facing copy | Decided (Naib, 2026-12-25) |
+| Boo, Hatch, Tick | Retired. Boo was the builder voice in older docs, and Hatch and Tick were the proposed builder and playtester. Docs that say "Boo says" mean Nova | archived docs in `docs/design/` | Decided (Naib, 2026-12-25) |
 | Wishbox | The product and the project name everywhere: the repo, the `@wishbox/*` package scope, and format identifiers (the tape magic `WBTP`, hash domain tags such as `wishbox/tape/1`, `wishbox-mechanics.d.ts`). Ghosties was the codename until 2026-12-25 and survives only as the name of the ghost cast, an art set | everywhere | Decided (Naib, 2026-12-25) |
-| The ghost cast | The eight ghosts become an art set that games can use for heroes and characters, in their three finishes, like any other cast | inside games | Proposed (pending Naib) |
-| Wisp, Mallow, Peaches, Fern, Pages, Penny | Not shown in the app. The progress card names steps ("Writing the rule", "Checking it") rather than helpers. Agent and tool names in code may keep them | code only | Proposed (pending Naib) |
+| The ghost cast | Wisp, Mallow, Peaches, Fern, Pages, Penny and the rest are only an art set that games can use for heroes and characters, in their three finishes, like any other cast. None of them is shown in the app, and the progress card names steps ("Writing the rule", "Checking it") rather than helpers | inside games only | Decided (Naib, 2026-12-25) |
 
 **Consequences.**
 
-- If Naib accepts Hatch and Tick, kid-facing copy has two helpers, which matches the brand sheet and keeps the chat easy to follow. Section 8 lists the docs whose quoted UI copy ("Lumen finished it", "Boo says something broke") changes subject; the meaning doesn't change.
+- Kid-facing copy has one helper, so the chat has one voice. Nova says what it changed and what it found when it played, and both read as the same helper's work. Section 8 lists the docs whose quoted UI copy ("Lumen finished it", "Boo says something broke") changed subject to Nova; the meaning didn't change.
+- The pipeline behind Nova still has two parts: the builder agent that writes a version and Lumen that reviews it. Specs keep those role words for engineering and say Nova only for what the kid sees or hears.
 - The rename to Wishbox happened before any format froze, so it changes no hash or tape. The identifiers freeze with the formats in Phase 0.
 - The ghost cast keeps its value as art, and stops implying that the app has a ghost style.
-- This spec doesn't record a trademark or domain check for Wishbox, Hatch or Tick. One is needed before the public launch.
-- While Hatch and Tick are pending, specs keep the role words ("the builder", "the playtester") where they can, and kid-facing strings read the two names from `packages/brand`, so the answer changes values, not copy.
+- This spec doesn't record a trademark, domain or app-store name check for Wishbox or Nova. One is needed before the public launch.
+- Kid-facing strings read Nova's name from `packages/brand`, so a change after that check is one value, not copy across the app.
 
 ---
 
@@ -403,7 +402,7 @@ The Wishbox theme can be dark or light (the brand sheet has both) as an app sett
 
 ## 8. What other documents need to change
 
-These are for the owners of those files; this spec doesn't edit them. Status 2026-12-24: the items below have been applied in the files they name, except the kid-facing names sweep, which waits for open decisions 10 and 12. production-plan.md carries the changes as superseded notes rather than rewritten sections, and model-language.md was rewritten on 2026-12-24 to match. The list stays as the record.
+These are for the owners of those files; this spec doesn't edit them. Status 2026-12-24: the items below have been applied in the files they name, and the kid-facing names sweep was applied on 2026-12-25, after Naib named the helper Nova. production-plan.md carries the changes as superseded notes rather than rewritten sections, and model-language.md was rewritten on 2026-12-24 to match. The list stays as the record.
 
 - **engine-flexibility.md Appendix A:** Ember Hill's `palette` and `choices` move from `hud` to `overlays` (2.3).
 
@@ -414,11 +413,11 @@ These are for the owners of those files; this spec doesn't edit them. Status 202
 - **engine-flexibility.md section 5.4 and model-language.md section 2:** add the `code` and `bag` Control schemes; list `choices` with the interactive widgets, not the HUD widgets.
 - **lumen-composed.md section 10 and build-plan.md LUM-6L:** bot actions for `code` and `bag`.
 - **engine-flexibility.md section 5.4:** add `code`, `bag` and `scores` to the widgets, and mark each widget interactive or decorative.
-- **build-plan.md:** rewrite lang#31 as the overlay token check (5.3); extend G5 and E11 as in section 7; change the claim table's card copy to Tick (3.3); APP-1 builds `packages/brand` as Wishbox only; add the family gate to O7.
+- **build-plan.md:** rewrite lang#31 as the overlay token check (5.3); extend G5 and E11 as in section 7; change the claim table's card copy to Nova (3.3); APP-1 builds `packages/brand` as Wishbox only; add the family gate to O7.
 - **production-plan.md:** replace section 6.1's card list with section 3 of this spec; change part 5's gate from the Lantern Peaks script to the family scripts.
 - **model-language.md:** remove the last paragraph of section 5, change section 8's "a whole new look for the app" row to "a whole new look for the game, including its panels", and change section 9's first bullet to say the app's look is Wishbox's and in-game overlays take tokens derived from the game's palette and finish.
 - **monorepo.md:** move finish palettes from `packages/brand` to `crates/art`, and add the brand import rule.
-- **Kid-facing names, as a sweep.** Once Naib settles open decisions 10 and 12, every doc in `.docs` that quotes or describes kid-facing copy with Boo or Lumen as the speaker changes its subject to the builder (Hatch) or the playtester (Tick). Engineering uses of Lumen (the crate, verdicts, LUM units) stay. A search for `\bBoo\b` and for "Lumen" followed by a verb of speech or play finds them. The ones in current specs and plans at the time of writing:
+- **Kid-facing names, as a sweep (applied 2026-12-25 to build-plan.md, monorepo.md and `docs/spec/`).** Every live doc that quotes or describes kid-facing copy with Boo, Hatch, Tick or Lumen as the speaker changes its subject to Nova. Where a doc means the internal turn agent or the review system, it uses role words ("the builder agent", "Lumen"). Engineering uses of Lumen (the crate, verdicts, LUM units) stay. A search for `\bBoo\b` and for "Lumen" followed by a verb of speech or play finds them. The ones in current specs and plans at the time of writing:
   - **spec/releases-and-turns.md** sections 3, 4, 5 and 6: "Boo says", "Boo offers", "Boo's line", "Boo is building".
   - **build-plan.md:** D17, O6, O17, B1 ("Boo says something broke and Lumen is looking"), F6, the conflict table's "Boo's line" row, the claim table in section 3.6 ("Lumen finished it", "Lumen won N of M runs", see 3.3), step 7 of the turn pipeline, TRN-10, the turns invariant and the budget row 13.
   - **production-plan.md** sections 1, 2, 3, 5, 6, 7 and 9, including the progress line "Boo is writing the rule", "Lumen is testing it", which section 6's ADR replaces with step names.
@@ -440,13 +439,13 @@ These are for the owners of those files; this spec doesn't edit them. Status 202
 7. **Claim cards per turn:** at most three, failing first, the rest under "more checks" (3.3).
 8. **Where acceptance tables live:** `docs/acceptance/<family>.md` in the repo (4.2).
 9. **Overlay fonts:** one per finish, from a short vetted list (5.3).
-10. **Tick** as the kid-facing playtester, and the claim card copy that uses it ("Tick finished it") (3.3, 6).
-11. **Lumen** as the review system's engineering name only, never kid-facing (6).
-12. **Hatch** as the kid-facing builder (6).
-13. **Boo** retired as an app voice, and the eight ghosts kept as an art set for games (6).
+10. **Decided (Naib, 2026-12-25):** Nova plays every version to check it, and claim card copy is Nova speaking ("I finished it") (3.3, 6). Tick is retired.
+11. **Decided (Naib, 2026-12-25):** Lumen as the review system's engineering name only, never kid-facing (6).
+12. **Decided (Naib, 2026-12-25):** Nova as the one kid-facing helper, who also builds the game. Hatch is retired (6).
+13. **Decided (Naib, 2026-12-25):** Boo retired as an app voice, and the ghost cast kept only as an art set for games (6).
 14. **Decided (Naib, 2026-12-25):** the project is Wishbox in code and formats too; the Ghosties codename is retired (6).
-15. **The other six ghost helpers** not shown in the app (6).
-16. **Trademark and domain checks** for Wishbox, Hatch and Tick before the public launch (6).
+15. **Decided (Naib, 2026-12-25):** no ghost is shown in the app (6).
+16. **Trademark, domain and app-store name checks** for Wishbox and Nova before the public launch (6).
 17. **The brand sheet's colours and display face** as production tokens, once reviewed (5.4).
 18. **Several choices in one step:** a seat queues up to four choices per step, latched in arrival order after its join or leave with `selected` updated between them; a fifth is rejected with `ChoiceQueueFull` and resent by the host after the step; the `Session` stamps overflow onto later steps; tape records sharing a step keep latch order (2.5).
 19. **Panels without buttons:** a panel only shows text, and a question beside it is a `choices` overlay over a `choose` Control (2.2).

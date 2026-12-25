@@ -386,7 +386,7 @@ The prototypes report their verdicts in different words: the g2 games say `prove
 | Egg Garden | eggs, key and nest reachable by BFS | Proved (needs a tape; the prototype check is a search) | `supply`, `state-search` on the grid |
 | Moon Tower | sampled, 10 runs | Sampled | none beyond generic; chaotic mode |
 | Ice Push | exact solver | Proved | `state-search` |
-| Dune Loop | track facts and Boo's tape | Proved | `course`, `rate-budget` |
+| Dune Loop | track facts and the builder agent's tape | Proved | `course`, `rate-budget` |
 | Ember Hill | path open after each placement, tape, null tape | Proved | `wave-plan`, `keep-open`, `rate-budget` (if open decision 24 is adopted) |
 | The Night Library | every puzzle state searched, each ending planned | Proved | `state-search`, `graph-ends`, `deadline` |
 | Rooftop Beat | chart checks, exact best score | Proved | `beat-chart` |
@@ -411,7 +411,7 @@ The outcome model is things-and-players.md section 6; the per-seat tapes and rev
 ### 9.1 Finishability per seat
 
 - **`solo`:** unchanged.
-- **`together`:** one side. Searching every seat's inputs jointly multiplies the input alphabet per seat, which is out of any budget we'd set. **Proposed (pending Naib):** Lumen plans one seat at a time with the other seats on the kid bot (build-plan D8), rotating which seat it plans, and the claim names the configuration ("Lumen finished it with one careful player and one younger one").
+- **`together`:** one side. Searching every seat's inputs jointly multiplies the input alphabet per seat, which is out of any budget we'd set. **Proposed (pending Naib):** Lumen plans one seat at a time with the other seats on the kid bot (build-plan D8), rotating which seat it plans, and the claim names the configuration (Nova's card says "I finished it with one careful player and one younger one").
 - **`each-player` and `teams`:** the claim is per side. **Proposed (pending Naib):** a side is Proved when, on every served seed, there's a tape where that side wins with the planner on its seats and the kid bot on every other seat. Every side must reach the same claim class, or the difference is a fairness finding.
 
 Winning tapes are multi-seat tapes (kernel-contracts.md section 4.4), and each bot sees the game through its seat's canonical viewport (kernel-contracts.md section 5).
@@ -500,7 +500,7 @@ The solo goose game in things-and-players.md section 9.1 keeps the trap. The fix
 
 With 12 apples at load the condition is false, so the at-load baseline of rules.md section 4.4 doesn't fire it. When the third stashed apple brings the potential to 9, it fires in the same step, and the end card can say why ("The goose hid too many apples in its nest"). The two-player version in things-and-players.md section 9.3 doesn't add it: its refill spawner is fix 3, and `time-up` closes the round with a ranked `end`, so a threshold that becomes impossible there is an information finding rather than a trap (section 9.4, G9).
 
-**Proposed (pending Naib):** the fix search offers fix 1 first for any supply trap, then 2, then 3, with Boo naming the trade-off of each.
+**Proposed (pending Naib):** the fix search offers fix 1 first for any supply trap, then 2, then 3, with Nova naming the trade-off of each.
 
 ### 11.2 Test cases
 

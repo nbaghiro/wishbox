@@ -131,7 +131,7 @@ Build-plan.md section 3.7 keeps its eight steps; what changes is which handler r
 | `explain` | "why did the goose win" | Haiku | none | 6k, 300, 0, 4 s | `content_patch` |
 | `out-of-scope` | anything the router refuses | none | none | router only | none |
 
-**Deadlines are hard caps** (Contract; the values are starting caps). When a handler's deadline expires, the server cancels the model call and keeps no partial draft. What happens next depends on the class: version 1 picks a base by matching words (section 3.1); `knob`, `content`, `structural` and `mechanic` go to the section 6 fallback, which keeps the version in play unchanged when nothing validated, and the builder says plainly what wasn't done; `difficulty` falls back from the capped search to the `knob` handler as below, and if that handler's deadline also expires, to the section 6 fallback; `explain` gives a templated line that says the answer isn't ready; version 2 isn't offered, version 1 stays in play, and the builder says the full build didn't finish, with one retry offered on the kid's next turn. The deadline counts the handler only, from step 4's start, and repair loops share it.
+**Deadlines are hard caps** (Contract; the values are starting caps). When a handler's deadline expires, the server cancels the model call and keeps no partial draft. What happens next depends on the class: version 1 picks a base by matching words (section 3.1); `knob`, `content`, `structural` and `mechanic` go to the section 6 fallback, which keeps the version in play unchanged when nothing validated, and Nova says plainly what wasn't done; `difficulty` falls back from the capped search to the `knob` handler as below, and if that handler's deadline also expires, to the section 6 fallback; `explain` gives a templated line that says the answer isn't ready; version 2 isn't offered, version 1 stays in play, and Nova says the full build didn't finish, with one retry offered on the kid's next turn. The deadline counts the handler only, from step 4's start, and repair loops share it.
 
 The token and tool-call figures are **starting caps, not measurements**. The blocks spike (section 7) measures real usage, and the caps are then set from it in `budgets.toml`. The cost lines are build-plan.md section 6.8's; F5 and TRN-9 still price them from cassettes. One loop owner holds the budget for the turn (F8); for `new-game`, versions 1 and 2 have separate loop owners and separate budgets, both charged to the `new_game` line.
 
@@ -199,9 +199,9 @@ Build-plan.md section 2.4 kept free-form recipe writing out of the pilot, and th
 4. **Validate and review.** Step 5 as usual, then `review.quick` (step 6). A golden base is certified for its seeds, but the inserted presets and changed numbers can break that, so Lumen still runs. The line writer runs at the same time (section 4).
 5. **Show.** Version 1 commits and streams. Library art is on screen at once.
 
-**Proposed (pending Naib):** if the intent call hits its deadline or returns nothing valid, the server cancels it and builds version 1 without the model. It picks a base by matching the scrubbed request's words against the facets in the base index (the goose's top-down collect game when nothing matches), applies no ops, and runs steps 3 to 5 as usual. Boo's line is templated: "Here's a game to start with while I build yours." Version 2 still starts, and its plan step writes the intent itself. A timeout is recorded per turn, so the spike and the slice show how often it happens.
+**Proposed (pending Naib):** if the intent call hits its deadline or returns nothing valid, the server cancels it and builds version 1 without the model. It picks a base by matching the scrubbed request's words against the facets in the base index (the goose's top-down collect game when nothing matches), applies no ops, and runs steps 3 to 5 as usual. Nova's line is templated: "Here's a game to start with while I build yours." Version 2 still starts, and its plan step writes the intent itself. A timeout is recorded per turn, so the spike and the slice show how often it happens.
 
-If the base doesn't cover a must-have, version 1 still ships, and Boo says plainly what's coming: "Here's your garden and your hedgehog. The goose that steals apples is in the next version." The sentence comes from the server's `dropped` list (section 6), not from the model.
+If the base doesn't cover a must-have, version 1 still ships, and Nova says plainly what's coming: "Here's your garden and your hedgehog. The goose that steals apples is in the next version." The sentence comes from the server's `dropped` list (section 6), not from the model.
 
 ### 3.2 Version 2: the full build
 
@@ -212,11 +212,11 @@ Version 2 starts as soon as the intent exists (or, after a version 1 timeout, st
 3. **Validate, admit and review.** Step 5; module admission when there's a module (build-plan.md section 3.5); the quiz answer check of section 4 when there's a graded choice with a `checked` or `fiction` source; then the full server review, because version 2 has new rules and `review.quick` isn't enough evidence for them.
 4. **Tune.** The tuning search runs before the offer. The kid isn't waiting on it, since they're playing version 1.
 5. **Commit as offered.** Version 2 is stored as an offered version, not the current one. Its line is written from its diff against version 1.
-6. **Offer.** Boo offers it at the end of the kid's current round, never in the middle of one, and never applies it without the kid saying yes (production-plan.md flow 1, step 8).
+6. **Offer.** Nova offers it at the end of the kid's current round, never in the middle of one, and never applies it without the kid saying yes (production-plan.md flow 1, step 8).
 
-**Proposed (pending Naib):** if the kid has changed version 1 while version 2 was building, the server rebases version 2's ops onto the current version with stale-base revalidation. If that fails, it re-applies the kid's own ops on top of version 2 instead. If both fail, version 2 isn't offered, and Boo says the full version couldn't include the kid's latest change and offers to build it again.
+**Proposed (pending Naib):** if the kid has changed version 1 while version 2 was building, the server rebases version 2's ops onto the current version with stale-base revalidation. If that fails, it re-applies the kid's own ops on top of version 2 instead. If both fail, version 2 isn't offered, and Nova says the full version couldn't include the kid's latest change and offers to build it again.
 
-If version 2 fails its checks after the fallback in section 6, version 1 stays, and Boo names any must-have it still lacks.
+If version 2 fails its checks after the fallback in section 6, version 1 stays, and Nova names any must-have it still lacks.
 
 ---
 
@@ -229,7 +229,7 @@ The review counted seven steps in sequence for a chat edit, with engine-flexibil
 1. Accept, scrub, safety and route.
 2. The class's handler.
 3. Validate and place.
-4. Lumen: `review.quick`, and module admission for `mechanic` (unadmitted code never commits). **At the same time**, the line writer turns the validated diff into Boo's line and runs the text check. If Lumen refutes the version, the line is discarded and the repair loop runs. This is the first change: the line writer no longer waits for Lumen.
+4. Lumen: `review.quick`, and module admission for `mechanic` (unadmitted code never commits). **At the same time**, the line writer turns the validated diff into Nova's line and runs the text check. If Lumen refutes the version, the line is discarded and the repair loop runs. This is the first change: the line writer no longer waits for Lumen.
 
    Also at the same time, and only when the version adds or changes a graded choice whose answer source is `checked` or `fiction` (rules.md section 10.3), the **quiz answer check** runs. **Proposed (pending Naib):** the checker is a different model from the one that wrote the question: Haiku when Sonnet wrote it, Sonnet when Haiku did. It gets the question and the options without the marked answer, answers it, and says whether exactly one option is correct and, for `fiction`, whether the question needs real-world knowledge. Its verdict is stored in the version's `answerSources` (build-plan.md section 3.1). A disagreement fails validation and goes to the fix search (a bank swap, else one repair, else the question is dropped). Estimates, not measurements: about 600 ms on Haiku and 1,500 ms on Sonnet per question, inside step 4's time because it runs beside Lumen, and about 1k input and 200 output tokens per question, charged to the turn's class cost line (5.7). A version with more than 3 such questions checks them in parallel.
 5. Commit and stream.
@@ -237,7 +237,7 @@ The review counted seven steps in sequence for a chat edit, with engine-flexibil
 **After commit**, on the server pool, in this order:
 
 1. **The certificate** (build-plan.md section 3.6), as now. If it disagrees with the client's verdict, the Lumen card updates and says so.
-2. **Tape replay.** Every winning tape the kid has made on this game is replayed against the new version. **Proposed (pending Naib):** at most the 20 most recent winning tapes per game. A tape that used to win and now doesn't is a regression finding. The version stays current, because the kid asked for the change; after the round, Boo says what no longer works and offers undo ("Your old way past the goose doesn't work any more, because it's faster now. Want to undo that?"). Replay never blocks the commit.
+2. **Tape replay.** Every winning tape the kid has made on this game is replayed against the new version. **Proposed (pending Naib):** at most the 20 most recent winning tapes per game. A tape that used to win and now doesn't is a regression finding. The version stays current, because the kid asked for the change; after the round, Nova says what no longer works and offers undo ("Your old way past the goose doesn't work any more, because it's faster now. Want to undo that?"). Replay never blocks the commit.
 3. **Tuning.** This is the second change: tuning no longer runs before the kid plays. The exception is a `difficulty` request, where a capped search is the handler and runs before commit (2.1, 5.5); this step is skipped for it. The search may move only numbers the model chose in this turn, never a value the kid set with a knob or named in a turn (those are pinned). If it finds a set inside the age band, the result is a server version applied at the next go (O9), with a note on the card. A tuning version must pass `review.quick` and must not break any winning tape; otherwise it's discarded.
 4. **Art arrival**, when the turn asked for art, through the image lane (M6).
 
@@ -282,7 +282,7 @@ With tuning and one tape replay in front of the commit, the same path would add 
 | Commit, apply, first frame | Server, client | 180 | 480 | Estimate |
 | **Sum** | | **6,950** | **19,580** | No current objective fits |
 
-`chat_edit` can't hold structural edits written by Sonnet with tools. **Proposed (pending Naib):** a new line, `structural_edit = [7000, 20000]`, with `chat_edit` applying to `knob`, `content`, `difficulty` and `explain` only (5.5). The acknowledgement still arrives under `first_words`, and the stage shows that Boo is building.
+`chat_edit` can't hold structural edits written by Sonnet with tools. **Proposed (pending Naib):** a new line, `structural_edit = [7000, 20000]`, with `chat_edit` applying to `knob`, `content`, `difficulty` and `explain` only (5.5). The acknowledgement still arrives under `first_words`, and the stage shows that Nova is building.
 
 ### 5.3 A new game, version 1
 
@@ -329,7 +329,7 @@ With tuning and one tape replay in front of the commit, the same path would add 
 
 When the search runs to its cap without reaching the band, the `knob` handler (600 and 1,400, as 5.1) follows it, and the path sums to 3,180 at p50 and 5,480 at p95. That still fits `chat_edit` at p95, but it's above the line's p50, so the line's p50 holds only if the search reaches the band on most `difficulty` turns. How often it does is **to measure** in the slice. **Contract:** `chat_edit` covers `difficulty`; if the slice shows the fallback is common, the cap comes down before the line changes.
 
-`explain` makes no new version, so it has no validate, Lumen, commit or first frame. Boo's answer still goes through the text check.
+`explain` makes no new version, so it has no validate, Lumen, commit or first frame. Nova's answer still goes through the text check.
 
 | Step | Where | p50 (ms) | p95 (ms) | Basis |
 |---|---|---|---|---|
@@ -337,9 +337,9 @@ When the search runs to its cap without reaching the band, the `knob` handler (6
 | Handler | Haiku, about 300 output tokens | 1,000 | 2,200 | Estimate, as 5.1's content handler |
 | Text check | Server, Haiku | 300 | 700 | Estimate |
 | Stream | Server, SSE | 30 | 80 | Estimate |
-| **Sum** | | **1,750** | **3,930** | Objective `chat_edit`, measured to the end of Boo's line |
+| **Sum** | | **1,750** | **3,930** | Objective `chat_edit`, measured to the end of Nova's line |
 
-**Proposed (pending Naib):** `explain` is measured against `chat_edit` from `input.final` to the end of Boo's line, since there's no frame to wait for.
+**Proposed (pending Naib):** `explain` is measured against `chat_edit` from `input.final` to the end of Nova's line, since there's no frame to wait for.
 
 ### 5.6 The mechanic class
 
@@ -362,11 +362,11 @@ Build-plan.md and walkthrough-goose.md section 3.1 fall back to "the nearest gol
 1. **Drop failing nice-to-haves** and revalidate.
 2. **Step a failing must-have down the ladder** by one rung, for example from a module to a combination of blocks or a preset, or from a combination to a reinterpretation. **Proposed (pending Naib):** the loop keeps 20% of its budget in reserve for this one attempt.
 3. **Commit without that must-have** if the rest of the draft stands. For a new game, version 1 is this step.
-4. **Commit nothing** if no draft passes. Boo says what couldn't be made, and what the kid can try instead.
+4. **Commit nothing** if no draft passes. Nova says what couldn't be made, and what the kid can try instead.
 
-**What Boo says.** The server, not the model, computes a `dropped` list by comparing the intent's must-haves with what the committed diff delivers. The line writer receives it with a templated sentence per item ("I couldn't make the goose steal apples yet. The rest of your garden is ready."), and the text check rejects any line that leaves an item out. If the line writer fails, the templated line (build-plan.md section 3.7, step 7) includes the same sentences. Each dropped must-have goes on the missing list with the rung it needed, which feeds engine-flexibility.md section 7.5's build order.
+**What Nova says.** The server, not the model, computes a `dropped` list by comparing the intent's must-haves with what the committed diff delivers. The line writer receives it with a templated sentence per item ("I couldn't make the goose steal apples yet. The rest of your garden is ready."), and the text check rejects any line that leaves an item out. If the line writer fails, the templated line (build-plan.md section 3.7, step 7) includes the same sentences. Each dropped must-have goes on the missing list with the rung it needed, which feeds engine-flexibility.md section 7.5's build order.
 
-**Tests.** The harness injects a failure into the block that carries one must-have: the committed version doesn't claim it, Boo's line names it, and the missing list has the entry. A second test drops only a nice-to-have and checks that the line doesn't apologise for a must-have that's still there.
+**Tests.** The harness injects a failure into the block that carries one must-have: the committed version doesn't claim it, Nova's line names it, and the missing list has the entry. A second test drops only a nice-to-have and checks that the line doesn't apologise for a must-have that's still there.
 
 ---
 
@@ -492,7 +492,7 @@ All Proposed (pending Naib), with the default this spec uses:
 15. **Version 2 in the slice:** validated and run only, behind a development flag for Naib (8).
 16. **Version 1 on a timeout:** a 3.5 s deadline on the intent call; past it, a base matched by words with no ops and a templated line, and version 2 writes the intent (3.1).
 17. **Adopting R0, R1 and R2:** the three releases as the review's H10 fix defines them, R0 with no consent flow, the R0 checks (1.3), the R1 gates (1.4) and the R2 gates (1.5). Items 1 to 8 assume this structure; if Naib defines the releases differently, they are redone against his definition (1.1).
-18. **`explain` latency:** measured against `chat_edit` to the end of Boo's line (5.5).
+18. **`explain` latency:** measured against `chat_edit` to the end of Nova's line (5.5).
 19. **Quiz answer check:** a model other than the question's writer checks every graded choice with a `checked` or `fiction` source, beside Lumen in step 4, charged to the class's cost line; estimates 600 ms on Haiku and 1,500 ms on Sonnet per question (4).
 20. **No live play in R0**, following build-plan.md O27 (1.3, 1.6).
 21. **Art requests and scopes:** an art request's `target` is checked against the class scope like a `set` op, so `mechanic` may request art for a thing's look but not a backdrop (2.1, 2.3).

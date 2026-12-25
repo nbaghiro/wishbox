@@ -382,7 +382,7 @@ The validator builds a graph of what makes what: for each template, its sources 
 
 - A multiplying loop with no limit is rejected. The finding goes to the fix search first, which adds a `limit` (most live instances) to the spawn, then to the model.
 - A multiplying loop with a limit is a warning, and the stress suite runs it at the limit.
-- Boo's line, when the kid asked for it: "Each apple you pick makes two more, so the garden would fill up and stop. I've set a limit of 30 apples."
+- Nova's line, when the kid asked for it: "Each apple you pick makes two more, so the garden would fill up and stop. I've set a limit of 30 apples."
 
 ## 10. Safety lints over blocks
 
@@ -445,7 +445,7 @@ Every graded choice records where its correct answer came from, stored with the 
 | `checked` | written by the model | a second model, run separately, answered the question unprompted and agreed with the marked answer and that no other option is also correct; the checker's model id and verdict |
 | `fiction` | correctness comes from the game's own story ("the door with the key behind it") | the second model's check that the question needs no real-world knowledge |
 
-A graded choice without a source, or whose check disagreed, fails validation. The fix search swaps in a bank item on the same topic when one exists; otherwise the question goes back to the model once and is then dropped, and Boo says plainly that a question was taken out. Proposed (pending Naib): the source list, and which model does the check.
+A graded choice without a source, or whose check disagreed, fails validation. The fix search swaps in a bank item on the same topic when one exists; otherwise the question goes back to the model once and is then dropped, and Nova says plainly that a question was taken out. Proposed (pending Naib): the source list, and which model does the check.
 
 Where these run: the source record is stored with the version in `answerSources`, outside the recipe (build-plan section 3.1), so the checker's verdict never changes `simHash`. The vetted bank is CON-4's, per band. The second-model check runs as a turn step beside Lumen, only when a version adds or changes a graded choice whose source is `checked` or `fiction`; releases-and-turns.md section 4 gives its model, latency and cost, and build-plan section 3.7 the step.
 
