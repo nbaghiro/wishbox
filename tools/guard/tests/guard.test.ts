@@ -1,12 +1,15 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+    checkCoverage,
+    inlineTests,
     listFiles,
     parseExceptions,
+    readCoverage,
     protectedChanges,
     readExceptions,
     scanFile,
@@ -1016,6 +1019,87 @@ describe("files a build branch may not change (section 7.1, monorepo.md Rules)",
     });
 });
 
+describe("inline Rust tests are protected like tests folders (section 7.1 step 3)", () => {
+    const module = [
+        "#[cfg(test)]",
+        "mod tests {",
+        "    use super::*;",
+        "",
+        "    #[test]",
+        "    fn steps() {",
+        "        assert_eq!(step(1), 2);",
+        "    }",
+        "}",
+    ].join("\n");
+
+    it("finds a test module and nothing around it", () => {
+        const src = `pub fn step(x: u32) -> u32 {\n    x + 1\n}\n\n${module}\n\nfn after() {}\n`;
+        expect(inlineTests(src)).toBe(module);
+    });
+
+    it("finds a test item that ends with a semicolon", () => {
+        const src = "#[cfg(test)]\nuse crate::fixtures::world;\nfn after() {}\n";
+        expect(inlineTests(src)).toBe("#[cfg(test)]\nuse crate::fixtures::world;");
+    });
+
+    it("finds every test item in a file", () => {
+        const helper = "#[cfg(test)]\nfn helper() -> u32 {\n    1\n}";
+        const src = `${helper}\n\npub fn step() {}\n\n${module}\n`;
+        expect(inlineTests(src)).toBe(`${helper}\n${module}`);
+    });
+
+    it("reads an attribute at the end of a file with no item after it", () => {
+        expect(inlineTests("pub fn a() {}\n#[cfg(test)]")).toBe("#[cfg(test)]");
+        expect(inlineTests("pub fn a() {}\n#[cfg(test)]\n")).toBe("#[cfg(test)]\n");
+    });
+
+    it("reads the cfg(test) attribute in any spacing and inside all or any", () => {
+        for (const attribute of [
+            "#[cfg(test)]",
+            "# [ cfg ( test ) ]",
+            '#[cfg(all(test, feature = "slow"))]',
+            "#[cfg(any(test, fuzzing))]",
+        ]) {
+            const src = `pub fn a() {}\n${attribute}\nmod tests {\n    fn t() {}\n}\nfn b() {}\n`;
+            expect(inlineTests(src), attribute).toBe(`${attribute}\nmod tests {\n    fn t() {}\n}`);
+        }
+    });
+
+    it("keeps nested blocks and braces in strings, chars and comments inside the module", () => {
+        const tricky = [
+            "#[cfg(test)]",
+            "mod tests {",
+            "    fn t() {",
+            '        let s = "}}";',
+            "        let c = '}';",
+            "        // }",
+            "        /* } */",
+            "        if s.is_empty() { panic_free(); }",
+            "    }",
+            "}",
+        ].join("\n");
+        expect(inlineTests(`${tricky}\nfn after() {}\n`)).toBe(tricky);
+    });
+
+    it("leaves code alone that only mentions test in a comment, a string or another cfg", () => {
+        for (const src of [
+            "// #[cfg(test)]\nfn a() {}\n",
+            'const S: &str = "#[cfg(test)] mod t {}";\n',
+            '#[cfg(feature = "testing")]\nmod slow {\n    fn a() {}\n}\n',
+            "#[cfg(tests)]\nmod a {}\n",
+            "pub fn step() {}\n",
+            "",
+        ]) {
+            expect(inlineTests(src), src).toBe("");
+        }
+    });
+
+    it("reads to the end of a file whose test module never closes", () => {
+        const src = "pub fn a() {}\n#[cfg(test)]\nmod tests {\n    fn t() {\n";
+        expect(inlineTests(src)).toBe("#[cfg(test)]\nmod tests {\n    fn t() {\n");
+    });
+});
+
 describe("the repo as committed", () => {
     it("passes the guard", async () => {
         expect(await scanRepo(root)).toEqual([]);
@@ -1205,6 +1289,99 @@ describe("the guard command", () => {
         expect(run(dir, ["--protected", tests]).status).toBe(0);
     });
 
+    it("passes when nothing follows the given commit", () => {
+        const dir = scratch({ "budgets.toml": "[size]\n" });
+        const tests = commit(
+            dir,
+            { "packages/db/tests/jobs.test.ts": 'it("runs", () => {});\n' },
+            "tests",
+        );
+        expect(run(dir, ["--protected", tests]).status).toBe(0);
+    });
+
+    it("fails a later change to a protected file whatever the commit message or trailers say", () => {
+        for (const message of [
+            "tests",
+            "Update the tests\n\nWishbox-Agent: tests",
+            "build\n\nWishbox-Agent: tests\nWishbox-Agent: build",
+        ]) {
+            const dir = scratch({ "budgets.toml": "[size]\n" });
+            const tests = commit(
+                dir,
+                { "packages/db/tests/jobs.test.ts": 'it("runs", () => {});\n' },
+                "tests",
+            );
+            commit(dir, { "packages/db/tests/jobs.test.ts": 'it("skips", () => {});\n' }, message);
+            const { status, out } = run(dir, ["--protected", tests]);
+            expect(status, message).toBe(1);
+            expect(out, message).toContain("packages/db/tests/jobs.test.ts");
+        }
+    });
+
+    it("checks every commit after the given one, not only the last", () => {
+        const dir = scratch({ "budgets.toml": "[size]\n" });
+        const tests = commit(
+            dir,
+            { "packages/db/tests/jobs.test.ts": 'it("runs", () => {});\n' },
+            "tests",
+        );
+        commit(dir, { "budgets.toml": "[size]\nsim_wasm = 1\n" }, "build one");
+        commit(dir, { "packages/db/src/jobs.ts": "export const jobs: number = 1;\n" }, "build two");
+        const { status, out } = run(dir, ["--protected", tests]);
+        expect(status).toBe(1);
+        expect(out).toContain("budgets.toml");
+        expect(out).not.toContain("packages/db/src/jobs.ts");
+    });
+
+    const inline = (body: string): string =>
+        [
+            "pub fn step(x: u32) -> u32 {",
+            "    x + 1",
+            "}",
+            "",
+            "#[cfg(test)]",
+            "mod tests {",
+            "    #[test]",
+            "    fn steps() {",
+            `        ${body}`,
+            "    }",
+            "}",
+            "",
+        ].join("\n");
+
+    it("fails when a build commit changes, removes or moves the inline tests of a src file", () => {
+        const path = "crates/sim/src/step.rs";
+        // Each edit is the file's new text or the git command that removes or moves it.
+        const edits: [string, string | string[]][] = [
+            ["an edited test", inline("assert_eq!(1, 1);")],
+            ["a removed test module", "pub fn step(x: u32) -> u32 {\n    x\n}\n"],
+            ["a deleted file", ["rm", "-q", path]],
+            ["a moved file", ["mv", path, "crates/sim/src/next.rs"]],
+        ];
+        for (const [name, edit] of edits) {
+            const dir = scratch({ "budgets.toml": "[size]\n" });
+            const tests = commit(dir, { [path]: inline("assert_eq!(step(1), 2);") }, "tests");
+            if (typeof edit === "string") {
+                writeFileSync(join(dir, path), edit);
+            } else {
+                execFileSync("git", edit, { cwd: dir });
+            }
+            commit(dir, {}, "build");
+            const { status, out } = run(dir, ["--protected", tests]);
+            expect(status, name).toBe(1);
+            expect(out, name).toContain(path);
+        }
+    });
+
+    it("passes a build commit that changes only the code around a src file's inline tests", () => {
+        const path = "crates/sim/src/step.rs";
+        const dir = scratch({ "budgets.toml": "[size]\n" });
+        const tests = commit(dir, { [path]: inline("assert_eq!(step(1), 2);") }, "tests");
+        const changed = inline("assert_eq!(step(1), 2);").replace("x + 1", "x.wrapping_add(1)");
+        commit(dir, { [path]: `use core::num::Wrapping;\n\n${changed}` }, "build");
+        expect(run(dir, ["--protected", tests]).status).toBe(0);
+    });
+
     it("checks the invariant registry from the command line", () => {
         const registry = (test: string): string =>
             j(
@@ -1248,11 +1425,128 @@ describe("the guard command", () => {
 
     it("prints its usage and exits 2 on an unknown or incomplete command", () => {
         const dir = scratch({});
-        for (const args of [[], ["--protected"], ["--drift", "packages/spec"], ["--everything"]]) {
+        for (const args of [
+            [],
+            ["--everything"],
+            ["--staged", "extra"],
+            ["--all", "extra"],
+            ["--protected"],
+            ["--protected", "HEAD", "HEAD"],
+            ["--registry", "extra"],
+            ["--known-failures"],
+            ["--known-failures", "a.json", "b.json"],
+            ["--coverage"],
+            ["--drift"],
+            ["--drift", "packages/spec"],
+            ["--drift", "packages/spec", "--"],
+            ["--drift", "packages/spec", "true"],
+        ]) {
             const { status, out } = run(dir, args);
             expect(status, args.join(" ")).toBe(2);
-            expect(out).toContain("usage");
+            expect(out, args.join(" ")).toContain("usage");
         }
+    });
+
+    it("describes the protected-file check without commit trailers (section 7.1 step 3)", () => {
+        const { out } = run(scratch({}), []);
+        expect(out).toContain("--protected <base>");
+        expect(out).not.toMatch(/trailer|Wishbox-Agent/i);
+    });
+
+    const knownFailures = j(
+        '[[failure]]\ncase = "corpus/ice-slide-tunnel"\nreason = "thin collider, SIM-4"\n',
+    );
+
+    it("checks the known failures against a run's outcomes from the command line (G1)", () => {
+        const cases: [string, number, string | null][] = [
+            ['{ "corpus/ice-slide-tunnel": "fail", "corpus/goose": "pass" }', 0, null],
+            ['{ "corpus/ice-slide-tunnel": "pass" }', 1, "corpus/ice-slide-tunnel"],
+            ['{ "corpus/goose": "pass" }', 1, "corpus/ice-slide-tunnel"],
+        ];
+        for (const [outcomes, expected, named] of cases) {
+            const dir = scratch({
+                "harness/corpus/known-failures.toml": knownFailures,
+                "out/outcomes.json": outcomes,
+            });
+            const { status, out } = run(dir, ["--known-failures", "out/outcomes.json"]);
+            expect(status, outcomes).toBe(expected);
+            if (named !== null) {
+                expect(out, outcomes).toContain(named);
+            }
+        }
+    });
+
+    it("rejects outcomes that are not an object of case to pass or fail", () => {
+        for (const outcomes of [
+            '["corpus/ice-slide-tunnel"]',
+            '"fail"',
+            "null",
+            '{ "corpus/ice-slide-tunnel": "maybe" }',
+            '{ "corpus/ice-slide-tunnel": false }',
+        ]) {
+            const dir = scratch({
+                "harness/corpus/known-failures.toml": knownFailures,
+                "out/outcomes.json": outcomes,
+            });
+            const { status } = run(dir, ["--known-failures", "out/outcomes.json"]);
+            expect(status, outcomes).not.toBe(0);
+        }
+    });
+
+    it("fails the registry check on a malformed known-failures file", () => {
+        const dir = scratch({
+            "harness/invariants.toml": "",
+            "harness/corpus/known-failures.toml": '[[failure]]\ncase = "x"\n',
+        });
+        expect(run(dir, ["--registry"]).status).not.toBe(0);
+    });
+
+    const coverageBudgets = j(
+        "[coverage]\nrust_core_lines = 0.90\nrust_other_lines = 0.80\n",
+        "ts_service_lines = 0.85\nmutation_changed = 0.70\n",
+    );
+
+    function llvmReport(dir: string, file: string, count: number, covered: number): string {
+        // The absolute path llvm-cov writes, as git resolves the repo root.
+        const filename = join(realpathSync(dir), file);
+        return JSON.stringify({
+            data: [{ files: [{ filename, summary: { lines: { count, covered } } }] }],
+            type: "llvm.coverage.json.export",
+        });
+    }
+
+    it("fails the coverage gate below a [coverage] line and passes at it (section 6.10)", () => {
+        for (const [covered, expected] of [
+            [89, 1],
+            [90, 0],
+            [100, 0],
+        ] as const) {
+            const dir = scratch({
+                "budgets.toml": coverageBudgets,
+                "crates/sim/src/step.rs": "pub fn step() {}\n",
+            });
+            writeFileSync(
+                join(dir, "cov.json"),
+                llvmReport(dir, "crates/sim/src/step.rs", 100, covered),
+            );
+            const { status, out } = run(dir, ["--coverage", "cov.json"]);
+            expect(status, String(covered)).toBe(expected);
+            if (expected === 1) {
+                expect(out).toContain("crates/sim");
+            }
+        }
+    });
+
+    it("fails the coverage gate on a report that does not exist and names it", () => {
+        const dir = scratch({
+            "budgets.toml": coverageBudgets,
+            "crates/sim/src/step.rs": "pub fn step() {}\n",
+        });
+        writeFileSync(join(dir, "cov.json"), llvmReport(dir, "crates/sim/src/step.rs", 10, 10));
+        const { status, out } = run(dir, ["--coverage", "cov.json", "missing/v8.json"]);
+        expect(status).toBe(1);
+        expect(out).toContain("missing/v8.json");
+        expect(out).not.toMatch(/\bcov\.json/);
     });
 
     it("has no override flag", () => {
@@ -1260,5 +1554,291 @@ describe("the guard command", () => {
         for (const flag of ["--force", "--no-verify", "--allow", "--skip"]) {
             expect(run(dir, ["--staged", flag]).status, flag).not.toBe(0);
         }
+    });
+});
+
+describe("the coverage gate (section 6.10, budgets.toml [coverage])", () => {
+    const made: string[] = [];
+
+    afterEach(() => {
+        for (const dir of made.splice(0)) {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    const core = ["crates/schema", "crates/sim", "crates/script", "crates/lumen"];
+    const other = ["crates/render", "crates/art"];
+    const services = [
+        "packages/agents",
+        "packages/client",
+        "packages/db",
+        "packages/mechanics",
+        "apps/server",
+    ];
+    const all = [...core, ...other, ...services];
+
+    // Distinct floors, so each unit's failure shows which line it was held to.
+    const budgets = j(
+        "[coverage]\nrust_core_lines = 0.9\nrust_other_lines = 0.5\n",
+        "ts_service_lines = 0.7\nmutation_changed = 0.7\n",
+    );
+
+    type Counts = { total: number; covered: number };
+
+    function tree(units: string[]): string {
+        const dir = mkdtempSync(join(tmpdir(), "wishbox-coverage-"));
+        made.push(dir);
+        for (const unit of units) {
+            mkdirSync(join(dir, unit, "src"), { recursive: true });
+        }
+        return dir;
+    }
+
+    function report(dir: string, name: string, body: unknown): string {
+        mkdirSync(dirname(join(dir, name)), { recursive: true });
+        writeFileSync(join(dir, name), JSON.stringify(body));
+        return name;
+    }
+
+    function file(filename: string, count: number, covered: number): unknown {
+        return { filename, summary: { lines: { count, covered, percent: 0 } } };
+    }
+
+    function llvm(files: [string, number, number][]): unknown {
+        return {
+            data: [{ files: files.map(([name, count, covered]) => file(name, count, covered)) }],
+            type: "llvm.coverage.json.export",
+        };
+    }
+
+    // An Istanbul entry as V8 coverage writes it, from each statement's start line and hit count.
+    function istanbul(path: string, statements: [number, number][]): Record<string, unknown> {
+        const statementMap: Record<string, unknown> = {};
+        const s: Record<string, number> = {};
+        statements.forEach(([line, hits], id) => {
+            statementMap[String(id)] = { start: { line, column: 0 }, end: { line, column: 10 } };
+            s[String(id)] = hits;
+        });
+        return { [path]: { path, statementMap, fnMap: {}, branchMap: {}, s, f: {}, b: {} } };
+    }
+
+    function counts(entries: [string, number, number][]): Map<string, Counts> {
+        return new Map(entries.map(([path, total, covered]) => [path, { total, covered }]));
+    }
+
+    const each = (units: string[], covered: number): [string, number, number][] =>
+        units.map((unit) => [`${unit}/src/a.rs`, 100, covered]);
+
+    function named(failures: string[], unit: string): boolean {
+        return failures.some((f) => new RegExp(`(^|\\s)${unit}(?![\\w/-])`).test(f));
+    }
+
+    it("holds each unit to the [coverage] line its group names in budgets.toml", () => {
+        const dir = tree(all);
+        const failing = (covered: number): string[] => {
+            const failures = checkCoverage(dir, budgets, counts(each(all, covered)));
+            return all.filter((unit) => named(failures, unit));
+        };
+        expect(failing(40)).toEqual(all);
+        expect(failing(60)).toEqual([...core, ...services]);
+        expect(failing(80)).toEqual(core);
+        expect(failing(95)).toEqual([]);
+    });
+
+    it("passes a unit at its line exactly and fails it one line below", () => {
+        const dir = tree(["crates/sim"]);
+        const at = counts([["crates/sim/src/a.rs", 100, 90]]);
+        expect(checkCoverage(dir, budgets, at)).toEqual([]);
+        const below = checkCoverage(dir, budgets, counts([["crates/sim/src/a.rs", 100, 89]]));
+        expect(below).toHaveLength(1);
+        expect(below[0]).toContain("crates/sim");
+        expect(below[0]).toContain("rust_core_lines");
+    });
+
+    it("reads the floors from budgets.toml rather than fixed numbers", () => {
+        const dir = tree(["crates/sim"]);
+        const sim = counts([["crates/sim/src/a.rs", 100, 60]]);
+        expect(checkCoverage(dir, budgets, sim)).toHaveLength(1);
+        const lower = budgets.replace("rust_core_lines = 0.9", "rust_core_lines = 0.6");
+        expect(checkCoverage(dir, lower, sim)).toEqual([]);
+    });
+
+    it("fails a [coverage] line that is missing or not a number, naming it", () => {
+        const dir = tree([]);
+        const cases: [string, string][] = [
+            ["ts_service_lines", budgets.replace("ts_service_lines = 0.7\n", "")],
+            ["rust_other_lines", budgets.replace("= 0.5", '= "half"')],
+            ["rust_core_lines", "[size]\nsim_wasm = 0\n"],
+        ];
+        for (const [key, text] of cases) {
+            const failures = checkCoverage(dir, text, new Map());
+            expect(
+                failures.some((f) => f.includes(key)),
+                `${key}: ${failures.join("; ")}`,
+            ).toBe(true);
+        }
+    });
+
+    it("fails a unit with source but no recorded lines, so a missing report can't pass", () => {
+        const dir = tree(["crates/sim", "packages/db"]);
+        const failures = checkCoverage(dir, budgets, counts([["crates/sim/src/a.rs", 10, 10]]));
+        expect(named(failures, "packages/db")).toBe(true);
+        expect(named(failures, "crates/sim")).toBe(false);
+    });
+
+    it("skips units that don't exist yet and the UI apps, which have no line gate", () => {
+        expect(checkCoverage(tree(["apps/web", "crates/engine"]), budgets, new Map())).toEqual([]);
+        const failures = checkCoverage(tree(["crates/sim"]), budgets, new Map());
+        expect(failures).toHaveLength(1);
+        expect(named(failures, "crates/sim")).toBe(true);
+    });
+
+    it("counts a unit's src files only, not its tests or a crate with a longer name", () => {
+        const dir = tree(["crates/sim", "crates/sim-extra"]);
+        const failures = checkCoverage(
+            dir,
+            budgets,
+            counts([
+                ["crates/sim/src/a.rs", 100, 50],
+                ["crates/sim/tests/a.rs", 1000, 1000],
+                ["crates/sim-extra/src/a.rs", 1000, 1000],
+                ["crates/simx/src/a.rs", 1000, 1000],
+            ]),
+        );
+        expect(named(failures, "crates/sim")).toBe(true);
+    });
+
+    it("sums lines across a unit's files rather than averaging their ratios", () => {
+        const dir = tree(["crates/render"]);
+        const split = counts([
+            ["crates/render/src/a.rs", 1, 1],
+            ["crates/render/src/b.rs", 9, 0],
+        ]);
+        expect(named(checkCoverage(dir, budgets, split), "crates/render")).toBe(true);
+        const weighted = counts([
+            ["crates/render/src/a.rs", 9, 9],
+            ["crates/render/src/b.rs", 1, 0],
+        ]);
+        expect(checkCoverage(dir, budgets, weighted)).toEqual([]);
+    });
+
+    it("reads line counts per repo file from a cargo llvm-cov JSON export", () => {
+        const dir = tree([]);
+        const name = report(
+            dir,
+            "target/llvm-cov.json",
+            llvm([
+                [join(dir, "crates/sim/src/step.rs"), 120, 110],
+                ["crates/schema/src/apply.rs", 40, 39],
+            ]),
+        );
+        expect(readCoverage(dir, [name])).toEqual(
+            counts([
+                ["crates/sim/src/step.rs", 120, 110],
+                ["crates/schema/src/apply.rs", 40, 39],
+            ]),
+        );
+    });
+
+    it("reads the files of every run in a cargo llvm-cov export", () => {
+        const dir = tree([]);
+        const name = report(dir, "llvm.json", {
+            data: [
+                { files: [file("crates/sim/src/a.rs", 2, 1)] },
+                { files: [file("crates/lumen/src/b.rs", 4, 4)] },
+            ],
+        });
+        expect(readCoverage(dir, [name])).toEqual(
+            counts([
+                ["crates/sim/src/a.rs", 2, 1],
+                ["crates/lumen/src/b.rs", 4, 4],
+            ]),
+        );
+    });
+
+    it("counts a V8 line as covered when a statement that starts on it ran", () => {
+        const dir = tree([]);
+        const statements: [number, number][] = [
+            [1, 3],
+            [2, 0],
+            [2, 1],
+            [3, 0],
+            [3, 0],
+            [5, 7],
+        ];
+        const path = join(dir, "packages/db/src/jobs.ts");
+        const name = report(dir, "coverage/coverage-final.json", istanbul(path, statements));
+        expect(readCoverage(dir, [name])).toEqual(counts([["packages/db/src/jobs.ts", 4, 3]]));
+    });
+
+    it("merges V8 reports from several tiers, a line covered in any of them counting", () => {
+        const dir = tree([]);
+        const path = join(dir, "packages/db/src/jobs.ts");
+        const unitRun: [number, number][] = [
+            [1, 1],
+            [2, 0],
+            [3, 0],
+        ];
+        const e2eRun: [number, number][] = [
+            [2, 4],
+            [3, 0],
+            [4, 0],
+        ];
+        const unit = report(dir, "unit/coverage-final.json", istanbul(path, unitRun));
+        const e2e = report(dir, "e2e/coverage-final.json", istanbul(path, e2eRun));
+        const merged = counts([["packages/db/src/jobs.ts", 4, 2]]);
+        expect(readCoverage(dir, [unit, e2e])).toEqual(merged);
+        expect(readCoverage(dir, [e2e, unit])).toEqual(merged);
+    });
+
+    it("reads Rust and TypeScript reports together and feeds the gate", () => {
+        const dir = tree(["crates/sim", "packages/db"]);
+        const rust = report(dir, "llvm.json", llvm([[join(dir, "crates/sim/src/a.rs"), 10, 9]]));
+        const lines: [number, number][] = [
+            [1, 1],
+            [2, 1],
+            [3, 0],
+        ];
+        const ts = report(dir, "v8.json", istanbul(join(dir, "packages/db/src/a.ts"), lines));
+        const read = readCoverage(dir, [rust, ts]);
+        expect(read).toEqual(
+            counts([
+                ["crates/sim/src/a.rs", 10, 9],
+                ["packages/db/src/a.ts", 3, 2],
+            ]),
+        );
+        const failures = checkCoverage(dir, budgets, read);
+        expect(named(failures, "crates/sim")).toBe(false);
+        expect(named(failures, "packages/db")).toBe(true);
+    });
+
+    it("reads nothing from a report with no files", () => {
+        const dir = tree([]);
+        expect(readCoverage(dir, [report(dir, "empty.json", {})])).toEqual(new Map());
+        expect(readCoverage(dir, [report(dir, "runs.json", { data: [] })])).toEqual(new Map());
+        expect(readCoverage(dir, [])).toEqual(new Map());
+        expect(readCoverage(dir, [report(dir, "list.json", [])])).toEqual(new Map());
+    });
+
+    it("skips entries of a report that are not files", () => {
+        const dir = tree([]);
+        const rust = report(dir, "llvm.json", {
+            data: [
+                null,
+                { files: "none" },
+                { files: [null, 3, file("crates/sim/src/a.rs", 4, 3)] },
+            ],
+        });
+        const ts = report(dir, "v8.json", {
+            "packages/db/src/a.ts": null,
+            "packages/db/src/b.ts": "none",
+            ...istanbul("packages/db/src/c.ts", [[1, 1]]),
+        });
+        expect(readCoverage(dir, [rust, ts])).toEqual(
+            counts([
+                ["crates/sim/src/a.rs", 4, 3],
+                ["packages/db/src/c.ts", 1, 1],
+            ]),
+        );
     });
 });

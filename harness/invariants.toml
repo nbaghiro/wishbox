@@ -268,11 +268,46 @@ test = "tools/guard/tests/guard.test.ts"
 name = "rejects float functions called as methods or through a qualified path"
 
 [[invariant]]
-id = "7.1.protected-against-branch-head"
-statement = "CI diffs protected files against the branch head, so changes landed on main aren't charged to the branch"
+id = "7.1.protected-without-trailers"
+statement = "guard --protected <base> fails on any protected file changed after the tests agent's last commit, whatever a commit's message or trailers say"
+source = "build-plan.md 7.1 step 3, decided 2026-12-25"
+test = "tools/guard/tests/guard.test.ts"
+name = "fails a later change to a protected file whatever the commit message or trailers say"
+
+[[invariant]]
+id = "7.1.inline-tests-protected"
+statement = "A build commit can't change, remove or move the cfg(test) items already in a src file"
 source = "build-plan.md 7.1 step 3"
+test = "tools/guard/tests/guard.test.ts"
+name = "fails when a build commit changes, removes or moves the inline tests of a src file"
+
+[[invariant]]
+id = "7.1.protected-by-reviewer"
+statement = "The reviewer runs the protected-file check on the branch; no workflow depends on unit pull requests or commit trailers"
+source = "build-plan.md 7.1 step 3, 7.6"
 test = "tools/guard/tests/repo.test.ts"
-name = "diffs the protected files against the branch head, not the pull request's merge commit"
+name = "leaves the protected-file check to the reviewer on the branch, with no unit pull requests (7.1 step 3)"
+
+[[invariant]]
+id = "6.10.coverage-gate"
+statement = "Each crate and package meets its budgets.toml [coverage] line over its src files, from llvm-cov and merged V8 reports"
+source = "build-plan.md 6.8, 6.10"
+test = "tools/guard/tests/guard.test.ts"
+name = "holds each unit to the [coverage] line its group names in budgets.toml"
+
+[[invariant]]
+id = "6.10.one-validation-command"
+statement = "CI calls pnpm validate with a tier: quick on push and pull request, commit and nightly nightly, weekly weekly"
+source = "build-plan.md 6.10"
+test = "tools/guard/tests/repo.test.ts"
+name = "calls one validation command with a tier from every schedule (section 6.10)"
+
+[[invariant]]
+id = "6.10.unbuilt-suites"
+statement = "Every 6.9 job without a unit yet is registered in harness/suites.toml under its tier"
+source = "build-plan.md 6.9, 6.10"
+test = "tools/guard/tests/repo.test.ts"
+name = "registers each 6.9 job that has no unit yet as a suite of its tier (section 6.10)"
 
 [[invariant]]
 id = "6.9.per-commit-checks"

@@ -141,6 +141,24 @@ describe("the Rust toolchain (P0-2, D1 as amended)", () => {
         expect(existsSync(join(root, "supply-chain/config.toml"))).toBe(true);
     });
 
+    it("keeps the planted-bug fixtures in the guard's lane and out of the default members", () => {
+        expect(existsSync(join(root, "tools/plants"))).toBe(false);
+        expect(text("CODEOWNERS")).not.toMatch(/tools\/plants/);
+        const workspace = table(toml("Cargo.toml")["workspace"]);
+        const defaults = (workspace["default-members"] ?? workspace["members"] ?? []) as string[];
+        for (const member of defaults) {
+            expect(member).not.toMatch(/^tools\//);
+        }
+        const named = readdirSync(join(root, ".github/workflows"))
+            .map((f) => readFileSync(join(root, ".github/workflows", f), "utf8"))
+            .flatMap((body) => body.match(/\btools\/[\w./-]*(Cargo\.toml|\.sh)\b/g) ?? []);
+        expect(named.length).toBeGreaterThan(0);
+        for (const path of named) {
+            expect(path).toMatch(/^tools\/guard\//);
+            expect(existsSync(join(root, path)), path).toBe(true);
+        }
+    });
+
     it("commits the audit imports that cargo vet --locked reads without fetching", () => {
         const imports = Object.keys(table(toml("supply-chain/config.toml")["imports"] ?? {}));
         const lock = existsSync(join(root, "supply-chain/imports.lock"));
@@ -318,6 +336,12 @@ describe("hooks, agents and the local stack (D19, section 7.4, O16)", () => {
         }
     });
 
+    it("has a CLAUDE.md that describes the protected-file check without commit trailers (7.1 step 3)", () => {
+        const claude = text("CLAUDE.md");
+        expect(claude).toContain("--protected");
+        expect(claude).not.toMatch(/Wishbox-Agent|trailer/i);
+    });
+
     it("binds the local stack to the O16 ports only", () => {
         type Port = string | number | { published?: string | number };
         const compose = parseYaml(text("infra/compose.yaml")) as {
@@ -491,14 +515,11 @@ describe("CI tiers (section 6.9, A1, A5)", () => {
         expect(new Set(commands).size, commands.join("\n")).toBe(1);
     });
 
-    it("diffs the protected files against the branch head, not the pull request's merge commit", () => {
-        const jobs = workflows().flatMap(({ parsed }) =>
-            Object.values(parsed.jobs ?? {}).map((job) => JSON.stringify(job)),
-        );
-        const guarded = jobs.filter((job) => job.includes("--protected"));
-        expect(guarded.length).toBeGreaterThan(0);
-        for (const job of guarded) {
-            expect(job).toMatch(/pull_request\.head\.sha|merge-base/);
+    it("leaves the protected-file check to the reviewer on the branch, with no unit pull requests (7.1 step 3)", () => {
+        for (const { file, body } of workflows()) {
+            expect(body, file).not.toContain("--protected");
+            expect(body, file).not.toMatch(/head_ref[^\n]*unit\//);
+            expect(body, file).not.toMatch(/Wishbox-Agent/);
         }
     });
 
@@ -569,6 +590,59 @@ describe("CI tiers (section 6.9, A1, A5)", () => {
             return /llvm-cov|coverage/.test(steps) && /budgets\.toml/.test(withReferences(job));
         });
         expect(gated.length).toBeGreaterThan(0);
+    });
+
+    // Each `pnpm validate --tier <tier>` a workflow's steps run, by the kind of trigger.
+    const validated = (kind: "commit" | "nightly" | "weekly"): string[] =>
+        [...tier(kind).matchAll(/pnpm validate --tier ([\w-]+)/g)].map((m) => m[1] ?? "");
+
+    it("calls one validation command with a tier from every schedule (section 6.10)", () => {
+        const scripts = table(json("package.json")["scripts"]);
+        expect(typeof scripts["validate"]).toBe("string");
+        const quick = validated("commit");
+        expect(quick.length).toBeGreaterThan(0);
+        expect(new Set(quick)).toEqual(new Set(["quick"]));
+        expect(validated("nightly")).toEqual(expect.arrayContaining(["commit", "nightly"]));
+        expect(validated("weekly")).toContain("weekly");
+    });
+
+    it("registers each 6.9 job that has no unit yet as a suite of its tier (section 6.10)", () => {
+        const tiers = ["quick", "pre-commit", "commit", "nightly", "weekly", "release"];
+        const suites: Table[] = [];
+        const collect = (value: unknown): void => {
+            if (Array.isArray(value)) {
+                value.forEach(collect);
+            } else if (typeof value === "object" && value !== null) {
+                const entry = value as Table;
+                if (Array.isArray(entry["tiers"])) {
+                    suites.push(entry);
+                }
+                Object.values(entry).forEach(collect);
+            }
+        };
+        expect(existsSync(join(root, "harness/suites.toml"))).toBe(true);
+        collect(toml("harness/suites.toml"));
+        expect(suites.length).toBeGreaterThan(0);
+        for (const suite of suites) {
+            for (const t of suite["tiers"] as unknown[]) {
+                expect(tiers, JSON.stringify(suite)).toContain(t);
+            }
+        }
+        const jobs: [string, RegExp, string][] = [
+            ["the live re-record run", /re-?record/i, "nightly"],
+            ["kid personas with the judge", /persona/i, "nightly"],
+            ["the real-KMS deletion test", /kms/i, "nightly"],
+            ["throttled performance traces", /throttl/i, "nightly"],
+            ["dependency updates as one PR", /dependenc/i, "weekly"],
+            ["spec examples compiled and run", /spec[\s_-]*example/i, "commit"],
+        ];
+        for (const [name, pattern, wanted] of jobs) {
+            const found = suites.some(
+                (s) =>
+                    pattern.test(JSON.stringify(s)) && (s["tiers"] as unknown[]).includes(wanted),
+            );
+            expect(found, `${name} in ${wanted}`).toBe(true);
+        }
     });
 
     it("runs every tier above in the release and milestone gate (section 6.9)", () => {
