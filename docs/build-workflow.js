@@ -16,6 +16,7 @@ export const meta = {
 // repo and stops if they differ, so this list can't silently drift.
 
 const REPO = (args && args.repo) || ".";
+const RUST_HOME = (args && args.rustHome) || "";
 const MAX_BATCHES = (args && args.maxBatches) || 40;
 const PER_BATCH = 3;
 
@@ -360,7 +361,12 @@ Read the plan's row for your unit in section 5.2, the resolutions it cites in
 section 2, the formats in section 3 and the rules in section 7. Follow the code principles in
 the plan's decision D8 exactly: one longer file per concept, one entry file per crate or
 package, 4-space indentation, double quotes, comments only where needed, and no suppressions of
-any kind. Don't edit files outside the unit's lane except through an approved interface change.`;
+any kind. Don't edit files outside the unit's lane except through an approved interface change.${RUST_HOME ? `
+Rust: cargo and rustup may not be on PATH. Use the toolchain installed for this build by
+prefixing commands with RUSTUP_HOME=${RUST_HOME}/rustup CARGO_HOME=${RUST_HOME}/cargo
+PATH=${RUST_HOME}/cargo/bin:$PATH. It has the pinned nightly from rust-toolchain.toml. Don't
+install another toolchain.` : ""}
+Never report a tier as skipped or green because a tool is missing: report it as not run.`;
 
 function unitBrief(u) {
     return `Unit ${u.id} (lane ${u.lane}, milestone ${u.m}). Its branch is unit/${u.id}.`;
