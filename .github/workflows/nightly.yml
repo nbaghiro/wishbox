@@ -1,4 +1,5 @@
-# The nightly tier (build-plan.md 6.9). Each job runs once the unit that adds its path lands.
+# The nightly tier (build-plan.md 6.9, 6.10): the commit and nightly tiers of harness/suites.toml,
+# with fuzzing, the reproducible wasm build and mutation testing beside them.
 name: nightly
 
 on:
@@ -11,9 +12,11 @@ permissions:
     contents: read
 
 jobs:
-    nightly:
+    validate:
         runs-on: ubuntu-24.04
         timeout-minutes: 180
+        env:
+            DATABASE_URL: postgres://wishbox:wishbox@127.0.0.1:8473/wishbox
         steps:
             - uses: actions/checkout@v5
             - uses: pnpm/action-setup@v4
@@ -22,15 +25,19 @@ jobs:
                   node-version: 24
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
-            - run: pnpm check
-            - if: hashFiles('harness/determinism/package.json') != ''
-              run: pnpm turbo run determinism:nightly
-            - if: hashFiles('harness/sessions/package.json') != ''
-              run: pnpm turbo run harness:nightly
-            - if: hashFiles('harness/flows/package.json') != ''
-              run: pnpm turbo run e2e:nightly
-            - if: hashFiles('evals/package.json') != ''
-              run: pnpm turbo run evals:nightly
+            - uses: taiki-e/install-action@v2
+              with:
+                  tool: cargo-deny,cargo-vet,cargo-machete,cargo-llvm-cov,cargo-public-api
+            - run: rustup toolchain install
+            - run: docker compose -f infra/compose.yaml up -d --wait
+            - run: pnpm validate --tier commit
+            - run: pnpm validate --tier nightly
+            - if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: validate-nightly
+                  path: harness/reports/
+                  if-no-files-found: ignore
 
     fuzz:
         runs-on: ubuntu-24.04
@@ -56,7 +63,7 @@ jobs:
               run: |
                   rustup toolchain install
                   manifest=crates/engine/Cargo.toml
-                  [ -f "$manifest" ] || manifest=tools/plants/Cargo.toml
+                  [ -f "$manifest" ] || manifest=tools/guard/plants/Cargo.toml
                   cargo wasm --locked --manifest-path "$manifest"
                   mkdir -p "$RUNNER_TEMP/first"
                   cp target/wasm32-unknown-unknown/release/*.wasm "$RUNNER_TEMP/first/"

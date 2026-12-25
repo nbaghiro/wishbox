@@ -5,7 +5,7 @@
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
-lib="$root/tools/plants/src/lib.rs"
+lib="$root/tools/guard/plants/src/lib.rs"
 scratch=$(mktemp -d)
 cp "$lib" "$scratch/baseline.rs"
 trap 'cp "$scratch/baseline.rs" "$lib"; rm -rf "$scratch"' EXIT

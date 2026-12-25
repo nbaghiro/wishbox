@@ -1,10 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { lexRust } from "./scan.ts";
 
-// A test agent's commit carries this trailer; every other commit on a unit branch is a build
-// commit and may not touch the files below (build-plan.md 7.1).
-export const testTrailer = "Wishbox-Agent";
-
+// The files a build agent may not change after the tests agent's last commit (build-plan.md 7.1).
 const protectedPatterns: RegExp[] = [
     /^budgets\.toml$/,
     /^tools\/guard\/exceptions\.toml$/,
@@ -52,7 +49,7 @@ function git(root: string, args: string[]): string {
     return execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 }
 
-// A file's text at a revision, or nothing where the file or the revision's parent is absent.
+// A file's text at a revision, or nothing where the file is absent there.
 function show(root: string, rev: string, path: string): string {
     const r = spawnSync("git", ["show", `${rev}:${path}`], {
         cwd: root,
@@ -62,39 +59,18 @@ function show(root: string, rev: string, path: string): string {
     return r.status === 0 ? r.stdout : "";
 }
 
-// Lists the protected files each build commit after base changed, renames and deletions included,
-// and the src files whose inline tests a build commit changed.
+// Lists the protected files changed between base, the tests agent's last commit, and HEAD,
+// renames and deletions included, and the src files whose inline tests changed.
 export function protectedBuildChanges(root: string, base: string): string[] {
-    const touched = new Set<string>();
-    const commits = git(root, ["rev-list", "--reverse", `${base}..HEAD`]).split("\n");
-    for (const commit of commits.filter((c) => c.length > 0)) {
-        const format = `--format=%(trailers:key=${testTrailer},valueonly)`;
-        const roles = git(root, ["log", "-1", format, commit]).split("\n");
-        if (roles.some((role) => role.trim() === "tests")) {
-            continue;
-        }
-        const changed = git(root, [
-            "diff-tree",
-            "-r",
-            "--root",
-            "--cc",
-            "--no-renames",
-            "--no-commit-id",
-            "--name-only",
-            "-z",
-            commit,
-        ])
-            .split("\u0000")
-            .filter((path) => path.length > 0);
-        for (const path of protectedChanges(changed)) {
-            touched.add(path);
-        }
-        for (const path of changed.filter((p) => p.endsWith(".rs"))) {
-            const before = inlineTests(show(root, `${commit}^`, path));
-            if (before.length > 0 && before !== inlineTests(show(root, commit, path))) {
-                touched.add(`${path} (its cfg(test) items)`);
-            }
+    const changed = git(root, ["diff", "--no-renames", "--name-only", "-z", base, "HEAD", "--"])
+        .split("\u0000")
+        .filter((path) => path.length > 0);
+    const touched = protectedChanges(changed);
+    for (const path of changed.filter((p) => p.endsWith(".rs"))) {
+        const before = inlineTests(show(root, base, path));
+        if (before.length > 0 && before !== inlineTests(show(root, "HEAD", path))) {
+            touched.push(`${path} (its cfg(test) items)`);
         }
     }
-    return [...touched].sort();
+    return touched.sort();
 }

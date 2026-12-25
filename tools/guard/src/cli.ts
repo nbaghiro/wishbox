@@ -12,14 +12,13 @@ import {
     readCoverage,
     scanRepo,
     scanStaged,
-    testTrailer,
 } from "./index.ts";
 import type { Outcome, Violation } from "./index.ts";
 
 const usage = [
     "usage: guard --staged",
     "       guard --all",
-    `       guard --protected <base>   (skips commits with a "${testTrailer}: tests" trailer)`,
+    "       guard --protected <base>   (protected files changed after <base>, the tests' last commit)",
     "       guard --registry",
     "       guard --known-failures <outcomes.json>   (a JSON object of case to pass or fail)",
     "       guard --drift <dir> -- <command> [args...]   ({out} names the fresh folder)",

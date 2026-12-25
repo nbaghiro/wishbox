@@ -1,0 +1,194 @@
+# The suites `pnpm validate --tier <tier>` runs (build-plan.md 6.10), in the order of section 6.9.
+# A suite runs its command through sh from the repo root and is skipped while a path in `needs` is
+# missing. A suite with no command is a 6.9 job no unit has built yet, with `unit` naming the one
+# that builds it where the plan says. HAR-10 replaces the runner and keeps these entries.
+#
+# The release tier holds the gate's own runs; gate.yml and the milestone step run the commit,
+# nightly and weekly tiers first. Fuzzing, mutation testing and the reproducible wasm build run as
+# their own jobs in nightly.yml and weekly.yml, beside the validate job, so the long runs stay
+# parallel.
+
+[[suite]]
+name = "pre-commit hook"
+tiers = ["pre-commit"]
+command = "sh .githooks/pre-commit"
+
+[[suite]]
+name = "check"
+tiers = ["quick", "commit"]
+command = "pnpm check"
+
+[[suite]]
+name = "knip"
+tiers = ["quick", "commit"]
+command = "pnpm knip"
+
+[[suite]]
+name = "invariant registry"
+tiers = ["quick", "commit"]
+command = "node tools/guard/src/cli.ts --registry"
+
+[[suite]]
+name = "rust"
+tiers = ["commit"]
+command = "cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --release --locked"
+
+[[suite]]
+name = "planted violations"
+tiers = ["commit"]
+command = "bash tools/guard/plants/plant.sh"
+
+[[suite]]
+name = "supply chain"
+tiers = ["commit"]
+command = "cargo deny check && cargo vet --locked && cargo machete"
+
+[[suite]]
+name = "wasm build"
+tiers = ["commit"]
+command = 'm=crates/engine/Cargo.toml; [ -f "$m" ] || m=tools/guard/plants/Cargo.toml; cargo wasm --locked --manifest-path "$m"'
+
+[[suite]]
+name = "native host build"
+tiers = ["commit"]
+command = 'm=crates/engine/Cargo.toml; [ -f "$m" ] || m=tools/guard/plants/Cargo.toml; cargo build --release --locked --manifest-path "$m"'
+
+[[suite]]
+name = "line coverage"
+tiers = ["commit"]
+command = "pnpm turbo run test -- --coverage.enabled --coverage.provider=v8 --coverage.reporter=json '--coverage.include=src/**' && mkdir -p coverage && cargo llvm-cov --workspace --release --locked --json --output-path coverage/rust.json && node tools/guard/src/cli.ts --coverage $(find . -name node_modules -prune -o -path '*coverage/*.json' -print)"
+
+[[suite]]
+name = "public API diffs"
+tiers = ["commit"]
+command = 'for s in crates/*/public-api.txt; do [ -f "$s" ] || continue; cargo public-api --manifest-path "$(dirname "$s")/Cargo.toml" | diff -u "$s" - || exit 1; done; for c in packages/*/api-extractor.json; do [ -f "$c" ] || continue; pnpm exec api-extractor run --config "$c" || exit 1; done'
+
+[[suite]]
+name = "codegen drift"
+tiers = ["commit"]
+needs = ["crates/cli/Cargo.toml", "packages/spec/package.json"]
+command = "node tools/guard/src/cli.ts --drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}"
+
+[[suite]]
+name = "spec examples compiled and run"
+tiers = ["commit"]
+source = "build-plan.md 2.2 lang#33, 6.2"
+
+[[suite]]
+name = "corpus and known failures"
+tiers = ["commit"]
+needs = ["crates/cli/Cargo.toml"]
+command = 'cargo run --quiet --bin wbx -- corpus --outcomes target/outcomes.json && node tools/guard/src/cli.ts --known-failures target/outcomes.json'
+
+[[suite]]
+name = "determinism, per commit"
+tiers = ["commit"]
+needs = ["harness/determinism/package.json"]
+command = "pnpm turbo run determinism:commit"
+
+[[suite]]
+name = "harness lockstep"
+tiers = ["commit"]
+needs = ["harness/sessions/package.json"]
+command = "pnpm turbo run harness:commit"
+
+[[suite]]
+name = "e2e flows on cassettes"
+tiers = ["commit"]
+needs = ["harness/flows/package.json"]
+command = "pnpm turbo run e2e:commit"
+
+[[suite]]
+name = "budgets"
+tiers = ["commit"]
+needs = ["crates/engine/Cargo.toml"]
+command = "pnpm turbo run budgets"
+
+[[suite]]
+name = "migrations"
+tiers = ["commit"]
+needs = ["packages/db/package.json"]
+command = "pnpm turbo run migrations:check"
+
+[[suite]]
+name = "determinism, full matrix"
+tiers = ["nightly"]
+needs = ["harness/determinism/package.json"]
+command = "pnpm turbo run determinism:nightly"
+
+[[suite]]
+name = "harness concurrent with faults"
+tiers = ["nightly"]
+needs = ["harness/sessions/package.json"]
+command = "pnpm turbo run harness:nightly"
+
+[[suite]]
+name = "live re-record run"
+tiers = ["nightly"]
+unit = "HAR-2"
+source = "build-plan.md 6.2, D6"
+
+[[suite]]
+name = "e2e on three browsers and once live"
+tiers = ["nightly"]
+needs = ["harness/flows/package.json"]
+command = "pnpm turbo run e2e:nightly"
+
+[[suite]]
+name = "kid personas with the judge"
+tiers = ["nightly"]
+unit = "HAR-5"
+source = "build-plan.md 6.3"
+
+[[suite]]
+name = "throttled performance traces"
+tiers = ["nightly"]
+unit = "HAR-7"
+source = "build-plan.md 6.9"
+
+[[suite]]
+name = "real-KMS deletion test"
+tiers = ["nightly"]
+unit = "PIL-3"
+source = "build-plan.md 6.9, DAT-8"
+
+[[suite]]
+name = "evals, nightly"
+tiers = ["nightly"]
+needs = ["evals/package.json"]
+command = "pnpm turbo run evals:nightly"
+
+[[suite]]
+name = "harness soak with chaos"
+tiers = ["weekly"]
+needs = ["harness/sessions/package.json"]
+command = "pnpm turbo run harness:weekly"
+
+[[suite]]
+name = "evals, full and live"
+tiers = ["weekly"]
+needs = ["evals/package.json"]
+command = "pnpm turbo run evals:weekly"
+
+[[suite]]
+name = "background build from a fixed brief"
+tiers = ["weekly"]
+unit = "WPK-5"
+source = "build-plan.md 6.10"
+
+[[suite]]
+name = "dependency updates as one PR"
+tiers = ["weekly"]
+source = "build-plan.md 6.9"
+
+[[suite]]
+name = "device lab"
+tiers = ["weekly", "release"]
+needs = ["tools/device-lab/package.json"]
+command = "pnpm turbo run device-lab"
+
+[[suite]]
+name = "device determinism and thermal runs"
+tiers = ["release"]
+unit = "PIL-4"
+source = "build-plan.md 6.9"

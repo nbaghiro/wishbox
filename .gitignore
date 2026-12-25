@@ -9,4 +9,5 @@ dist/
 **/reports/mutation/
 .stryker-tmp/
 coverage/
+harness/reports/
 stryker-setup-*.js

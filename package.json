@@ -15,7 +15,8 @@
         "format": "prettier --check --ignore-path packages/config/prettierignore .",
         "format:write": "prettier --write --ignore-path packages/config/prettierignore .",
         "guard": "node tools/guard/src/cli.ts --all",
-        "knip": "knip --config packages/config/knip.json"
+        "knip": "knip --config packages/config/knip.json",
+        "validate": "node tools/guard/validate.ts"
     },
     "devDependencies": {
         "@microsoft/api-extractor": "7.61.2",

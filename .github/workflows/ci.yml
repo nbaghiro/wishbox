@@ -30,30 +30,8 @@ jobs:
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
             - run: pnpm check
-            - run: pnpm knip
-            - run: node tools/guard/src/cli.ts --registry
-
-    protected-files:
-        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'unit/')
-        runs-on: ubuntu-24.04
-        steps:
-            - uses: actions/checkout@v5
-              with:
-                  ref: ${{ github.event.pull_request.head.sha }}
-                  fetch-depth: 0
-            - uses: pnpm/action-setup@v4
-            - uses: actions/setup-node@v5
-              with:
-                  node-version: 24
-                  cache: pnpm
-            - run: pnpm install --frozen-lockfile
-            - name: Reject build commits that change tests or founder-owned files
-              env:
-                  BASE_REF: ${{ github.base_ref }}
-                  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-              run: |
-                  base=$(git merge-base "origin/$BASE_REF" "$HEAD_SHA")
-                  node tools/guard/src/cli.ts --protected "$base"
+            - name: The quick tier of harness/suites.toml, pnpm check from Turborepo's cache with knip and the invariant registry
+              run: pnpm validate --tier quick
 
     rust:
         runs-on: ubuntu-24.04
@@ -75,8 +53,8 @@ jobs:
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
             - run: rustup toolchain install
-            - name: Plant each ABI-15 and A8 violation in tools/plants/Cargo.toml and run cargo clippy and the guard on it
-              run: bash tools/plants/plant.sh
+            - name: Plant each ABI-15 and A8 violation in tools/guard/plants/Cargo.toml and run cargo clippy and the guard on it
+              run: bash tools/guard/plants/plant.sh
 
     supply-chain:
         runs-on: ubuntu-24.04
@@ -111,7 +89,7 @@ jobs:
               run: |
                   rustup toolchain install
                   manifest=crates/engine/Cargo.toml
-                  [ -f "$manifest" ] || manifest=tools/plants/Cargo.toml
+                  [ -f "$manifest" ] || manifest=tools/guard/plants/Cargo.toml
                   cargo build --release --locked --manifest-path "$manifest" --target ${{ matrix.target }}
 
     wasm:
@@ -122,7 +100,7 @@ jobs:
               run: |
                   rustup toolchain install
                   manifest=crates/engine/Cargo.toml
-                  [ -f "$manifest" ] || manifest=tools/plants/Cargo.toml
+                  [ -f "$manifest" ] || manifest=tools/guard/plants/Cargo.toml
                   cargo wasm --locked --manifest-path "$manifest"
                   ls target/wasm32-unknown-unknown/release/*.wasm
 

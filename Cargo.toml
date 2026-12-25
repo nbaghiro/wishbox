@@ -1,7 +1,10 @@
 [workspace]
 resolver = "3"
 # Cargo rejects a member glob that matches nothing, so "crates/*" joins when P0-3 adds the crates.
-members = ["tools/plants"]
+# The planted-bug crate is a member only so it shares the workspace's lints; plain cargo commands
+# at the root leave it out, and the plant, native host and wasm jobs name its manifest.
+members = ["tools/guard/plants"]
+default-members = []
 
 [workspace.package]
 version = "0.0.0"
