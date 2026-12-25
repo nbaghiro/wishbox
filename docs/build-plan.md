@@ -1068,6 +1068,7 @@ playable game".**
 | HAR-1 | Simulation harness driver, lockstep mode, oracles O1 to O5 at engine level, seeds and replay | P0 | 6 | Plants a known bug from the corpus and finds and replays it |
 | HAR-2 | Model plumbing: cassette recorder and strict replayer, live client with budget, fault-injection stand-in | DAT-2 | 4 | Cassette miss fails with a re-record message; stand-in limited to the fault tier by an import rule |
 | HAR-6 | Determinism runners at full tiers (6.7) | SIM-9 | 3 | Nightly matrix green on seven targets, with the workerd canary |
+| HAR-10 (new) | The validation loop (section 6.10): `pnpm validate --tier <pre-commit|commit|nightly|weekly|release>`, one entry point that runs every suite registered in `harness/suites.toml` for that tier against the real stack from `infra/compose.yaml`; the e2e framework in `harness/flows` (Playwright, no route interception, fixtures that start the stack and seed data) and its first flows at engine level (a recipe from the corpus is loaded, played with a recorded tape to a win in `sim.wasm` and the native host, and reviewed, through `@wishbox/engine` exactly as the app will call it); the CI jobs and the pre-commit hook call this command and nothing else | P0 | 4 | `pnpm validate --tier commit` runs locally and in CI with the same result; a planted failure in any registered suite fails it; adding a suite is one entry in `suites.toml`; the engine-level flows pass on the P0-3 skeleton |
 | OPS-1 | Local stack: Postgres 18, object storage, Mailpit, fault proxy, `wrangler dev` for `apps/live` | P0 | 2 | `pnpm dev` brings it up on the O16 ports |
 | CON-1 | Catalogue v1: registry entries for the allowlist with stops and quantity tags, presets as block bundles, the golden bases for `new-game` version 1 (the slice's two first, with Lantern Peaks written as a block recipe from the prototype's level data converted at 48 px per unit and rounded to the catalogue's stops (kernel-contracts.md 1.4), independently of SIM-8), knob catalogue entries, as data in `catalog/` at the repo root | SCH-9 | 5 | Every stop valid, tagged and inside its tag's plausible range (kernel-contracts.md 1.6 item 4, SCH-9's check); periods on the grid (D7); every preset copies into an empty recipe with fresh ids and ranks and validates; no preset name appears in schema or Lumen code |
 | CON-5 | Corpus: the slice bases, one case per verdict row and per finding, broken recipes, the four prototype defects, the cases of lumen-composed.md section 11.2 | SIM-6 | 4 | Expected verdicts reviewed by the founder |
@@ -1167,7 +1168,7 @@ game".** G3 covers the wave 1 families (O24).
 | REN-7 | Stage accessibility: semantic events, live region, descriptions, overlays | REN-5, APP-9 | 3 | G5 test, extended as ui-and-brand.md section 7 says |
 | REN-8 | Game covers: every version gets key art from its own recipe, rendered on the server by the CPU backend at 1200x900 and 800x800, cached by look hash, with cover OCR (art-pipeline.md section 6) | REN-6, REN-2 | 4 | Every corpus game gets a cover; covers stay readable as 240 px tiles; same look hash gives the same pixels |
 | DAT-9 | Bundles, ECDSA signing through KMS, player verification, engine manifest with SRI | DAT-4, LUM-8 | 4 | Tampered bundle refused; expired signature re-issued |
-| HAR-5 | E2e fixtures and the flows in 6.3 | APP-3, TRN-1 | 6 | All flows green per commit on cassettes |
+| HAR-5 | The product flows in 6.3 on HAR-10's framework | APP-3, TRN-1, HAR-10 | 6 | All flows green per commit on cassettes |
 | HAR-9 | Eval runner: suites, held-out split, judge calibration, cost report, the open-ended eval with ladder metrics (engine-flexibility.md 7.5) | TRN-4, CON-6 | 4 | F11 stand-in configurations fail; module share and "not yet" share reported per run |
 | OPS-2 | Deploy: environments, IaC, secrets, KMS, CDN with surrogate-key purge, preview deploys per PR | DAT-8 | 8 | Staging deploy from a clean account |
 | OPS-3 | Observability: OpenTelemetry, client event buffering, SLO computation, alerts to one on-call | OPS-2 | 5 | Each objective in eng 11.4 computed in staging |
@@ -1764,6 +1765,29 @@ approval through CODEOWNERS.
 | Weekly | Under 12 h | Harness 50,000 sessions with an eight-hour soak and chaos schedule; fuzz eight hours; full mutation runs; full evals live, with the open-ended eval; one background build from a fixed brief once WPK-5 exists; the full device-lab run (PIL-4) once devices arrive; dependency updates as one PR |
 | Release and milestone gate | Scripted plus manual | Everything above; device determinism and thermal runs; the written gate report |
 
+### 6.10 The validation loop
+
+One command validates the build at every stage, and everything calls it: the pre-commit hook,
+CI on every push and pull request, the nightly and weekly schedules, the build workflow after
+every merge, and each gate report.
+
+- **One entry point.** `pnpm validate --tier <tier>` runs every suite that `harness/suites.toml`
+  registers for that tier, in the order of section 6.9. A suite is a command plus its tiers, so
+  the loop grows as units land and never needs a second runner.
+- **The same everywhere.** CI's jobs (`.github/workflows/`) call the command with a tier and
+  nothing else, so a green local run and a green CI run mean the same thing. The workflow's
+  integration step runs `--tier commit` after each merge and leaves main at the last green
+  merge if it fails; the gate step runs `--tier release` and puts its results in the report.
+- **Grows from the first unit.** Before the app exists, the end-to-end suites are engine-level:
+  corpus recipes loaded, played to a win with recorded tapes and reviewed through
+  `@wishbox/engine`, in `sim.wasm` and the native host. From APP-3 and TRN-1 the product flows of
+  6.3 join, then the session harness, the determinism matrix, the budget gates and the evals,
+  each as one entry in `suites.toml`.
+- **Real by default.** Every suite follows 6.1: the real stack from `infra/compose.yaml`, the
+  real wasm builds, cassettes for the model per commit and the live API nightly.
+- **Readable results.** Each run writes `harness/reports/<tier>-<sha>.json` with each suite's
+  result, time and any repro file, which the workflow and the gate reports quote.
+
 **The weekly background build.** Once WPK-5 exists, the real job runner builds one small pack
 from a fixed brief in a real sandbox, with every phase gate of background-builds.md section 3
 running for real and the live model under the job's own time and dollar caps. The result is
@@ -1826,6 +1850,11 @@ gate; their gate is the e2e flows.
 - Budgets met; coverage and mutation floors met on changed code.
 - No file outside the unit's allowed paths changed.
 - The reviewer agent's report shows evidence for each acceptance criterion.
+
+- Every unit that adds or changes something a kid, a grown-up or the app can do adds or extends
+  its end-to-end coverage in the same branch: a flow in `harness/flows`, an action or oracle in
+  `harness/sessions`, or an engine-level flow, registered in `harness/suites.toml`. The reviewer
+  checks this, and `pnpm validate --tier commit` passes on the branch.
 
 ### 7.4 Repo conventions for agents
 
