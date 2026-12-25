@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    unlinkSync,
+    writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,6 +63,27 @@ describe("known failures (G1)", () => {
 
     it("requires a reason for every case", () => {
         expect(() => parseKnownFailures('[[failure]]\ncase = "corpus/a"\n')).toThrow();
+    });
+
+    it("rejects malformed entries and names the file and entry", () => {
+        const ok = '[[failure]]\ncase = "corpus/a"\nreason = "r"\n';
+        const malformed = [
+            'failure = "corpus/a"\n',
+            "failure = [1]\n",
+            `${ok}\n[[failure]]\ncase = ""\nreason = "r"\n`,
+            `${ok}\n[[failure]]\ncase = 3\nreason = "r"\n`,
+            `${ok}\n[[failure]]\ncase = "corpus/b"\nreason = ""\n`,
+        ];
+        for (const text of malformed) {
+            expect(() => parseKnownFailures(text), text).toThrow(/known-failures\.toml/);
+        }
+        expect(() => parseKnownFailures(`${ok}\n[[failure]]\ncase = "corpus/b"\n`)).toThrow(
+            /entry 2 needs a reason/,
+        );
+        expect(() => parseInvariants('invariant = "x"\n')).toThrow(/invariants\.toml/);
+        expect(() =>
+            parseInvariants('[[invariant]]\nid = "x"\nstatement = "s"\nsource = "A1"\n'),
+        ).toThrow(/invariants\.toml: entry 1 needs a test/);
     });
 
     it("is quiet while every listed case still fails", () => {
@@ -152,6 +181,25 @@ describe("the invariant registry (section 6.1 principle 2)", () => {
         expect(problems.some((p) => p.includes("dup"))).toBe(true);
     });
 
+    it("matches test names literally and by the file's language", () => {
+        const dir = scratch();
+        write(dir, "a.test.ts", 'it("rejects xzy (plain)", () => {});\n');
+        write(dir, "b.test.ts", "test.concurrent(`holds for (n)`, () => {});\n");
+        write(dir, "c.rs", "#[test]\nfn holds_for_all<T>() {}\n");
+        write(dir, "d.rs", 'it("holds", () => {});\n');
+        const entry = (id: string, test: string, name: string): string =>
+            `[[invariant]]\nid = "${id}"\nstatement = "s"\nsource = "D8"\ntest = "${test}"\nname = "${name}"\n`;
+        const toml = [
+            entry("dot", "a.test.ts", "rejects x.y (plain)"),
+            entry("each", "b.test.ts", "holds for (n)"),
+            entry("generic", "c.rs", "holds_for_all"),
+            entry("rust-it", "d.rs", "holds"),
+            entry("prefix", "a.test.ts", "rejects"),
+        ].join("\n");
+        const problems = checkInvariants(dir, parseInvariants(toml));
+        expect(problems.map((p) => p.split(":")[0]).sort()).toEqual(["dot", "prefix", "rust-it"]);
+    });
+
     it("is complete in the repo", () => {
         const text = readFileSync(join(root, "harness/invariants.toml"), "utf8");
         const invariants = parseInvariants(text);
@@ -187,6 +235,36 @@ describe("the codegen drift check (P0-2, ADR 001, SCH-6)", () => {
         const dir = committed();
         writeFileSync(join(dir, "src/recipe.ts"), "export type Recipe = { version: 2 };\n");
         expect(await driftCheck(dir, regenerate)).toEqual(["src/recipe.ts"]);
+    });
+
+    it("lists every generated file when nothing is committed, sorted, and cleans up", async () => {
+        let fresh = "";
+        const missing = join(scratch(), "packages/spec");
+        const drifted = await driftCheck(missing, (out) => {
+            fresh = out;
+            write(out, "z.ts", "z\n");
+            regenerate(out);
+        });
+        expect(drifted).toEqual([
+            "schemas/recipe.json",
+            "src/recipe.ts",
+            "wishbox-mechanics.d.ts",
+            "z.ts",
+        ]);
+        expect(fresh.length).toBeGreaterThan(0);
+        expect(existsSync(fresh)).toBe(false);
+    });
+
+    it("removes the fresh folder when generation fails", async () => {
+        let fresh = "";
+        await expect(
+            driftCheck(committed(), (out) => {
+                fresh = out;
+                write(out, "partial.ts", "p\n");
+                throw new Error("codegen failed");
+            }),
+        ).rejects.toThrow("codegen failed");
+        expect(existsSync(fresh)).toBe(false);
     });
 
     it("fails on a hand-added and a hand-deleted file", async () => {

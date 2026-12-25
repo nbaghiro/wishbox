@@ -18,7 +18,7 @@ function text(path: string): string {
 }
 
 function toml(path: string): Table {
-    return parseToml(text(path)) as Table;
+    return parseToml(text(path));
 }
 
 function json(path: string): Table {
@@ -232,7 +232,7 @@ describe("the founder-owned files (sections 6.8 and 7.2, G1, A8)", () => {
         }
     });
 
-    it("puts the protected files behind the founder in CODEOWNERS", () => {
+    it("puts the protected files and every file that can switch a check off behind the founder", () => {
         const rulesInOrder = text("CODEOWNERS")
             .split("\n")
             .map((line) => line.trim())
@@ -244,11 +244,9 @@ describe("the founder-owned files (sections 6.8 and 7.2, G1, A8)", () => {
         const matches = (pattern: string, path: string): boolean => {
             const anchored = pattern.startsWith("/");
             const body = pattern.replace(/^\//, "");
-            const source = body
-                .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-                .replace(/\*\*/g, "\u0000")
-                .replace(/\*/g, "[^/]*")
-                .replace(/\u0000/g, ".*");
+            const source = body.replace(/\*\*|\*|[.+^${}()|[\]\\]/g, (token) =>
+                token === "**" ? ".*" : token === "*" ? "[^/]*" : `\\${token}`,
+            );
             const dir = body.endsWith("/") ? ".*" : "(/.*)?";
             const re = new RegExp(
                 `${anchored || body.includes("/") ? "^" : "(^|/)"}${source}${dir}$`,
@@ -274,6 +272,20 @@ describe("the founder-owned files (sections 6.8 and 7.2, G1, A8)", () => {
             "pnpm-lock.yaml",
             "Cargo.lock",
             "CODEOWNERS",
+            ".cargo/config.toml",
+            "rustfmt.toml",
+            "clippy.toml",
+            "deny.toml",
+            "eslint.config.js",
+            "packages/config/eslint.config.js",
+            "turbo.json",
+            "infra/compose.yaml",
+            ".github/workflows/ci.yml",
+            ".githooks/pre-commit",
+            "tools/guard/src/scan.ts",
+            "harness/invariants.toml",
+            "crates/sim/src/lib.rs",
+            "packages/engine/src/index.ts",
         ]) {
             expect(owners(path), path).toContain("@nbaghiro");
         }
@@ -417,5 +429,75 @@ describe("CI tiers (section 6.9, A1, A5)", () => {
         }
         expect([...seen].sort()).toEqual(["arm64", "linux", "macos", "x64"]);
         expect(workflows().some((w) => w.body.includes("wasm32-unknown-unknown"))).toBe(true);
+    });
+
+    // The jobs' steps only, so a comment naming a tool doesn't count as running it.
+    const tier = (kind: "commit" | "nightly" | "weekly"): string =>
+        workflows()
+            .filter(({ parsed }) => {
+                const t = triggers(parsed);
+                if (kind === "commit") {
+                    return "push" in t && "pull_request" in t;
+                }
+                const days = crons(parsed).map((c) => c.trim().split(/\s+/)[4] ?? "");
+                return days.some((d) => (kind === "nightly" ? d === "*" : /^\d$/.test(d)));
+            })
+            .map(({ parsed }) => JSON.stringify(parsed.jobs ?? {}))
+            .join("\n");
+
+    it("runs knip, both public API diffs, coverage and the instruction-count budget per commit", () => {
+        const commit = tier("commit");
+        expect(commit).toMatch(/\bknip\b/);
+        expect(commit).toMatch(/api-extractor/);
+        expect(commit).toMatch(/cargo public-api/);
+        expect(commit).toMatch(/cargo llvm-cov/);
+        expect(commit).toMatch(/coverage-v8|coverage\.provider[= ]v8/);
+        expect(commit).toMatch(/instruction/i);
+    });
+
+    it("runs mutation testing on changed files nightly and in full weekly", () => {
+        const nightly = tier("nightly");
+        const weekly = tier("weekly");
+        for (const [name, body] of [
+            ["nightly", nightly],
+            ["weekly", weekly],
+        ]) {
+            expect(body, name).toMatch(/stryker/i);
+            expect(body, name).toMatch(/cargo mutants/);
+        }
+        expect(nightly).toMatch(/--in-diff|--since|--incremental|changed/);
+    });
+
+    it("checks codegen drift through one command in the hook and in CI", () => {
+        const hook = readFileSync(join(root, ".githooks/pre-commit"), "utf8")
+            .split("\n")
+            .filter((line) => !line.trim().startsWith("#"));
+        const ci = workflows().flatMap(({ parsed }) =>
+            Object.values(parsed.jobs ?? {}).flatMap((job) =>
+                (job.steps ?? []).flatMap((s) => (s.run ?? "").split("\n")),
+            ),
+        );
+        const commands = [...hook, ...ci]
+            .map((line) => line.trim())
+            .filter((line) => /\bcodegen\b/.test(line));
+        expect(commands.length).toBeGreaterThanOrEqual(2);
+        expect(new Set(commands).size, commands.join("\n")).toBe(1);
+    });
+
+    it("diffs the protected files against the branch head, not the pull request's merge commit", () => {
+        const jobs = workflows().flatMap(({ parsed }) =>
+            Object.values(parsed.jobs ?? {}).map((job) => JSON.stringify(job)),
+        );
+        const guarded = jobs.filter((job) => job.includes("--protected"));
+        expect(guarded.length).toBeGreaterThan(0);
+        for (const job of guarded) {
+            expect(job).toMatch(/pull_request\.head\.sha|merge-base/);
+        }
+    });
+
+    it("builds wasm with the immediate-abort panic strategy, not the retired std feature", () => {
+        const config = text(".cargo/config.toml");
+        expect(config).not.toMatch(/build-std-features=[^"]*panic_immediate_abort/);
+        expect(`${config}\n${text("Cargo.toml")}`).toMatch(/immediate-abort/);
     });
 });

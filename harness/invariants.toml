@@ -108,7 +108,7 @@ name = "rejects the old name in code and in paths, case ignored"
 
 [[invariant]]
 id = "7.1.build-branch-protected-files"
-statement = "A build branch can't change tests, budgets, cassettes, known failures or guard exceptions"
+statement = "A build branch can't change tests, budgets, cassettes, corpus, the invariant registry, guard exceptions, interface entry files or public API snapshots"
 source = "build-plan.md 7.1 step 3, monorepo.md Strictness"
 test = "tools/guard/tests/guard.test.ts"
 name = "lists every protected path in a change"
@@ -199,10 +199,10 @@ name = "holds every budget section and line of section 6.8"
 
 [[invariant]]
 id = "7.2.codeowners"
-statement = "The founder owns budgets, guard exceptions, corpus, cassettes, ADRs, lockfiles and CODEOWNERS"
-source = "build-plan.md 7.2, G1, ADR 001"
+statement = "The founder owns budgets, guard exceptions, corpus, cassettes, ADRs, lockfiles, CODEOWNERS, interface entry files and every config that can switch a lint or check off"
+source = "build-plan.md 7.2, G1, ADR 001, D8"
 test = "tools/guard/tests/repo.test.ts"
-name = "puts the protected files behind the founder in CODEOWNERS"
+name = "puts the protected files and every file that can switch a check off behind the founder"
 
 [[invariant]]
 id = "O16.local-ports"
@@ -238,3 +238,59 @@ statement = "ESLint resolves with no inline config, no any and no console"
 source = "D8, monorepo.md Strictness"
 test = "tools/guard/tests/repo.test.ts"
 name = "resolves ESLint with no inline config, no any and no console"
+
+[[invariant]]
+id = "D8.no-any-in-type-positions"
+statement = "No any in any type position: aliases, defaults, tuples, arrays, conditionals, keyof and satisfies"
+source = "D8"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects the any type in every type position"
+
+[[invariant]]
+id = "D8.no-spaced-rust-suppressions"
+statement = "No allow or expect attribute in Rust, whatever the spacing after the hash"
+source = "D8, A8"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects allow and expect attributes written with a space after the hash"
+
+[[invariant]]
+id = "A8.no-allow-in-cargo-lints"
+statement = "No crate or workspace Cargo.toml lints table sets a lint to allow"
+source = "D8, A8"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects a lint set to allow in a Cargo.toml lints table"
+
+[[invariant]]
+id = "A3.float-methods-only-in-math"
+statement = "Float functions are called only in math.rs, as methods or through any qualified path"
+source = "A3, A8, abi-v1.md 2.4"
+test = "tools/guard/tests/guard.test.ts"
+name = "rejects float functions called as methods or through a qualified path"
+
+[[invariant]]
+id = "7.1.protected-against-branch-head"
+statement = "CI diffs protected files against the branch head, so changes landed on main aren't charged to the branch"
+source = "build-plan.md 7.1 step 3"
+test = "tools/guard/tests/repo.test.ts"
+name = "diffs the protected files against the branch head, not the pull request's merge commit"
+
+[[invariant]]
+id = "6.9.per-commit-checks"
+statement = "The per-commit tier runs knip, both public API diffs, coverage and the instruction-count budget"
+source = "build-plan.md 6.9, 7.3"
+test = "tools/guard/tests/repo.test.ts"
+name = "runs knip, both public API diffs, coverage and the instruction-count budget per commit"
+
+[[invariant]]
+id = "6.9.mutation-tiers"
+statement = "Mutation testing runs on changed files nightly and in full weekly, for Rust and TypeScript"
+source = "build-plan.md 6.9, 7.3"
+test = "tools/guard/tests/repo.test.ts"
+name = "runs mutation testing on changed files nightly and in full weekly"
+
+[[invariant]]
+id = "P0-2.one-drift-command"
+statement = "The hook and CI check codegen drift through the same command"
+source = "build-plan.md 6.9, monorepo.md Generated code"
+test = "tools/guard/tests/repo.test.ts"
+name = "checks codegen drift through one command in the hook and in CI"

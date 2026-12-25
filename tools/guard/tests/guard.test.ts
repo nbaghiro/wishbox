@@ -4,7 +4,15 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { parseExceptions, protectedChanges, scanFile, scanRepo } from "../src/index.ts";
+import {
+    listFiles,
+    parseExceptions,
+    protectedChanges,
+    readExceptions,
+    scanFile,
+    scanRepo,
+    scanStaged,
+} from "../src/index.ts";
 import type { Exception, Violation } from "../src/index.ts";
 
 // Planted violations are assembled from parts so the guard never finds them in this file.
@@ -42,6 +50,91 @@ describe("suppressions (D8, A8)", () => {
         );
     });
 
+    it("rejects allow and expect attributes with inner spaces or through cfg_attr", () => {
+        const plants = [
+            j("#[ al", "low(dead_code) ]\n"),
+            j("#[al", "low (dead_code)]\n"),
+            j("#![  exp", "ect  (unused)]\n"),
+            j("#[cfg_attr(test, al", "low(dead_code))]\n"),
+            j('#[cfg_attr(feature = "x", exp', "ect(unused))]\n"),
+            j("#![cfg_attr(not(test), al", "low(unused))]\n"),
+        ];
+        for (const src of plants) {
+            expect(rules("crates/sim/src/step.rs", src), src).toContain("suppression");
+        }
+    });
+
+    it("rejects allow and expect attributes written with a space after the hash", () => {
+        const plants = [
+            j("# [exp", "ect(clippy::float_cmp)]\n"),
+            j("#  [al", "low(dead_code)]\n"),
+            j("#! [al", "low(dead_code)]\n"),
+        ];
+        for (const src of plants) {
+            expect(rules("crates/sim/src/step.rs", src), src).toContain("suppression");
+        }
+    });
+
+    it("leaves the words alone in Rust comments, strings and other attributes", () => {
+        const src = j(
+            "// we never al",
+            "low(dead_code) here\n",
+            "/* outer /* nested #[al",
+            "low(x)] */ still a comment */\n",
+            'const S: &str = "#[al',
+            'low(dead_code)]";\n',
+            'const R: &str = r#"#[exp',
+            "ect(unused)] and Hash",
+            'Map"#;\n',
+            "#[derive(Debug)]\npub struct Allowed;\n",
+            "#[cfg(test)]\nmod tests {}\n",
+        );
+        expect(rules("crates/sim/src/step.rs", src)).toEqual([]);
+    });
+
+    it("rejects a lint set to allow in a Cargo.toml lints table", () => {
+        const allow = j("al", "low");
+        const plants = [
+            `[lints.clippy]\nunwrap_used = "${allow}"\n`,
+            `[lints.rust]\nunsafe_code = "${allow}"\n`,
+            `[lints.clippy]\npedantic = { level = "${allow}", priority = -1 }\n`,
+            `[lints]\nclippy.float_cmp = "${allow}"\n`,
+        ];
+        for (const path of ["crates/sim/Cargo.toml", "crates/engine/Cargo.toml"]) {
+            for (const src of plants) {
+                expect(rules(path, src), `${path}: ${src}`).toContain("suppression");
+            }
+        }
+        expect(rules("Cargo.toml", `[workspace.lints.clippy]\nfloat_cmp = "${allow}"\n`)).toContain(
+            "suppression",
+        );
+    });
+
+    it("accepts lint tables that deny, forbid or inherit", () => {
+        const crate = [
+            "[package]",
+            'name = "sim"',
+            "",
+            "[lints]",
+            "workspace = true",
+            "",
+            "[features]",
+            "default = []",
+            "",
+        ].join("\n");
+        expect(rules("crates/sim/Cargo.toml", crate)).toEqual([]);
+        const workspace = [
+            "[workspace.lints.clippy]",
+            'pedantic = { level = "deny", priority = -1 }',
+            'unwrap_used = "deny"',
+            "",
+            "[workspace.lints.rust]",
+            'unsafe_code = "forbid"',
+            "",
+        ].join("\n");
+        expect(rules("Cargo.toml", workspace)).toEqual([]);
+    });
+
     it("rejects a planted ESLint directive in every comment form", () => {
         const forms = [
             j("/* eslint-", "disable */\n"),
@@ -75,10 +168,49 @@ describe("the any type (D8)", () => {
             j("export function f(x: ", "any): number { return 1; }\n"),
             j('export const y = JSON.parse("1") as ', "any;\n"),
             j("export const z = 1 as unknown ", "as string;\n"),
+            j("export type R = Record<string, ", "any>;\n"),
+            j("export type U = string | ", "any;\n"),
+            j("export type I = string & ", "any;\n"),
+            j("export type M = { [k: string]: ", "any };\n"),
+            j("export type G = Map<", "any, number>;\n"),
+            j("export const n = <", "any>value;\n"),
+            j("export function g(x: number,\n    y: ", "any): number { return x; }\n"),
         ];
         for (const src of plants) {
             expect(rules("apps/server/src/index.ts", src), src).toContain("any");
         }
+    });
+
+    it("rejects the any type in every type position", () => {
+        const a = j("an", "y");
+        const plants = [
+            `export type A = ${a};\n`,
+            `export function f<T = ${a}>(x: T): T { return x; }\n`,
+            `export type Pair = [${a}, number];\n`,
+            `export type List = (${a})[];\n`,
+            `export type If<T> = T extends ${a} ? 1 : 0;\n`,
+            `export type Key = keyof ${a};\n`,
+            `export const v = {} satisfies ${a};\n`,
+            `export type F = (x: number) => ${a};\n`,
+            `export type Arr = ${a}[];\n`,
+            `export type RO = readonly ${a}[];\n`,
+        ];
+        for (const src of plants) {
+            expect(rules("apps/server/src/index.ts", src), src).toContain("any");
+        }
+    });
+
+    it("leaves any alone in strings, comments, property names and longer words", () => {
+        const a = j("an", "y");
+        const src = [
+            `export const label: string = "x: ${a}";\n`,
+            `// returns x as ${a} in older code\n`,
+            `export const flags = { ${a}: true, many: 1 };\n`,
+            `export const pick = flags.${a};\n`,
+            `export function ${a}Of(list: number[]): boolean { return list.length > 0; }\n`,
+            `export const re = /: ${a}/;\n`,
+        ].join("");
+        expect(rules("apps/server/src/index.ts", src)).toEqual([]);
     });
 
     it("leaves words that only contain the letters alone", () => {
@@ -126,6 +258,94 @@ describe("determinism bans (A3, A8, abi-v1.md 2.4)", () => {
         expect(rules("crates/render/src/framing.rs", j("let a = f3", "2::sin(1.0);\n"))).toContain(
             "float-method",
         );
+    });
+
+    it("rejects every float function of the plan's list through its path", () => {
+        const banned = [
+            "sin",
+            "cos",
+            "tan",
+            "asin",
+            "acos",
+            "atan",
+            "atan2",
+            "sinh",
+            "cosh",
+            "tanh",
+            "asinh",
+            "acosh",
+            "atanh",
+            "exp",
+            "exp2",
+            "exp_m1",
+            "ln",
+            "log",
+            "log2",
+            "log10",
+            "ln_1p",
+            "powf",
+            "powi",
+            "cbrt",
+            "hypot",
+            "mul_add",
+            "min",
+            "max",
+            "clamp",
+            "signum",
+            "rem_euclid",
+            "div_euclid",
+        ];
+        for (const float of [j("f3", "2"), j("f6", "4")]) {
+            for (const name of banned) {
+                const src = `let a = ${float}::${name}(x);\n`;
+                expect(rules("crates/render/src/frame.rs", src), src).toContain("float-method");
+            }
+        }
+        for (const src of [
+            j("let a = core::f3", "2::cos(x);\n"),
+            j("let a = f6", "4 :: sin(x);\n"),
+            j("let f = f6", "4::sin;\n"),
+        ]) {
+            expect(rules("crates/sim/src/step.rs", src), src).toContain("float-method");
+        }
+    });
+
+    it("leaves the pinned float functions and longer names alone", () => {
+        for (const name of [
+            "sqrt",
+            "abs",
+            "copysign",
+            "floor",
+            "ceil",
+            "trunc",
+            "round_ties_even",
+        ]) {
+            const src = j("let a = f6", `4::${name}(x);\n`);
+            expect(rules("crates/render/src/frame.rs", src), src).toEqual([]);
+        }
+        expect(rules("crates/render/src/frame.rs", j("let a = f6", "4::sine(x);\n"))).toEqual([]);
+    });
+
+    it("rejects float functions called as methods or through a qualified path", () => {
+        const plants = [
+            j("let a = x.si", "n();\n"),
+            j("let a = angle.co", "s();\n"),
+            j("let a = 2.0_f64.pow", "f(0.5);\n"),
+            j("let a = y.atan", "2(x);\n"),
+            j("let a = x.ex", "p();\n"),
+            j("let a = <f6", "4>::sin(x);\n"),
+        ];
+        for (const src of plants) {
+            expect(rules("crates/sim/src/step.rs", src), src).toContain("float-method");
+        }
+    });
+
+    it("leaves the float functions alone in math.rs and integer helpers everywhere", () => {
+        expect(
+            rules("crates/sim/src/math.rs", j("pub fn s(x: f64) -> f64 { x.si", "n() }\n")),
+        ).toEqual([]);
+        const src = "let n = len.min(cap).max(1);\nlet v = x.sqrt().abs();\nfn sine() {}\n";
+        expect(rules("crates/sim/src/step.rs", src)).toEqual([]);
     });
 
     it("rejects the 32-bit float type in sim, script and lumen outside math.rs", () => {
@@ -209,6 +429,36 @@ describe("import boundaries (monorepo.md, Packages and apps)", () => {
             "apps/server/src/index.ts",
             j("const { drizzle } = await import(", '"drizzle-orm"', ");\n"),
         ],
+        ["apps/server/src/index.ts", j("const pg = require(", '"pg"', ");\n")],
+        ["apps/server/src/index.ts", j("import ", '"pg"', ";\n")],
+        ["apps/server/src/index.ts", j("export * from ", '"pg"', ";\n")],
+        ["packages/agents/src/index.ts", imp("{ pgTable }", "drizzle-orm/pg-core")],
+        ["packages/client/src/index.ts", imp("type { Message }", "@anthropic-ai/sdk/resources")],
+        ["packages/agents/src/index.ts", imp("OpenAI", "openai")],
+        ["packages/agents/src/index.ts", imp("{ GoogleGenAI }", "@google/genai")],
+        ["packages/client/src/index.ts", imp("sim", "./sim.wasm")],
+        ["apps/server/src/index.ts", imp("review", "../wasm/review.wasm")],
+        ["packages/agents/src/index.ts", imp("{ start }", "@wishbox/server")],
+        ["apps/web/src/index.ts", imp("{ api }", "@wishbox/server")],
+        ["packages/client/src/index.ts", imp("{ routes }", "@wishbox/admin/routes")],
+        ["harness/sessions/driver.ts", imp("{ page }", "@wishbox/web")],
+        ["apps/live/src/index.ts", imp("{ runTurn }", "@wishbox/agents")],
+        ["apps/live/src/index.ts", imp("{ tokens }", "@wishbox/ui")],
+        ["apps/live/src/index.ts", imp("{ schema }", "@wishbox/db/schema")],
+        ["packages/agents/src/index.ts", imp("{ jobs }", "../../db/src/jobs.ts")],
+        ["apps/server/src/index.ts", imp("{ drizzle }", "drizzle-kit")],
+        [
+            "apps/server/src/index.ts",
+            j("export const t = `${String(await import(", '"pg"', "))}`;\n"),
+        ],
+        [
+            "apps/server/src/index.ts",
+            j('const r = /from "/;\nconst h = 4 / 2 / 1;\n', imp("pg", "pg")),
+        ],
+        [
+            "apps/server/src/index.ts",
+            j("export const m = await WebAssembly.", "compileStreaming(fetch(url));\n"),
+        ],
     ];
 
     it("rejects each import outside its allowed package", () => {
@@ -231,12 +481,291 @@ describe("import boundaries (monorepo.md, Packages and apps)", () => {
             j("export const m = await WebAssembly.", "instantiate(bytes);\n"),
         ],
         ["packages/client/src/index.ts", imp("{ loadSim }", "@wishbox/engine")],
+        ["packages/engine/src/index.ts", imp("sim", "./sim.wasm")],
+        ["apps/live/src/index.ts", j(imp("sim", "./sim.wasm"), imp("{ ops }", "@wishbox/spec"))],
+        [
+            "apps/web/src/index.ts",
+            j(imp("{ session }", "@wishbox/client"), imp("{ Button }", "@wishbox/ui")),
+        ],
+        [
+            "apps/server/src/index.ts",
+            j(imp("{ runTurn }", "@wishbox/agents"), imp("{ db }", "@wishbox/db")),
+        ],
+        ["packages/ui/src/index.ts", imp("{ mark }", "@wishbox/brand")],
+        ["packages/db/src/schema.ts", imp("{ pgTable }", "drizzle-orm/pg-core")],
+        ["packages/images/src/index.ts", imp("OpenAI", "openai")],
+        ["packages/agents/src/index.ts", imp("{ prompt }", "./prompts.ts")],
+        ["harness/sessions/faults/drop.ts", imp("{ model }", "./model.ts")],
+        ["spikes/P0-8/run.ts", imp("{ plan }", "./plan.ts")],
+        [
+            "apps/server/src/index.ts",
+            j(
+                "export const s: string = \"import pg from 'pg'\";\n",
+                '// import { drizzle } from "drizzle-orm";\n',
+                "export const t = `from ",
+                '"pg"`;\n',
+            ),
+        ],
     ];
 
     it("allows each import inside its allowed package", () => {
         for (const [path, src] of allowed) {
             expect(rules(path, src), `${path}: ${src}`).toEqual([]);
         }
+    });
+});
+
+describe("mocking libraries in manifests and loaders (section 6.1)", () => {
+    it("rejects a mocking library as a dependency", () => {
+        const plants: [string, string][] = [
+            [
+                "packages/db/package.json",
+                j('{\n    "devDependencies": {\n        "si', 'non": "21.0.0"\n    }\n}\n'),
+            ],
+            ["apps/web/package.json", j('{ "devDependencies": { "m', 'sw": "2.0.0" } }\n')],
+            [
+                "packages/client/package.json",
+                j('{ "dependencies": { "jest-', 'mock": "30.0.0" } }\n'),
+            ],
+            ["crates/sim/Cargo.toml", j("[dev-dependencies]\nmock", 'all = "0.13"\n')],
+            ["Cargo.toml", j("[workspace.dependencies]\nmock", 'all = { version = "0.13" }\n')],
+            ["packages/client/tests/f.test.ts", j("vi.do", 'Mock("x");\n')],
+            ["packages/client/tests/g.test.ts", j("jest.do", 'Mock("x");\n')],
+        ];
+        for (const [path, src] of plants) {
+            expect(rules(path, src), `${path}: ${src}`).toContain("mocking");
+        }
+    });
+
+    it("rejects a mocking library inherited from the workspace", () => {
+        const src = j("[dev-dependencies]\nmock", "all.workspace = true\n");
+        expect(rules("crates/sim/Cargo.toml", src)).toContain("mocking");
+    });
+
+    it("accepts the real test tools", () => {
+        const pkg = '{ "devDependencies": { "vitest": "5.1.2", "@playwright/test": "1.60.0" } }\n';
+        expect(rules("packages/db/package.json", pkg)).toEqual([]);
+        expect(rules("crates/sim/Cargo.toml", '[dev-dependencies]\nproptest = "1.7"\n')).toEqual(
+            [],
+        );
+        expect(rules("packages/client/tests/h.test.ts", "const f = vi.fn();\n")).toEqual([]);
+    });
+});
+
+describe("what the scan reads as code (strings, comments, templates and regular expressions)", () => {
+    const A = j("an", "y");
+    const H = j("Hash", "Map");
+    const ts = "apps/server/src/index.ts";
+    const rs = "crates/sim/src/step.rs";
+
+    it("skips TypeScript strings, comments and template text", () => {
+        const sources = [
+            'const s = "a \\" : ' + A + '";\n',
+            "const s = 'it\\'s : " + A + "';\n",
+            "/* x: " + A + " */\n// y as " + A + "\n",
+            "/* never closed: " + A + "\n",
+            "const t = `x: " + A + " ${n} as " + A + "`;\n",
+            "const t = `a ${`b: " + A + " ${c}`} d: " + A + "`;\n",
+            "const t = `a ${ { k: 1 }.k } b: " + A + "`;\n",
+        ];
+        for (const src of sources) {
+            expect(rules(ts, src), src).toEqual([]);
+        }
+    });
+
+    it("reads the code after a string, comment or template, and inside a template's expressions", () => {
+        const sources = [
+            'const s = "\\\\"; const v: ' + A + " = 1;\n",
+            "const s = 'x\\\\'; const v: " + A + " = 1;\n",
+            'const s = "open\nexport const v: ' + A + " = 1;\n",
+            "/* c */ export const v: " + A + " = 1;\n",
+            "const t = `a ${(x as " + A + ")} b`;\n",
+            "const t = `a ${ { k: 1 }.k } b`;\nexport const v: " + A + " = 1;\n",
+            "const t = `a ${`b ${c}`} d`; export const v: " + A + " = 1;\n",
+        ];
+        for (const src of sources) {
+            expect(rules(ts, src), src).toContain("any");
+        }
+    });
+
+    it("skips a regular expression after an operator, a keyword or the start of the file", () => {
+        const re = "/: " + A + "/";
+        const sources = [
+            re + ".test(s);\n",
+            ...["(", ",", "=", ":", "[", "!", "&", "|", "?", "{", "}", ";", "+", "-", "*", "%"]
+                .concat(["<", ">", "~", "^"])
+                .map((c) => "f(a " + c + " " + re + ");\n"),
+            ...[
+                "return",
+                "typeof",
+                "case",
+                "do",
+                "else",
+                "in",
+                "of",
+                "new",
+                "delete",
+                "void",
+                "throw",
+                "instanceof",
+                "yield",
+                "await",
+            ].map((keyword) => "x = " + keyword + " " + re + ";\n"),
+            "const r = /[/]: " + A + "/;\n",
+            "const r = /\\/: " + A + "/;\n",
+        ];
+        for (const src of sources) {
+            expect(rules(ts, src), src).toEqual([]);
+        }
+    });
+
+    it("reads a slash after a value as division", () => {
+        const sources = [
+            "return total / count + (y as " + A + ") / 2;\n",
+            "const h = (a + b) / 2; const v: " + A + " = 1 / 2;\n",
+            "const h = xs[0] / 2; const v: " + A + " = 1 / 2;\n",
+            "const h = 4 / 2; const v: " + A + " = 1 / 2;\n",
+            "const h = done$ / 2; const v: " + A + " = 1 / 2;\n",
+        ];
+        for (const src of sources) {
+            expect(rules(ts, src), src).toContain("any");
+        }
+    });
+
+    it("keeps line numbers through multi-line strings, templates and comments", () => {
+        const src = "const t = `a\nb`;\n/* c\nd */\nexport const v: " + A + " = 1;\n";
+        expect(scanFile(ts, src, []).map((v) => v.line)).toEqual([5]);
+    });
+
+    it("skips Rust comments, strings, byte strings, raw strings and char literals", () => {
+        const sources = [
+            "// " + H + "\n",
+            "/* " + H + " /* nested */ " + H + " */\n",
+            "/* never closed " + H + "\n",
+            'const S: &str = "' + H + ' \\" ' + H + '";\n',
+            'const B: &[u8] = b"' + H + '";\n',
+            'const R: &str = r##"' + H + ' "# ' + H + '"##;\n',
+            'const R: &[u8] = br"' + H + '";\n',
+            "const C: char = '\"';\n",
+        ];
+        for (const src of sources) {
+            expect(rules(rs, src), src).toEqual([]);
+        }
+    });
+
+    it("reads Rust code after strings, char literals, lifetimes and nested comments", () => {
+        const sources = [
+            "const C: char = '\"'; let m: " + H + "<u8, u8>;\n",
+            "let q = '\\''; let m: " + H + "<u8, u8>;\n",
+            "let e = '\\u{1F600}'; let x = '\\x41'; let m: " + H + "<u8, u8>;\n",
+            "fn f<'a>(x: &'a " + H + "<u8, u8>) {}\n",
+            'let r = r#"a"#; let m: ' + H + "<u8, u8>;\n",
+            'let s = "a\\\\"; let m: ' + H + "<u8, u8>;\n",
+            'let n = bar"x"; let m: ' + H + "<u8, u8>;\n",
+        ];
+        for (const src of sources) {
+            expect(rules(rs, src), src).toContain("disallowed-type");
+        }
+        const nested = "/* a /* b */ " + H + " */ let m: " + H + "<u8, u8>;\n";
+        expect(scanFile(rs, nested, []).map((v) => v.rule)).toEqual(["disallowed-type"]);
+        const lines = 'let s = "a\nb";\n/* c\nd */\nlet m: ' + H + "<u8, u8>;\n";
+        expect(scanFile(rs, lines, []).map((v) => v.line)).toEqual([5]);
+    });
+});
+
+describe("import forms the scan reads", () => {
+    it("reads imports without spaces, after other lines and with spaces before the parenthesis", () => {
+        const plants = [
+            j("import{ drizzle }from", '"drizzle-orm";\n'),
+            j("import", '"pg";\n'),
+            j("export const a = 1;\n", "import pg from ", '"pg";\n'),
+            j("const pg = await import ( ", '"pg"', " );\n"),
+            j("const pg = require ( ", '"pg"', " );\n"),
+            j("const pg = await import(", "`pg`", ");\n"),
+        ];
+        for (const src of plants) {
+            expect(rules("apps/server/src/index.ts", src), src).toContain("import-boundary");
+        }
+    });
+
+    it("leaves a computed import and a method named import alone", () => {
+        const sources = [
+            j("const m = await import(", "`./locale/${lang}.ts`", ");\n"),
+            j("const r = loader.import(", '"pg"', ");\n"),
+            j("const r = loader.require(", '"pg"', ");\n"),
+            j("const r = reimport(", '"pg"', ");\n"),
+        ];
+        for (const src of sources) {
+            expect(rules("apps/server/src/index.ts", src), src).toEqual([]);
+        }
+    });
+
+    it("rejects a relative import into a package whose name shares a first letter", () => {
+        const src = imp("{ tokens }", "../../art/src/index.ts");
+        expect(rules("packages/agents/src/index.ts", src)).toContain("import-boundary");
+    });
+});
+
+describe("violation reports", () => {
+    it("explains every rule it reports", () => {
+        const plants: [string, string][] = [
+            ["crates/sim/src/step.rs", j("#[al", "low(dead_code)]\n")],
+            ["crates/sim/src/step.rs", j("let m: Hash", "Map<u8, u8>;\n")],
+            ["crates/sim/src/step.rs", j("let a = f6", "4::sin(x);\n")],
+            ["crates/sim/src/step.rs", j("pub struct S(f3", "2);\n")],
+            ["crates/sim/src/step.rs", j("un", "safe { x() }\n")],
+            ["crates/sim/tests/a.rs", j("use mock", "all::automock;\n")],
+            ["apps/server/src/index.ts", j("// eslint-", "disable\n")],
+            ["apps/server/src/index.ts", j("export const v: ", "any = 1;\n")],
+            ["apps/server/src/index.ts", j("vi.", 'mock("x");\n')],
+            ["apps/server/src/index.ts", imp("sinon", j("si", "non"))],
+            ["apps/server/src/index.ts", j("WebAssembly.", "compile(b);\n")],
+            ["apps/server/src/index.ts", imp("pg", "pg")],
+            ["packages/db/package.json", j('{ "devDependencies": { "si', 'non": "21.0.0" } }\n')],
+            ["crates/sim/Cargo.toml", j("[dev-dependencies]\nmock", 'all = "0.13"\n')],
+            [j("notes/ghos", "ties.txt"), "plain\n"],
+            ["apps/web/src/index.ts", j('export const n = "ghos', 'ties";\n')],
+        ];
+        for (const [path, src] of plants) {
+            const found = scanFile(path, src, []);
+            expect(found.length, `${path}: ${src}`).toBeGreaterThan(0);
+            for (const v of found) {
+                expect(v.message.length, `${path}: ${v.rule}`).toBeGreaterThan(10);
+            }
+        }
+        const [boundary] = scanFile("apps/server/src/index.ts", imp("pg", "pg"), []);
+        expect(boundary?.message).toContain("pg");
+    });
+
+    it("reports every violation in a file, in line order", () => {
+        const src = j(
+            "use std::collections::Hash",
+            "Map;\n",
+            "\n",
+            "#[al",
+            "low(dead_code)]\n",
+            "fn a() -> f64 { f6",
+            "4::sin(1.0) }\n",
+        );
+        const found = scanFile("crates/sim/src/step.rs", src, []);
+        expect(found.map((v) => [v.line, v.rule])).toEqual([
+            [1, "disallowed-type"],
+            [3, "suppression"],
+            [4, "float-method"],
+        ]);
+        for (const v of found) {
+            expect(v.path).toBe("crates/sim/src/step.rs");
+            expect(v.message.length).toBeGreaterThan(0);
+        }
+    });
+
+    it("exempts only the exact path and lint of an exception", () => {
+        const plant = j("un", "safe { core::ptr::null::<u8>().read() };\n");
+        const unrelated: Exception = { ...abiException, lint: "suppression" };
+        expect(rules("crates/engine/src/abi.rs", plant, [unrelated])).toEqual(["unsafe_code"]);
+        expect(rules("crates/engine/src/abi_more.rs", plant, [abiException])).toEqual([
+            "unsafe_code",
+        ]);
     });
 });
 
@@ -253,10 +782,43 @@ describe("the old name (ADR 019, still open item 9)", () => {
 
     it("allows it in the design archive", () => {
         expect(rules("docs/design/engine.md", j("The GHOS", "TIES engine\n"))).toEqual([]);
+        expect(rules(j("docs/design/ghos", "ties-engine.md"), "notes\n")).toEqual([]);
+        expect(rules("docs/designs/notes.md", "notes\n")).toEqual([]);
+        expect(rules(j("docs/designs/ghos", "ties.md"), "notes\n")).toContain("legacy-name");
     });
 });
 
 describe("files a build branch may not change (section 7.1, monorepo.md Rules)", () => {
+    it("lists the tests and founder-owned data files in a change", () => {
+        const changed = [
+            "budgets.toml",
+            "tools/guard/exceptions.toml",
+            "harness/invariants.toml",
+            "harness/corpus/known-failures.toml",
+            "harness/cassettes/turns/abc.json",
+            "crates/sim/tests/step.rs",
+            "packages/db/tests/jobs.test.ts",
+            "apps/web/src/stage.spec.tsx",
+            "packages/client/src/session.test.mts",
+            "crates/sim/src/step.rs",
+            "packages/db/src/jobs.ts",
+            "docs/budgets.toml.md",
+            "harness/corpusx/a.json",
+        ];
+        expect(protectedChanges(changed)).toEqual([
+            "budgets.toml",
+            "tools/guard/exceptions.toml",
+            "harness/invariants.toml",
+            "harness/corpus/known-failures.toml",
+            "harness/cassettes/turns/abc.json",
+            "crates/sim/tests/step.rs",
+            "packages/db/tests/jobs.test.ts",
+            "apps/web/src/stage.spec.tsx",
+            "packages/client/src/session.test.mts",
+        ]);
+        expect(protectedChanges([])).toEqual([]);
+    });
+
     it("lists every protected path in a change", () => {
         const changed = [
             "budgets.toml",
@@ -265,16 +827,31 @@ describe("files a build branch may not change (section 7.1, monorepo.md Rules)",
             "harness/cassettes/turns/abc.json",
             "crates/sim/tests/step.rs",
             "packages/db/tests/jobs.test.ts",
-            "crates/sim/src/step.rs",
+            "harness/invariants.toml",
+            "apps/web/src/stage.spec.tsx",
+            "crates/sim/src/lib.rs",
             "packages/db/src/index.ts",
+            "crates/sim/public-api.txt",
+            "packages/engine/etc/engine.api.md",
+            "crates/sim/src/step.rs",
+            "crates/sim/src/math.rs",
+            "packages/db/src/jobs.ts",
+            "apps/server/src/index.ts",
+            "tools/guard/src/index.ts",
         ];
         expect([...protectedChanges(changed)].sort()).toEqual(
             [
+                "apps/web/src/stage.spec.tsx",
                 "budgets.toml",
+                "crates/sim/public-api.txt",
+                "crates/sim/src/lib.rs",
                 "crates/sim/tests/step.rs",
                 "harness/cassettes/turns/abc.json",
                 "harness/corpus/known-failures.toml",
+                "harness/invariants.toml",
+                "packages/db/src/index.ts",
                 "packages/db/tests/jobs.test.ts",
+                "packages/engine/etc/engine.api.md",
                 "tools/guard/exceptions.toml",
             ].sort(),
         );
@@ -332,10 +909,158 @@ describe("the guard command", () => {
         }
     });
 
+    it("scans the tracked and untracked files of a tree, skipping ignored and binary files", async () => {
+        const dir = scratch({
+            ".gitignore": "ignored/\n",
+            "packages/db/src/index.ts": j("export const c: ", "any = 1;\n"),
+            "crates/sim/src/a.bin": j("Hash", "Map\u0000\n"),
+        });
+        mkdirSync(join(dir, "ignored"), { recursive: true });
+        writeFileSync(join(dir, "ignored/x.rs"), j("use std::collections::Hash", "Map;\n"));
+        writeFileSync(join(dir, "loose.rs"), j("use std::collections::Hash", "Set;\n"));
+        expect(listFiles(dir)).toEqual([
+            ".gitignore",
+            "crates/sim/src/a.bin",
+            "loose.rs",
+            "packages/db/src/index.ts",
+            "tools/guard/exceptions.toml",
+        ]);
+        rmSync(join(dir, "crates/sim/src/a.bin"));
+        const found = await scanRepo(dir);
+        expect(found.map((v) => [v.path, v.rule])).toEqual([
+            ["loose.rs", "disallowed-type"],
+            ["packages/db/src/index.ts", "any"],
+        ]);
+    });
+
+    it("scans the staged content, not the working copy, and skips binary files", () => {
+        const dir = scratch({
+            "crates/sim/src/step.rs": j("use std::collections::Hash", "Map;\n"),
+            "crates/sim/src/blob.bin": j("Hash", "Map\u0000\n"),
+        });
+        writeFileSync(join(dir, "crates/sim/src/step.rs"), "use std::collections::BTreeMap;\n");
+        writeFileSync(join(dir, "crates/sim/src/later.rs"), j("Hash", "Set\n"));
+        const found = scanStaged(dir);
+        expect(found.map((v) => [v.path, v.rule])).toEqual([
+            ["crates/sim/src/step.rs", "disallowed-type"],
+        ]);
+    });
+
+    it("reads the exceptions from the tree and honours them in both scans", async () => {
+        const toml = j(
+            '[[exception]]\npath = "crates/engine/src/abi.rs"\nlint = "unsafe_code"\n',
+            'reason = "the audited ABI module"\napprover = "Naib"\n',
+        );
+        const dir = scratch({
+            "tools/guard/exceptions.toml": toml,
+            "crates/engine/src/abi.rs": j("pub fn r(p: *const u8) -> u8 { un", "safe { *p } }\n"),
+        });
+        expect(readExceptions(dir)).toEqual([abiException]);
+        expect(await scanRepo(dir)).toEqual([]);
+        expect(scanStaged(dir)).toEqual([]);
+        rmSync(join(dir, "tools/guard/exceptions.toml"));
+        expect(readExceptions(dir)).toEqual([]);
+        expect(() => parseExceptions('exception = "x"\n')).toThrow(/exceptions\.toml/);
+    });
+
     it("passes a clean tree", () => {
         const dir = scratch({ "packages/db/src/index.ts": "export const c: number = 1;\n" });
         expect(run(dir, ["--staged"]).status).toBe(0);
         expect(run(dir, ["--all"]).status).toBe(0);
+    });
+
+    function commit(dir: string, files: Record<string, string>, message: string): string {
+        for (const [path, content] of Object.entries(files)) {
+            mkdirSync(dirname(join(dir, path)), { recursive: true });
+            writeFileSync(join(dir, path), content);
+        }
+        execFileSync("git", ["add", "-A"], { cwd: dir });
+        execFileSync(
+            "git",
+            ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", message],
+            { cwd: dir },
+        );
+        return execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
+    }
+
+    it("fails when a build branch changes a test or a founder-owned file after the test commit", () => {
+        for (const path of [
+            "packages/db/tests/jobs.test.ts",
+            "budgets.toml",
+            "harness/corpus/known-failures.toml",
+        ]) {
+            const dir = scratch({ "budgets.toml": "[size]\n", "packages/db/src/jobs.ts": "" });
+            const tests = commit(
+                dir,
+                { "packages/db/tests/jobs.test.ts": 'it("runs", () => {});\n' },
+                "tests",
+            );
+            commit(dir, { [path]: "# changed\n" }, "build");
+            const { status, out } = run(dir, ["--protected", tests]);
+            expect(status, path).toBe(1);
+            expect(out, path).toContain(path);
+        }
+    });
+
+    it("passes a build branch that changes only implementation files", () => {
+        const dir = scratch({ "budgets.toml": "[size]\n" });
+        const tests = commit(
+            dir,
+            { "packages/db/tests/jobs.test.ts": 'it("runs", () => {});\n' },
+            "tests",
+        );
+        commit(dir, { "packages/db/src/jobs.ts": "export const jobs: number = 1;\n" }, "build");
+        expect(run(dir, ["--protected", tests]).status).toBe(0);
+    });
+
+    it("checks the invariant registry from the command line", () => {
+        const registry = (test: string): string =>
+            j(
+                '[[invariant]]\nid = "X.1"\nstatement = "s"\nsource = "D8"\n',
+                `test = "${test}"\nname = "holds"\n`,
+            );
+        const files = {
+            "harness/corpus/known-failures.toml": "",
+            "tools/x.test.ts": 'it("holds", () => {});\n',
+        };
+        const good = scratch({ ...files, "harness/invariants.toml": registry("tools/x.test.ts") });
+        expect(run(good, ["--registry"]).status).toBe(0);
+        const bad = scratch({ ...files, "harness/invariants.toml": registry("tools/y.test.ts") });
+        const { status, out } = run(bad, ["--registry"]);
+        expect(status).toBe(1);
+        expect(out).toContain("X.1");
+    });
+
+    it("fails codegen drift on a hand edit and passes a fresh generation", () => {
+        const generator = j(
+            "const fs = require(",
+            '"node:fs"',
+            '); fs.writeFileSync(process.argv[1] + "/types.ts", "export type Id = string;\\n");',
+        );
+        const clean = scratch({ "packages/spec/types.ts": "export type Id = string;\n" });
+        const command = [
+            "--drift",
+            "packages/spec",
+            "--",
+            process.execPath,
+            "-e",
+            generator,
+            "{out}",
+        ];
+        expect(run(clean, command).status).toBe(0);
+        const edited = scratch({ "packages/spec/types.ts": "export type Id = number;\n" });
+        const { status, out } = run(edited, command);
+        expect(status).toBe(1);
+        expect(out).toContain("types.ts");
+    });
+
+    it("prints its usage and exits 2 on an unknown or incomplete command", () => {
+        const dir = scratch({});
+        for (const args of [[], ["--protected"], ["--drift", "packages/spec"], ["--everything"]]) {
+            const { status, out } = run(dir, args);
+            expect(status, args.join(" ")).toBe(2);
+            expect(out).toContain("usage");
+        }
     });
 
     it("has no override flag", () => {
