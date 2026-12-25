@@ -350,7 +350,7 @@ function lexScript(text: string): Source {
     return { code: out, strings };
 }
 
-function lexRust(text: string): string {
+export function lexRust(text: string): string {
     let out = "";
     let i = 0;
     while (i < text.length) {
@@ -678,22 +678,4 @@ export function scanStaged(root: string): Violation[] {
         }
     }
     return found;
-}
-
-const protectedPatterns: RegExp[] = [
-    /^budgets\.toml$/,
-    /^tools\/guard\/exceptions\.toml$/,
-    /^harness\/invariants\.toml$/,
-    /^harness\/corpus\//,
-    /^harness\/cassettes\//,
-    /(^|\/)tests\//,
-    /\.(test|spec)\.[cm]?[jt]sx?$/,
-    /^crates\/[^/]+\/src\/lib\.rs$/,
-    /^packages\/[^/]+\/src\/index\.ts$/,
-    /^crates\/[^/]+\/public-api\.txt$/,
-    /^packages\/[^/]+\/etc\/[^/]+\.api\.md$/,
-];
-
-export function protectedChanges(changed: Iterable<string>): string[] {
-    return [...changed].filter((path) => protectedPatterns.some((p) => p.test(path)));
 }

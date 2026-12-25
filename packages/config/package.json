@@ -7,7 +7,8 @@
         "./tsconfig.base.json": "./tsconfig.base.json",
         "./eslint": "./eslint.config.js",
         "./prettier": "./prettier.config.js",
-        "./stryker": "./stryker.config.js"
+        "./stryker": "./stryker.config.js",
+        "./stryker-cli": "./stryker-cli.config.js"
     },
     "dependencies": {
         "@eslint/js": "10.0.1",

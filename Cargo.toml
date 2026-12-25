@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+# Cargo rejects a member glob that matches nothing, so "crates/*" joins when P0-3 adds the crates.
+members = ["tools/plants"]
 
 [workspace.package]
 version = "0.0.0"

@@ -1,14 +1,15 @@
 # The per-commit tier (build-plan.md 6.9). Jobs whose code doesn't exist yet stay green and
-# start running when the unit that adds the path lands.
+# start running when the unit that adds the path lands. gate.yml calls this workflow too.
 name: ci
 
 on:
     push:
         branches: [main]
     pull_request:
+    workflow_call:
 
 concurrency:
-    group: ci-${{ github.ref }}
+    group: ${{ github.workflow }}-ci-${{ github.ref }}
     cancel-in-progress: true
 
 permissions:
@@ -46,38 +47,45 @@ jobs:
                   node-version: 24
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
-            - name: Reject changes to tests and founder-owned files after the test commit
+            - name: Reject build commits that change tests or founder-owned files
               env:
                   BASE_REF: ${{ github.base_ref }}
                   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
               run: |
                   base=$(git merge-base "origin/$BASE_REF" "$HEAD_SHA")
-                  tests=$(git rev-list --reverse "$base..$HEAD_SHA" | head -n 1)
-                  node tools/guard/src/cli.ts --protected "$tests"
+                  node tools/guard/src/cli.ts --protected "$base"
 
     rust:
         runs-on: ubuntu-24.04
         steps:
             - uses: actions/checkout@v5
-            - if: hashFiles('crates/*/Cargo.toml') != ''
-              run: rustup toolchain install
-            - if: hashFiles('crates/*/Cargo.toml') != ''
-              run: cargo fmt --all --check
-            - if: hashFiles('crates/*/Cargo.toml') != ''
-              run: cargo clippy --workspace --all-targets -- -D warnings
-            - if: hashFiles('crates/*/Cargo.toml') != ''
-              run: cargo test --workspace --release
+            - run: rustup toolchain install
+            - run: cargo fmt --all --check
+            - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+            - run: cargo test --workspace --release --locked
+
+    plants:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - run: rustup toolchain install
+            - name: Plant each ABI-15 and A8 violation in tools/plants/Cargo.toml and run cargo clippy and the guard on it
+              run: bash tools/plants/plant.sh
 
     supply-chain:
         runs-on: ubuntu-24.04
         steps:
             - uses: actions/checkout@v5
-            - if: hashFiles('crates/*/Cargo.toml') != ''
-              uses: taiki-e/install-action@v2
+            - uses: taiki-e/install-action@v2
               with:
                   tool: cargo-deny,cargo-vet,cargo-machete
-            - if: hashFiles('crates/*/Cargo.toml') != ''
-              run: |
+            - run: |
                   rustup toolchain install
                   cargo deny check
                   cargo vet --locked
@@ -99,19 +107,23 @@ jobs:
         runs-on: ${{ matrix.runner }}
         steps:
             - uses: actions/checkout@v5
-            - if: hashFiles('crates/engine/Cargo.toml') != ''
+            - name: Build the engine's native host library, or the scratch crate until it exists
               run: |
                   rustup toolchain install
-                  cargo build --release --manifest-path crates/engine/Cargo.toml --target ${{ matrix.target }}
+                  manifest=crates/engine/Cargo.toml
+                  [ -f "$manifest" ] || manifest=tools/plants/Cargo.toml
+                  cargo build --release --locked --manifest-path "$manifest" --target ${{ matrix.target }}
 
     wasm:
         runs-on: ubuntu-24.04
         steps:
             - uses: actions/checkout@v5
-            - if: hashFiles('crates/engine/Cargo.toml') != ''
+            - name: Build the engine for wasm32, or the scratch crate until it exists
               run: |
                   rustup toolchain install
-                  cargo wasm --manifest-path crates/engine/Cargo.toml
+                  manifest=crates/engine/Cargo.toml
+                  [ -f "$manifest" ] || manifest=tools/plants/Cargo.toml
+                  cargo wasm --locked --manifest-path "$manifest"
                   ls target/wasm32-unknown-unknown/release/*.wasm
 
     codegen-drift:
@@ -139,18 +151,20 @@ jobs:
                   node-version: 24
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
-            - name: TypeScript line coverage with V8, one JSON report per package
-              run: pnpm turbo run test -- --coverage.enabled --coverage.provider=v8 --coverage.reporter=json
-            - if: hashFiles('crates/*/Cargo.toml') != ''
-              uses: taiki-e/install-action@v2
+            - name: TypeScript line coverage with V8 over every src file, one JSON report per package
+              run: pnpm turbo run test -- --coverage.enabled --coverage.provider=v8 --coverage.reporter=json '--coverage.include=src/**'
+            - uses: taiki-e/install-action@v2
               with:
                   tool: cargo-llvm-cov
             - name: Rust line coverage
-              if: hashFiles('crates/*/Cargo.toml') != ''
               run: |
                   rustup toolchain install
                   mkdir -p coverage
-                  cargo llvm-cov --workspace --release --json --output-path coverage/rust.json
+                  cargo llvm-cov --workspace --release --locked --json --output-path coverage/rust.json
+            - name: Fail below the budgets.toml [coverage] lines
+              run: |
+                  reports=$(find . -name node_modules -prune -o -path '*coverage/*.json' -print)
+                  node tools/guard/src/cli.ts --coverage $reports
             - uses: actions/upload-artifact@v4
               with:
                   name: coverage

@@ -7,16 +7,19 @@ day to day; where it and the plan differ, the plan wins.
 
 ## Files agents may not edit
 
-These are owned by the founder through `CODEOWNERS`. A build branch that changes any of them
-after its test commit fails CI (`guard --protected`), so stop and ask for an approved change
-instead:
+These are owned by the founder through `CODEOWNERS`. A build commit that changes, moves or
+deletes any of them fails CI (`guard --protected`), so stop and ask for an approved change
+instead. The guard tells the two kinds of commit apart by a trailer: a test agent ends each of
+its commits with the line `Wishbox-Agent: tests`, and every commit without it is a build commit.
+A build agent never adds that trailer. Inline Rust tests count as test files too: a build commit
+may not change the `#[cfg(test)]` items already in a `src/` file.
 
 - `budgets.toml`
 - `harness/corpus/known-failures.toml` and the rest of `harness/corpus/` (expected verdicts,
   goldens, tapes)
 - `harness/cassettes/`
 - `tools/guard/exceptions.toml`
-- `harness/invariants.toml` and every test file (`tests/` folders, `*.test.ts`, `*.spec.ts`)
+- `harness/invariants.toml` and every test file (`tests/` folders, `tests.rs`, `*.test.ts`, `*.spec.ts`)
 - interface entry files (`crates/*/src/lib.rs`, `packages/*/src/index.ts`) and the public API
   snapshots (`crates/*/public-api.txt`, `packages/*/etc/*.api.md`), which change only through an
   approved interface PR
@@ -130,11 +133,13 @@ export async function* runTurn(ctx: TurnContext, turn: Turn, deps: TurnDeps) {
 |---|---|
 | Install | `pnpm install` (also sets `core.hooksPath` to `.githooks`) |
 | Pre-commit | runs on `git commit` through `.githooks/pre-commit`: Prettier, ESLint and `tsc` on staged files, the guard on staged files, `cargo fmt` and clippy on touched crates, codegen drift when `crates/schema` changes, unit tests of touched packages |
-| Per commit, TypeScript | `pnpm check` (Turborepo: tests, lint, types, format and the guard over the repo), `pnpm knip`, `api-extractor run` in each package with an `api-extractor.json`, V8 coverage with `pnpm turbo run test -- --coverage.enabled --coverage.provider=v8` |
-| Per commit, Rust | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --release`, `cargo deny check`, `cargo vet`, `cargo machete`, `cargo public-api`, `cargo llvm-cov`, `cargo wasm` (the release wasm build, with build-std and `-Cpanic=immediate-abort`) |
-| Mutation | `pnpm turbo run mutate` (Stryker, failing under `mutation_changed` in `budgets.toml`; nightly with `--incremental`), `cargo mutants` (nightly with `--in-diff`, weekly in full) |
-| Guard | `node tools/guard/src/cli.ts --staged`, `--all`, `--registry` (the invariant registry), `--protected <base>` (files a build branch may not change since `<base>`), `--known-failures <outcomes.json>` (each case in `known-failures.toml` still fails), `--drift <dir> -- <command>` (codegen drift; the hook and CI both run `--drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}`) |
+| Per commit, TypeScript | `pnpm check` (Turborepo: tests, lint, types, format and the guard over the repo), `pnpm knip`, `api-extractor run` in each package with an `api-extractor.json`, V8 coverage with `pnpm turbo run test -- --coverage.enabled --coverage.provider=v8 --coverage.reporter=json '--coverage.include=src/**'` |
+| Per commit, Rust | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --release`, `cargo deny check`, `cargo vet --locked`, `cargo machete`, `cargo public-api`, `cargo llvm-cov`, `cargo wasm` (the release wasm build, with build-std and `-Cpanic=immediate-abort`) |
+| Planted violations | `bash tools/plants/plant.sh` writes each ABI-15 and A8 violation into the `tools/plants` scratch crate and a scratch repo, and fails unless clippy or the guard rejects each one. Until `crates/engine` exists, the native host and wasm jobs build that crate instead |
+| Mutation | `pnpm turbo run mutate` (Stryker, failing under `mutation_changed` in `budgets.toml`; nightly with `--incremental`), `cargo mutants` (nightly with `--in-diff`, weekly in full). A package whose tests run its command line in a child process uses `@wishbox/config/stryker-cli`, which runs every test for every mutant |
+| Guard | `node tools/guard/src/cli.ts --staged`, `--all`, `--registry` (the invariant registry), `--protected <base>` (files the build commits after `<base>` changed), `--known-failures <outcomes.json>` (each case in `known-failures.toml` still fails), `--drift <dir> -- <command>` (codegen drift; the hook and CI both run `--drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}`), `--coverage <report.json>...` (line coverage per crate and package against `budgets.toml` `[coverage]`) |
 | Local stack | `docker compose -f infra/compose.yaml up -d` (Postgres on 8473, object storage on 8474 and 8475, Mailpit on 8476 and 8477, the fault proxy on 8478) |
 
-The nightly, weekly and gate tiers run in `.github/workflows/`. Each job starts doing real work
-when the unit that adds its path lands.
+The nightly, weekly and gate tiers run in `.github/workflows/`; `gate.yml` calls the per-commit,
+nightly and weekly workflows before the device runs. Each job starts doing real work when the
+unit that adds its path lands.

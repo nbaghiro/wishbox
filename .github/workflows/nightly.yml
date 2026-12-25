@@ -5,6 +5,7 @@ on:
     schedule:
         - cron: "0 7 * * *"
     workflow_dispatch:
+    workflow_call:
 
 permissions:
     contents: read
@@ -51,14 +52,16 @@ jobs:
         runs-on: ubuntu-24.04
         steps:
             - uses: actions/checkout@v5
-            - if: hashFiles('crates/engine/Cargo.toml') != ''
+            - name: Build the engine for wasm32 twice and compare, or the scratch crate until it exists
               run: |
                   rustup toolchain install
-                  cargo wasm --manifest-path crates/engine/Cargo.toml
+                  manifest=crates/engine/Cargo.toml
+                  [ -f "$manifest" ] || manifest=tools/plants/Cargo.toml
+                  cargo wasm --locked --manifest-path "$manifest"
                   mkdir -p "$RUNNER_TEMP/first"
                   cp target/wasm32-unknown-unknown/release/*.wasm "$RUNNER_TEMP/first/"
                   cargo clean
-                  cargo wasm --manifest-path crates/engine/Cargo.toml
+                  cargo wasm --locked --manifest-path "$manifest"
                   for wasm in "$RUNNER_TEMP"/first/*.wasm; do
                       cmp "$wasm" "target/wasm32-unknown-unknown/release/$(basename "$wasm")"
                   done

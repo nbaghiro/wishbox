@@ -25,6 +25,10 @@ allow = [
 ]
 confidence-threshold = 0.9
 
+# The workspace's own crates are publish = false and carry no license field.
+[licenses.private]
+ignore = true
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"

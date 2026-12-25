@@ -1,25 +1,29 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
+    checkCoverage,
     checkInvariants,
     checkKnownFailures,
     driftCheck,
     parseInvariants,
     parseKnownFailures,
-    protectedChanges,
+    protectedBuildChanges,
+    readCoverage,
     scanRepo,
     scanStaged,
+    testTrailer,
 } from "./index.ts";
 import type { Outcome, Violation } from "./index.ts";
 
 const usage = [
     "usage: guard --staged",
     "       guard --all",
-    "       guard --protected <base>",
+    `       guard --protected <base>   (skips commits with a "${testTrailer}: tests" trailer)`,
     "       guard --registry",
     "       guard --known-failures <outcomes.json>   (a JSON object of case to pass or fail)",
     "       guard --drift <dir> -- <command> [args...]   ({out} names the fresh folder)",
+    "       guard --coverage <report.json>...   (cargo llvm-cov --json or V8 coverage-final.json)",
     "",
 ].join("\n");
 
@@ -69,9 +73,10 @@ async function main(args: string[]): Promise<number> {
         return violations(await scanRepo(root));
     }
     if (mode === "--protected" && rest.length === 1 && rest[0] !== undefined) {
-        const changed = git(root, ["diff", "--name-only", `${rest[0]}...HEAD`]).split("\n");
-        const touched = protectedChanges(changed.filter((p) => p.length > 0));
-        return report(touched, "guard: a build branch may not change these files");
+        return report(
+            protectedBuildChanges(root, rest[0]),
+            "guard: a build commit may not change these files",
+        );
     }
     if (mode === "--registry" && rest.length === 0) {
         const invariants = parseInvariants(
@@ -91,6 +96,20 @@ async function main(args: string[]): Promise<number> {
         return report(
             checkKnownFailures(failures, outcomes),
             "guard: known-failures.toml no longer matches the corpus",
+        );
+    }
+    if (mode === "--coverage" && rest.length > 0) {
+        const missing = rest.filter((r) => !existsSync(resolve(root, r)));
+        if (missing.length > 0) {
+            return report(missing, "guard: these coverage reports do not exist");
+        }
+        return report(
+            checkCoverage(
+                root,
+                readFileSync(join(root, "budgets.toml"), "utf8"),
+                readCoverage(root, rest),
+            ),
+            "guard: line coverage is below budgets.toml [coverage]",
         );
     }
     const [dir, separator, command, ...commandArgs] = rest;

@@ -6,7 +6,7 @@
     "exports": "./src/index.ts",
     "scripts": {
         "test": "vitest run",
-        "mutate": "stryker run ../../packages/config/stryker.config.js"
+        "mutate": "stryker run ../../packages/config/stryker-cli.config.js"
     },
     "dependencies": {
         "smol-toml": "1.9.1"

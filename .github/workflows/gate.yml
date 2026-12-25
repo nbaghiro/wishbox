@@ -1,5 +1,5 @@
-# The release and milestone gate tier (build-plan.md 6.9): everything above, then the device and
-# thermal runs and the written gate report, which are scripted or manual.
+# The release and milestone gate tier (build-plan.md 6.9): everything above, through the per-commit,
+# nightly and weekly workflows, then the device and thermal runs. The written gate report is manual.
 name: gate
 
 on:
@@ -13,7 +13,17 @@ permissions:
     contents: read
 
 jobs:
+    ci:
+        uses: ./.github/workflows/ci.yml
+
+    nightly:
+        uses: ./.github/workflows/nightly.yml
+
+    weekly:
+        uses: ./.github/workflows/weekly.yml
+
     gate:
+        needs: [ci, nightly, weekly]
         runs-on: ubuntu-24.04
         steps:
             - uses: actions/checkout@v5
@@ -23,7 +33,5 @@ jobs:
                   node-version: 24
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
-            - run: pnpm check
-            - run: node tools/guard/src/cli.ts --registry
             - if: hashFiles('tools/device-lab/package.json') != ''
               run: pnpm turbo run device-lab

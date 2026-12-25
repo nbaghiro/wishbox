@@ -1,0 +1,13 @@
+# A scratch crate under the workspace's lints and configs. CI builds it for every host target and
+# wasm32 before crates/engine exists, and plant.sh writes each ABI-15 violation into it.
+[package]
+name = "plants"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true

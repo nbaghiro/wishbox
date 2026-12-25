@@ -5,6 +5,7 @@
 /budgets.toml                           @nbaghiro
 /tools/guard/exceptions.toml            @nbaghiro
 /tools/guard/                           @nbaghiro
+/tools/plants/                          @nbaghiro
 /harness/invariants.toml                @nbaghiro
 /harness/corpus/                        @nbaghiro
 /harness/cassettes/                     @nbaghiro
