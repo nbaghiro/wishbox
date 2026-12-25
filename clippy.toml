@@ -14,6 +14,7 @@ disallowed-types = [
 disallowed-methods = [
     { path = "f32::sin", reason = "not pinned across targets; use sim::math (A3, abi-v1.md 2.4)" },
     { path = "f32::cos", reason = "not pinned across targets; use sim::math (A3, abi-v1.md 2.4)" },
+    { path = "f32::sin_cos", reason = "not pinned across targets; use sim::math (A3, abi-v1.md 2.4)" },
     { path = "f32::tan", reason = "not pinned across targets; use sim::math (A3, abi-v1.md 2.4)" },
     { path = "f32::asin", reason = "not pinned across targets; use sim::math (A3, abi-v1.md 2.4)" },
     { path = "f32::acos", reason = "not pinned across targets; use sim::math (A3, abi-v1.md 2.4)" },
@@ -46,6 +47,7 @@ disallowed-methods = [
     { path = "f32::div_euclid", reason = "not pinned across targets; use sim::math (A3, abi-v1.md 2.4)" },
     { path = "f64::sin", reason = "not pinned across targets; use sim::math (A3, abi-v1.md 2.4)" },
     { path = "f64::cos", reason = "not pinned across targets; use sim::math (A3, abi-v1.md 2.4)" },
+    { path = "f64::sin_cos", reason = "not pinned across targets; use sim::math (A3, abi-v1.md 2.4)" },
     { path = "f64::tan", reason = "not pinned across targets; use sim::math (A3, abi-v1.md 2.4)" },
     { path = "f64::asin", reason = "not pinned across targets; use sim::math (A3, abi-v1.md 2.4)" },
     { path = "f64::acos", reason = "not pinned across targets; use sim::math (A3, abi-v1.md 2.4)" },

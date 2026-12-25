@@ -26,6 +26,7 @@ const legacyName = new RegExp(w("ghos", "ties"), "i");
 const floatFunctions = [
     "sin",
     "cos",
+    "sin_cos",
     "tan",
     "asin",
     "acos",

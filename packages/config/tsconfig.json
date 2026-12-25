@@ -9,7 +9,10 @@
         "../../apps/**/*.ts",
         "../../apps/**/*.tsx",
         "../../tools/**/*.ts",
-        "../../harness/**/*.ts"
+        "../../harness/**/*.ts",
+        "../../harness/**/*.tsx",
+        "../../evals/**/*.ts",
+        "../../fuzz/**/*.ts"
     ],
     "exclude": ["../../**/node_modules", "../../**/dist"]
 }
