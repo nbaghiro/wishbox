@@ -5,7 +5,9 @@
     },
     "include": [
         "../../packages/**/*.ts",
+        "../../packages/**/*.tsx",
         "../../apps/**/*.ts",
+        "../../apps/**/*.tsx",
         "../../tools/**/*.ts",
         "../../harness/**/*.ts"
     ],

@@ -73,6 +73,11 @@ const rustRules: { rule: string; pattern: RegExp; message: string }[] = [
         message: "lint attributes are not allowed, conditional ones included",
     },
     {
+        rule: "suppression",
+        pattern: new RegExp(w("\\brust", "fmt\\s*::\\s*skip\\b"), "g"),
+        message: "formatter skips are not allowed; let rustfmt format the code",
+    },
+    {
         rule: "disallowed-type",
         pattern: new RegExp(w("Hash", "(Map|Set)\\b"), "g"),
         message: "hash maps and sets are banned; use BTreeMap or BTreeSet",
@@ -109,6 +114,8 @@ const tsSuppressions: { pattern: RegExp; message: string }[] = [
         message: "TypeScript directives are not allowed",
     },
 ];
+
+const prettierSkip = new RegExp(w("(#|<!--|/\\*|//)\\s*pretti", "er-ignore\\b"), "g");
 
 // The any type after anything that starts a type, unless it is a property key or a call.
 const anyPatterns: RegExp[] = [
@@ -256,7 +263,7 @@ function regexAllowed(out: string): boolean {
 
 // Returns the code with comments and the contents of strings, templates and regular expressions
 // blanked, keeping offsets and newlines, and each string's text keyed by its opening offset.
-function lexScript(text: string): Source {
+export function lexScript(text: string): Source {
     const strings = new Map<number, string>();
     const braces: number[] = [];
     let out = "";
@@ -540,12 +547,25 @@ function scanCargoLints(
     }
 }
 
+// Lint levels lowered from the command line, which rustflags pass to every crate.
+const lintFlags = new RegExp(w("(?<=[\"'\\s])(-A|--al", "low(?=[\\s=\"']|$)|--cap-lints\\b)"), "g");
+
 function scanManifest(
     path: string,
     text: string,
     add: (index: number, rule: string, message: string) => void,
 ): void {
     const name = posix.basename(path);
+    if (/(^|\/)\.cargo\/config\.toml$/.test(path)) {
+        const code = text.replace(/^\s*#.*/gm, blank);
+        for (const index of matches(lintFlags, code)) {
+            add(
+                index,
+                "suppression",
+                "rustflags never lower a lint level; lints are in Cargo.toml",
+            );
+        }
+    }
     if (name === "Cargo.toml") {
         scanCargoLints(text, add);
         const library = w("mock", "all");
@@ -585,6 +605,9 @@ export function scanFile(path: string, content: string, exceptions: Exception[])
         if (at !== -1) {
             add(at, "legacy-name", "the old name is retired (ADR 019)");
         }
+    }
+    for (const index of matches(prettierSkip, content)) {
+        add(index, "suppression", "formatter skips are not allowed; let Prettier format it");
     }
     if (path.endsWith(".rs")) {
         scanRust(path, content, add);

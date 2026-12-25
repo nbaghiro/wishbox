@@ -20,6 +20,9 @@ change after that commit.
 - `harness/cassettes/`
 - `tools/guard/exceptions.toml`
 - `harness/invariants.toml` and every test file (`tests/` folders, `tests.rs`, `*.test.ts`, `*.spec.ts`)
+- the harness oracles (`harness/sessions/oracles.ts`, `harness/sessions/oracles/`, and the same
+  under `harness/sessions/src/`), which the tests agent writes; the driver, faults and shrinker
+  beside them are build code
 - interface entry files (`crates/*/src/lib.rs`, `packages/*/src/index.ts`) and the public API
   snapshots (`crates/*/public-api.txt`, `packages/*/etc/*.api.md`), which change only through an
   approved interface PR
@@ -138,7 +141,7 @@ export async function* runTurn(ctx: TurnContext, turn: Turn, deps: TurnDeps) {
 | Per commit, Rust | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --release`, `cargo deny check`, `cargo vet --locked`, `cargo machete`, `cargo public-api`, `cargo llvm-cov`, `cargo wasm` (the release wasm build, with build-std and `-Cpanic=immediate-abort`) |
 | Planted violations | `bash tools/guard/plants/plant.sh` writes each ABI-15 and A8 violation into the `tools/guard/plants` scratch crate and a scratch repo, and fails unless clippy or the guard rejects each one. The crate is a workspace member for its lints but not a default member. Until `crates/engine` exists, the native host and wasm jobs build it instead |
 | Mutation | `pnpm turbo run mutate` (Stryker, failing under `mutation_changed` in `budgets.toml`; nightly with `--incremental`), `cargo mutants` (nightly with `--in-diff`, weekly in full). A package whose tests run its command line in a child process uses `@wishbox/config/stryker-cli`, which runs every test for every mutant |
-| Guard | `node tools/guard/src/cli.ts --staged`, `--all`, `--registry` (the invariant registry), `--protected <base>` (protected files changed in `<base>..HEAD`, renames and deletions included), `--known-failures <outcomes.json>` (each case in `known-failures.toml` still fails), `--drift <dir> -- <command>` (codegen drift; the hook and CI both run `--drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}`), `--coverage <report.json>...` (line coverage per crate and package against `budgets.toml` `[coverage]`) |
+| Guard | `node tools/guard/src/cli.ts --staged`, `--all`, `--registry` (the invariant registry), `--protected <base>` (protected files changed in `<base>..HEAD`, renames and deletions included), `--known-failures <outcomes.json>` (each case in `known-failures.toml` still fails), `--drift <dir> -- <command>` (codegen drift; the hook and the commit tier both run `--drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}`), `--coverage <report.json>...` (line coverage per crate and package against `budgets.toml` `[coverage]`) |
 | Local stack | `docker compose -f infra/compose.yaml up -d` (Postgres on 8473, object storage on 8474 and 8475, Mailpit on 8476 and 8477, the fault proxy on 8478) |
 
 The nightly, weekly and gate tiers run in `.github/workflows/`; `gate.yml` calls the per-commit,

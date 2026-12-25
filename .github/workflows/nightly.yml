@@ -1,5 +1,6 @@
-# The nightly tier (build-plan.md 6.9, 6.10): the commit and nightly tiers of harness/suites.toml,
-# with fuzzing, the reproducible wasm build and mutation testing beside them.
+# The nightly schedule (build-plan.md 6.9, 6.10): the commit tier of harness/suites.toml on
+# x86-64 and aarch64, Linux and macOS, so the native host builds on all four, then the nightly
+# tier. The stack from infra/compose.yaml starts on Linux, where the runners have Docker.
 name: nightly
 
 on:
@@ -11,12 +12,26 @@ on:
 permissions:
     contents: read
 
+env:
+    CARGO_TERM_COLOR: always
+    DATABASE_URL: postgres://wishbox:wishbox@127.0.0.1:8473/wishbox
+
 jobs:
-    validate:
-        runs-on: ubuntu-24.04
-        timeout-minutes: 180
-        env:
-            DATABASE_URL: postgres://wishbox:wishbox@127.0.0.1:8473/wishbox
+    commit:
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - runner: "ubuntu-24.04"
+                      stack: true
+                    - runner: "ubuntu-24.04-arm"
+                      stack: true
+                    - runner: "macos-15-intel"
+                      stack: false
+                    - runner: "macos-15"
+                      stack: false
+        runs-on: ${{ matrix.runner }}
+        timeout-minutes: 60
         steps:
             - uses: actions/checkout@v5
             - uses: pnpm/action-setup@v4
@@ -29,51 +44,17 @@ jobs:
               with:
                   tool: cargo-deny,cargo-vet,cargo-machete,cargo-llvm-cov,cargo-public-api
             - run: rustup toolchain install
-            - run: docker compose -f infra/compose.yaml up -d --wait
+            - if: matrix.stack
+              run: docker compose -f infra/compose.yaml up -d --wait
             - run: pnpm validate --tier commit
-            - run: pnpm validate --tier nightly
             - if: always()
               uses: actions/upload-artifact@v4
               with:
-                  name: validate-nightly
+                  name: validate-commit-${{ matrix.runner }}
                   path: harness/reports/
                   if-no-files-found: ignore
 
-    fuzz:
-        runs-on: ubuntu-24.04
-        timeout-minutes: 180
-        steps:
-            - uses: actions/checkout@v5
-            - if: hashFiles('fuzz/Cargo.toml') != ''
-              uses: taiki-e/install-action@v2
-              with:
-                  tool: cargo-fuzz
-            - if: hashFiles('fuzz/Cargo.toml') != ''
-              run: |
-                  rustup toolchain install
-                  for target in $(cargo fuzz list); do
-                      cargo fuzz run "$target" -- -max_total_time=3600
-                  done
-
-    reproducible-wasm:
-        runs-on: ubuntu-24.04
-        steps:
-            - uses: actions/checkout@v5
-            - name: Build the engine for wasm32 twice and compare, or the scratch crate until it exists
-              run: |
-                  rustup toolchain install
-                  manifest=crates/engine/Cargo.toml
-                  [ -f "$manifest" ] || manifest=tools/guard/plants/Cargo.toml
-                  cargo wasm --locked --manifest-path "$manifest"
-                  mkdir -p "$RUNNER_TEMP/first"
-                  cp target/wasm32-unknown-unknown/release/*.wasm "$RUNNER_TEMP/first/"
-                  cargo clean
-                  cargo wasm --locked --manifest-path "$manifest"
-                  for wasm in "$RUNNER_TEMP"/first/*.wasm; do
-                      cmp "$wasm" "target/wasm32-unknown-unknown/release/$(basename "$wasm")"
-                  done
-
-    mutation:
+    nightly:
         runs-on: ubuntu-24.04
         timeout-minutes: 180
         steps:
@@ -86,21 +67,21 @@ jobs:
                   node-version: 24
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
-            - uses: actions/cache@v4
+            - uses: taiki-e/install-action@v2
+              with:
+                  tool: cargo-fuzz,cargo-mutants
+            - run: rustup toolchain install
+            - run: docker compose -f infra/compose.yaml up -d --wait
+            - name: Restore Stryker's record of the last run, so only changed code is mutated
+              uses: actions/cache@v4
               with:
                   path: "**/reports/mutation/incremental.json"
                   key: stryker-${{ github.run_id }}
                   restore-keys: stryker-
-            - name: Stryker on the mutants in changed code, against the floor in budgets.toml
-              run: pnpm turbo run mutate -- --incremental
-            - if: hashFiles('crates/*/Cargo.toml') != ''
-              uses: taiki-e/install-action@v2
+            - run: pnpm validate --tier nightly
+            - if: always()
+              uses: actions/upload-artifact@v4
               with:
-                  tool: cargo-mutants
-            - name: cargo mutants on the lines changed in the last day
-              if: hashFiles('crates/*/Cargo.toml') != ''
-              run: |
-                  rustup toolchain install
-                  since=$(git rev-list -n 1 --before="24 hours ago" HEAD)
-                  git diff "$since" HEAD -- crates > "$RUNNER_TEMP/changed.diff"
-                  cargo mutants --workspace --in-diff "$RUNNER_TEMP/changed.diff"
+                  name: validate-nightly
+                  path: harness/reports/
+                  if-no-files-found: ignore

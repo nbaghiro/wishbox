@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "smol-toml";
+import { lexRust, lexScript } from "./scan.ts";
 
 export interface KnownFailure {
     case: string;
@@ -82,11 +83,57 @@ function escape(text: string): string {
     return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+// One Rust attribute, with one level of nested brackets for arguments such as `#[case([1, 2])]`.
+const rustAttribute = String.raw`#\s*\[(?:[^\[\]]|\[[^\[\]]*\])*\]`;
+const rustTestAttribute = /#\s*\[\s*(\w+\s*::\s*)*test\s*[\](]/;
+const rustIgnore = /#\s*\[\s*ignore\b/;
+
+// A Rust test that runs: a function marked #[test], or a runner's ::test, and not #[ignore].
+function definesRustTest(source: string, name: string): boolean {
+    const pattern = new RegExp(
+        String.raw`((?:${rustAttribute}\s*)+)(?:pub(?:\([^)]*\))?\s+)?(?:(?:async|unsafe|const)\s+)*fn\s+${escape(name)}\s*[<(]`,
+        "g",
+    );
+    return [...lexRust(source).matchAll(pattern)].some((m) => {
+        const attributes = m[1] ?? "";
+        return rustTestAttribute.test(attributes) && !rustIgnore.test(attributes);
+    });
+}
+
+// The spans of describe.skip and describe.todo groups, whose tests don't run.
+function skippedGroups(code: string): [number, number][] {
+    const spans: [number, number][] = [];
+    for (const m of code.matchAll(/\bdescribe(\.\w+)*\.(skip|todo)\s*\(/g)) {
+        let end = m.index + m[0].length;
+        let depth = 1;
+        while (depth > 0 && end < code.length) {
+            depth += code[end] === "(" ? 1 : code[end] === ")" ? -1 : 0;
+            end += 1;
+        }
+        spans.push([m.index, end]);
+    }
+    return spans;
+}
+
+// A TypeScript test that runs: it(...) or test(...) in code, with no .skip or .todo and outside
+// a skipped group.
+function definesScriptTest(source: string, name: string): boolean {
+    const { code } = lexScript(source);
+    const skipped = skippedGroups(code);
+    const pattern = new RegExp(
+        String.raw`\b(it|test)((?:\.\w+)*)\(\s*(["'` + "`" + String.raw`])${escape(name)}(\3| \()`,
+        "g",
+    );
+    return [...source.matchAll(pattern)].some(
+        (m) =>
+            code.startsWith(m[1] ?? "", m.index) &&
+            !/\.(skip|todo)\b/.test(m[2] ?? "") &&
+            !skipped.some(([start, end]) => m.index > start && m.index < end),
+    );
+}
+
 function definesTest(path: string, source: string, name: string): boolean {
-    const pattern = path.endsWith(".rs")
-        ? new RegExp(`\\bfn\\s+${escape(name)}\\s*[<(]`)
-        : new RegExp(`\\b(it|test)(\\.\\w+)*\\(\\s*(["'\`])${escape(name)}(\\3| \\()`);
-    return pattern.test(source);
+    return path.endsWith(".rs") ? definesRustTest(source, name) : definesScriptTest(source, name);
 }
 
 export function checkInvariants(root: string, invariants: Invariant[]): string[] {

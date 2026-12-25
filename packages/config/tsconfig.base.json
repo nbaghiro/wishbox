@@ -21,6 +21,8 @@
         "isolatedModules": true,
         "forceConsistentCasingInFileNames": true,
         "skipLibCheck": true,
-        "noEmit": true
+        "noEmit": true,
+        "jsx": "preserve",
+        "jsxImportSource": "solid-js"
     }
 }

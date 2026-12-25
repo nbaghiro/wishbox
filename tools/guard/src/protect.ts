@@ -8,6 +8,7 @@ const protectedPatterns: RegExp[] = [
     /^harness\/invariants\.toml$/,
     /^harness\/corpus\//,
     /^harness\/cassettes\//,
+    /^harness\/sessions\/(src\/)?oracles(\.ts$|\/)/,
     /(^|\/)tests\//,
     /(^|\/)tests\.rs$/,
     /\.(test|spec)\.[cm]?[jt]sx?$/,
