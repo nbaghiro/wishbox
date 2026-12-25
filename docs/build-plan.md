@@ -1936,6 +1936,11 @@ in this order:
    sections updates the file in the same change. Each run starts with a sync check that
    compares the two and stops on any difference.
 
+**One branch.** Everything is built into `main`, which is the only branch that lives on and the
+only one pushed (decided by Naib, 2026-12-25). A unit's agents hand work to each other on a
+temporary local branch, `unit/<id>`, in their own worktrees; the integration step merges it into
+`main`, deletes it and pushes `main`. Docs and plan edits are committed to `main` directly.
+
 Each invocation then runs the next units in dependency order, at most three in parallel, and
 stops at the next founder gate, at a founder action (P0-7) not yet recorded, or at a unit that
 still fails verification after two repair rounds (added 2026-12-25). In a repair round the tests

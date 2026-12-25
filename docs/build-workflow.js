@@ -467,7 +467,10 @@ only \`pnpm validate --tier quick --changed\` after each merge (build-plan.md se
 HAR-10 has landed, run the pre-commit checks and the merged units' own tests instead). Don't run
 the full suite here; it runs once at the end of the milestone. If a merge conflicts or main goes red, stop, leave main at the
 last green merge and report the problem. Add each merged unit to "done" in
-docs/plan-status.json and commit that. Return the units merged and whether main is green.`;
+docs/plan-status.json and commit that. Then delete each merged unit branch (git branch -D) and
+push main to origin. main is the only branch that lives on: unit branches are temporary
+hand-offs between the tests, build and review agents and are never pushed. Return the units
+merged and whether main is green.`;
 }
 
 function fullRunPrompt(gate, attempt) {
@@ -497,8 +500,8 @@ function fixIntegratePrompt(gate) {
 
 In the main checkout, check out main, rebase fix/${gate.id} onto it and merge it, then run
 \`pnpm validate --tier quick --changed\`. If the merge conflicts or main goes red, stop, leave main
-at its previous commit and report the problem. Don't change docs/plan-status.json. Return the
-branch merged and whether main is green.`;
+at its previous commit and report the problem. Don't change docs/plan-status.json. Then delete
+fix/${gate.id} and push main to origin. Return the branch merged and whether main is green.`;
 }
 
 function gatePrompt(gate) {
