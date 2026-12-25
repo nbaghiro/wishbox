@@ -240,15 +240,22 @@ UNITS.push({
 
 const BY_HAND = new Set(["outside", "founder"]);
 
+// Gates the build waits at for the founder's approval. Every later gate is non-blocking: its
+// report is written and recorded as "reported", and the build continues while the founder
+// reviews it. A gate the founder lists in "rejected" stops the build (decided 2026-12-25).
+const BLOCKING_GATES = new Set(["G0", "G1"]);
+
 const STATUS_SCHEMA = {
     type: "object",
     properties: {
         done: { type: "array", items: { type: "string" } },
         gates: { type: "array", items: { type: "string" } },
+        reported: { type: "array", items: { type: "string" } },
+        rejected: { type: "array", items: { type: "string" } },
         clean: { type: "boolean" },
         notes: { type: "string" },
     },
-    required: ["done", "gates", "clean"],
+    required: ["done", "gates", "reported", "rejected", "clean"],
 };
 
 const SYNC_SCHEMA = {
@@ -537,8 +544,8 @@ founder. Run \`pnpm validate --tier release\` (build-plan.md section 6.10), or t
 section 6.9 by hand before HAR-10 has landed, and report what it measured, naming the device or profile and the workload for every number. Say what was built,
 what each gate criterion measured, what failed and was fixed, what is still open, and which
 decisions in section 1.3 are now due. Link a preview deployment if one exists. Keep claims
-inside the evidence. Commit the report. Don't approve the gate; only the founder does that in
-docs/plan-status.json.`;
+inside the evidence. Commit the report.${BLOCKING_GATES.has(gate.id) ? "" : ` This gate doesn't block: also add "${gate.id}" to "reported" in docs/plan-status.json (create the key if it's missing), commit, and push main.`}
+Don't approve the gate; only the founder does that in docs/plan-status.json.`;
 }
 
 phase("Sync");
@@ -578,8 +585,10 @@ const status = await agent(
     `${CONTEXT}
 
 Read docs/plan-status.json and git log on main. Return the ids recorded as done (units, and
-merged ADRs as ADR-NNN), the gate ids the founder has approved, and whether the working tree is
-clean. Don't change anything.`,
+merged ADRs as ADR-NNN), the gate ids the founder has approved ("gates"), the gate ids whose
+report was written without blocking ("reported"), the gate ids the founder rejected
+("rejected"; empty lists if a key is missing), and whether the working tree is clean. Don't
+change anything.`,
     { label: "status", schema: STATUS_SCHEMA, effort: "low" },
 );
 
@@ -590,6 +599,12 @@ if (!status || !status.clean) {
 
 const done = new Set(status.done);
 const approved = new Set(status.gates);
+const reported = new Set(status.reported);
+const rejected = status.rejected;
+if (rejected.length > 0) {
+    log(`The founder rejected ${rejected.join(", ")}. Stopping until the rejection is resolved and removed from docs/plan-status.json.`);
+    return { stopped: "rejected", rejected };
+}
 
 const missingEngineAdrs = ENGINE_ADRS.filter((a) => !done.has(a));
 if (missingEngineAdrs.length > 0) {
@@ -605,7 +620,7 @@ function adrsMissing(u) {
 function currentGate() {
     for (const gate of GATES) {
         const open = UNITS.filter((u) => u.m === gate.milestone && !done.has(u.id));
-        if (open.length > 0 || !approved.has(gate.id)) {
+        if (open.length > 0 || !(approved.has(gate.id) || reported.has(gate.id))) {
             return gate;
         }
     }
@@ -614,7 +629,11 @@ function currentGate() {
 
 function previousGateApproved(gate) {
     const index = GATES.findIndex((g) => g.id === gate.id);
-    return index === 0 || approved.has(GATES[index - 1].id);
+    if (index === 0) {
+        return true;
+    }
+    const previous = GATES[index - 1].id;
+    return approved.has(previous) || (!BLOCKING_GATES.has(previous) && reported.has(previous));
 }
 
 function readyUnits(gate) {
@@ -762,8 +781,14 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
             return { stopped: "full run", full, history };
         }
         const report = await agent(gatePrompt(gate), { label: `${gate.id} report`, schema: GATE_SCHEMA });
-        log(`${gate.id} report written. Approve it in docs/plan-status.json to continue.`);
-        return { waitingFor: gate.id, report, history };
+        if (BLOCKING_GATES.has(gate.id)) {
+            log(`${gate.id} report written. Approve it in docs/plan-status.json to continue.`);
+            return { waitingFor: gate.id, report, history };
+        }
+        reported.add(gate.id);
+        history.push({ gate: gate.id, reported: true, summary: report ? report.summary : "", openDecisions: report ? report.openDecisions : [] });
+        log(`${gate.id} report written; the build continues while the founder reviews it.`);
+        continue;
     }
 
     const units = readyUnits(gate);

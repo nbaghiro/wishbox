@@ -1857,8 +1857,11 @@ gate; their gate is the e2e flows.
   workflow also stops at the LIVE gate after G4, which opens live play at home (L1) and with
   friends (L3) once LIV-3 to LIV-5 pass (O27). Each gate
   has a report with measured numbers, a preview deployment to try, and the open decisions it
-  raised. Approval is recorded in `docs/plan-status.json`; the workflow won't start a
-  milestone's units without the previous gate's approval.
+  raised. Approval is recorded in `docs/plan-status.json`; G0 and G1 block: the workflow won't start the next milestone's
+  units until the founder approves them. From G2 on, gates don't block (decided by Naib,
+  2026-12-25): the workflow writes the report, records the gate under `reported` and carries on,
+  and the founder reviews the report while the next milestone builds. Listing a gate under
+  `rejected` stops the build at its next run until the rejection is resolved.
 
 ### 7.3 Standard done criteria
 
