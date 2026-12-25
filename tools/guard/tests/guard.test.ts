@@ -465,6 +465,99 @@ describe("crate manifests inherit the workspace lints (D8)", () => {
     });
 });
 
+// A8 and monorepo.md: every crate forbids unsafe code except engine, which sets its own level in
+// its Cargo.toml [lints] table for abi.rs, through the founder's entry in exceptions.toml. The
+// guard's unsafe_code rule keeps the unsafe code itself inside abi.rs.
+describe("the engine's own lint table for abi.rs (A8, monorepo.md Strictness)", () => {
+    const allow = j("al", "low");
+    const pkg = '[package]\nname = "engine"\nversion.workspace = true\n';
+    const table = (unsafeLevel: string, extra = ""): string =>
+        [
+            pkg,
+            "[lints.rust]",
+            `unsafe_code = "${unsafeLevel}"`,
+            'missing_debug_implementations = "deny"',
+            'unused_must_use = "deny"',
+            "",
+            "[lints.clippy]",
+            'pedantic = { level = "deny", priority = -1 }',
+            'unwrap_used = "deny"',
+            'float_cmp = "deny"',
+            extra,
+            "",
+        ].join("\n");
+
+    it("accepts the engine lowering unsafe_code in its own table when abi.rs holds the exception", () => {
+        expect(rules("crates/engine/Cargo.toml", table(allow), [abiException])).toEqual([]);
+        const inline = table("deny").replace(
+            'unsafe_code = "deny"',
+            `unsafe_code = { level = "${allow}", priority = 0 }`,
+        );
+        expect(rules("crates/engine/Cargo.toml", inline, [abiException])).toEqual([]);
+    });
+
+    it("still accepts the engine inheriting the workspace lints", () => {
+        const src = `${pkg}\n[lints]\nworkspace = true\n`;
+        expect(rules("crates/engine/Cargo.toml", src, [abiException])).toEqual([]);
+    });
+
+    it("rejects the lowered unsafe_code without the abi.rs exception", () => {
+        const others: Exception[] = [
+            { ...abiException, lint: "suppression" },
+            { ...abiException, path: "crates/engine/src/native.rs" },
+            { ...abiException, path: "crates/sim/src/abi.rs" },
+        ];
+        expect(rules("crates/engine/Cargo.toml", table(allow))).toContain("suppression");
+        for (const e of others) {
+            expect(rules("crates/engine/Cargo.toml", table(allow), [e]), e.path).toContain(
+                "suppression",
+            );
+        }
+    });
+
+    it("scopes the exception to the engine crate", () => {
+        for (const path of [
+            "crates/sim/Cargo.toml",
+            "crates/abi/Cargo.toml",
+            "tools/bench/Cargo.toml",
+        ]) {
+            expect(rules(path, table(allow), [abiException]), path).toContain("suppression");
+        }
+        const workspace = `[workspace.lints.rust]\nunsafe_code = "${allow}"\n`;
+        expect(rules("Cargo.toml", workspace, [abiException])).toContain("suppression");
+    });
+
+    it("checks every other level in the engine's table", () => {
+        for (const level of ["warn", allow]) {
+            for (const src of [
+                table(allow, `expect_used = "${level}"`),
+                table(allow, `panic = { level = "${level}" }`),
+                table(allow).replace('unused_must_use = "deny"', `unused_must_use = "${level}"`),
+            ]) {
+                expect(rules("crates/engine/Cargo.toml", src, [abiException]), src).toContain(
+                    "suppression",
+                );
+            }
+        }
+    });
+
+    it("rejects an engine table of its own that doesn't lower unsafe_code", () => {
+        for (const src of [table("forbid"), `${pkg}\n[lints.clippy]\npedantic = "deny"\n`]) {
+            expect(rules("crates/engine/Cargo.toml", src, [abiException]), src).toContain(
+                "suppression",
+            );
+        }
+    });
+
+    it("reports a lowered level other than unsafe_code on its own line", () => {
+        const src = table(allow, `todo = "${allow}"`);
+        const line = src.split("\n").findIndex((l) => l.startsWith("todo")) + 1;
+        expect(
+            scanFile("crates/engine/Cargo.toml", src, [abiException]).map((v) => v.line),
+        ).toEqual([line]);
+    });
+});
+
 describe("the any type (D8)", () => {
     it("rejects an any annotation, an any cast and a double cast", () => {
         const plants = [
@@ -1311,19 +1404,21 @@ describe("files a build branch may not change (section 7.1, monorepo.md Rules)",
         expect(protectedChanges(beside)).toEqual([]);
     });
 
-    // The manifests carry the lint inheritance D8 relies on, so a build branch can't drop it.
-    it("lists the workspace manifest and every crate manifest", () => {
-        const manifests = ["Cargo.toml", "crates/sim/Cargo.toml", "crates/engine/Cargo.toml"];
-        expect(protectedChanges(manifests)).toEqual(manifests);
-        const lookalikes = [
+    // Step 3 doesn't freeze the manifests: a build agent adds crates and dependencies, which the
+    // founder approves through CODEOWNERS (7.2), and the guard's scan checks their lint tables.
+    it("leaves the Cargo and package manifests to founder review, outside the freeze", () => {
+        const manifests = [
+            "Cargo.toml",
             "Cargo.lock",
-            "Cargo.toml.bak",
-            "vendor/Cargo.toml",
-            "crates/sim/Cargo.toml.orig",
-            "crates/sim/src/Cargo.toml.md",
-            "docs/crates/sim/Cargo.toml",
+            "crates/sim/Cargo.toml",
+            "crates/engine/Cargo.toml",
+            "tools/guard/plants/Cargo.toml",
+            "package.json",
+            "packages/engine/package.json",
+            "apps/web/package.json",
+            "pnpm-lock.yaml",
         ];
-        expect(protectedChanges(lookalikes)).toEqual([]);
+        expect(protectedChanges(manifests)).toEqual([]);
     });
 });
 

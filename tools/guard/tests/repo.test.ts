@@ -67,6 +67,39 @@ describe("the Rust toolchain (P0-2, D1 as amended)", () => {
         expect(level(table(lints["rust"])["unsafe_code"])).toBe("forbid");
     });
 
+    // Only engine may keep its own table, for abi.rs, and it repeats every workspace lint at the
+    // workspace's level except unsafe_code, so no other check drops out with the inheritance.
+    it("has every crate inherit the workspace lints, or engine repeat them but unsafe_code", () => {
+        const workspace = table(table(toml("Cargo.toml")["workspace"])["lints"]);
+        const crates = existsSync(join(root, "crates")) ? readdirSync(join(root, "crates")) : [];
+        for (const name of crates.filter((c) =>
+            existsSync(join(root, "crates", c, "Cargo.toml")),
+        )) {
+            const lints = table(toml(`crates/${name}/Cargo.toml`)["lints"]);
+            if (lints["workspace"] === true) {
+                continue;
+            }
+            expect(name, "only engine sets its own lint levels").toBe("engine");
+            for (const [group, entries] of Object.entries(workspace)) {
+                const own = table(lints[group]);
+                for (const [lint, value] of Object.entries(table(entries))) {
+                    if (group === "rust" && lint === "unsafe_code") {
+                        expect(level(own[lint]), "engine's unsafe_code").toBe("allow");
+                        const exceptions = parseExceptions(text("tools/guard/exceptions.toml"));
+                        expect(exceptions).toContainEqual(
+                            expect.objectContaining({
+                                path: "crates/engine/src/abi.rs",
+                                lint: "unsafe_code",
+                            }),
+                        );
+                    } else {
+                        expect(own[lint], `${group}.${lint}`).toEqual(value);
+                    }
+                }
+            }
+        }
+    });
+
     it("bans hash maps and the unpinned float methods in clippy.toml (A3, A8, abi-v1.md 2.4)", () => {
         const clippy = toml("clippy.toml");
         const paths = (key: string): string[] =>
