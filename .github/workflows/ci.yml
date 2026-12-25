@@ -1,0 +1,218 @@
+# The per-commit tier (build-plan.md 6.9). Jobs whose code doesn't exist yet stay green and
+# start running when the unit that adds the path lands.
+name: ci
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+concurrency:
+    group: ci-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+env:
+    CARGO_TERM_COLOR: always
+
+jobs:
+    check:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - run: pnpm check
+            - run: node tools/guard/src/cli.ts --registry
+
+    protected-files:
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'unit/')
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  fetch-depth: 0
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - name: Reject changes to tests and founder-owned files after the test commit
+              run: |
+                  tests=$(git rev-list --reverse "origin/${{ github.base_ref }}..HEAD" | head -n 1)
+                  node tools/guard/src/cli.ts --protected "$tests"
+
+    rust:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v5
+            - if: hashFiles('crates/*/Cargo.toml') != ''
+              run: rustup toolchain install
+            - if: hashFiles('crates/*/Cargo.toml') != ''
+              run: cargo fmt --all --check
+            - if: hashFiles('crates/*/Cargo.toml') != ''
+              run: cargo clippy --workspace --all-targets -- -D warnings
+            - if: hashFiles('crates/*/Cargo.toml') != ''
+              run: cargo test --workspace --release
+
+    supply-chain:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v5
+            - if: hashFiles('crates/*/Cargo.toml') != ''
+              uses: taiki-e/install-action@v2
+              with:
+                  tool: cargo-deny,cargo-vet,cargo-machete
+            - if: hashFiles('crates/*/Cargo.toml') != ''
+              run: |
+                  rustup toolchain install
+                  cargo deny check
+                  cargo vet --locked
+                  cargo machete
+
+    native-host:
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - runner: "ubuntu-24.04"
+                      target: x86_64-unknown-linux-gnu
+                    - runner: "ubuntu-24.04-arm"
+                      target: aarch64-unknown-linux-gnu
+                    - runner: "macos-15-intel"
+                      target: x86_64-apple-darwin
+                    - runner: "macos-15"
+                      target: aarch64-apple-darwin
+        runs-on: ${{ matrix.runner }}
+        steps:
+            - uses: actions/checkout@v5
+            - if: hashFiles('crates/engine/Cargo.toml') != ''
+              run: |
+                  rustup toolchain install
+                  cargo build --release --manifest-path crates/engine/Cargo.toml --target ${{ matrix.target }}
+
+    wasm:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v5
+            - if: hashFiles('crates/engine/Cargo.toml') != ''
+              run: |
+                  rustup toolchain install
+                  cargo wasm --manifest-path crates/engine/Cargo.toml
+                  ls target/wasm32-unknown-unknown/release/*.wasm
+
+    codegen-drift:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - if: hashFiles('crates/cli/Cargo.toml') != '' && hashFiles('packages/spec/package.json') != ''
+              run: |
+                  rustup toolchain install
+                  node tools/guard/src/cli.ts --drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}
+
+    determinism:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - if: hashFiles('harness/determinism/package.json') != ''
+              run: pnpm turbo run determinism:commit
+
+    harness:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - if: hashFiles('harness/sessions/package.json') != ''
+              run: pnpm turbo run harness:commit
+
+    e2e:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - if: hashFiles('harness/flows/package.json') != ''
+              run: pnpm turbo run e2e:commit
+
+    budgets:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - if: hashFiles('crates/engine/Cargo.toml') != ''
+              run: pnpm turbo run budgets
+
+    public-api:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v5
+            - if: hashFiles('crates/*/public-api.txt') != ''
+              uses: taiki-e/install-action@v2
+              with:
+                  tool: cargo-public-api
+            - name: Compare each crate's public API with its approved snapshot
+              if: hashFiles('crates/*/public-api.txt') != ''
+              run: |
+                  rustup toolchain install
+                  for snapshot in crates/*/public-api.txt; do
+                      crate=$(dirname "$snapshot")
+                      cargo public-api --manifest-path "$crate/Cargo.toml" > "$RUNNER_TEMP/api.txt"
+                      diff -u "$snapshot" "$RUNNER_TEMP/api.txt"
+                  done
+
+    migrations:
+        runs-on: ubuntu-24.04
+        services:
+            postgres:
+                image: postgres:18.7
+                env:
+                    POSTGRES_USER: wishbox
+                    POSTGRES_PASSWORD: wishbox
+                    POSTGRES_DB: wishbox
+                ports:
+                    - 5432:5432
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - if: hashFiles('packages/db/package.json') != ''
+              env:
+                  DATABASE_URL: postgres://wishbox:wishbox@localhost:5432/wishbox
+              run: pnpm turbo run migrations:check

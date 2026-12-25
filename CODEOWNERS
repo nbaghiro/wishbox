@@ -1,0 +1,37 @@
+# The founder approves interfaces, ADRs, budgets, corpus expectations, cassettes, guard
+# exceptions, dependencies and CI (build-plan.md 7.2). Later lines win.
+
+/budgets.toml                           @nbaghiro
+/tools/guard/exceptions.toml            @nbaghiro
+/tools/guard/                           @nbaghiro
+/harness/invariants.toml                @nbaghiro
+/harness/corpus/                        @nbaghiro
+/harness/cassettes/                     @nbaghiro
+/docs/adr/                              @nbaghiro
+/docs/build-plan.md                     @nbaghiro
+/docs/monorepo.md                       @nbaghiro
+/docs/plan-status.json                  @nbaghiro
+/docs/spec/                             @nbaghiro
+
+/crates/*/src/lib.rs                    @nbaghiro
+/crates/*/Cargo.toml                    @nbaghiro
+/crates/engine/src/abi.rs               @nbaghiro
+/packages/*/src/index.ts                @nbaghiro
+/packages/*/package.json                @nbaghiro
+/apps/*/package.json                    @nbaghiro
+/tools/*/package.json                   @nbaghiro
+
+/Cargo.toml                             @nbaghiro
+/Cargo.lock                             @nbaghiro
+/package.json                           @nbaghiro
+/pnpm-lock.yaml                         @nbaghiro
+/pnpm-workspace.yaml                    @nbaghiro
+/rust-toolchain.toml                    @nbaghiro
+/clippy.toml                            @nbaghiro
+/deny.toml                              @nbaghiro
+/supply-chain/                          @nbaghiro
+/packages/config/                       @nbaghiro
+/.github/                               @nbaghiro
+/.githooks/                             @nbaghiro
+/CLAUDE.md                              @nbaghiro
+/CODEOWNERS                             @nbaghiro

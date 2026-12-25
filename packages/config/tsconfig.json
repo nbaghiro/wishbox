@@ -1,0 +1,13 @@
+{
+    "extends": "./tsconfig.base.json",
+    "compilerOptions": {
+        "types": ["node"]
+    },
+    "include": [
+        "../../packages/**/*.ts",
+        "../../apps/**/*.ts",
+        "../../tools/**/*.ts",
+        "../../harness/**/*.ts"
+    ],
+    "exclude": ["../../**/node_modules", "../../**/dist"]
+}

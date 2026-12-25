@@ -1,0 +1,44 @@
+# The weekly tier (build-plan.md 6.9). Each job runs once the unit that adds its path lands.
+name: weekly
+
+on:
+    schedule:
+        - cron: "0 9 * * 6"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    weekly:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 720
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - run: pnpm check
+            - if: hashFiles('harness/sessions/package.json') != ''
+              run: pnpm turbo run harness:weekly
+            - if: hashFiles('evals/package.json') != ''
+              run: pnpm turbo run evals:weekly
+
+    fuzz:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 720
+        steps:
+            - uses: actions/checkout@v5
+            - if: hashFiles('fuzz/Cargo.toml') != ''
+              uses: taiki-e/install-action@v2
+              with:
+                  tool: cargo-fuzz
+            - if: hashFiles('fuzz/Cargo.toml') != ''
+              run: |
+                  rustup toolchain install
+                  for target in $(cargo fuzz list); do
+                      cargo fuzz run "$target" -- -max_total_time=28800
+                  done

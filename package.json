@@ -1,0 +1,26 @@
+{
+    "name": "wishbox",
+    "private": true,
+    "type": "module",
+    "packageManager": "pnpm@12.21.0",
+    "engines": {
+        "node": ">=24.11.0"
+    },
+    "prettier": "@wishbox/config/prettier",
+    "scripts": {
+        "prepare": "git config core.hooksPath .githooks",
+        "check": "turbo run check",
+        "lint": "eslint --max-warnings 0 .",
+        "typecheck": "tsc -p packages/config/tsconfig.json",
+        "format": "prettier --check --ignore-path packages/config/prettierignore .",
+        "format:write": "prettier --write --ignore-path packages/config/prettierignore .",
+        "guard": "node tools/guard/src/cli.ts --all"
+    },
+    "devDependencies": {
+        "@wishbox/config": "workspace:*",
+        "eslint": "10.17.0",
+        "prettier": "3.10.3",
+        "turbo": "2.11.17",
+        "typescript": "6.0.3"
+    }
+}

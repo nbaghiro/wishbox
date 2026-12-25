@@ -1,0 +1,13 @@
+# The wasm builds use the target's default features, with no extra target features and no
+# fast-math flags (abi-v1.md 2.4 item 4). The native host uses the default target CPU.
+# build-std goes on the wasm alias only, since it needs an explicit target and tests unwind.
+
+[alias]
+wasm = [
+    "build",
+    "--release",
+    "--target",
+    "wasm32-unknown-unknown",
+    "-Zbuild-std=std,panic_abort",
+    "-Zbuild-std-features=panic_immediate_abort",
+]

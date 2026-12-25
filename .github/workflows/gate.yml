@@ -1,0 +1,29 @@
+# The release and milestone gate tier (build-plan.md 6.9): everything above, then the device and
+# thermal runs and the written gate report, which are scripted or manual.
+name: gate
+
+on:
+    workflow_dispatch:
+        inputs:
+            gate:
+                description: "Gate id, for example G0"
+                required: true
+
+permissions:
+    contents: read
+
+jobs:
+    gate:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - run: pnpm check
+            - run: node tools/guard/src/cli.ts --registry
+            - if: hashFiles('tools/device-lab/package.json') != ''
+              run: pnpm turbo run device-lab

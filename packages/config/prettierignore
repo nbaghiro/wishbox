@@ -1,0 +1,8 @@
+node_modules/
+target/
+dist/
+.turbo/
+docs/
+*.md
+pnpm-lock.yaml
+packages/spec/
