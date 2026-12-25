@@ -1,0 +1,48 @@
+<section class="chapter" data-num="10" data-title="Security">
+  <div class="chapter-head">
+    <div class="num">Section 10</div>
+    <h2>Security</h2>
+    <p class="lead">What each boundary protects, what it relies on, and the specific mechanisms. Content safety and children's privacy policy are in the technical design, section 15; this section covers the engineering.</p>
+  </div>
+
+  <h3><span class="n">10.1</span>Boundaries</h3>
+  <table>
+    <thead><tr><th style="width:24%">Boundary</th><th style="width:36%">Protects</th><th>Relies on</th></tr></thead>
+    <tbody>
+      <tr><td>Browser sandbox and CSP</td><td>The user's device from any game</td><td>WebAssembly; <code>script-src 'self' 'wasm-unsafe-eval'</code>; no <code>unsafe-eval</code>; no <code>new Function</code> anywhere</td></tr>
+      <tr><td>Rule interpreter</td><td>Core state and the verdict from a trait</td><td>The bytecode verifier (5.4), totalised arithmetic, declared-write checks in every action, cost admission</td></tr>
+      <tr><td>Server confirmation</td><td>Stored state from a modified client</td><td>Server applies ops itself (6.7); server compiles traits from source (5.4); certificates (7.10)</td></tr>
+      <tr><td>Op validation</td><td>Recipes from a model or a client</td><td>Id grammar, reserved words, arrays not maps, JSON Pointer paths, whole-document validation (6.1)</td></tr>
+      <tr><td>Signatures</td><td>Players from tampered bundles</td><td>10.2</td></tr>
+      <tr><td>Row-level security</td><td>Families from each other</td><td>Postgres RLS on <code>family_id</code>; the session sets <code>app.family</code></td></tr>
+    </tbody>
+  </table>
+  <p>Version 1.0 said trait modules were sandboxed by WebAssembly while importing the core's memory. WebAssembly bounds checks only stop writes past the end of a memory, so that design relied on the compiler alone. The interpreter design puts the check in the verifier and in each action, both small enough to review.</p>
+
+  <h3><span class="n">10.2</span>Bundle signatures</h3>
+<pre><code><span class="c">// Signed with ECDSA P-256 (verifiable by WebCrypto on every supported target)</span>
+{ kid, game_id, version_id, version_hash, sim_hash, look_hash,
+  engine_build, engine_wasm_sha256, binary_recipe_sha256, trait_bytecode_sha256[],
+  asset_manifest_sha256, verdict, scope, issued_at, expires_at }      <span class="c">// expires 7 days after issue</span></code></pre>
+  <ul>
+    <li>The player verifies the signature, then every hash in the payload against what it fetched, before running anything.</li>
+    <li>Signatures expire after 7 days and are re-issued on fetch while the share is live. Recall is "stop re-issuing" plus a CDN purge, so a cached copy stops working within a week.</li>
+    <li>Only the <code>share</code> job, after reading the stored certificate, can call the KMS sign operation. Every signature is logged.</li>
+    <li>Two key ids are trusted at any time for rotation; keys rotate yearly or on suspicion.</li>
+    <li>The player ships a signed manifest mapping engine builds to <code>.wasm</code> hashes and loads engines with subresource integrity. This replaces version 1.0's single pinned engine hash, which couldn't coexist with per-game engine pins.</li>
+  </ul>
+
+  <h3><span class="n">10.3</span>Model output and prompt injection</h3>
+  <ul>
+    <li>Model output is parsed against the schema and passed to the same validator as client input. It never reaches <code>eval</code>, a shell, a URL or a query.</li>
+    <li>Tools are read-only or deterministic, operate on the current game only, and are scoped by the family's RLS session. No tool can read another family's data, so text inside a remix can't exfiltrate anything.</li>
+    <li>Minimality: ops outside the paths the router predicted for the class, or more ops than the class allows, are rejected before review.</li>
+  </ul>
+
+  <h3><span class="n">10.4</span>Supply chain</h3>
+  <ul>
+    <li><code>@ghosties/rules</code> (compiler) and the bytecode verifier have zero runtime dependencies.</li>
+    <li>The core's dependency list is written down in full, with <code>cargo-deny</code> and <code>cargo-vet</code> in CI. The pilot build has <code>libm</code> and no physics crates.</li>
+    <li>Reproducible builds: pinned <code>rust-toolchain.toml</code>, <code>--remap-path-prefix</code>, <code>codegen-units = 1</code>, pinned <code>wasm-opt</code>. CI builds twice in clean containers and compares hashes. The remote build cache is off for release builds.</li>
+  </ul>
+</section>

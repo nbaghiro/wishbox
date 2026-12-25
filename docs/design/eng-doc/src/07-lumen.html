@@ -1,0 +1,95 @@
+<section class="chapter" data-num="7" data-title="Lumen">
+  <div class="chapter-head">
+    <div class="num">Section 7</div>
+    <h2>Lumen</h2>
+    <p class="lead">Lumen makes three kinds of claim with different strength: finishability is proved by a tape, unreachability is proved by an over-approximation, and difficulty is sampled. Every verdict says which kind it is.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>This section was written on 2026-12-22 and contradicts later decisions, so it isn't a reference. lumen-composed.md wins over it. The reach graph and planner here are still the starting point for the reach provider, but not their goal model.</p></div>
+
+  <h3><span class="n">7.1</span>What "finishable" means</h3>
+  <div class="callout rule"><span class="label">Definition F1</span><p>A version is finishable if every seed in its served seed set has a stored winning tape that replays to a win on the pinned engine. A child is only ever given a seed from that set.</p></div>
+  <p>Two engine properties make F1 mean what the card says:</p>
+  <ul>
+    <li><b>Counter-based randomness</b> (2.3 R6). With a single sequential stream, which value a spawner gets depends on the order of draws, which depends on input, so a child's run on seed s visits configurations Lumen never ran. With counter-based draws, the k-th draw of a spawner is fixed by the seed alone.</li>
+    <li><b>Monotone gates</b> (4.6). If counters only rise, doors only open, keys aren't consumed, treasure can't be destroyed, and respawn keeps gate state, then no reachable state is a dead end. One winning tape from the start then implies the goal is reachable from any state the child can reach. Without monotonicity, one tape proves nothing about soft-locks.</li>
+  </ul>
+  <p>Anything that breaks monotonicity (a generated trait that writes a gate, chasers, timed treasure) marks the version <b>sampled-only</b>: the claim becomes "Lumen won N of M runs", never "finishable".</p>
+
+  <h3><span class="n">7.2</span>Verdict vocabulary</h3>
+  <table>
+    <thead><tr><th style="width:24%">Verdict</th><th style="width:40%">Evidence</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td>Finishable</td><td>F1 holds</td><td>Shareable</td></tr>
+      <tr><td>Unreachable</td><td>The goal is unreachable in the over-approximate graph, with the blocking cut</td><td><span class="tag must">Block</span>, with an exact reason ("needs 2.7 units, the cat jumps 2.3")</td></tr>
+      <tr><td>Couldn't find a way</td><td>Over-approximation reaches the goal; the planner ran out of budget</td><td><span class="tag must">Block</span> for sharing; the child's own winning tape, replayed on the server, lifts it</td></tr>
+      <tr><td>Too complex to check</td><td>Graph size over the cap before search (7.6)</td><td><span class="tag must">Block</span>, with "simplify the level" or the child's tape</td></tr>
+      <tr><td>Sampled-only</td><td>Non-monotone or chaser mechanics; N wins of M</td><td>Shareable with the sampled wording</td></tr>
+      <tr><td>Fault</td><td>Budget, finiteness or queue fault on any reviewed tape</td><td><span class="tag must">Block</span>; previous version stays current</td></tr>
+    </tbody>
+  </table>
+  <p>Version 1.0 listed "treasure gate higher than the route collects" as a note, while its own rule said an unwinnable version blocks. With this vocabulary: if fewer than K treasures are reachable even in the over-approximation, it is Unreachable with "only M can be reached"; if they are reachable but the planner fell short, it is Couldn't find a way.</p>
+
+  <h3><span class="n">7.3</span>Two graphs</h3>
+  <p>An (x, y) envelope region loses which trajectory produced which point, so "intersects without passing through a collider" isn't well defined. Lumen keeps two graphs with stated roles.</p>
+  <table>
+    <thead><tr><th style="width:20%">Graph</th><th style="width:44%">Built from</th><th>Used to prove</th></tr></thead>
+    <tbody>
+      <tr><td>Over-approximate</td><td>Maximum run-up, full hold range, coyote time, full air control; only colliders that block the whole swept cross-section count</td><td>Unreachability, and the cut for fixes</td></tr>
+      <tr><td>Under-approximate</td><td>Concrete input macros (run-up steps r, hold steps h, air-steer pattern a) simulated from a grid of take-off positions on each surface</td><td>Nothing alone; its edges are the planner's moves, each confirmed by the simulation</td></tr>
+    </tbody>
+  </table>
+  <p>Envelopes are cached by (movement parameters, engine build, set of linked traits that write hero velocity). If any linked trait writes hero velocity or gravity without a declared move, negative claims are disabled for that game: the over-approximation would be wrong, so the verdict can only be Finishable, Couldn't find a way or Sampled-only.</p>
+
+  <h3><span class="n">7.4</span>Foes</h3>
+  <p>Foes with periodic motion are handled by safe-interval path planning (SIPP). For each edge, only foes whose swept area overlaps the edge's trajectory corridor matter, usually 0 to 2. Each node carries the safe intervals during which standing there is safe; waiting is an action. The state count is bounded by the sum of safe intervals per node, not by the hyperperiod of all foes. Foe periods come from a fixed set (multiples of 30 steps) so local hyperperiods stay small. Chasers depend on the hero, have no time windows, and make the version sampled-only.</p>
+
+  <h3><span class="n">7.5</span>The planner</h3>
+<pre><code>state key  = (node, quantised landing x, gate bitset, collected treasure set id, safe-interval index)
+search     = weighted A*, w = 1.5, h = graph distance to goal in the over-approximation
+tie-break  = (f, g, node id, insertion sequence)                <span class="c">// deterministic; no randomised hashers</span>
+expand     = for each under-approximate edge: restore frontier snapshot, run the macro, record landing
+snapshots  = kept at frontier nodes only; interior states rebuilt from the tape prefix
+terminate  = goal reached, open set empty, or work units exhausted
+hearts     = may be spent; hazards cost g, so damage-free routes are preferred</code></pre>
+  <h4>Treasure gates</h4>
+  <p>Lumen needs the largest number of treasures collectible on any walk from start to goal, not the cheapest tour. With monotone gates that number is exact and cheap: attach each treasure to the node or edge that collects it, condense the over-approximate graph into strongly connected components (all treasure inside one component is collectible), run a longest-path pass over the condensation DAG weighted by treasure, and repeat as gates open. This is O(V + E) per pass. The planner then orders pickups inside each component with nearest-neighbour and confirms the run in simulation. Version 1.0 called this orienteering, which is NP-hard and wasn't bounded.</p>
+
+  <h3><span class="n">7.6</span>Budgets and tiers</h3>
+  <table>
+    <thead><tr><th style="width:24%">Stage</th><th style="width:22%">Runs on</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>Static checks, graph size cap</td><td>Client</td><td>Rejects graphs over 20,000 nodes × 16 gate bits × safe intervals before search <span class="tag">estimate</span></td></tr>
+      <tr><td>Graphs, planner, tape</td><td>Client worker</td><td>Fixed work units; target 300 ms on tier 2 <span class="tag info">target</span></td></tr>
+      <tr><td>Fix candidates (analytic)</td><td>Client worker</td><td>Top 4 re-verified with graphs and planner</td></tr>
+      <tr><td>Bot runs</td><td>Client worker, after the verdict</td><td>Asynchronous; 10 to 40 runs</td></tr>
+      <tr><td>Look and text checks, OCR, image classifier</td><td>Server</td><td>On confirm, before sharing</td></tr>
+    </tbody>
+  </table>
+  <p>The budget is in work units, so a slow device takes longer in wall-clock time but reaches the same verdict. Wall-clock time only decides when the interface says "still checking". Version 1.0 put bots, fix search and image checks inside the 300 ms client budget; the prototype's fix search alone took 1.3 to 2.4 s on an M3 Pro <span class="tag ok">measured</span>.</p>
+
+  <h3><span class="n">7.7</span>The bot and its statistics</h3>
+  <ul>
+    <li><b>One parameterised bot</b> for the pilot, with reaction delay, timing noise and hesitation, seen through the canonical viewport of 20 × 11.25 world units per seat (R10). Cards say "Lumen's bot won 7 of 10", never an age. Age profiles are fitted to pilot tapes later.</li>
+    <li><b>Stopping rule.</b> An anytime-valid confidence sequence on the win rate. Stop when the interval lies inside one difficulty band; at the cap of 40 runs (about ±15% at 95%), report a two-band range.</li>
+    <li><b>Comparing versions.</b> Common random numbers: the same bot noise seeds for every version of a game, so differences are paired. "Got harder" appears only when a paired McNemar test passes at α divided by the number of warnings shown in the session.</li>
+    <li><b>Scope of bounds.</b> "No failure in n runs" bounds the failure rate under the bot and seed distribution only. Cards say "in Lumen's runs", not about children.</li>
+  </ul>
+
+  <h3><span class="n">7.8</span>Fix search</h3>
+  <ol>
+    <li><b>Candidates come from the cut</b>: the edges from the reachable set towards the goal in the over-approximate graph.</li>
+    <li><b>Each is solved analytically</b> by bisection on the envelope: the smallest ledge drop, gap reduction or jump increase that makes the edge feasible.</li>
+    <li><b>The top 4 are re-verified</b> with graphs and the planner. Bots and look checks for a chosen fix run afterwards.</li>
+    <li><b>Ranking</b>: local before global, smaller before larger, with a penalty for undoing an op from the current turn. A child who just asked for "18 gems" isn't offered "need 12 instead" first.</li>
+    <li><b>Fixes are stored as intent</b>: generator, target ids and the constraint ("edge 5 to 6 feasible"). When the child taps one, the generator reruns on the current version and re-verifies; the card disappears if nothing passes.</li>
+  </ol>
+
+  <h3><span class="n">7.9</span>Determinism of the review</h3>
+  <p>The review itself is deterministic given its key (6.5): ordered collections only, fixed tie-breaks, fixed budgets. The same version reviewed twice produces the same tape and verdict, which is what makes caching and certificates sound.</p>
+
+  <h3><span class="n">7.10</span>The server's part: certificates</h3>
+  <p>The server does not rerun the review. On confirm, the client uploads its winning tapes with the version. The server's engine pool replays each tape on the pinned build and checks the final state hash and the win event, which costs O(steps), a few milliseconds per tape. It also replays the child's own winning tape when one lifts a block, and runs the look and text checks the client can't.</p>
+  <div class="callout rule"><span class="label">Invariant L1</span><p>A client "finishable" can never become a server block on finishability. A failed certificate replay is a determinism bug and pages the on-call engineer.</p></div>
+  <p>Expected differences, such as a client "still checking" becoming a server result, or a difficulty band moving, are not errors and aren't counted against any objective.</p>
+</section>

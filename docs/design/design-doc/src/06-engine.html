@@ -1,0 +1,148 @@
+<section class="chapter" data-num="6" data-title="The game engine">
+  <div class="chapter-head">
+    <div class="num">Section 6</div>
+    <h2>The game engine</h2>
+    <p class="lead">The engine is a Rust core compiled to WebAssembly inside a TypeScript host. The core owns simulation state and everything that runs every step; the host owns the recipe format, drawing, input and the interface. One file, identical results everywhere.</p>
+  </div>
+
+  <h3><span class="n">6.1</span>Why the core is Rust</h3>
+  <p>Ghosties needs an engine that steps a game thousands of times faster than real time for review, gives bit-identical results in every browser and on the server, and stays smooth on a cheap Chromebook as children add mechanics. Benchmarks at engine scale, written as the same algorithm in Rust and JavaScript, showed three things that decided it:</p>
+  <ul>
+    <li><b>Compiling AI-written mechanics matters most.</b> An interpreted mechanic ran 20 to 40 times slower than compiled code. Compiling it at runtime to a 1.5 KB WebAssembly module took about 1 ms and ran within 30% of hand-written Rust.</li>
+    <li><b>WebAssembly's lead depends on the work.</b> It was 2.5 times faster than JavaScript on 3D scene work in Chrome, 1.1 to 1.3 times on a physics loop, and close to native Rust throughout.</li>
+    <li><b>Determinism held</b> for the operations the core uses, across V8, JavaScriptCore and native code, with identical checksums.</li>
+  </ul>
+  <p>All figures are from Apple M3 Pro laptops; Appendix C has the full table. The language comparison, including TypeScript, Zig and existing engines, is in section 20.1.</p>
+
+  <h3><span class="n">6.2</span>The contract between core and host</h3>
+  <p>The core exposes a small, numeric interface. It has no JSON parser, no strings and no panics with messages, which keeps it small and removes a whole class of input bugs. The host compiles recipes to a binary layout, writes input into core memory, and reads frames and events through typed-array views without copying.</p>
+<pre><code><span class="c">// Exports of ghosties_core.wasm (sketch). All handles are u32; all buffers live in linear memory.</span>
+<span class="k">fn</span> load(recipe_ptr: u32, len: u32, seed: u64) -> GameHandle     <span class="c">// compile a binary recipe into a world</span>
+<span class="k">fn</span> step(game: GameHandle, steps: u32) -> StepResult             <span class="c">// advance N fixed steps; reads the Pad</span>
+<span class="k">fn</span> pad_ptr(game) -> u32                                          <span class="c">// input for the next step, written by the host</span>
+<span class="k">fn</span> frame_ptr(game) -> u32;  <span class="k">fn</span> events_ptr(game) -> u32       <span class="c">// draw list and event ring, read by the host</span>
+<span class="k">fn</span> snapshot(game) -> SnapHandle;  <span class="k">fn</span> restore(game, snap)    <span class="c">// a snapshot is a copy of world memory</span>
+<span class="k">fn</span> hash(game) -> u64                                             <span class="c">// canonical state hash for replays and checks</span>
+<span class="k">fn</span> query(game, kind: QueryKind, args_ptr: u32) -> u32          <span class="c">// hit test, bounds, region of ops, jump arc</span>
+<span class="k">fn</span> review(game, budget_units: u32, out_ptr: u32) -> ReviewStatus <span class="c">// Lumen's analysis, see section 8</span>
+<span class="k">fn</span> link_trait(game, module_ptr: u32, len: u32) -> TraitHandle    <span class="c">// attach a compiled trait, see section 9</span></code></pre>
+
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>This sketch has one Pad per game and no world pack. The interface of record is ABI v1 in kernel-contracts.md section 4.2: <code>pad_ptr()</code> is removed, and <code>seat_capacity()</code> and <code>pads_ptr()</code> give one Pad per seat; <code>seat_event</code> carries joins, leaves and choices; and <code>load</code> takes the pack buffer. <code>step</code> reads every seat's latched input, not "the Pad". build-plan.md section 3.4 follows it.</p></div>
+
+  <h3><span class="n">6.3</span>World layout</h3>
+  <p>All simulation state lives in one contiguous region of linear memory, laid out as a structure of arrays: one column per component (position, velocity, size, flags, timers, trait state), indexed by a dense entity slot. Entity ids are stable 32-bit values that map to slots through a generation-checked table, so removing an entity never reorders the others.</p>
+  <ul>
+    <li><b>Snapshots are a memory copy.</b> Undo, review rollouts and trap recovery all restore a snapshot in microseconds.</li>
+    <li><b>Order is explicit.</b> Every iteration is over arrays in slot order. Hash maps never appear in simulation state, because their iteration order can differ between processes.</li>
+    <li><b>The host can read but not write.</b> Debug overlays, Lumen's explanations and the inspector read columns through typed-array views over exported offsets. All writes go through <code>step</code> and the op path.</li>
+  </ul>
+
+  <h3><span class="n">6.4</span>The step</h3>
+  <p>The engine runs at a fixed 60 steps a second. The host's frame loop accumulates real time and runs as many steps as are due, capped at four per frame so a slow device falls behind smoothly instead of spiralling. Each step runs the same six phases in order.</p>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 190" role="img" aria-label="The six phases of a step">
+        <defs><marker id="a64" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="box" x="6" y="24" width="96" height="62" rx="9"/><text class="t-name" x="18" y="46">1 Input</text><text class="t-body" x="18" y="64">Pad sampled</text><text class="t-body" x="18" y="76">and recorded</text>
+        <rect class="box sky" x="118" y="24" width="96" height="62" rx="9"/><text class="t-name" x="130" y="46">2 Early rules</text><text class="t-body" x="130" y="64">Traits push</text><text class="t-body" x="130" y="76">velocity</text>
+        <rect class="box apricot" x="230" y="24" width="106" height="62" rx="9"/><text class="t-name" x="242" y="46">3 Movement</text><text class="t-body" x="242" y="64">Engine owns</text><text class="t-body" x="242" y="76">position, collision</text>
+        <rect class="box sky" x="352" y="24" width="96" height="62" rx="9"/><text class="t-name" x="364" y="46">4 Contact</text><text class="t-body" x="364" y="64">land, hit-wall,</text><text class="t-body" x="364" y="76">touch handlers</text>
+        <rect class="box sky" x="464" y="24" width="96" height="62" rx="9"/><text class="t-name" x="476" y="46">5 Late rules</text><text class="t-body" x="476" y="64">Timers, spawns,</text><text class="t-body" x="476" y="76">score</text>
+        <rect class="box" x="576" y="24" width="98" height="62" rx="9"/><text class="t-name" x="588" y="46">6 Outcome</text><text class="t-body" x="588" y="64">Win, lose,</text><text class="t-body" x="588" y="76">checkpoints</text>
+        <path class="wire" d="M102 55H118" marker-end="url(#a64)"/><path class="wire" d="M214 55H230" marker-end="url(#a64)"/><path class="wire" d="M336 55H352" marker-end="url(#a64)"/><path class="wire" d="M448 55H464" marker-end="url(#a64)"/><path class="wire" d="M560 55H576" marker-end="url(#a64)"/>
+        <rect class="box q sand" x="118" y="112" width="442" height="56" rx="9"/>
+        <text class="t-name" x="130" y="134">Traits run here, in (priority, trait id) order</text>
+        <text class="t-body" x="130" y="152">Core traits are native Rust; generated traits are compiled WebAssembly with the same interface</text>
+        <path class="wire q" d="M166 86V112"/><path class="wire q" d="M400 86V112"/><path class="wire q" d="M512 86V112"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 6.1. One step.</b> Traits (sky) can push velocity and react to events but never write position. The engine's movement and collision pass (apricot) owns position, which keeps collisions correct whatever a trait does.</figcaption>
+  </figure>
+
+  <h4>Composition rules</h4>
+  <ul>
+    <li><b>Velocity has channels.</b> <code>push</code> adds to a channel, and pushes from several traits sum. <code>set-vel</code> replaces a value and needs declared ownership of that field in that phase.</li>
+    <li><b>Conflicts fail validation.</b> Two traits claiming the same field in the same phase are rejected, and the model resolves it with an explicit priority.</li>
+    <li><b>Order never depends on insertion.</b> Within a phase, traits run by (priority, trait id), so a later edit can't silently reorder them.</li>
+    <li><b>Traits talk through events.</b> One trait never reads another's state; it reacts to the events the other emits.</li>
+  </ul>
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>Ordering by trait id lets a rename reorder the step. Rules now run in <code>(phase, priority, rank)</code> and modules in rank order, and no run-time order reads an id (rules.md sections 3.2 and 4, modules-and-blocks.md section 4.2, build-plan.md B2).</p></div>
+
+  <h3><span class="n">6.5</span>Movement and collision</h3>
+  <p>Movement comes from a small set of native movement traits, each written once in Rust with tests ported from the Lumischool kernel as its specification.</p>
+  <table>
+    <thead><tr><th style="width:22%">Trait</th><th style="width:48%">Behaviour</th><th>Parameters children reach through Boo</th></tr></thead>
+    <tbody>
+      <tr><td><code>move.platformer</code></td><td>Run, jump with coyote time and jump buffering, variable jump height, one-way platforms, checkpoints</td><td>Speed, jump, gravity, air jumps, wall bounce</td></tr>
+      <tr><td><code>move.topdown</code></td><td>Eight-way movement with friction</td><td>Speed, friction</td></tr>
+      <tr><td><code>move.grid</code></td><td>Tile-to-tile movement for mazes and puzzles</td><td>Step time</td></tr>
+      <tr><td><code>move.autorun</code></td><td>Constant forward motion for runners</td><td>Speed, ramp</td></tr>
+      <tr><td><code>move.path</code></td><td>Follow a path, patrol between points, or fly a curve</td><td>Speed, pause, loop</td></tr>
+      <tr><td><code>move.catch</code></td><td>Horizontal catcher for falling-object games</td><td>Speed</td></tr>
+    </tbody>
+  </table>
+  <p>Collision uses a uniform spatial grid with incremental updates, so colliders can change size during play (plants that grow into platforms, doors that open). Static geometry is inserted once at load; moving and resizing entities update only the cells they leave and enter. Contact events (<code>land</code>, <code>hit-wall(side)</code>, <code>bump-head</code>, <code>touch(tag, side)</code>) are raised by this pass and handled in the contact phase.</p>
+  <div class="callout rule"><span class="label">Invariant</span><p>Falling or standing, an entity's feet never end a step inside a solid collider. Rising through a one-way platform is the one allowed overlap. The invariant is checked on every step of every test run.</p></div>
+
+  <h3><span class="n">6.6</span>Systems</h3>
+  <table class="plain">
+    <thead><tr><th style="width:24%">System</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>Pickups</td><td>Treasure, power-ups and keys; counts and thresholds feed rules</td></tr>
+      <tr><td>Hazards</td><td>Spikes, pits, foes; hearts, invulnerability frames and respawn at the last checkpoint</td></tr>
+      <tr><td>Foes</td><td>Patrol, chase within a range, fly a path, follow a timer; all deterministic functions of state</td></tr>
+      <tr><td>Doors and switches</td><td>Gates opened by keys, switches or treasure counts; Lumen treats each as a state in its graph</td></tr>
+      <tr><td>Spawners</td><td>Timed or event-driven spawning with a hard cap per spawner and per game</td></tr>
+      <tr><td>Goals and outcome</td><td>Reach a door, collect N, survive T, score S; win and lose conditions</td></tr>
+      <tr><td>Camera</td><td>Follow with dead zone and look-ahead; an idle mode for build sweeps; the camera is presentation and lives outside the hash. <em>Superseded 2026-12-24:</em> a camera-relative seat's rig (yaw and pitch) is hashed simulation state, and only the drawn camera is presentation (kernel-contracts.md section 5, O10)</td></tr>
+      <tr><td>Effects</td><td>Particles and screen effects on their own random stream; never part of the state hash</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">6.7</span>Determinism</h3>
+  <p>A recipe, a seed and an input tape must produce the same state hash on Chrome, Safari, Firefox, Node, iOS WKWebView and Android WebView. These rules make that true and a golden-trace suite keeps it true.</p>
+  <ol>
+    <li><b>Explicit maths.</b> <code>sin</code>, <code>cos</code>, <code>atan2</code>, <code>exp</code> and <code>pow</code> come from the <code>libm</code> crate on every target, never from the platform.</li>
+    <li><b>No hash maps in state.</b> Every order is an explicit array.</li>
+    <li><b>No threads and no relaxed SIMD in the core.</b> Fixed-width SIMD only once the golden-trace suite covers it.</li>
+    <li><b>NaN is a fault.</b> Any NaN in simulation state blocks the version, and state is canonicalised before hashing, because NaN bit patterns are the one place WebAssembly lets engines differ.</li>
+    <li><b>Pinned conversions.</b> Float-to-integer conversions saturate, and each one in the code says so.</li>
+    <li><b>Separate random streams.</b> Simulation, effects and review each have their own seeded stream, so a sparkle can't change a game.</li>
+    <li><b>Fixed budgets.</b> Trait budgets are counted identically on every device and never scaled by device speed (section 9.5).</li>
+    <li><b>One build.</b> The server runs the same <code>.wasm</code> file as browsers, not a native build.</li>
+  </ol>
+  <p>The golden-trace suite runs every recipe in the corpus with recorded tapes on all six targets in CI, compares hashes every 60 steps, and fails the build on the first difference with the step and the component that diverged.</p>
+
+  <h3><span class="n">6.8</span>The binary recipe</h3>
+  <p>The host compiles a validated recipe into a compact binary the core reads directly. The format has a header (magic, format version, engine version, section table), then fixed-layout sections: world constants, entity prototypes, placed entities, the collision grid seed, rules as compiled bytecode tables, trait bindings and zone extents. Strings never cross the boundary; names are replaced with indexes, and the host keeps the table to translate back for cards and explanations.</p>
+  <p>Because schema changes live entirely in TypeScript, adding a field to the recipe means changing the schema, the compiler and the core's reader for that section, without code generation across languages.</p>
+
+  <h3><span class="n">6.9</span>Frames, events and queries</h3>
+  <ul>
+    <li><b>Frame.</b> After each step the core writes a draw list into a reused buffer: look id, position, size, rotation, animation state and flags per visible entity, plus camera and HUD values. The renderer draws from it and never reads simulation columns.</li>
+    <li><b>Events.</b> Semantic events (<code>collect</code>, <code>hurt</code>, <code>checkpoint</code>, <code>win</code>, trait-emitted events) go into a ring buffer as small integer codes with entity ids. Sound, accessibility announcements and cards react to them.</li>
+    <li><b>Queries.</b> The interface asks the core rather than recomputing: <code>hitTest(x, y)</code> for taps on the stage, <code>bounds(ids)</code> for the camera, <code>regionOf(ops)</code> for where a change lands, <code>jumpArc(params)</code> for the hero card's jump height.</li>
+  </ul>
+
+  <h3><span class="n">6.10</span>Instances, memory and faults</h3>
+  <ul>
+    <li><b>One module, a few instances.</b> A page compiles the module once and keeps a pool of instances sized by device tier (one to four live games). Galleries show posters and short video loops and never start the engine.</li>
+    <li><b>Recycling.</b> WebAssembly memory never shrinks, so an instance is recycled when its game closes or its memory passes a threshold.</li>
+    <li><b>Traps are contained.</b> A trap restarts the instance from the last snapshot. One bad trait can't take down another game, and the version that trapped is marked faulty.</li>
+  </ul>
+
+  <h3><span class="n">6.11</span>Builds, size and loading</h3>
+  <table class="plain">
+    <thead><tr><th style="width:34%">Build</th><th style="width:22%">Size budget (gzip)</th><th>Loaded when</th></tr></thead>
+    <tbody>
+      <tr><td><code>ghosties_core.wasm</code></td><td>60 KB</td><td>Every game</td></tr>
+      <tr><td><code>ghosties_core_physics.wasm</code> (with Rapier)</td><td>Measured in its phase</td><td>Only physics games</td></tr>
+      <tr><td>TypeScript player and renderer</td><td>40 KB</td><td>Every game</td></tr>
+    </tbody>
+  </table>
+  <p>The module is fetched with streaming compilation, which for a module of this size takes a few milliseconds, small next to fonts and art. CI fails a build that exceeds its size budget.</p>
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>There is no separate Rapier build in the pilot. <code>rigid</code> and <code>rope</code> are in-house kernel modes inside the one engine, and Rapier stays deferred with the revisit triggers in kernel-contracts.md section 3.4 (build-plan.md B8, D9 and D13).</p></div>
+
+  <h3><span class="n">6.12</span>On the server</h3>
+  <p>The playtest farm runs the same <code>.wasm</code> files in Node worker threads, or in Wasmtime if Node's overhead shows up in cost. WebAssembly measured within 10% of native Rust on these workloads, so one build for every platform is the safer choice: compiled traits behave on the server exactly as they do in the browser.</p>
+</section>

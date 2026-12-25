@@ -1,0 +1,80 @@
+<section class="chapter" data-num="3" data-title="Core memory and interface">
+  <div class="chapter-head">
+    <div class="num">Section 3</div>
+    <h2>Core memory and interface</h2>
+    <p class="lead">The core owns one fixed arena per game instance. The host reads it through typed-array views and writes only through exported functions.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>This section was written on 2026-12-22 and contradicts later decisions, so it isn't a reference. build-plan.md section 3.4, kernel-contracts.md sections 3 and 4.2 and spec/abi-v1.md sections 3, 4 and 10 win for memory, exports, snapshots and restore. Faults end the instance and no pre-step state is kept (D12, B1).</p></div>
+
+  <h3><span class="n">3.1</span>Entity storage</h3>
+  <p>Structure of arrays. Each component is a column indexed by slot. Capacity per column is the recipe's entity cap, at most 2,000 in the pilot.</p>
+  <table>
+    <thead><tr><th style="width:24%">Column group</th><th style="width:44%">Fields</th><th>Type</th></tr></thead>
+    <tbody>
+      <tr><td>Transform</td><td>x, y, prev_x, prev_y, w, h, rot; z, prev_z and d only in 3D recipes (3.6)</td><td>f32</td></tr>
+      <tr><td>Velocity</td><td>One channel per (trait, axis), plus override slots (4.3)</td><td>f32</td></tr>
+      <tr><td>Flags</td><td>solid, one_way, kinematic, grounded, alive, tag bits</td><td>u32 bitset</td></tr>
+      <tr><td>Gates</td><td>Counters and switches, monotone (7.1)</td><td>u16</td></tr>
+      <tr><td>Timers</td><td>Countdown per timer slot</td><td>u32 steps</td></tr>
+      <tr><td>Trait state</td><td>Fixed-size block per linked trait, declared at compile</td><td>f32 and i32 words</td></tr>
+    </tbody>
+  </table>
+  <p><code>prev_x</code> and <code>prev_y</code> serve two purposes: the one-way platform test (4.4) and render interpolation (4.7).</p>
+
+  <h4>Ids</h4>
+  <p>An entity id is a 64-bit value: a 32-bit slot and a 32-bit generation. The free list is FIFO, so a slot is reused as late as possible. With 32-bit generations, a slot reused every step would take more than two years of play to wrap. A 32-bit id with 12 generation bits would have wrapped after about 68 seconds, so a stale <code>follow</code> target would have become valid again. The free list is part of the snapshot and of the hash.</p>
+
+  <h3><span class="n">3.2</span>The arena</h3>
+  <div class="callout rule"><span class="label">Invariant M1</span><p>After <code>load</code> returns, the instance's linear memory never grows. A debug build asserts on <code>memory.grow</code>.</p></div>
+  <p><code>load</code> computes the arena size from the recipe's caps: entity capacity × column bytes, trait state blocks, the event queue, the command buffer and a fixed scratch area. This closes three problems at once. Typed-array views over <code>memory.buffer</code> are detached by <code>grow</code>, and reads through a detached view return <code>undefined</code> without throwing. Allocation patterns can't differ between runs. And WebAssembly memory never shrinks, so a grown instance would hold its peak forever.</p>
+  <p>The host still re-derives views whenever <code>memory.buffer !== cachedBuffer</code>, as a second line of defence.</p>
+
+  <h3><span class="n">3.3</span>Snapshots</h3>
+  <p>Snapshots are copies of the live part of the arena: each column's first <code>n_live</code> elements, trait state, the free list, the RNG counters, the event queue and the dynamic cells of the collision grid. The static grid is immutable after load and is not copied. Snapshots are stored by the host in ArrayBuffers, outside the instance, so they never grow core memory.</p>
+  <table class="plain">
+    <thead><tr><th style="width:44%">Case</th><th>Size and cost</th></tr></thead>
+    <tbody>
+      <tr><td>Lantern Peaks, about 120 entities</td><td>About 20 KB; a few microseconds to restore <span class="tag">estimate</span></td></tr>
+      <tr><td>Pilot cap, 2,000 entities</td><td>About 480 KB; tens of µs on an M3, 100 to 300 µs on a Celeron N4000 <span class="tag">estimate</span></td></tr>
+    </tbody>
+  </table>
+  <p>The planner restores a snapshot for every candidate jump, so its cost multiplies. Section 7.5 keeps snapshots at frontier nodes only and rebuilds interior states by replaying the tape prefix. The first core milestone records the measured bytes and restore time per tier in this table.</p>
+
+  <h3><span class="n">3.4</span>Exports</h3>
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>The exports below are the single-Pad interface of 2026-12-22. ABI v1 is the multi-seat interface in kernel-contracts.md section 4.2 and build-plan.md section 3.4: <code>load</code> takes a second buffer for a world pack's <code>sim.bin</code>, <code>pad_ptr()</code> is replaced by <code>seat_capacity()</code>, <code>pads_ptr()</code> (16-byte Pads, pointer fields <code>i32</code> in 1/256 of a unit) and <code>seat_event()</code>, the frame carries each seat's rig and the widget section, and <code>query</code> has a motion preview per physics mode and a ray. No build unit takes an export from this listing.</p></div>
+<pre><code><span class="c">// ghosties core ABI v1. Every function is numeric; there are no strings and no panics with messages.</span>
+<span class="k">fn</span> abi_version() -> u32
+<span class="k">fn</span> load(bin_ptr: u32, len: u32, seed: u64) -> Status          <span class="c">// sizes and fills the arena; validates the binary recipe</span>
+<span class="k">fn</span> pad_ptr() -> u32                                           <span class="c">// 8 bytes: i8 axes, u16 buttons, i16 pointer x, y</span>
+<span class="k">fn</span> step(n: u32) -> StepResult                                  <span class="c">// runs up to n steps; stops early on a fault or an outcome</span>
+<span class="k">fn</span> frame_ptr() -> u32;  <span class="k">fn</span> pres_events_ptr() -> u32           <span class="c">// draw list and the lossy presentation ring</span>
+<span class="k">fn</span> snapshot_len() -> u32;  <span class="k">fn</span> snapshot_into(ptr: u32)        <span class="c">// host copies out of a scratch window</span>
+<span class="k">fn</span> restore_from(ptr: u32, len: u32) -> Status
+<span class="k">fn</span> hash64() -> u64;  <span class="k">fn</span> hash_groups(out_ptr: u32)               <span class="c">// 2.4</span>
+<span class="k">fn</span> query(kind: u32, args_ptr: u32, out_ptr: u32) -> u32        <span class="c">// hit test, bounds, region of ops, jump arc</span>
+<span class="c">// review.wasm only</span>
+<span class="k">fn</span> review_begin(cfg_ptr: u32) -> Status;  <span class="k">fn</span> review_run(work_units: u32) -> ReviewStatus;  <span class="k">fn</span> review_out_ptr() -> u32</code></pre>
+  <p><code>review_run</code> is resumable: the worker calls it in slices of work units and can report progress between slices. There is no <code>link_trait</code> export in v1. Traits arrive as bytecode inside the binary recipe and run in the core's interpreter (section 5). If the WebAssembly backend is ever added, linking is a host-side operation through an exported function table (5.7).</p>
+
+  <h3><span class="n">3.5</span>Faults</h3>
+  <p>A fault (budget overrun, finiteness failure, queue overflow, generation exhaustion) is a value returned from <code>step</code>, never a trap. The step stops, the state is left as it was at the start of that step, and the host marks the version faulty.</p>
+  <p>A trap means a bug in the core. After a trap, the Rust heap and statics are undefined, so the host discards the instance. It loads the last version without a fault into a fresh instance and uploads the faulting tape. It never restores a snapshot into the trapped instance and never resumes the faulty version, because a deterministic fault would recur.</p>
+
+  <h3><span class="n">3.6</span>Ready for 3D</h3>
+  <p>The first release is 2D. Games are hashed, signed and remixed recipes, and mechanics are written against a typed API, so changing either later would mean migrating everything already made. Eight seams are built in now instead. They add no 3D features and don't slow 2D games.</p>
+  <table>
+    <thead><tr><th style="width:30%">Seam</th><th style="width:52%">What it means</th><th>Milestone</th></tr></thead>
+    <tbody>
+      <tr><td>Recipe schema</td><td>A <code>dimensions</code> field; levels are placed objects and spaces, with tiles as one kind of space</td><td>M1</td></tr>
+      <tr><td>Asset kinds</td><td>The registry knows meshes, rigs and materials</td><td>M1</td></tr>
+      <tr><td>Transforms</td><td>Every schema and API type carries z and a rotation; the arena allocates z columns only when <code>dimensions</code> is 3, so 2D memory and hashes don't change</td><td>M2</td></tr>
+      <tr><td>Physics modes</td><td>Movement and collision (section 4) is the first mode behind one interface; Rapier 2D and 3D are later modes</td><td>M2</td></tr>
+      <tr><td>Verdict contract</td><td>Lumen picks its checker by goal and physics mode; the graphs and planner of section 7 are the checker for 2D reach goals</td><td>M3</td></tr>
+      <tr><td>Render boundary</td><td>The core emits a frame list; renderers are swappable and stay outside the deterministic state. The camera rig of a camera-relative seat (its yaw and pitch) is the exception: it's hashed simulation state, and the renderer only draws from it (kernel-contracts.md section 5, O10; changed 2026-12-24)</td><td>M6</td></tr>
+      <tr><td>Camera</td><td>Camera kinds are data read by a system, not code in the renderer</td><td>M6</td></tr>
+      <tr><td>Mechanics API</td><td>Vectors have three components; queries take shapes rather than boxes</td><td>M8</td></tr>
+    </tbody>
+  </table>
+  <p>Together they cost 16 to 20 working days <span class="tag">estimate</span>. Each milestone's gate includes its seam: M2 runs a recipe with <code>dimensions: 3</code> and non-zero z through a stub physics mode, and M6 draws the same frame list through a second, trivial renderer. The 3D work itself, and its order, is in the separate 3D readiness note.</p>
+</section>

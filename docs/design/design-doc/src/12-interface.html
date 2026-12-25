@@ -1,0 +1,82 @@
+<section class="chapter" data-num="12" data-title="The builder interface">
+  <div class="chapter-head">
+    <div class="num">Section 12</div>
+    <h2>The builder interface</h2>
+    <p class="lead">The builder is one screen: the game on a stage, the ghosts' conversation beside it, and cards that turn what the engine knows into things a child can tap. Every change is shown happening, never just appearing.</p>
+  </div>
+
+  <h3><span class="n">12.1</span>Layout</h3>
+  <table>
+    <thead><tr><th style="width:20%">Region</th><th style="width:44%">Contents</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td>Stage</td><td>The live game, a version strip, play and build toggles</td><td>Tap an entity to select it; the selection travels with the next request</td></tr>
+      <tr><td>Conversation</td><td>Boo's and Lumen's lines, the child's words, cards, answer chips</td><td>Streams as it is written; read aloud by default for younger children</td></tr>
+      <tr><td>Composer</td><td>Microphone, text box, three suggestion chips</td><td>Hold to talk; chips come from the current version and the last review</td></tr>
+      <tr><td>Version strip</td><td>Thumbnails of recent versions with their author ghost</td><td>Tap to preview, hold to restore</td></tr>
+    </tbody>
+  </table>
+  <p>On tablets the stage sits on top and the conversation below; on phones the conversation becomes a drawer over the stage. Building on a phone is supported but not designed for first.</p>
+
+  <h3><span class="n">12.2</span>The card contract</h3>
+  <p>Cards are components in <code>@ghosties/ui</code>. Each takes a version, a review and an optional focus, and draws everything from them. A model picks which card to show; it never supplies the content.</p>
+<pre><code><span class="k">interface</span> CardProps&lt;T extends CardType&gt; {
+    version: Version;          <span class="c">// recipe and its hash</span>
+    review: ReviewSummary;     <span class="c">// verdicts, tapes, bot ranges, fixes as ops</span>
+    focus?: string;            <span class="c">// zone, entity or finding id</span>
+    act: (a: CardAction) =&gt; void;   <span class="c">// sends a card.action turn; ops travel with it</span>
+}</code></pre>
+  <p>A card whose data is missing (the review is still running) shows its shape with a quiet shimmer and fills in when the review arrives. A card never shows a number the engine hasn't produced.</p>
+
+  <h3><span class="n">12.3</span>Showing changes</h3>
+  <p>When ops land, the client applies them to a copy, runs the engine on the new version, and asks the core which region changed (<code>regionOf(ops)</code>). The diff animator then moves the camera there and plays the change.</p>
+  <table>
+    <thead><tr><th style="width:24%">Change</th><th style="width:46%">Animation</th><th>Duration</th></tr></thead>
+    <tbody>
+      <tr><td>Entity added</td><td>Pops in with a small bounce, a ghost-coloured sparkle</td><td>280 ms, staggered 40 ms</td></tr>
+      <tr><td>Entity removed</td><td>Fades and shrinks to a puff</td><td>220 ms</td></tr>
+      <tr><td>Entity moved</td><td>Slides along a short arc, a faint trail where it was</td><td>360 ms</td></tr>
+      <tr><td>Parameter changed</td><td>A tag over the entity ("jump 520 → 650") and a ghost run showing the new arc</td><td>1.2 s</td></tr>
+      <tr><td>Look changed</td><td>Cross-fade of the affected layer only</td><td>500 ms</td></tr>
+      <tr><td>Whole new game</td><td>Build sweep: the camera pans left to right as parts land in order</td><td>2 to 4 s</td></tr>
+      <tr><td>Fix from Lumen</td><td>The changed ledge glows, then Lumen's winning path draws across it</td><td>1.5 s</td></tr>
+    </tbody>
+  </table>
+  <p>Animations are presentation only and never change game state. With reduced motion on, every animation becomes a short fade and the tag.</p>
+
+  <h3><span class="n">12.4</span>Play mode</h3>
+  <ul>
+    <li><b>Play is a separate state.</b> Starting play takes a snapshot of the current version. A look change made during play applies at once; a rule change waits for the next go, with a note on the stage (decision D8).</li>
+    <li><b>Runs are recorded.</b> The input tape of each run is kept for a session. After a run the child can ask for help with "that part was too hard", and the run summary goes with the request (<code>play.after</code>).</li>
+    <li><b>The child's own win counts.</b> A winning tape from the child is sent to the server, which replays it. If Lumen couldn't finish the level but the child could, the replayed tape is proof enough to share.</li>
+  </ul>
+
+  <h3><span class="n">12.5</span>Voice</h3>
+  <ul>
+    <li><b>Hold to talk.</b> Audio streams to a speech-to-text service while the button is held; the transcript appears as the child speaks and can be corrected before sending.</li>
+    <li><b>No audio is kept.</b> Audio is processed and dropped. Only the transcript is stored, as any typed request would be (section 15.4).</li>
+    <li><b>Lines are read aloud</b> with a fixed voice per ghost. Speech starts with the first words of a streamed line, so a child hears Boo before the line finishes.</li>
+  </ul>
+
+  <h3><span class="n">12.6</span>Device tiers</h3>
+  <table>
+    <thead><tr><th style="width:14%">Tier</th><th style="width:30%">Example devices</th><th style="width:36%">Rendering</th><th>Live games</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Recent laptops, iPad Pro</td><td>WebGL2, full effects, device pixel ratio up to 2</td><td>4</td></tr>
+      <tr><td>2</td><td>School Chromebooks, older iPads</td><td>WebGL2, reduced particles, ratio capped at 1.5</td><td>2</td></tr>
+      <tr><td>3</td><td>Low-end Android tablets</td><td>Canvas 2D, effects off, ratio 1, 30 Hz rendering (the simulation stays at 60)</td><td>1</td></tr>
+    </tbody>
+  </table>
+  <p>The tier is chosen from a short benchmark on first load and adjusted if frame times drift. Galleries never run the engine: they show posters and short loops, which keeps them far from the 103.5 MB of canvases the prototype's play page used.</p>
+
+  <h3><span class="n">12.7</span>Accessibility</h3>
+  <ul>
+    <li>Every card and control is reachable by keyboard and switch access, with labels written for children.</li>
+    <li>Events (collect, hurt, win) are announced through a live region at a rate a screen reader can keep up with.</li>
+    <li>Reading level is set per age band, and every line can be read aloud.</li>
+    <li>Colour is never the only signal; contrast checks apply to the interface as well as games.</li>
+    <li>Games can be played with one switch, a keyboard, touch or a gamepad; templates declare which input schemes they support.</li>
+  </ul>
+
+  <h3><span class="n">12.8</span>Offline and flaky networks</h3>
+  <p>Playing and changing a game with knobs and cards work offline, because the engine, the client review and those ops need no server. Versions made offline are stored locally and confirmed by the server when the connection returns (section 13.4). Talking to Boo needs the network, and Boo says so plainly when it isn't there.</p>
+</section>

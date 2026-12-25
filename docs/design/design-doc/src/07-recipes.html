@@ -1,0 +1,101 @@
+<section class="chapter" data-num="7" data-title="Recipes, ops and versions">
+  <div class="chapter-head">
+    <div class="num">Section 7</div>
+    <h2>Recipes, ops and versions</h2>
+    <p class="lead">A game is a recipe, and every change to it is a list of ops that makes a new immutable version. This is the interface every other part of the system is built against: the engine runs recipes, the agents write ops, Lumen reviews versions.</p>
+  </div>
+
+  <h3><span class="n">7.1</span>The recipe</h3>
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>The recipe and ops in 7.1 and 7.2 are the template engine's. build-plan.md sections 3.1 and 3.2 replace them: eleven blocks over a registered vocabulary, things as templates with <code>count</code> and instances only at run time, players, layout provenance, and paths by id with <code>add</code>, <code>remove</code>, <code>set</code> and <code>rename</code> (things-and-players.md, rules.md).</p></div>
+  <p>A recipe is a typed document with a format version. It separates what a game is (rules, level, entities) from how it looks (the world), so a look change can never invalidate a review.</p>
+<pre><code><span class="k">interface</span> Recipe {
+    format: <span class="k">"ghosties/1"</span>;
+    pins: { engine: SemVer; rules: SemVer };            <span class="c">// what this recipe was reviewed against</span>
+    meta: { title: string; pitch: string; ageBand: AgeBand };
+    template: TemplateId;                                <span class="c">// platformer, catch, maze, runner, quiz</span>
+    world: WorldRef;                                     <span class="c">// look only: sky, land, ground, cast, weather (content-addressed)</span>
+    physics: { gravity: number; tick: 60 };
+    level: { width: number; height: number; zones: Zone[] };
+    prototypes: Record&lt;ProtoId, Prototype&gt;;              <span class="c">// hero, foes, treasure, platforms: traits + params + look ids</span>
+    entities: Placed[];                                  <span class="c">// id, prototype, position, per-entity params</span>
+    rules: Rule[];                                       <span class="c">// win, lose, gates, scoring, in the rule language's data form</span>
+    traits: TraitRef[];                                  <span class="c">// core traits by version, generated traits by content hash</span>
+}</code></pre>
+  <p>Zones name parts of a level ("the Foothills", "the Summit"). They give the agents and Lumen a shared vocabulary for where things are, and they let the recipe index (section 10.4) describe a long level in a few lines.</p>
+
+  <h3><span class="n">7.2</span>Ops</h3>
+  <p>Ops are the only way a recipe changes. Every surface produces them: the model through the turn service, Lumen's fix search, a card button, a slider, a remix. They are a small, closed set.</p>
+  <table>
+    <thead><tr><th style="width:16%">Op</th><th style="width:42%">Meaning</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td><code>set</code></td><td>Replace a value at a schema path</td><td><code>{set: "physics.gravity", to: 1500}</code></td></tr>
+      <tr><td><code>add</code></td><td>Add an entity, prototype, rule or zone</td><td><code>{add: "entities", value: {...}}</code></td></tr>
+      <tr><td><code>remove</code></td><td>Remove by id</td><td><code>{remove: "entities", id: "snowman-3"}</code></td></tr>
+      <tr><td><code>move</code></td><td>Change an entity's position</td><td><code>{move: "peak-5", by: [0, 20]}</code></td></tr>
+      <tr><td><code>place</code></td><td>Ask a layout generator to place entities</td><td><code>{place: "snowman", in: "summit", count: 3}</code></td></tr>
+      <tr><td><code>link</code> and <code>unlink</code></td><td>Attach or detach a trait from a prototype</td><td><code>{link: "wall-bounce@1", to: "hero"}</code></td></tr>
+      <tr><td><code>look</code></td><td>Change the world or a cast look</td><td><code>{look: "sky", to: {...}}</code></td></tr>
+    </tbody>
+  </table>
+  <p><code>place</code> is resolved into concrete <code>add</code> ops by Fern's deterministic generators before a version is made, so every stored version contains only concrete ops and replays exactly.</p>
+
+  <h4>Safety of the op path</h4>
+  <ul>
+    <li><b>Paths come from the schema.</b> Each path segment must exist in the schema for that location. <code>__proto__</code>, <code>constructor</code> and <code>prototype</code> are rejected everywhere, and recipes are built from null-prototype objects. A reproduced defect in the prototype's op path set a property on every object in the engine; this closes it.</li>
+    <li><b>Ranges come from the schema too.</b> Every number has a declared range. An op outside it is rejected, not clamped, so a model can't drift a value silently.</li>
+    <li><b>Limits.</b> At most 200 ops per version and 2,000 entities per recipe. Larger requests are refused with a reason.</li>
+  </ul>
+
+  <h3><span class="n">7.3</span>Validation</h3>
+  <p>Every candidate version passes the same checks, in order, before the engine compiles it. A failure returns a list of errors with JSON pointers, which goes back to whoever produced the ops: the model for repair, or the interface as a message.</p>
+  <ol>
+    <li><b>Schema.</b> Types, required fields, ranges.</li>
+    <li><b>References.</b> Every prototype, trait, zone and look id resolves.</li>
+    <li><b>Budgets.</b> Entity counts, spawner caps, trait cost budgets (section 9.5), level size.</li>
+    <li><b>Minimality,</b> for model-written ops only: no ops outside the paths the router predicted, no more ops than the request class allows, no text changes that weren't asked for (section 10.6).</li>
+    <li><b>Compile.</b> The binary recipe is built and loaded into a fresh instance. A load failure is a bug in validation and is reported as one.</li>
+  </ol>
+
+  <h3><span class="n">7.4</span>Versions</h3>
+  <p>A version is an immutable record of a recipe, the ops that produced it from its parent, who made them and why. Versions form a tree: undo moves the game's current pointer back, and a new edit from an older version starts a branch rather than deleting what came after.</p>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 170" role="img" aria-label="Versions form a tree">
+        <defs><marker id="a74" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="box" x="10" y="30" width="100" height="56" rx="9"/><text class="t-name" x="22" y="52">v1 · Boo</text><text class="t-body" x="22" y="70">First build</text>
+        <rect class="box" x="140" y="30" width="100" height="56" rx="9"/><text class="t-name" x="152" y="52">v2 · Lumen</text><text class="t-body" x="152" y="70">Ledge down 20</text>
+        <rect class="box" x="270" y="30" width="100" height="56" rx="9"/><text class="t-name" x="282" y="52">v3 · Boo</text><text class="t-body" x="282" y="70">Seven snowmen</text>
+        <rect class="box q" x="400" y="30" width="110" height="56" rx="9"/><text class="t-name" x="412" y="52">v4 · Boo</text><text class="t-body" x="412" y="70">Door needs 18</text>
+        <rect class="box apricot" x="400" y="104" width="110" height="56" rx="9"/><text class="t-name" x="412" y="126">v5 · you</text><text class="t-body" x="412" y="144">Make it night</text>
+        <path class="wire" d="M110 58H140" marker-end="url(#a74)"/><path class="wire" d="M240 58H270" marker-end="url(#a74)"/><path class="wire" d="M370 58H400" marker-end="url(#a74)"/><path class="wire" d="M320 86V132H400" marker-end="url(#a74)"/>
+        <text class="t-small" x="530" y="54">Undo moved the pointer to v3;</text><text class="t-small" x="530" y="66">v4 is kept, not deleted</text>
+        <text class="t-small" x="530" y="128">current version</text><text class="t-small" x="530" y="140">parent: v3</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 7.1. A version tree.</b> Each version names its author: the child, a ghost, or a grown-up. Restoring v4 later is one pointer move.</figcaption>
+  </figure>
+  <table class="plain">
+    <thead><tr><th style="width:24%">Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code>, <code>n</code></td><td>Stable id and the number the child sees</td></tr>
+      <tr><td><code>parent</code></td><td>The version these ops were applied to</td></tr>
+      <tr><td><code>hash</code></td><td>Hash of the canonical recipe; identical recipes share storage and review results</td></tr>
+      <tr><td><code>ops</code></td><td>The concrete ops applied</td></tr>
+      <tr><td><code>author</code>, <code>surface</code>, <code>turn</code></td><td>Who and where: <code>you</code>, <code>boo</code>, <code>lumen</code>, <code>grownup</code>; the surface; the turn that produced it</td></tr>
+      <tr><td><code>review</code></td><td>Client verdict, then server verdict, each with engine version and seed set</td></tr>
+      <tr><td><code>state</code></td><td><code>checking</code>, <code>ready</code>, <code>ready-with-notes</code>, <code>kept-not-finishable</code>, <code>invalid</code>, <code>waiting-for-grownup</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">7.5</span>Hashing</h3>
+  <p>The version hash is BLAKE3 over a canonical serialisation: keys sorted, numbers in shortest round-trip form, arrays in their stored order, no whitespace. Undo, redo and restore hit the review cache by hash and cost nothing. The client and server compute the hash the same way, which is how the server confirms a client's version (section 13.4).</p>
+
+  <h3><span class="n">7.6</span>Migrations and pins</h3>
+  <p>Every recipe pins the engine and rule-language versions it was reviewed against. Format changes ship with a migration: a pure function from the old format to the new one, tested by running every corpus recipe's winning tapes before and after. A shared version stays on its pinned engine until it is reviewed again on a newer one, so a release can never break a game someone already shared.</p>
+
+  <h3><span class="n">7.7</span>Worlds, traits and remix</h3>
+  <ul>
+    <li><b>Content-addressed parts.</b> Worlds, drawn looks and generated traits are stored by content hash and copied into each recipe that uses them. A remix, or a deleted account, can't break a game.</li>
+    <li><b>Remix lineage.</b> A remix starts a new game whose first version's parent is the shared version it came from, and it keeps the original's sharing scope (section 15.5).</li>
+  </ul>
+</section>

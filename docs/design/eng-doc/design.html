@@ -1,0 +1,1177 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Ghosties engineering design</title><link rel="stylesheet" href="style.css"></head><body><section class="cover">
+  <div class="art"><svg viewBox="0 0 816 1056" preserveAspectRatio="xMidYMax slice"><g transform="translate(0 70)">
+  <defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFEFB"/><stop offset=".55" stop-color="#FFFEFB"/><stop offset="1" stop-color="#FCE6D6"/></linearGradient></defs>
+  <rect width="816" height="1056" fill="url(#sk)"/>
+  <circle cx="640" cy="640" r="54" fill="#F2B53F" opacity=".28"/><circle cx="640" cy="640" r="34" fill="#F2B53F" opacity=".3"/>
+  <path d="M0 800 L120 690 L190 742 L300 610 L392 700 L470 640 L560 726 L660 618 L740 676 L816 640 L816 1056 L0 1056Z" fill="#E3EEF7"/>
+  <path d="M0 800 L120 690 L190 742 L300 610 L392 700 L470 640 L560 726 L660 618 L740 676 L816 640" fill="none" stroke="#7FAED6" stroke-width="1.6" stroke-linejoin="round" opacity=".7"/>
+  <path d="M0 880 C90 830 160 820 250 846 C330 868 400 800 500 808 C600 816 660 860 816 830 L816 1056 L0 1056Z" fill="#E7F0DE"/>
+  <path d="M0 880 C90 830 160 820 250 846 C330 868 400 800 500 808 C600 816 660 860 816 830" fill="none" stroke="#3A2E27" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M0 960 C120 930 220 944 330 952 C460 962 560 920 816 936 L816 1056 L0 1056Z" fill="#F6F1E8"/>
+  <path d="M0 960 C120 930 220 944 330 952 C460 962 560 920 816 936" fill="none" stroke="#3A2E27" stroke-width="1.3" stroke-linecap="round" opacity=".8"/>
+  <g stroke="#3A2E27" stroke-width="1.3" fill="#F2B53F"><line x1="250" y1="846" x2="250" y2="826"/><circle cx="250" cy="820" r="6"/><line x1="500" y1="808" x2="500" y2="788"/><circle cx="500" cy="782" r="6"/><line x1="700" y1="842" x2="700" y2="822"/><circle cx="700" cy="816" r="6"/></g>
+  <g transform="translate(560 748) scale(1.45)"><path d="M13.8 39.4C13 31 12.5 23.6 14.4 17.7 16.2 12.3 20 9.2 24.4 9.2c5.6 0 9.2 4.3 9.4 10.7.2 6.2.6 13.2 1.8 19.3-1.8 2.4-4 2.4-5.4.2-1.6 2.4-4 2.4-5.4 0-1.6 2.4-4 2.4-5.4 0-1.4 2-3.4 2.2-4.8.4" fill="#fff" stroke="#3A2E27" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="21" cy="20.2" rx="1.45" ry="1.75" fill="#3A2E27"/><ellipse cx="27.6" cy="20.2" rx="1.45" ry="1.75" fill="#3A2E27"/></g>
+  <g fill="#fff" opacity=".9"><circle cx="120" cy="560" r="2"/><circle cx="210" cy="620" r="1.6"/><circle cx="430" cy="580" r="1.8"/><circle cx="560" cy="540" r="1.5"/><circle cx="760" cy="590" r="2"/></g>
+</g></svg></div>
+  <div class="inner">
+    <div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><g transform="translate(4.2 4.6) scale(.86)"><path d="M26.6 14.2c7.4-.4 13.6 5 14 12.2.4 7.6-5.2 13.6-12.6 14.4-7.8.8-15-4.2-15.6-11.8-.6-7.8 6-14.4 14.2-14.8z" fill="#F2A06A" opacity=".4"/><path d="M28.4 17.4c6 .4 10.6 5 10.2 10.8-.4 6.2-5.4 10.4-11.4 10.2-6.2-.2-10.6-5-10-10.8.6-6 5.2-10.6 11.2-10.2z" fill="#F2A06A" opacity=".26"/></g><path d="M13.8 39.4C13 31 12.5 23.6 14.4 17.7 16.2 12.3 20 9.2 24.4 9.2c5.6 0 9.2 4.3 9.4 10.7.2 6.2.6 13.2 1.8 19.3-1.8 2.4-4 2.4-5.4.2-1.6 2.4-4 2.4-5.4 0-1.6 2.4-4 2.4-5.4 0-1.4 2-3.4 2.2-4.8.4" fill="none" stroke="#3A2E27" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="21" cy="20.2" rx="1.45" ry="1.75" fill="#3A2E27"/><ellipse cx="27.6" cy="20.2" rx="1.45" ry="1.75" fill="#3A2E27"/></svg><span>Ghosties</span></div>
+    <div class="kicker">Engineering design · Version 0.9</div>
+    <h1>The Ghosties engine and platform, <em>for engineers</em></h1>
+    <p class="lede">Mechanisms, invariants, protocols, data layouts and budgets for the pilot build. Written for engineers reviewing the design; the product case is in the companion technical design, version 1.0.</p>
+  </div>
+  <div class="meta">
+    <div><b>Status</b>In review</div>
+    <div><b>Author</b>Naib Baghirov</div>
+    <div><b>Date</b>22 December 2026</div>
+    <div><b>Reviewers</b>Principal engineers: engine, systems, security, ML</div>
+  </div>
+</section><section class="toc"><h2>Contents</h2><ol><li class="l2"><span class="t"><span class="no">1</span>The system</span><span class="dots"></span><span class="pg">7</span></li><li class="l3"><span class="t"><span class="no">1.1</span>Components</span><span class="dots"></span><span class="pg">7</span></li><li class="l3"><span class="t"><span class="no">1.2</span>Builds of the core</span><span class="dots"></span><span class="pg">7</span></li><li class="l3"><span class="t"><span class="no">1.3</span>Trust boundaries</span><span class="dots"></span><span class="pg">8</span></li><li class="l3"><span class="t"><span class="no">1.4</span>What we removed, and when it comes back</span><span class="dots"></span><span class="pg">8</span></li><li class="l2"><span class="t"><span class="no">2</span>The determinism contract</span><span class="dots"></span><span class="pg">9</span></li><li class="l3"><span class="t"><span class="no">2.1</span>Statement</span><span class="dots"></span><span class="pg">9</span></li><li class="l3"><span class="t"><span class="no">2.2</span>What WebAssembly gives us, and what it doesn't</span><span class="dots"></span><span class="pg">9</span></li><li class="l3"><span class="t"><span class="no">2.3</span>Rules</span><span class="dots"></span><span class="pg">9</span></li><li class="l3"><span class="t"><span class="no">2.4</span>The canonical state hash</span><span class="dots"></span><span class="pg">9</span></li><li class="l3"><span class="t"><span class="no">2.5</span>How it is tested</span><span class="dots"></span><span class="pg">11</span></li><li class="l2"><span class="t"><span class="no">3</span>Core memory and interface</span><span class="dots"></span><span class="pg">12</span></li><li class="l3"><span class="t"><span class="no">3.1</span>Entity storage</span><span class="dots"></span><span class="pg">12</span></li><li class="l3"><span class="t"><span class="no">3.2</span>The arena</span><span class="dots"></span><span class="pg">12</span></li><li class="l3"><span class="t"><span class="no">3.3</span>Snapshots</span><span class="dots"></span><span class="pg">12</span></li><li class="l3"><span class="t"><span class="no">3.4</span>Exports</span><span class="dots"></span><span class="pg">12</span></li><li class="l3"><span class="t"><span class="no">3.5</span>Faults</span><span class="dots"></span><span class="pg">12</span></li><li class="l3"><span class="t"><span class="no">3.6</span>Ready for 3D</span><span class="dots"></span><span class="pg">14</span></li><li class="l2"><span class="t"><span class="no">4</span>The step</span><span class="dots"></span><span class="pg">14</span></li><li class="l3"><span class="t"><span class="no">4.1</span>Phases</span><span class="dots"></span><span class="pg">16</span></li><li class="l3"><span class="t"><span class="no">4.2</span>Order</span><span class="dots"></span><span class="pg">16</span></li><li class="l3"><span class="t"><span class="no">4.3</span>Velocity</span><span class="dots"></span><span class="pg">16</span></li><li class="l3"><span class="t"><span class="no">4.4</span>Movement and collision</span><span class="dots"></span><span class="pg">17</span></li><li class="l3"><span class="t"><span class="no">4.5</span>Events</span><span class="dots"></span><span class="pg">18</span></li><li class="l3"><span class="t"><span class="no">4.6</span>Systems in the pilot</span><span class="dots"></span><span class="pg">18</span></li><li class="l3"><span class="t"><span class="no">4.7</span>The frame loop</span><span class="dots"></span><span class="pg">19</span></li><li class="l2"><span class="t"><span class="no">5</span>The rule language</span><span class="dots"></span><span class="pg">20</span></li><li class="l3"><span class="t"><span class="no">5.1</span>Why one interpreter</span><span class="dots"></span><span class="pg">20</span></li><li class="l3"><span class="t"><span class="no">5.2</span>Shape of a trait</span><span class="dots"></span><span class="pg">20</span></li><li class="l3"><span class="t"><span class="no">5.3</span>Types and arithmetic</span><span class="dots"></span><span class="pg">21</span></li><li class="l3"><span class="t"><span class="no">5.4</span>Pipeline and trust</span><span class="dots"></span><span class="pg">21</span></li><li class="l3"><span class="t"><span class="no">5.5</span>Cost admission</span><span class="dots"></span><span class="pg">21</span></li><li class="l3"><span class="t"><span class="no">5.6</span>Probes and parameters</span><span class="dots"></span><span class="pg">22</span></li><li class="l3"><span class="t"><span class="no">5.7</span>The WebAssembly backend, later</span><span class="dots"></span><span class="pg">22</span></li><li class="l2"><span class="t"><span class="no">6</span>Recipes, hashes and versions</span><span class="dots"></span><span class="pg">23</span></li><li class="l3"><span class="t"><span class="no">6.1</span>Recipe format</span><span class="dots"></span><span class="pg">23</span></li><li class="l3"><span class="t"><span class="no">6.2</span>Ops</span><span class="dots"></span><span class="pg">23</span></li><li class="l3"><span class="t"><span class="no">6.3</span>Canonical form</span><span class="dots"></span><span class="pg">24</span></li><li class="l3"><span class="t"><span class="no">6.4</span>Two projections, two hashes</span><span class="dots"></span><span class="pg">24</span></li><li class="l3"><span class="t"><span class="no">6.5</span>Review cache key</span><span class="dots"></span><span class="pg">24</span></li><li class="l3"><span class="t"><span class="no">6.6</span>Versions and the pointer</span><span class="dots"></span><span class="pg">24</span></li><li class="l3"><span class="t"><span class="no">6.7</span>Confirmation: the server is authoritative</span><span class="dots"></span><span class="pg">25</span></li><li class="l3"><span class="t"><span class="no">6.8</span>Pins and bundles</span><span class="dots"></span><span class="pg">25</span></li><li class="l2"><span class="t"><span class="no">7</span>Lumen</span><span class="dots"></span><span class="pg">26</span></li><li class="l3"><span class="t"><span class="no">7.1</span>What "finishable" means</span><span class="dots"></span><span class="pg">26</span></li><li class="l3"><span class="t"><span class="no">7.2</span>Verdict vocabulary</span><span class="dots"></span><span class="pg">26</span></li><li class="l3"><span class="t"><span class="no">7.3</span>Two graphs</span><span class="dots"></span><span class="pg">27</span></li><li class="l3"><span class="t"><span class="no">7.4</span>Foes</span><span class="dots"></span><span class="pg">27</span></li><li class="l3"><span class="t"><span class="no">7.5</span>The planner</span><span class="dots"></span><span class="pg">27</span></li><li class="l3"><span class="t"><span class="no">7.6</span>Budgets and tiers</span><span class="dots"></span><span class="pg">28</span></li><li class="l3"><span class="t"><span class="no">7.7</span>The bot and its statistics</span><span class="dots"></span><span class="pg">28</span></li><li class="l3"><span class="t"><span class="no">7.8</span>Fix search</span><span class="dots"></span><span class="pg">28</span></li><li class="l3"><span class="t"><span class="no">7.9</span>Determinism of the review</span><span class="dots"></span><span class="pg">29</span></li><li class="l3"><span class="t"><span class="no">7.10</span>The server's part: certificates</span><span class="dots"></span><span class="pg">29</span></li><li class="l2"><span class="t"><span class="no">8</span>Turns and models</span><span class="dots"></span><span class="pg">30</span></li><li class="l3"><span class="t"><span class="no">8.1</span>Two paths</span><span class="dots"></span><span class="pg">30</span></li><li class="l3"><span class="t"><span class="no">8.2</span>The envelope</span><span class="dots"></span><span class="pg">30</span></li><li class="l3"><span class="t"><span class="no">8.3</span>The turn state machine</span><span class="dots"></span><span class="pg">30</span></li><li class="l3"><span class="t"><span class="no">8.4</span>Streaming</span><span class="dots"></span><span class="pg">31</span></li><li class="l3"><span class="t"><span class="no">8.5</span>Boo's line</span><span class="dots"></span><span class="pg">31</span></li><li class="l3"><span class="t"><span class="no">8.6</span>Model calls</span><span class="dots"></span><span class="pg">32</span></li><li class="l3"><span class="t"><span class="no">8.7</span>Context</span><span class="dots"></span><span class="pg">32</span></li><li class="l3"><span class="t"><span class="no">8.8</span>Cost</span><span class="dots"></span><span class="pg">32</span></li><li class="l2"><span class="t"><span class="no">9</span>Data, storage and jobs</span><span class="dots"></span><span class="pg">34</span></li><li class="l3"><span class="t"><span class="no">9.1</span>Schema</span><span class="dots"></span><span class="pg">34</span></li><li class="l3"><span class="t"><span class="no">9.2</span>Object storage</span><span class="dots"></span><span class="pg">34</span></li><li class="l3"><span class="t"><span class="no">9.3</span>Encryption</span><span class="dots"></span><span class="pg">35</span></li><li class="l3"><span class="t"><span class="no">9.4</span>Deletion</span><span class="dots"></span><span class="pg">35</span></li><li class="l3"><span class="t"><span class="no">9.5</span>Jobs</span><span class="dots"></span><span class="pg">35</span></li><li class="l3"><span class="t"><span class="no">9.6</span>Recovery</span><span class="dots"></span><span class="pg">35</span></li><li class="l2"><span class="t"><span class="no">10</span>Security</span><span class="dots"></span><span class="pg">37</span></li><li class="l3"><span class="t"><span class="no">10.1</span>Boundaries</span><span class="dots"></span><span class="pg">37</span></li><li class="l3"><span class="t"><span class="no">10.2</span>Bundle signatures</span><span class="dots"></span><span class="pg">37</span></li><li class="l3"><span class="t"><span class="no">10.3</span>Model output and prompt injection</span><span class="dots"></span><span class="pg">38</span></li><li class="l3"><span class="t"><span class="no">10.4</span>Supply chain</span><span class="dots"></span><span class="pg">38</span></li><li class="l2"><span class="t"><span class="no">11</span>Budgets and objectives</span><span class="dots"></span><span class="pg">39</span></li><li class="l3"><span class="t"><span class="no">11.1</span>Latency objectives</span><span class="dots"></span><span class="pg">39</span></li><li class="l3"><span class="t"><span class="no">11.2</span>Frame and memory</span><span class="dots"></span><span class="pg">39</span></li><li class="l3"><span class="t"><span class="no">11.3</span>What is measured and what isn't</span><span class="dots"></span><span class="pg">40</span></li><li class="l3"><span class="t"><span class="no">11.4</span>Service objectives</span><span class="dots"></span><span class="pg">40</span></li><li class="l2"><span class="t"><span class="no">12</span>Testing</span><span class="dots"></span><span class="pg">42</span></li><li class="l3"><span class="t"><span class="no">12.1</span>Invariant tests</span><span class="dots"></span><span class="pg">42</span></li><li class="l3"><span class="t"><span class="no">12.2</span>The corpus</span><span class="dots"></span><span class="pg">42</span></li><li class="l3"><span class="t"><span class="no">12.3</span>Evals</span><span class="dots"></span><span class="pg">42</span></li><li class="l2"><span class="t"><span class="no">13</span>Delivery</span><span class="dots"></span><span class="pg">44</span></li><li class="l3"><span class="t"><span class="no">13.1</span>Dependency graph</span><span class="dots"></span><span class="pg">44</span></li><li class="l3"><span class="t"><span class="no">13.2</span>Milestones</span><span class="dots"></span><span class="pg">44</span></li><li class="l3"><span class="t"><span class="no">13.3</span>Pre-pilot signal</span><span class="dots"></span><span class="pg">45</span></li><li class="l2"><span class="t"><span class="no">14</span>Open questions</span><span class="dots"></span><span class="pg">46</span></li><li class="l2"><span class="t"><span class="no">A</span>Review log</span><span class="dots"></span><span class="pg">49</span></li><li class="l2"><span class="t"><span class="no">B</span>Errata for the technical design 1.0</span><span class="dots"></span><span class="pg">52</span></li></ol></section><section class="chapter" data-num="" data-title="About this document">
+  <div class="chapter-head">
+    <div class="num">Read first</div>
+    <h2>About this document</h2>
+    <p class="lead">This is the engineering design for the Ghosties pilot. It states mechanisms, invariants and protocols precisely enough to implement and to argue with. Product context, flows and the stakeholder case are in the companion technical design (version 1.0), which this document corrects where they disagree.</p>
+  </div>
+
+  <div class="callout"><span class="label">Superseded in part, 2026-12-24</span><p>Naib's decisions of 2026-12-24 replace several things this document assumes: templates, prototypes and entities, one physics mode, 2D first, and a pilot with family sharing only. build-plan.md is the plan of record. Its section 2.4 lists which sections here still stand and with which changes, and section 14 below lists the stale ones. Where a section here disagrees with build-plan.md or a spec in <code>spec/</code>, they win.</p></div>
+
+  <h4>What changed since the technical design</h4>
+  <p>Five reviews of version 1.0 (engine, verification, rules and sandbox, systems, and simplification) found correctness errors and more machinery than a 50-family pilot needs. This version adopts most of their fixes. The main changes:</p>
+  <table>
+    <thead><tr><th style="width:30%">Area</th><th style="width:35%">Version 1.0 said</th><th>This document</th></tr></thead>
+    <tbody>
+      <tr><td>Generated mechanics</td><td>Compiled to WebAssembly modules that import the core's memory</td><td>One checked bytecode, interpreted by the Rust core. A WebAssembly backend is optional, later, and has a defined ABI with no memory import (5.7)</td></tr>
+      <tr><td>Server review</td><td>A playtest farm repeats the review with more seeds</td><td>The server replays the client's winning tape as a certificate and runs only the checks the client can't (7.10)</td></tr>
+      <tr><td>Versions</td><td>Server rejects mismatched hashes; first version on a base wins</td><td>Versions are insert-only; the server is authoritative for content; only the current pointer is contended, with compare-and-swap (6.6)</td></tr>
+      <tr><td>Durable work</td><td>Temporal, six workflows</td><td>A Postgres job table (9.5)</td></tr>
+      <tr><td>Turn runtime</td><td>"Stateless" service with per-game queues</td><td>A turn state machine in Postgres, events in a table, one in-flight turn per game (8.3)</td></tr>
+      <tr><td>Finishable</td><td>The planner wins on one reviewed seed</td><td>Every served seed has a winning tape, gates are monotone, and randomness is counter-based (7.1)</td></tr>
+      <tr><td>Review cache</td><td>Keyed by recipe hash and engine version</td><td>Separate simulation and look hashes, keyed with engine, rules and review-config versions (6.5)</td></tr>
+      <tr><td>Cost control</td><td>Turn-count limits</td><td>A per-child budget in dollars from the turn log (8.8)</td></tr>
+      <tr><td>Out of the pilot</td><td></td><td>Physics build, multi-region, gateway service, age-labelled bots, maze, runner and quiz templates</td></tr>
+    </tbody>
+  </table>
+  <p>Appendix A maps every review finding to the section that resolves it or to an open question. Appendix B lists the errata for version 1.0.</p>
+
+  <h4>Conventions</h4>
+  <table class="plain">
+    <tbody>
+      <tr><td style="width:22%"><b>Must</b></td><td>An invariant with a test named in section 12. Anything without a test is a should.</td></tr>
+      <tr><td><b>Measured</b></td><td>Numbers marked <span class="tag ok">measured</span> name the device and workload. Everything else is an estimate or a target and is marked <span class="tag info">target</span> or <span class="tag">estimate</span>.</td></tr>
+      <tr><td><b>Pilot</b></td><td>Decision D10 set the pilot as platformer and catch templates, family sharing, about 50 children aged 8 to 11, one region. That is superseded: releases-and-turns.md section 1 proposes (pending Naib) three releases, R0 (the home build for Naib's own children), R1 (the family pilot, about 50 children aged 7 to 12, with approved friends across families) and R2 (the public launch), with every game family in scope. In this document, "pilot" now means R1.</td></tr>
+      <tr><td><b>Code</b></td><td>Rust and TypeScript sketches show shape and ownership, not final signatures.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter" data-num="1" data-title="The system">
+  <div class="chapter-head">
+    <div class="num">Section 1</div>
+    <h2>The system</h2>
+    <p class="lead">Four deployables: a browser client, one Node service, Postgres and object storage behind a CDN. The Rust core runs in three places from two builds of one crate.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>This section was written on 2026-12-22 for the template engine and contradicts later decisions, so it isn't a reference. rust-core-structure.md section 4, monorepo.md and kernel-contracts.md section 3 win over it.</p></div>
+
+  <h3><span class="n">1.1</span>Components</h3>
+  <figure>
+    <div class="frame white">
+      <svg viewBox="0 0 680 330" role="img" aria-label="Pilot architecture">
+        <defs><marker id="e11" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="zone" x="8" y="8" width="664" height="118" rx="12"/><text class="t-zone" x="22" y="28">Browser</text>
+        <rect class="box" x="22" y="40" width="150" height="72" rx="9"/><text class="t-name" x="34" y="62">Builder UI</text><text class="t-body" x="34" y="80">Chat, cards, stage</text><text class="t-body" x="34" y="94">Speech capture</text>
+        <rect class="box" x="186" y="40" width="150" height="72" rx="9"/><text class="t-name" x="198" y="62">TS host</text><text class="t-body" x="198" y="80">Spec, ops, versions</text><text class="t-body" x="198" y="94">Renderer, input, tapes</text>
+        <rect class="box apricot" x="350" y="40" width="150" height="72" rx="9"/><text class="t-name" x="362" y="62">play.wasm</text><text class="t-body" x="362" y="80">Main thread, 60 Hz</text><text class="t-body" x="362" y="94">Sim only</text>
+        <rect class="box apricot" x="514" y="40" width="150" height="72" rx="9"/><text class="t-name" x="526" y="62">review.wasm</text><text class="t-body" x="526" y="80">Web Worker</text><text class="t-body" x="526" y="94">Sim plus Lumen</text>
+        <rect class="zone" x="8" y="150" width="664" height="92" rx="12"/><text class="t-zone" x="22" y="170">Node service (one deployable, horizontally scaled)</text>
+        <rect class="box" x="22" y="180" width="150" height="50" rx="9"/><text class="t-name" x="34" y="200">HTTP and SSE</text><text class="t-body" x="34" y="216">Turns, versions, shares</text>
+        <rect class="box sky" x="186" y="180" width="150" height="50" rx="9"/><text class="t-name" x="198" y="200">Turn handlers</text><text class="t-body" x="198" y="216">Claude API calls</text>
+        <rect class="box apricot" x="350" y="180" width="150" height="50" rx="9"/><text class="t-name" x="362" y="200">Engine pool</text><text class="t-body" x="362" y="216">review.wasm, workers</text>
+        <rect class="box" x="514" y="180" width="150" height="50" rx="9"/><text class="t-name" x="526" y="200">Job runner</text><text class="t-body" x="526" y="216">Postgres queue</text>
+        <rect class="box" x="22" y="266" width="200" height="50" rx="9"/><text class="t-name" x="34" y="286">Postgres</text><text class="t-body" x="34" y="302">Rows, turn events, jobs</text>
+        <rect class="box" x="240" y="266" width="200" height="50" rx="9"/><text class="t-name" x="252" y="286">Object storage and CDN</text><text class="t-body" x="252" y="302">Recipes, tapes, bundles</text>
+        <rect class="box sky" x="458" y="266" width="206" height="50" rx="9"/><text class="t-name" x="470" y="286">Providers</text><text class="t-body" x="470" y="302">Claude, speech, KMS</text>
+        <path class="wire" d="M261 112V180" marker-start="url(#e11)" marker-end="url(#e11)"/><text class="t-small" x="268" y="144">turns (SSE), versions</text>
+        <path class="wire" d="M122 230V266" marker-end="url(#e11)"/><path class="wire" d="M340 230V266" marker-end="url(#e11)"/><path class="wire" d="M560 230V266" marker-end="url(#e11)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 1.1. Pilot deployment.</b> Apricot boxes run the Rust core. The engine pool serves layout tools, trait probes and certificate replay to the turn handlers and the job runner.</figcaption>
+  </figure>
+
+  <h3><span class="n">1.2</span>Builds of the core</h3>
+  <p>One Rust crate, two WebAssembly builds. LLVM never contracts floating-point operations without fast-math flags, so both builds produce identical simulation results.</p>
+  <table>
+    <thead><tr><th style="width:20%">Build</th><th style="width:40%">Contains</th><th style="width:20%">Runs in</th><th>Size budget (gzip)</th></tr></thead>
+    <tbody>
+      <tr><td><code>play.wasm</code></td><td>World, step, movement, collision, rule interpreter, hashing</td><td>Main thread</td><td>40 KB <span class="tag">estimate</span></td></tr>
+      <tr><td><code>review.wasm</code></td><td>The above plus reach graphs, planner, bot, fix generators</td><td>Worker; Node worker threads</td><td>120 KB <span class="tag">estimate</span></td></tr>
+    </tbody>
+  </table>
+  <p>Both are built with a pinned nightly toolchain, <code>-Zbuild-std</code> and <code>panic_immediate_abort</code>, so bounds-check panics don't pull in <code>core::fmt</code>. The 10.5 KB benchmark module had no allocator, no panics and no review code, so these budgets are estimates until the first core milestone measures them.</p>
+
+  <h3><span class="n">1.3</span>Trust boundaries</h3>
+  <table>
+    <thead><tr><th style="width:24%">Input</th><th style="width:22%">Trusted for</th><th>Enforced by</th></tr></thead>
+    <tbody>
+      <tr><td>Client-made versions</td><td>Nothing</td><td>The server re-applies ops with the pinned spec package and stores its own result (6.6)</td></tr>
+      <tr><td>Client review verdict</td><td>Interface only</td><td>Server replays the winning tape before a version can be shared (7.10)</td></tr>
+      <tr><td>Model output</td><td>Nothing</td><td>Op validator, minimality check, output text checks (8.5)</td></tr>
+      <tr><td>Trait source</td><td>Nothing</td><td>Server-side compile to bytecode, verifier, interpreter limits (5.4)</td></tr>
+      <tr><td>Published bundle</td><td>Verified by player</td><td>ECDSA signature over a manifest of every content hash (10.2)</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">1.4</span>What we removed, and when it comes back</h3>
+  <table class="plain">
+    <thead><tr><th style="width:28%">Removed</th><th style="width:40%">Why</th><th>Returns when</th></tr></thead>
+    <tbody>
+      <tr><td>Temporal</td><td>Six short state machines; histories would hold child data inside the deletion scope</td><td>Workflows outgrow a job table, measured by job latency and retries</td></tr>
+      <tr><td>Playtest farm</td><td>Determinism makes a re-run redundant; certificate replay costs milliseconds</td><td>Never as a separate service; the engine pool scales instead</td></tr>
+      <tr><td>Rapier physics build</td><td>Its state lives outside the arena, which breaks snapshots, hashing and the planner</td><td>A separate design covers snapshotting and reachability for physics games</td></tr>
+      <tr><td>WebAssembly trait compiler</td><td>Interpreter cost fits the play budget <span class="tag">estimate</span>; the compiler adds a sandbox problem</td><td>The tier 2 review budget misses with the interpreter (5.7)</td></tr>
+      <tr><td>Age-labelled bots</td><td>No calibration data exists</td><td>Pilot tapes are fitted per age band</td></tr>
+      <tr><td>Second region, API gateway</td><td>Pilot is one region; one service is enough</td><td>EU launch; traffic needs a separate edge</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter" data-num="2" data-title="The determinism contract">
+  <div class="chapter-head">
+    <div class="num">Section 2</div>
+    <h2>The determinism contract</h2>
+    <p class="lead">Undo, replay, review caching, certificate replay and the golden-trace suite all rest on one property. This section states it, lists exactly what it covers, and says how each source of divergence is closed.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>Parts of this section, written on 2026-12-22, contradict later decisions; build-plan.md section 2.4 lists the parts that still stand. Where they differ, the newer documents win. kernel-contracts.md sections 1.5 and 4.2 (A9) win for the Pad and pointer in row R4; spec/abi-v1.md sections 2 and 9 win for the float and NaN rules, the state stream and its hashes; build-plan.md A2 wins for the random draw.</p></div>
+
+  <h3><span class="n">2.1</span>Statement</h3>
+  <div class="callout rule"><span class="label">Invariant D1</span><p>For a fixed core build, binary recipe, seed and per-step input tape, the canonical state hash after every step is identical on every supported target: Chrome, Safari, Firefox, Node, iOS WKWebView and Android WebView.</p></div>
+  <p>The contract covers simulation state only. Rendering, the camera's framing, effects, sound and the presentation event ring are outside it and may differ between devices. Revised 2026-12-24: the stored part of each seat's camera rig (yaw and pitch for a camera-relative seat) is simulation state and is in the hash (kernel-contracts.md section 5, O10; build-plan.md section 3.3).</p>
+
+  <h3><span class="n">2.2</span>What WebAssembly gives us, and what it doesn't</h3>
+  <p>Scalar <code>f32</code> and <code>f64</code> arithmetic in WebAssembly is IEEE 754 with round-to-nearest-even and no fused operations, so it is bit-identical across engines. The exceptions:</p>
+  <ul>
+    <li><b>NaN bit patterns.</b> The sign and payload of a NaN result are nondeterministic.</li>
+    <li><b>Relaxed SIMD and threads.</b> Both are excluded from the core.</li>
+    <li><b>Anything the host computes.</b> Input values, time and canvas sizes come from JavaScript and differ by device.</li>
+    <li><b>Our own code.</b> Hash-map iteration order, uninitialised memory and allocator layout can all leak into results.</li>
+  </ul>
+  <p>Evidence so far <span class="tag ok">measured</span>: <code>+ − × ÷</code>, <code>sqrt</code> and f32 rounding gave identical checksums on V8, JavaScriptCore and native Rust, on an M3 Pro. SpiderMonkey, Wasmtime, Android WebView and the <code>libm</code> functions have not been tested. They are in the first core milestone's gate, not a nightly job.</p>
+
+  <h3><span class="n">2.3</span>Rules</h3>
+  <p>Other documents cite these as "eng rule R1" to "eng rule R10" (for example build-plan.md's "eng rule R9"). They're determinism rules, and have nothing to do with the releases R0, R1 and R2 in releases-and-turns.md section 1.</p>
+  <table>
+    <thead><tr><th style="width:5%">#</th><th style="width:32%">Rule</th><th>Mechanism</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td>No NaN or infinity in state</td><td>Rule-language arithmetic is total: <code>x / 0 = 0</code>, results clamp to ±1e9 (5.3). Every action that writes state checks finiteness; a failure is a deterministic fault with the step number. NaN is unreachable from generated code and a bug anywhere else.</td></tr>
+      <tr><td>R2</td><td>No negative zero</td><td><code>−0</code> is normalised to <code>+0</code> at the recipe compile boundary and in the hash stream.</td></tr>
+      <tr><td>R3</td><td>Explicit maths</td><td><code>sin</code>, <code>cos</code>, <code>atan2</code>, <code>exp</code>, <code>pow</code> come from the <code>libm</code> crate on every target.</td></tr>
+      <tr><td>R4</td><td>Quantised input</td><td>The host writes the Pad as integers: axes as <code>i8</code>, buttons as a bitmask, pointer positions in world units as <code>i16</code>. Tapes record exactly these bytes.</td></tr>
+      <tr><td>R5</td><td>Ordered collections only</td><td>No <code>HashMap</code> or <code>HashSet</code> with a random hasher anywhere in the core, including review code. Iteration is over arrays in slot order, or <code>BTreeMap</code>.</td></tr>
+      <tr><td>R6</td><td>Counter-based randomness</td><td>Every random draw is <code>splitmix64(H(seed, entity, stream, draw_index))</code>. A spawner's k-th draw doesn't depend on any other draw, so input order can't change which value goes where (7.1).</td></tr>
+      <tr><td>R7</td><td>Fixed arena</td><td>Memory is sized at load and never grows (3.2), so allocation patterns can't differ between runs.</td></tr>
+      <tr><td>R8</td><td>Integer time</td><td>The host's accumulator counts microseconds in an integer (4.7). The core only ever sees step counts.</td></tr>
+      <tr><td>R9</td><td>One build per pin</td><td>The server runs the same <code>.wasm</code> bytes as the browser. There is no native build.</td></tr>
+      <tr><td>R10</td><td>Canonical viewport</td><td>Anything in the simulation or review that depends on "what is visible" uses a fixed logical viewport of 20 × 11.25 world units per seat (960 × 540 pixels at the default 48 pixels per unit; kernel-contracts.md sections 1.3 and 5.4), never the device's canvas.</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">2.4</span>The canonical state hash</h3>
+  <p>Hashing "world memory" would include dead slots, padding, free-list layout and presentation state. Two equal games would hash differently. The hash is defined over an explicit stream instead:</p>
+<pre><code><span class="c">// Canonical hash stream, in this order. xxh3-64 for divergence checks; BLAKE3-256 where the result is trusted.</span>
+for slot in live_slots_in_slot_order:
+    write(slot, generation)
+    for column in SIM_COLUMNS:            <span class="c">// fixed order, defined in the core</span>
+        write(canon(column[slot]))         <span class="c">// canon: −0 → +0; NaN is already a fault</span>
+write(free_list_in_order)
+write(rng_counters, step_count)
+write(rule_and_trait_state)                <span class="c">// per-trait state blocks, in link order</span>
+write(sim_event_queue)                      <span class="c">// pending next-step events (4.5)</span>
+<span class="c">// Revised 2026-12-24: each seat's state, controller, latched Pad and stored rig are written too</span>
+<span class="c">// (kernel-contracts.md 4.2 and 5.3; build-plan.md 3.3).</span>
+<span class="c">// Excluded: camera framing, effects, presentation ring, static collision grid, snapshot slots.</span></code></pre>
+  <p>The core also exposes a hash per component group (transform, velocity, gates, traits, queue) so a golden-trace failure names what diverged, not only when.</p>
+
+  <h3><span class="n">2.5</span>How it is tested</h3>
+  <ul>
+    <li><b>Golden traces.</b> Every corpus recipe with recorded tapes runs on every target of build-plan.md section 6.7 (seven, with workerd; revised 2026-12-24). Hashes are compared every step for the first 600 steps and every 60 steps after. The first difference fails the build with step and component.</li>
+    <li><b>Adversarial cases.</b> Traces that exercise <code>libm</code> at extreme arguments, totalised division, clamping, saturation of float-to-int conversion and long sessions (100,000 steps).</li>
+    <li><b>Replay round trip.</b> For a random sample of tapes: snapshot at step k, restore, replay to the end, compare with a straight run.</li>
+  </ul>
+</section>
+
+<section class="chapter" data-num="3" data-title="Core memory and interface">
+  <div class="chapter-head">
+    <div class="num">Section 3</div>
+    <h2>Core memory and interface</h2>
+    <p class="lead">The core owns one fixed arena per game instance. The host reads it through typed-array views and writes only through exported functions.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>This section was written on 2026-12-22 and contradicts later decisions, so it isn't a reference. build-plan.md section 3.4, kernel-contracts.md sections 3 and 4.2 and spec/abi-v1.md sections 3, 4 and 10 win for memory, exports, snapshots and restore. Faults end the instance and no pre-step state is kept (D12, B1).</p></div>
+
+  <h3><span class="n">3.1</span>Entity storage</h3>
+  <p>Structure of arrays. Each component is a column indexed by slot. Capacity per column is the recipe's entity cap, at most 2,000 in the pilot.</p>
+  <table>
+    <thead><tr><th style="width:24%">Column group</th><th style="width:44%">Fields</th><th>Type</th></tr></thead>
+    <tbody>
+      <tr><td>Transform</td><td>x, y, prev_x, prev_y, w, h, rot; z, prev_z and d only in 3D recipes (3.6)</td><td>f32</td></tr>
+      <tr><td>Velocity</td><td>One channel per (trait, axis), plus override slots (4.3)</td><td>f32</td></tr>
+      <tr><td>Flags</td><td>solid, one_way, kinematic, grounded, alive, tag bits</td><td>u32 bitset</td></tr>
+      <tr><td>Gates</td><td>Counters and switches, monotone (7.1)</td><td>u16</td></tr>
+      <tr><td>Timers</td><td>Countdown per timer slot</td><td>u32 steps</td></tr>
+      <tr><td>Trait state</td><td>Fixed-size block per linked trait, declared at compile</td><td>f32 and i32 words</td></tr>
+    </tbody>
+  </table>
+  <p><code>prev_x</code> and <code>prev_y</code> serve two purposes: the one-way platform test (4.4) and render interpolation (4.7).</p>
+
+  <h4>Ids</h4>
+  <p>An entity id is a 64-bit value: a 32-bit slot and a 32-bit generation. The free list is FIFO, so a slot is reused as late as possible. With 32-bit generations, a slot reused every step would take more than two years of play to wrap. A 32-bit id with 12 generation bits would have wrapped after about 68 seconds, so a stale <code>follow</code> target would have become valid again. The free list is part of the snapshot and of the hash.</p>
+
+  <h3><span class="n">3.2</span>The arena</h3>
+  <div class="callout rule"><span class="label">Invariant M1</span><p>After <code>load</code> returns, the instance's linear memory never grows. A debug build asserts on <code>memory.grow</code>.</p></div>
+  <p><code>load</code> computes the arena size from the recipe's caps: entity capacity × column bytes, trait state blocks, the event queue, the command buffer and a fixed scratch area. This closes three problems at once. Typed-array views over <code>memory.buffer</code> are detached by <code>grow</code>, and reads through a detached view return <code>undefined</code> without throwing. Allocation patterns can't differ between runs. And WebAssembly memory never shrinks, so a grown instance would hold its peak forever.</p>
+  <p>The host still re-derives views whenever <code>memory.buffer !== cachedBuffer</code>, as a second line of defence.</p>
+
+  <h3><span class="n">3.3</span>Snapshots</h3>
+  <p>Snapshots are copies of the live part of the arena: each column's first <code>n_live</code> elements, trait state, the free list, the RNG counters, the event queue and the dynamic cells of the collision grid. The static grid is immutable after load and is not copied. Snapshots are stored by the host in ArrayBuffers, outside the instance, so they never grow core memory.</p>
+  <table class="plain">
+    <thead><tr><th style="width:44%">Case</th><th>Size and cost</th></tr></thead>
+    <tbody>
+      <tr><td>Lantern Peaks, about 120 entities</td><td>About 20 KB; a few microseconds to restore <span class="tag">estimate</span></td></tr>
+      <tr><td>Pilot cap, 2,000 entities</td><td>About 480 KB; tens of µs on an M3, 100 to 300 µs on a Celeron N4000 <span class="tag">estimate</span></td></tr>
+    </tbody>
+  </table>
+  <p>The planner restores a snapshot for every candidate jump, so its cost multiplies. Section 7.5 keeps snapshots at frontier nodes only and rebuilds interior states by replaying the tape prefix. The first core milestone records the measured bytes and restore time per tier in this table.</p>
+
+  <h3><span class="n">3.4</span>Exports</h3>
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>The exports below are the single-Pad interface of 2026-12-22. ABI v1 is the multi-seat interface in kernel-contracts.md section 4.2 and build-plan.md section 3.4: <code>load</code> takes a second buffer for a world pack's <code>sim.bin</code>, <code>pad_ptr()</code> is replaced by <code>seat_capacity()</code>, <code>pads_ptr()</code> (16-byte Pads, pointer fields <code>i32</code> in 1/256 of a unit) and <code>seat_event()</code>, the frame carries each seat's rig and the widget section, and <code>query</code> has a motion preview per physics mode and a ray. No build unit takes an export from this listing.</p></div>
+<pre><code><span class="c">// ghosties core ABI v1. Every function is numeric; there are no strings and no panics with messages.</span>
+<span class="k">fn</span> abi_version() -> u32
+<span class="k">fn</span> load(bin_ptr: u32, len: u32, seed: u64) -> Status          <span class="c">// sizes and fills the arena; validates the binary recipe</span>
+<span class="k">fn</span> pad_ptr() -> u32                                           <span class="c">// 8 bytes: i8 axes, u16 buttons, i16 pointer x, y</span>
+<span class="k">fn</span> step(n: u32) -> StepResult                                  <span class="c">// runs up to n steps; stops early on a fault or an outcome</span>
+<span class="k">fn</span> frame_ptr() -> u32;  <span class="k">fn</span> pres_events_ptr() -> u32           <span class="c">// draw list and the lossy presentation ring</span>
+<span class="k">fn</span> snapshot_len() -> u32;  <span class="k">fn</span> snapshot_into(ptr: u32)        <span class="c">// host copies out of a scratch window</span>
+<span class="k">fn</span> restore_from(ptr: u32, len: u32) -> Status
+<span class="k">fn</span> hash64() -> u64;  <span class="k">fn</span> hash_groups(out_ptr: u32)               <span class="c">// 2.4</span>
+<span class="k">fn</span> query(kind: u32, args_ptr: u32, out_ptr: u32) -> u32        <span class="c">// hit test, bounds, region of ops, jump arc</span>
+<span class="c">// review.wasm only</span>
+<span class="k">fn</span> review_begin(cfg_ptr: u32) -> Status;  <span class="k">fn</span> review_run(work_units: u32) -> ReviewStatus;  <span class="k">fn</span> review_out_ptr() -> u32</code></pre>
+  <p><code>review_run</code> is resumable: the worker calls it in slices of work units and can report progress between slices. There is no <code>link_trait</code> export in v1. Traits arrive as bytecode inside the binary recipe and run in the core's interpreter (section 5). If the WebAssembly backend is ever added, linking is a host-side operation through an exported function table (5.7).</p>
+
+  <h3><span class="n">3.5</span>Faults</h3>
+  <p>A fault (budget overrun, finiteness failure, queue overflow, generation exhaustion) is a value returned from <code>step</code>, never a trap. The step stops, the state is left as it was at the start of that step, and the host marks the version faulty.</p>
+  <p>A trap means a bug in the core. After a trap, the Rust heap and statics are undefined, so the host discards the instance. It loads the last version without a fault into a fresh instance and uploads the faulting tape. It never restores a snapshot into the trapped instance and never resumes the faulty version, because a deterministic fault would recur.</p>
+
+  <h3><span class="n">3.6</span>Ready for 3D</h3>
+  <p>The first release is 2D. Games are hashed, signed and remixed recipes, and mechanics are written against a typed API, so changing either later would mean migrating everything already made. Eight seams are built in now instead. They add no 3D features and don't slow 2D games.</p>
+  <table>
+    <thead><tr><th style="width:30%">Seam</th><th style="width:52%">What it means</th><th>Milestone</th></tr></thead>
+    <tbody>
+      <tr><td>Recipe schema</td><td>A <code>dimensions</code> field; levels are placed objects and spaces, with tiles as one kind of space</td><td>M1</td></tr>
+      <tr><td>Asset kinds</td><td>The registry knows meshes, rigs and materials</td><td>M1</td></tr>
+      <tr><td>Transforms</td><td>Every schema and API type carries z and a rotation; the arena allocates z columns only when <code>dimensions</code> is 3, so 2D memory and hashes don't change</td><td>M2</td></tr>
+      <tr><td>Physics modes</td><td>Movement and collision (section 4) is the first mode behind one interface; Rapier 2D and 3D are later modes</td><td>M2</td></tr>
+      <tr><td>Verdict contract</td><td>Lumen picks its checker by goal and physics mode; the graphs and planner of section 7 are the checker for 2D reach goals</td><td>M3</td></tr>
+      <tr><td>Render boundary</td><td>The core emits a frame list; renderers are swappable and stay outside the deterministic state. The camera rig of a camera-relative seat (its yaw and pitch) is the exception: it's hashed simulation state, and the renderer only draws from it (kernel-contracts.md section 5, O10; changed 2026-12-24)</td><td>M6</td></tr>
+      <tr><td>Camera</td><td>Camera kinds are data read by a system, not code in the renderer</td><td>M6</td></tr>
+      <tr><td>Mechanics API</td><td>Vectors have three components; queries take shapes rather than boxes</td><td>M8</td></tr>
+    </tbody>
+  </table>
+  <p>Together they cost 16 to 20 working days <span class="tag">estimate</span>. Each milestone's gate includes its seam: M2 runs a recipe with <code>dimensions: 3</code> and non-zero z through a stub physics mode, and M6 draws the same frame list through a second, trivial renderer. The 3D work itself, and its order, is in the separate 3D readiness note.</p>
+</section>
+
+<section class="chapter" data-num="4" data-title="The step">
+  <div class="chapter-head">
+    <div class="num">Section 4</div>
+    <h2>The step</h2>
+    <p class="lead">One step is six phases. Rules run in four of them and can only request changes; the movement phase is the only place position changes. That one rule makes the collision invariant hold whatever a trait does.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>Parts of this section, written on 2026-12-22, contradict later decisions; build-plan.md section 2.4 lists the parts that still stand. Where they differ, the newer documents win. rules.md section 4 and modules-and-blocks.md section 4 win for the phases, the order and event delivery in same-step waves; spec/abi-v1.md section 7 wins for the frame and the presentation ring. The movement solver here is still the starting point for <code>plat2d</code>.</p></div>
+
+  <h3><span class="n">4.1</span>Phases</h3>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 180" role="img" aria-label="Phases of a step">
+        <defs><marker id="e41" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="box" x="6" y="20" width="96" height="66" rx="9"/><text class="t-name" x="16" y="40">1 Input</text><text class="t-body" x="16" y="58">Pad latched;</text><text class="t-body" x="16" y="70">queue delivered</text>
+        <rect class="box sky" x="116" y="20" width="96" height="66" rx="9"/><text class="t-name" x="126" y="40">2 Early</text><text class="t-body" x="126" y="58">Rules on input</text><text class="t-body" x="126" y="70">and last step's events</text>
+        <rect class="box apricot" x="226" y="20" width="118" height="66" rx="9"/><text class="t-name" x="236" y="40">3 Movement</text><text class="t-body" x="236" y="58">Apply commands,</text><text class="t-body" x="236" y="70">kinematic, dynamic</text>
+        <rect class="box sky" x="358" y="20" width="96" height="66" rx="9"/><text class="t-name" x="368" y="40">4 Contact</text><text class="t-body" x="368" y="58">Sorted contact</text><text class="t-body" x="368" y="70">events</text>
+        <rect class="box sky" x="468" y="20" width="96" height="66" rx="9"/><text class="t-name" x="478" y="40">5 Late</text><text class="t-body" x="478" y="58">Timers, zones,</text><text class="t-body" x="478" y="70">score</text>
+        <rect class="box" x="578" y="20" width="96" height="66" rx="9"/><text class="t-name" x="588" y="40">6 Outcome</text><text class="t-body" x="588" y="58">Gates, win,</text><text class="t-body" x="588" y="70">lose, swap queue</text>
+        <path class="wire" d="M102 53H116" marker-end="url(#e41)"/><path class="wire" d="M212 53H226" marker-end="url(#e41)"/><path class="wire" d="M344 53H358" marker-end="url(#e41)"/><path class="wire" d="M454 53H468" marker-end="url(#e41)"/><path class="wire" d="M564 53H578" marker-end="url(#e41)"/>
+        <rect class="box q sand" x="116" y="112" width="448" height="50" rx="9"/>
+        <text class="t-name" x="128" y="132">Rules write only: own state, velocity channels, overrides, commands, events</text>
+        <text class="t-body" x="128" y="150">Commands (spawn, remove, resize, teleport, carry) are applied at the start of the next Movement</text>
+        <path class="wire q" d="M164 86V112"/><path class="wire q" d="M406 86V112"/><path class="wire q" d="M516 86V112"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 4.1. Phases.</b> Sky phases run rules in order key order (4.2). Apricot is the only phase that writes position.</figcaption>
+  </figure>
+
+  <h3><span class="n">4.2</span>Order</h3>
+  <p>Within a phase, handlers run in order of <code>(priority, link_key, slot)</code>. <code>link_key</code> is an integer assigned when a <code>link</code> op attaches a trait, stored in the recipe, and never reused. It is stable across edits to the trait's body or parameters; a content hash would not be, and would silently reorder traits after a typo fix. Core movement traits have fixed priorities below every generated trait's, so the interaction between native and generated code is defined.</p>
+  <p>Reads within a phase are sequential: a handler sees writes made earlier in the same phase. The order is total, so this is deterministic and cheap.</p>
+
+  <h3><span class="n">4.3</span>Velocity</h3>
+  <p>Each (trait, entity, axis) has its own persistent velocity channel. Gravity is a channel owned by the movement trait. A trait may also set an override for an axis with an expiry.</p>
+<pre><code>v_axis = if let Some(o) = winning_override(axis)      <span class="c">// highest priority, then lowest link_key</span>
+             o.value
+         else
+             Σ channel[t][axis] for t in order_key_order   <span class="c">// fixed summation order: float + is not associative</span>
+<span class="c">// push(axis, dv):         channel[self][axis] += dv</span>
+<span class="c">// override(axis, v, n):   sets this trait's override for n steps (n ≥ 1)</span>
+<span class="c">// channels decay only when their owner says so; nothing decays implicitly</span></code></pre>
+  <p>Version 1.0 had per-phase ownership of <code>vel</code>, which accepted a wall bounce in Contact that the platformer trait overwrote in the next step's Early phase. With channels the bounce persists until its owner clears it, and overrides conflict only with other overrides, which validation checks across all phases. After the sum, each axis is clamped on its own to <code>min_collider_thickness × 60</code> per second per substep, with up to 4 substeps for every continuous mode. The clamp is per axis, not on the speed's magnitude, as kernel-contracts.md section 1.4 now states (4.4).</p>
+
+  <h3><span class="n">4.4</span>Movement and collision</h3>
+  <ol>
+    <li><b>Apply commands</b> queued by rules in the previous step, in queue order. <code>spawn</code> allocates its slot here; <code>remove</code> frees it here. <code>resize</code> grows a collider only into free space. If it would overlap a dynamic body standing on it, it pushes that body up when the collider is one-way from below, and otherwise clamps to the free extent. <code>teleport-to</code> goes to an anchor and is resolved like a move with zero path.</li>
+    <li><b>Kinematic pass.</b> Path-following platforms and foes move first. Each records its displacement.</li>
+    <li><b>Dynamic pass.</b> Entities standing on a kinematic body receive its displacement as carry, then integrate their own velocity. Per axis, x then y, the swept box is tested against every grid cell it covers. The first contact clips the move.</li>
+    <li><b>One-way rule.</b> A one-way collider blocks a body only if <code>prev_bottom ≤ top + ε</code> and <code>vy ≥ 0</code> and the body isn't dropping through.</li>
+    <li><b>Contacts</b> are collected, then sorted by <code>(min spawn key, max spawn key, kind)</code> before any event is raised, so their order doesn't depend on how the grid stores cells or on recipe ids. This replaces the original sort by id (kernel-contracts.md section 2.4).</li>
+  </ol>
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>The passes above describe one movement mode. With eleven kernel modes, kernel-contracts.md section 2 wins on collision between modes: modes run in its fixed order (2.3), each body is seen by the other modes as a kinematic proxy (2.4), every pair of classes has a declared response (2.5), and the mode and space table is checked at load (2.6). The swept test and the one-way rule here remain the starting point for <code>plat2d</code>.</p></div>
+  <p>The grid's cell size is at least the largest dynamic collider. Static colliders larger than a cell are inserted into every cell they cover. The speed clamp guarantees that no body moves further than the thinnest collider in one step, so the swept test can't skip one.</p>
+  <div class="callout rule"><span class="label">Invariant C1</span><p>Position is written only in the Movement phase. At the end of every step, no dynamic body overlaps a solid collider, except a body rising through a one-way collider. The property test generates random recipes with resizing, spawning and moving platforms and checks C1 on every step.</p></div>
+
+  <h3><span class="n">4.5</span>Events</h3>
+  <p>There are two channels with different guarantees.</p>
+  <table>
+    <thead><tr><th style="width:18%">Channel</th><th style="width:44%">Carries</th><th>Guarantees</th></tr></thead>
+    <tbody>
+      <tr><td>Contact events</td><td><code>land</code>, <code>hit-wall(side)</code>, <code>bump-head</code>, <code>touch(tag, side)</code></td><td>Raised by Movement, handled in Contact the same step, in sorted order</td></tr>
+      <tr><td>Simulation queue</td><td>Custom events, <code>var-changed</code>, <code>spawned</code>, <code>removed</code>, <code>timer</code>, <code>enter</code>/<code>leave</code></td><td>Double-buffered. Delivered at the next step's Early phase (timers and zones at Late). In the snapshot and the hash. Capacity 256 per step; overflow is a fault.</td></tr>
+      <tr><td>Presentation ring</td><td>Collect, hurt, win and every simulation event, for sound and the interface</td><td>Lossy, not hashed. A write counter lets the host detect drops. Sized for 4 steps × the per-step cap. Each record carries a 64-bit event key, and the host marks it predicted or confirmed when it drains the ring, so a cue plays once per step and event key across rollbacks (build-plan A9, live-play.md 5.5).</td></tr>
+    </tbody>
+  </table>
+  <p>Because a handler never sees an event raised in its own step, an emit cycle (A emits y, B emits x on y) advances one step per hop and terminates trivially within a step. The cost is one step, about 16 ms, on chained mechanics.</p>
+
+  <h3><span class="n">4.6</span>Systems in the pilot</h3>
+  <table class="plain">
+    <thead><tr><th style="width:24%">System</th><th>Pilot behaviour</th></tr></thead>
+    <tbody>
+      <tr><td>Movement traits</td><td><code>move.platformer</code>, <code>move.path</code>, <code>move.catch</code>. Coyote time 6 steps, jump buffer 6 steps, variable jump by release</td></tr>
+      <tr><td>Pickups and gates</td><td>Counters and switches are monotone: counts only rise, doors only open, keys aren't consumed, treasure can't be destroyed</td></tr>
+      <tr><td>Hazards</td><td>Hearts, 60 invulnerability steps, respawn at the last checkpoint with gate state kept</td></tr>
+      <tr><td>Foes</td><td>Patrol and path with periods from a fixed set (multiples of 30 steps). Chasers exist but are marked "sampled-only" for review (7.4)</td></tr>
+      <tr><td>Spawners</td><td>Per-spawner and per-game caps enforced by the core; <code>spawn</code> at a cap returns none</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">4.7</span>The frame loop</h3>
+<pre><code><span class="c">// Host, per animation frame. acc is an integer number of microseconds.</span>
+acc = min(acc + elapsed_us, 4 * STEP_US)          <span class="c">// excess is dropped, never caught up</span>
+if tab_hidden or stall > 250 ms: acc = 0; pause()
+n = floor(acc / STEP_US)                           <span class="c">// STEP_US = 16_667, 16_666, 16_667 repeating: exact 60 Hz</span>
+latch_edges()                                      <span class="c">// a press and release inside one frame reach the first step</span>
+core.step(n); acc -= n * STEP_US
+render(lerp(prev, cur, acc / STEP_US))             <span class="c">// interpolation removes judder at 120 Hz</span></code></pre>
+  <p>Tier 3 devices render at 30 Hz and run two steps per frame; the presentation ring is sized for four.</p>
+</section>
+
+<section class="chapter" data-num="5" data-title="The rule language">
+  <div class="chapter-head">
+    <div class="num">Section 5</div>
+    <h2>The rule language</h2>
+    <p class="lead">Game rules and generated mechanics share one language, one checked bytecode and one interpreter, which lives in the Rust core. That interpreter is the reference semantics. A WebAssembly backend for the same bytecode is a later optimisation with its own design.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>This section was written on 2026-12-22 and contradicts later decisions, so it isn't a reference. rules.md, modules-and-blocks.md and build-plan.md section 3.5 win over it.</p></div>
+
+  <h3><span class="n">5.1</span>Why one interpreter</h3>
+  <p>Version 1.0 had three implementations of one semantics: bytecode rules in Rust, traits compiled to WebAssembly, and a TypeScript reference interpreter. Keeping three equal forever is a large cost. The compiled path also has a sandbox problem: a module that imports the core's memory can store anywhere in it, so isolation would depend entirely on our compiler being correct.</p>
+  <p>The interpreter's cost fits the play budget. Appendix C's interpreted mechanic ran about 2.4 million entity-steps in 218 ms in WebAssembly on V8, about 90 ns per entity-step <span class="tag ok">measured, M3 Pro</span>. Fifty trait-carrying entities cost about 5 µs a step, against a 2 ms simulation budget. The open question is review throughput, where the planner steps the world many thousands of times. Section 5.7 says when we'd add the compiler.</p>
+
+  <h3><span class="n">5.2</span>Shape of a trait</h3>
+<pre><code><span class="k">trait</span> wall-bounce <span class="k">on</span> player
+  <span class="k">param</span> strength: num = 0.8 <span class="k">stops</span> [0.4, 0.6, 0.8, 1.0, 1.2] "How bouncy walls are"
+  <span class="k">param</span> max: int = 2 <span class="k">stops</span> [1, 2, 3, 4] "Bounces before you land"
+  <span class="k">state</span> used: int = 0
+  <span class="k">on</span> hit-wall(side) <span class="k">in</span> contact <span class="k">if not</span> grounded <span class="k">and</span> used &lt; max:
+    override x = -sign(side) * strength * player.speed <span class="k">for</span> 8
+    push y = min(0, -0.6 * player.jump - vel.y)
+    used += 1
+    emit bounce
+  <span class="k">on</span> land <span class="k">in</span> contact: used = 0
+  <span class="k">moves</span>: wall-kick(from: wall, press: away)
+  <span class="k">probe</span> "kicks off a wall to reach a high ledge"
+    scene wall-gap(w: 160, h: 220); tape "run-right, jump, hold-left@18"; expect reach(ledge)</code></pre>
+
+  <h3><span class="n">5.3</span>Types and arithmetic</h3>
+  <table>
+    <thead><tr><th style="width:16%">Type</th><th>Semantics</th></tr></thead>
+    <tbody>
+      <tr><td><code>num</code></td><td>Computed in f64, stored as f32 at every state write. Division by zero yields 0. Every result clamps to ±1e9. NaN and infinity can't be produced.</td></tr>
+      <tr><td><code>int</code></td><td>i32 with saturating arithmetic. Conversion from <code>num</code> saturates and truncates toward zero.</td></tr>
+      <tr><td><code>bool</code>, <code>side</code></td><td><code>side</code> is an enum (left, right, up, down); <code>sign(side)</code> converts explicitly</td></tr>
+      <tr><td><code>tag</code>, <code>event</code></td><td>Interned to integers at compile</td></tr>
+      <tr><td><code>entity?</code></td><td>Returned by queries such as <code>nearest(tag, range)</code>. Fields can be read only after narrowing: <code>if let e = nearest(foe, 200): …</code></td></tr>
+    </tbody>
+  </table>
+  <p>There are no loops, no recursion and no strings. <code>random(a, b)</code> draws from the trait's counter-based stream (2.3 R6). Parameters take values from declared stops only (5.6).</p>
+
+  <h3><span class="n">5.4</span>Pipeline and trust</h3>
+  <ol>
+    <li><b>Parse and check</b> (TypeScript, <code>@ghosties/rules</code>, zero runtime dependencies): types, narrowing, declared writes, capability use.</li>
+    <li><b>Lint</b>: the slot-machine rule as a taint check (a value from <code>random</code> reaching a condition that guards <code>add</code> on a score or a reward <code>spawn</code>, inside a handler triggered by input). Timer and persistence lints are dropped: there is no wall clock and no storage to abuse.</li>
+    <li><b>Lower to bytecode.</b> A small stack bytecode with constant pools, one function per handler.</li>
+    <li><b>Verify</b> in Rust, at load, independently of the compiler: stack discipline, jump targets inside the function and forward-only (no loops), state offsets inside the trait's block, only allowed opcodes and actions.</li>
+    <li><b>Probe</b> in the server's engine pool (5.6).</li>
+  </ol>
+  <div class="callout rule"><span class="label">Trust rule</span><p>The recipe stores trait <b>source</b> and the rules-language version. Bytecode is a cache keyed by <code>H(source, compiler build)</code> and is not part of the recipe hash. The server compiles from source and never accepts bytecode from a client. A client may compile for offline use, but its bytecode only runs locally. Shared bundles carry server-compiled bytecode under the signature.</p></div>
+
+  <h3><span class="n">5.5</span>Cost admission</h3>
+  <p>Handlers have no loops, so each one's worst-case cost is the longest path through its bytecode, computed at compile time. What varies at runtime is how many times handlers run and what queries cost. Admission is static:</p>
+<pre><code>step_bound = Σ over handlers h:  wcet(h) × max_invocations(h)
+max_invocations: entity cap for the tag × (1, or contact cap 8 per entity for touch events, or queue cap 256)
+query costs:     nearest/overlapping/count charge grid cells visited plus candidates, with range clamped to level size;
+                 ray length clamped; history limited to 60 steps
+admit if step_bound ≤ STEP_BUDGET, else reject at compile with the handler that dominates</code></pre>
+  <p>With admission, an overrun at runtime should be impossible. The interpreter still counts work and treats an overrun as a fault (3.5), which would indicate a bug in the bound. The budget is in abstract units, identical on every device.</p>
+
+  <h3><span class="n">5.6</span>Probes and parameters</h3>
+  <ul>
+    <li><b>Ablation.</b> A probe counts only if its expectation fails with the trait unlinked and passes with it. Otherwise it proves nothing about the trait and is rejected.</li>
+    <li><b>Move probes.</b> For each declared move, the layout generator builds a scene where the base envelope can't reach and the move is required. The planner must use the move to pass.</li>
+    <li><b>One failure path.</b> A failing probe goes back to the model with the trace, at most twice, then the trait is rejected. There is no "bonus" state.</li>
+    <li><b>Undeclared movement.</b> A trait that writes hero velocity or gravity without a declared move turns off negative reachability claims for that game (7.3).</li>
+    <li><b>Parameter stops.</b> Sliders snap to 4 to 7 declared stops. Each stop is a separate value in the recipe, so each is a version reviewed like any other, lazily and cached by hash. Version 1.0's claim that a slider never needs review is withdrawn.</li>
+  </ul>
+
+  <h3><span class="n">5.7</span>The WebAssembly backend, later</h3>
+  <p>We add it only if the planner misses its tier 2 budget with the interpreter, measured in the Lumen milestone. Its design is fixed now so it can't regress the sandbox:</p>
+  <ul>
+    <li>Trait modules import <b>no memory</b>, no globals and no tables. They import only the core's accessor functions (get and set by entity and field), which check the running trait's declared reads and writes.</li>
+    <li>The host instantiates each module and writes its handler exports into a <code>funcref</code> table the core exports. The core dispatches with <code>call_indirect</code> and a fixed type index.</li>
+    <li>A byte-level validator, separate from the compiler, rejects any module with a memory, table or global, <code>memory.grow</code>, or an import outside the ABI list. It runs on client and server before instantiation.</li>
+    <li>Differential testing runs whole review tapes interpreted and compiled and compares the state hash every step.</li>
+  </ul>
+  <p>Accessor calls cost more than the benchmark's direct loads, so the 8.2 ms figure in Appendix C must be re-measured in this shape before the decision.</p>
+</section>
+
+<section class="chapter" data-num="6" data-title="Recipes, hashes and versions">
+  <div class="chapter-head">
+    <div class="num">Section 6</div>
+    <h2>Recipes, hashes and versions</h2>
+    <p class="lead">A version is an immutable node. The server is authoritative for its content. The only mutable, contended state in the whole game model is one pointer per game.</p>
+  </div>
+
+  <h3><span class="n">6.1</span>Recipe format</h3>
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>The recipe below is the template engine's (<code>template</code>, <code>prototypes</code>, <code>entities</code>). build-plan.md section 3.1 and the specs in <code>spec/</code> replace it with eleven blocks over a registered vocabulary, templates with <code>count</code>, players and layout provenance, and section 6.4's projections with build-plan.md section 3.3's. The id grammar, JSON Pointer paths and whole-document validation below still hold.</p></div>
+<pre><code><span class="k">interface</span> Recipe {
+    format: <span class="k">"ghosties/1"</span>;
+    pins: { spec: SemVer; rules: SemVer; generators: SemVer; engineAbi: number };
+    meta: { title: string; pitch: string; band: Band };            <span class="c">// look projection</span>
+    template: <span class="k">"platformer"</span> | <span class="k">"catch"</span>;                               <span class="c">// pilot</span>
+    world: WorldRef;                                                 <span class="c">// look projection</span>
+    physics: { gravity: number };
+    level: { width: number; height: number; zones: Zone[] };
+    prototypes: Prototype[];                                         <span class="c">// arrays of {id, …}, never maps</span>
+    entities: Placed[];
+    rules: TraitSource[];  traits: TraitLink[];                      <span class="c">// source text + link_key + params at stops</span>
+}
+<span class="k">type</span> Band = <span class="k">"7-8"</span> | <span class="k">"9-10"</span> | <span class="k">"11-12"</span>;                              <span class="c">// the only age enum; one age band, 7 to 12, uses all three (releases-and-turns.md 1.2)</span></code></pre>
+  <ul>
+    <li><b>Ids</b> match <code>^[a-z][a-z0-9-]{0,31}$</code> and are checked against one reserved-word list (<code>constructor</code>, <code>prototype</code>, <code>__proto__</code> and the schema's own keys). Keyed collections are arrays sorted by id, so no user-chosen string ever becomes an object key.</li>
+    <li><b>Paths</b> are JSON Pointer segment arrays everywhere, including errors and knobs. There is no dotted syntax.</li>
+    <li><b>Validation</b> runs on the whole document after all ops are applied, not per op, so a <code>move</code> delta is range-checked on its result.</li>
+  </ul>
+
+  <h3><span class="n">6.2</span>Ops</h3>
+  <p><code>set</code>, <code>add</code>, <code>remove</code>, <code>move</code>, <code>link</code>, <code>unlink</code>, <code>look</code>, and <code>place</code>. <code>place</code> is resolved by the layout generators at the pinned <code>generators</code> version into concrete <code>add</code> ops before a version is made, so stored versions contain only concrete ops. Knob ops carry a catalogue id, not a path; the catalogue maps it to a pointer and a range. Limits: 200 ops per version, 2,000 entities per recipe.</p>
+
+  <h3><span class="n">6.3</span>Canonical form</h3>
+  <p>RFC 8785 (JSON Canonicalization Scheme). It fixes number formatting to ECMAScript shortest round trip and key order to UTF-16 code units, and the validator rejects <code>−0</code>, NaN and non-finite numbers before canonicalisation. A hand-rolled canonicaliser built on <code>JSON.stringify</code> would turn <code>−0</code> into <code>0</code> and NaN into <code>null</code>, so distinct recipes could collide.</p>
+
+  <h3><span class="n">6.4</span>Two projections, two hashes</h3>
+  <table>
+    <thead><tr><th style="width:16%">Hash</th><th style="width:44%">Covers</th><th>Keys</th></tr></thead>
+    <tbody>
+      <tr><td><code>simHash</code></td><td>Superseded: build-plan.md section 3.3 defines it over the block recipe's simulation projection. This version said template, physics, level, prototypes without look ids, entities, rule and trait source, link keys, params, pins</td><td>Reach graph, planner tapes, bot results, fix candidates</td></tr>
+      <tr><td><code>lookHash</code></td><td>world, look ids, cast looks, meta text</td><td>Contrast, flash, OCR, text checks</td></tr>
+      <tr><td><code>versionHash</code></td><td><code>BLAKE3(simHash ‖ lookHash)</code></td><td>Storage identity, confirmation</td></tr>
+    </tbody>
+  </table>
+  <p>Version 1.0 said a look change can never invalidate a review, then hashed looks and logic together. With two projections, "make it night" reuses every simulation result and only reruns the look checks. This is also what makes decision D8 cheap: looks apply during play, rules wait.</p>
+
+  <h3><span class="n">6.5</span>Review cache key</h3>
+<pre><code>sim_review_key  = (simHash, engine_build_hash, rules_version, review_config_hash)
+look_review_key = (lookHash, simHash, route_tape_hash, render_build_hash, check_versions, viewports, tier)
+review_config   = { seed_set, work_unit_budget, bot_profile_version, verdict_policy_version }</code></pre>
+  <p>Recalibrating the bot, changing verdict policy or changing seeds changes <code>review_config_hash</code>, so stale verdicts can't be served. The look key carries the device <code>tier</code> because each tier draws different world pack geometry (world-packs.md 7.4), so a look review on one tier is never reused for another. build-plan.md section 3.3 is authoritative for both keys.</p>
+
+  <h3><span class="n">6.6</span>Versions and the pointer</h3>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 160" role="img" aria-label="Versions and the current pointer">
+        <defs><marker id="e66" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="box" x="10" y="20" width="90" height="44" rx="9"/><text class="t-name" x="22" y="47">v1</text>
+        <rect class="box" x="130" y="20" width="90" height="44" rx="9"/><text class="t-name" x="142" y="47">v2</text>
+        <rect class="box" x="250" y="20" width="90" height="44" rx="9"/><text class="t-name" x="262" y="47">v3</text>
+        <rect class="box" x="370" y="20" width="110" height="44" rx="9"/><text class="t-name" x="382" y="40">v4</text><text class="t-small" x="382" y="55">device A</text>
+        <rect class="box" x="370" y="92" width="110" height="44" rx="9"/><text class="t-name" x="382" y="112">v5</text><text class="t-small" x="382" y="127">device B, offline</text>
+        <rect class="box sky" x="130" y="92" width="120" height="44" rx="9"/><text class="t-name" x="142" y="112">v6 full build</text><text class="t-small" x="142" y="127">sibling of v2</text>
+        <path class="wire" d="M100 42H130" marker-end="url(#e66)"/><path class="wire" d="M220 42H250" marker-end="url(#e66)"/><path class="wire" d="M340 42H370" marker-end="url(#e66)"/><path class="wire" d="M300 64V114H370" marker-end="url(#e66)"/><path class="wire" d="M55 64V114H130" marker-end="url(#e66)"/>
+        <rect class="box gold" x="530" y="50" width="140" height="56" rx="9"/><text class="t-name" x="542" y="72">games.current</text><text class="t-body" x="542" y="90">= v4, ptr_seq 9</text>
+        <path class="wire q" d="M530 70H484" marker-end="url(#e66)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 6.1. Branches never conflict.</b> v4 and v5 are both valid children of v3. Only moving <code>games.current</code> is contended.</figcaption>
+  </figure>
+  <ul>
+    <li><b>Insert-only.</b> A version's id is a client-generated UUIDv7. <code>n</code>, the number the child sees, is assigned by the server; the client shows a provisional number until confirmed. Two versions with the same parent are siblings, never a conflict.</li>
+    <li><b>Pointer compare-and-swap.</b> Undo, restore, accepting a full build and every new version move the pointer with <code>UPDATE games SET current = $v, ptr_seq = ptr_seq + 1 WHERE id = $g AND ptr_seq = $expected</code>. On failure, the client shows "your other device changed this" with both branches.</li>
+    <li><b>Origin and server versions.</b> Every version records its <code>origin</code>: <code>turn</code>, <code>edit</code>, <code>art</code>, <code>tuning</code> or <code>pack</code> (art-pipeline.md section 7.1; <code>tuning</code> and <code>pack</code> proposed there). Server versions move the pointer with the same compare-and-swap, behind any turn in flight, through the one writer per game (art-pipeline.md 7.2). A new game's version 2 is stored as <b>offered</b> and doesn't move the pointer until the kid accepts it (releases-and-turns.md section 3.2).</li>
+    <li><b>No rebasing.</b> Version 1.0 rebased ops onto a new base after a conflict. That is ill-defined (a remove meets a sibling move of the same entity), and it isn't needed once branches are legal.</li>
+  </ul>
+
+  <h3><span class="n">6.7</span>Confirmation: the server is authoritative</h3>
+  <ol>
+    <li>The client applies ops locally, shows the result, and sends <code>{id, parent, ops, clientHash, specVersion}</code> to <code>POST /games/:g/versions</code>. Offline chains upload in one batch in topological order.</li>
+    <li>The server applies the ops to the parent with the spec package named by <code>specVersion</code>. It keeps the last N spec packages loaded; an older client gets <code>426</code> and reloads.</li>
+    <li>The server stores the result under its own hash and returns it. If it differs from <code>clientHash</code>, the client adopts the server's recipe, and the server records both canonical byte streams as a telemetry event for debugging. Nothing the child made is discarded.</li>
+  </ol>
+  <p>Version 1.0 rejected the version on a mismatch and rolled the client back. Any deploy while a builder was open would then have caused systematic mismatches, and an offline chain of five versions would have been thrown away.</p>
+
+  <h3><span class="n">6.8</span>Pins and bundles</h3>
+  <p>A published bundle stores the compiled binary recipe and server-compiled trait bytecode, produced at review time, plus the engine ABI version. Players load <code>engine.wasm</code> at the pinned build plus the binary, and never recompile with a newer compiler. The host keeps an adapter per ABI major version, and the CDN keeps every engine build referenced by a live share. A page that shows games with different pins compiles one module per pin, which counts against the device tier's instance budget.</p>
+</section>
+
+<section class="chapter" data-num="7" data-title="Lumen">
+  <div class="chapter-head">
+    <div class="num">Section 7</div>
+    <h2>Lumen</h2>
+    <p class="lead">Lumen makes three kinds of claim with different strength: finishability is proved by a tape, unreachability is proved by an over-approximation, and difficulty is sampled. Every verdict says which kind it is.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>This section was written on 2026-12-22 and contradicts later decisions, so it isn't a reference. lumen-composed.md wins over it. The reach graph and planner here are still the starting point for the reach provider, but not their goal model.</p></div>
+
+  <h3><span class="n">7.1</span>What "finishable" means</h3>
+  <div class="callout rule"><span class="label">Definition F1</span><p>A version is finishable if every seed in its served seed set has a stored winning tape that replays to a win on the pinned engine. A child is only ever given a seed from that set.</p></div>
+  <p>Two engine properties make F1 mean what the card says:</p>
+  <ul>
+    <li><b>Counter-based randomness</b> (2.3 R6). With a single sequential stream, which value a spawner gets depends on the order of draws, which depends on input, so a child's run on seed s visits configurations Lumen never ran. With counter-based draws, the k-th draw of a spawner is fixed by the seed alone.</li>
+    <li><b>Monotone gates</b> (4.6). If counters only rise, doors only open, keys aren't consumed, treasure can't be destroyed, and respawn keeps gate state, then no reachable state is a dead end. One winning tape from the start then implies the goal is reachable from any state the child can reach. Without monotonicity, one tape proves nothing about soft-locks.</li>
+  </ul>
+  <p>Anything that breaks monotonicity (a generated trait that writes a gate, chasers, timed treasure) marks the version <b>sampled-only</b>: the claim becomes "Lumen won N of M runs", never "finishable".</p>
+
+  <h3><span class="n">7.2</span>Verdict vocabulary</h3>
+  <table>
+    <thead><tr><th style="width:24%">Verdict</th><th style="width:40%">Evidence</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td>Finishable</td><td>F1 holds</td><td>Shareable</td></tr>
+      <tr><td>Unreachable</td><td>The goal is unreachable in the over-approximate graph, with the blocking cut</td><td><span class="tag must">Block</span>, with an exact reason ("needs 2.7 units, the cat jumps 2.3")</td></tr>
+      <tr><td>Couldn't find a way</td><td>Over-approximation reaches the goal; the planner ran out of budget</td><td><span class="tag must">Block</span> for sharing; the child's own winning tape, replayed on the server, lifts it</td></tr>
+      <tr><td>Too complex to check</td><td>Graph size over the cap before search (7.6)</td><td><span class="tag must">Block</span>, with "simplify the level" or the child's tape</td></tr>
+      <tr><td>Sampled-only</td><td>Non-monotone or chaser mechanics; N wins of M</td><td>Shareable with the sampled wording</td></tr>
+      <tr><td>Fault</td><td>Budget, finiteness or queue fault on any reviewed tape</td><td><span class="tag must">Block</span>; previous version stays current</td></tr>
+    </tbody>
+  </table>
+  <p>Version 1.0 listed "treasure gate higher than the route collects" as a note, while its own rule said an unwinnable version blocks. With this vocabulary: if fewer than K treasures are reachable even in the over-approximation, it is Unreachable with "only M can be reached"; if they are reachable but the planner fell short, it is Couldn't find a way.</p>
+
+  <h3><span class="n">7.3</span>Two graphs</h3>
+  <p>An (x, y) envelope region loses which trajectory produced which point, so "intersects without passing through a collider" isn't well defined. Lumen keeps two graphs with stated roles.</p>
+  <table>
+    <thead><tr><th style="width:20%">Graph</th><th style="width:44%">Built from</th><th>Used to prove</th></tr></thead>
+    <tbody>
+      <tr><td>Over-approximate</td><td>Maximum run-up, full hold range, coyote time, full air control; only colliders that block the whole swept cross-section count</td><td>Unreachability, and the cut for fixes</td></tr>
+      <tr><td>Under-approximate</td><td>Concrete input macros (run-up steps r, hold steps h, air-steer pattern a) simulated from a grid of take-off positions on each surface</td><td>Nothing alone; its edges are the planner's moves, each confirmed by the simulation</td></tr>
+    </tbody>
+  </table>
+  <p>Envelopes are cached by (movement parameters, engine build, set of linked traits that write hero velocity). If any linked trait writes hero velocity or gravity without a declared move, negative claims are disabled for that game: the over-approximation would be wrong, so the verdict can only be Finishable, Couldn't find a way or Sampled-only.</p>
+
+  <h3><span class="n">7.4</span>Foes</h3>
+  <p>Foes with periodic motion are handled by safe-interval path planning (SIPP). For each edge, only foes whose swept area overlaps the edge's trajectory corridor matter, usually 0 to 2. Each node carries the safe intervals during which standing there is safe; waiting is an action. The state count is bounded by the sum of safe intervals per node, not by the hyperperiod of all foes. Foe periods come from a fixed set (multiples of 30 steps) so local hyperperiods stay small. Chasers depend on the hero, have no time windows, and make the version sampled-only.</p>
+
+  <h3><span class="n">7.5</span>The planner</h3>
+<pre><code>state key  = (node, quantised landing x, gate bitset, collected treasure set id, safe-interval index)
+search     = weighted A*, w = 1.5, h = graph distance to goal in the over-approximation
+tie-break  = (f, g, node id, insertion sequence)                <span class="c">// deterministic; no randomised hashers</span>
+expand     = for each under-approximate edge: restore frontier snapshot, run the macro, record landing
+snapshots  = kept at frontier nodes only; interior states rebuilt from the tape prefix
+terminate  = goal reached, open set empty, or work units exhausted
+hearts     = may be spent; hazards cost g, so damage-free routes are preferred</code></pre>
+  <h4>Treasure gates</h4>
+  <p>Lumen needs the largest number of treasures collectible on any walk from start to goal, not the cheapest tour. With monotone gates that number is exact and cheap: attach each treasure to the node or edge that collects it, condense the over-approximate graph into strongly connected components (all treasure inside one component is collectible), run a longest-path pass over the condensation DAG weighted by treasure, and repeat as gates open. This is O(V + E) per pass. The planner then orders pickups inside each component with nearest-neighbour and confirms the run in simulation. Version 1.0 called this orienteering, which is NP-hard and wasn't bounded.</p>
+
+  <h3><span class="n">7.6</span>Budgets and tiers</h3>
+  <table>
+    <thead><tr><th style="width:24%">Stage</th><th style="width:22%">Runs on</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>Static checks, graph size cap</td><td>Client</td><td>Rejects graphs over 20,000 nodes × 16 gate bits × safe intervals before search <span class="tag">estimate</span></td></tr>
+      <tr><td>Graphs, planner, tape</td><td>Client worker</td><td>Fixed work units; target 300 ms on tier 2 <span class="tag info">target</span></td></tr>
+      <tr><td>Fix candidates (analytic)</td><td>Client worker</td><td>Top 4 re-verified with graphs and planner</td></tr>
+      <tr><td>Bot runs</td><td>Client worker, after the verdict</td><td>Asynchronous; 10 to 40 runs</td></tr>
+      <tr><td>Look and text checks, OCR, image classifier</td><td>Server</td><td>On confirm, before sharing</td></tr>
+    </tbody>
+  </table>
+  <p>The budget is in work units, so a slow device takes longer in wall-clock time but reaches the same verdict. Wall-clock time only decides when the interface says "still checking". Version 1.0 put bots, fix search and image checks inside the 300 ms client budget; the prototype's fix search alone took 1.3 to 2.4 s on an M3 Pro <span class="tag ok">measured</span>.</p>
+
+  <h3><span class="n">7.7</span>The bot and its statistics</h3>
+  <ul>
+    <li><b>One parameterised bot</b> for the pilot, with reaction delay, timing noise and hesitation, seen through the canonical viewport of 20 × 11.25 world units per seat (R10). Cards say "Lumen's bot won 7 of 10", never an age. Age profiles are fitted to pilot tapes later.</li>
+    <li><b>Stopping rule.</b> An anytime-valid confidence sequence on the win rate. Stop when the interval lies inside one difficulty band; at the cap of 40 runs (about ±15% at 95%), report a two-band range.</li>
+    <li><b>Comparing versions.</b> Common random numbers: the same bot noise seeds for every version of a game, so differences are paired. "Got harder" appears only when a paired McNemar test passes at α divided by the number of warnings shown in the session.</li>
+    <li><b>Scope of bounds.</b> "No failure in n runs" bounds the failure rate under the bot and seed distribution only. Cards say "in Lumen's runs", not about children.</li>
+  </ul>
+
+  <h3><span class="n">7.8</span>Fix search</h3>
+  <ol>
+    <li><b>Candidates come from the cut</b>: the edges from the reachable set towards the goal in the over-approximate graph.</li>
+    <li><b>Each is solved analytically</b> by bisection on the envelope: the smallest ledge drop, gap reduction or jump increase that makes the edge feasible.</li>
+    <li><b>The top 4 are re-verified</b> with graphs and the planner. Bots and look checks for a chosen fix run afterwards.</li>
+    <li><b>Ranking</b>: local before global, smaller before larger, with a penalty for undoing an op from the current turn. A child who just asked for "18 gems" isn't offered "need 12 instead" first.</li>
+    <li><b>Fixes are stored as intent</b>: generator, target ids and the constraint ("edge 5 to 6 feasible"). When the child taps one, the generator reruns on the current version and re-verifies; the card disappears if nothing passes.</li>
+  </ol>
+
+  <h3><span class="n">7.9</span>Determinism of the review</h3>
+  <p>The review itself is deterministic given its key (6.5): ordered collections only, fixed tie-breaks, fixed budgets. The same version reviewed twice produces the same tape and verdict, which is what makes caching and certificates sound.</p>
+
+  <h3><span class="n">7.10</span>The server's part: certificates</h3>
+  <p>The server does not rerun the review. On confirm, the client uploads its winning tapes with the version. The server's engine pool replays each tape on the pinned build and checks the final state hash and the win event, which costs O(steps), a few milliseconds per tape. It also replays the child's own winning tape when one lifts a block, and runs the look and text checks the client can't.</p>
+  <div class="callout rule"><span class="label">Invariant L1</span><p>A client "finishable" can never become a server block on finishability. A failed certificate replay is a determinism bug and pages the on-call engineer.</p></div>
+  <p>Expected differences, such as a client "still checking" becoming a server result, or a difficulty band moving, are not errors and aren't counted against any objective.</p>
+</section>
+
+<section class="chapter" data-num="8" data-title="Turns and models">
+  <div class="chapter-head">
+    <div class="num">Section 8</div>
+    <h2>Turns and models</h2>
+    <p class="lead">A turn is one model-backed request. Everything a client can do without a model (knobs, card actions, undo) goes through the versions API instead. Turns are a small state machine in Postgres with an event log, so any replica can serve any stream.</p>
+  </div>
+
+  <h3><span class="n">8.1</span>Two paths</h3>
+  <table>
+    <thead><tr><th style="width:26%">Path</th><th style="width:36%">Used by</th><th>Who makes the version</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /games/:g/versions</code></td><td>Knobs, card actions, fixes, undo, offline edits</td><td>Client applies, server confirms (6.7)</td></tr>
+      <tr><td><code>POST /turns</code></td><td>Anything said or typed</td><td>Server creates it and streams the ops and the expected hash; the client applies and checks</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">8.2</span>The envelope</h3>
+<pre><code><span class="k">interface</span> Turn {
+    requestId: string;                         <span class="c">// UUIDv7, idempotency key</span>
+    gameId: string;
+    confirmedBaseId: string;                   <span class="c">// last version the server has confirmed</span>
+    pending?: { versions: PendingVersion[] };  <span class="c">// local versions not yet confirmed; confirmed inline first</span>
+    surface: Surface;
+    input: { kind: <span class="k">"said"</span>; text: string; via: <span class="k">"voice"</span> | <span class="k">"typed"</span> | <span class="k">"chip"</span>; replaces?: string };
+    selection?: { entities: string[] };
+    play?: { tapeRef: string; summary: RunSummary };
+}</code></pre>
+  <p>A knob change followed immediately by speech is the normal fast path, and the knob's version may still be unconfirmed when the turn arrives. <code>pending</code> lets the server confirm that chain inline before it assembles context, in one round trip. <code>replaces</code> carries the text of a superseded turn ("no, make it blue" has no object otherwise).</p>
+
+  <h3><span class="n">8.3</span>The turn state machine</h3>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 150" role="img" aria-label="Turn states">
+        <defs><marker id="e83" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="box" x="10" y="44" width="100" height="44" rx="9"/><text class="t-name" x="22" y="70">accepted</text>
+        <rect class="box sky" x="150" y="44" width="100" height="44" rx="9"/><text class="t-name" x="162" y="70">running</text>
+        <rect class="box apricot" x="300" y="44" width="120" height="44" rx="9"/><text class="t-name" x="312" y="70">ops_committed</text>
+        <rect class="box gold" x="470" y="44" width="90" height="44" rx="9"/><text class="t-name" x="482" y="70">done</text>
+        <rect class="box q" x="150" y="108" width="100" height="34" rx="9"/><text class="t-name" x="162" y="130">cancelled</text>
+        <rect class="box q" x="300" y="6" width="120" height="30" rx="9"/><text class="t-name" x="312" y="26">held</text>
+        <path class="wire" d="M110 66H150" marker-end="url(#e83)"/><path class="wire" d="M250 66H300" marker-end="url(#e83)"/><path class="wire" d="M420 66H470" marker-end="url(#e83)"/>
+        <path class="wire q" d="M200 88V108" marker-end="url(#e83)"/><path class="wire q" d="M230 44L300 24" marker-end="url(#e83)"/>
+        <text class="t-small" x="440" y="110">Each arrow is a single-row compare-and-swap.</text>
+        <text class="t-small" x="440" y="124">One running turn per game, by partial unique index.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 8.1. Turn states.</b> The <code>ops</code> event is sent only after the move to <code>ops_committed</code> succeeds, so a cancel and a commit can't both win.</figcaption>
+  </figure>
+<pre><code><span class="k">create unique index</span> one_running_turn <span class="k">on</span> turns(game_id) <span class="k">where</span> state = <span class="k">'running'</span>;
+<span class="c">-- commit:  update turns set state='ops_committed', version_id=$v where id=$t and state='running'</span>
+<span class="c">-- cancel:  update turns set state='cancelled' where id=$t and state='running'   (then abort the model fetch)</span></code></pre>
+  <ul>
+    <li><b>One turn in flight per game.</b> The client enforces it; the index makes it true. Supersede is client-side: cancel, then send a new turn with <code>replaces</code>.</li>
+    <li><b>Cancel aborts the upstream request</b> with an AbortController, which stops output token billing at that point.</li>
+    <li><b>Idempotency.</b> <code>unique(child_id, request_id)</code> plus <code>body_sha256</code>. A retry with the same body attaches to the existing stream; the same id with a different body gets 409.</li>
+    <li><b>Stale base.</b> If <code>games.current</code> moved while the turn ran, the ops are re-validated against the new current version before commit. If they no longer apply, the turn is re-run once with fresh context, then held.</li>
+  </ul>
+
+  <h3><span class="n">8.4</span>Streaming</h3>
+  <p>Events go to <code>turn_events(turn_id, seq, kind, payload, created_at)</code>. Text deltas are coalesced into sentence chunks or 100 ms windows, about 10 to 20 writes per turn. A replica serving a stream reads from the table and waits on <code>LISTEN turn_&lt;id&gt;</code>; reconnecting with <code>after=seq</code> works on any replica. Rows live 24 hours and are in the deletion scope (9.4). Progress events carry an <code>actor</code> field that the interface maps to a ghost; the ghosts are presentation and appear nowhere else in the system.</p>
+
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>Sections 8.5 to 8.8 describe the template engine's turn. build-plan.md section 3.7 and releases-and-turns.md sections 2 to 5 win over them: the request classes (with <code>new-game</code> in two versions), the tools, the step order with the line writer running beside Lumen, and the latency and cost lines. Two rules stay: Boo's line has one writer, the line writer, from the validated diff (D17), and no handler output carries a line; and the server holds one writer per game, which a turn in flight, art arrivals and <code>tuning</code> and <code>pack</code> versions share (art-pipeline.md 7.2).</p></div>
+
+  <h3><span class="n">8.5</span>Boo's line</h3>
+  <p>With structured output, the line is generated before the ops are validated. Version 1.0 streamed it and read it aloud at once, so Boo could say "I added seven snowmen" for ops that then failed validation, and model-written words reached speech before the output text check. The line is now in two parts:</p>
+  <ol>
+    <li><b>An acknowledgement,</b> from a template keyed by the router's class and the nouns it extracted ("Snowmen, coming up."). Deterministic, pre-checked, under a second.</li>
+    <li><b>The real line,</b> generated after the ops validate, from the validated diff, so "says what changed" is true by construction. Each sentence passes the word lists synchronously and a Haiku classifier (about 150 ms) before it is shown or spoken.</li>
+  </ol>
+
+  <h3><span class="n">8.6</span>Model calls</h3>
+  <table>
+    <thead><tr><th style="width:20%">Call</th><th style="width:28%">Model and settings</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Router</td><td>Haiku 5.5, thinking off, effort low, max 64 output tokens, structured</td><td>Runs in parallel with the input safety check</td></tr>
+      <tr><td>Content patch</td><td>Haiku 5.5, effort medium, 4 tool steps</td><td>Started speculatively with the router on <code>builder.chat</code>; discarded if the class differs</td></tr>
+      <tr><td>Structural patch</td><td>Sonnet 5.5, effort medium, 8 tool steps</td><td>Thinking can't be fully disabled on Sonnet 5.5; it is billed as output</td></tr>
+      <tr><td>Trait writer</td><td>Sonnet 5.5, effort high</td><td>Source only; the server compiles and probes</td></tr>
+      <tr><td>Line and text checks</td><td>Haiku 5.5, thinking off</td><td>Per sentence</td></tr>
+      <tr><td>Eval judge</td><td>Opus 5.5 via the Batch API</td><td>Offline only</td></tr>
+    </tbody>
+  </table>
+  <p><b>One repair ladder, one deadline.</b> Attempt, repair, repair, then held with an honest line and three alternatives. The turn has a hard deadline per class (8 s content, 20 s structural, 45 s mechanic). Opus isn't on the live path.</p>
+  <p><b>Caching.</b> Prefixes (system prompt, schema summary, examples) are ordered for caching. At pilot traffic the structural and trait-writer prefixes are cold at a 5-minute TTL, so they use the 1-hour TTL. Caches are per model, so a fallback model always starts cold.</p>
+
+  <h3><span class="n">8.7</span>Context</h3>
+  <p>The server assembles context from the confirmed current version: the recipe index (a compact summary of the level, about 400 tokens), the last review summary, the last six turns summarised, the open question and the selection. The model fetches full entities with <code>spec.get</code>. Tools are deterministic and run in the engine pool: <code>layout.*</code> for placement inside jump envelopes, <code>review.quick</code> for a reachability check before committing.</p>
+
+  <h3><span class="n">8.8</span>Cost</h3>
+  <table>
+    <thead><tr><th style="width:30%">Turn class</th><th style="width:22%">Estimate</th><th>Basis</th></tr></thead>
+    <tbody>
+      <tr><td>Content patch</td><td>about $0.002</td><td>Haiku 5.5: 5 calls × (8k cached + 3k uncached) + 800 output</td></tr>
+      <tr><td>Structural patch</td><td>$0.10 to $0.15</td><td>Sonnet 5.5: about 40k uncached input + 3 to 5k output and thinking</td></tr>
+      <tr><td>New mechanic</td><td>$0.15 to $0.40</td><td>Sonnet 5.5 at high effort with up to two repairs</td></tr>
+      <tr><td>New game</td><td>$0.08 to $0.20</td><td>Fast brief plus full brief</td></tr>
+    </tbody>
+  </table>
+  <p>Prices are the reviewers' list-price assumptions and are confirmed against the current price list in the turns milestone. Version 1.0 estimated new mechanics at $0.03 to $0.08 and claimed three games a week with forty edits each would cost under a dollar a month. Its own numbers give $2.60 to $4.16. Turn-count caps also don't bound cost: 10 mechanics a day at $0.40 is $120 a month.</p>
+  <div class="callout decision"><span class="label">Control</span><p>A per-child budget in dollars, computed as a running sum from the turn log: $0.15 a day by default with per-class sub-limits (mechanics at most $0.08 a day), soft warning at 80%, then Boo offers only no-model actions until the next day. Every handler is priced from cassette replays with real usage, including thinking and cache reads, before the turns milestone's gate.</p></div>
+</section>
+
+<section class="chapter" data-num="9" data-title="Data, storage and jobs">
+  <div class="chapter-head">
+    <div class="num">Section 9</div>
+    <h2>Data, storage and jobs</h2>
+    <p class="lead">One Postgres database with row-level security by family, object storage scoped by family and encrypted per family, and a job table for everything durable. Deletion is designed in, not added.</p>
+  </div>
+
+  <h3><span class="n">9.1</span>Schema</h3>
+<pre><code><span class="c">-- Every family table carries family_id; RLS policy: family_id = current_setting('app.family')::uuid.</span>
+<span class="c">-- Exceptions (live-play.md 3.2): play_cards adds a friend-read policy, and the link tables</span>
+<span class="c">-- (friendships, friend_reports, sessions, session_seats) hold two families' ids under a two-family policy.</span>
+families(id, region, plan, consent_method, consented_at, data_key_id)
+children(id, family_id, display_name_enc, band, settings, daily_budget_usd)
+games(id, family_id, child_id, title_enc, current_version, ptr_seq, share_state, remix_of)
+versions(id uuid pk, family_id, game_id, n, parent, sim_hash, look_hash, version_hash,
+         ops jsonb, author, surface, turn_id, state, spec_version, created_at)
+  unique(game_id, n);  index(game_id, created_at);  index(sim_hash)
+version_blobs(version_id, blob_key)            <span class="c">-- recipe, tapes; drives GC</span>
+version_traits(version_id, trait_source_hash)  <span class="c">-- recall without scanning object storage</span>
+reviews(sim_review_key pk, verdict, findings jsonb, tape_keys, created_at)   <span class="c">-- no child content: shared globally</span>
+look_reviews(look_review_key pk, findings jsonb)
+turns(id, family_id, child_id, game_id, request_id, body_sha256, state, base_version, version_id,
+      class, handler, models, tokens jsonb, cost_usd, latency jsonb, created_at)
+  unique(child_id, request_id);  index(child_id, created_at);  index(game_id, created_at)
+turn_events(turn_id, seq, kind, payload, created_at)  pk(turn_id, seq)
+shares(id, family_id, version_id, scope, state, approver, expires_at, bundle_key, kid, friendship_id)
+  <span class="c">-- scope adds 'friend', with friendship_id naming the friendship (live-play.md 3.2)</span>
+  index(state, expires_at)
+reports(id, version_id, reason, state, decision, moderator, created_at)  index(state, created_at)
+deletion_requests(id, family_id, scope, requested_at, due_at, state)
+jobs(id, kind, key, run_at, attempts, state, payload, last_error)  unique(kind, key)
+<span class="c">-- Friendships and live play: play_cards, friend_invites, friendships, blocks, friend_reports,</span>
+<span class="c">-- sessions, session_seats, as live-play.md section 3.2 defines them.</span></code></pre>
+
+  <h3><span class="n">9.2</span>Object storage</h3>
+  <ul>
+    <li><b>Keys are scoped by family</b>: <code>fam/&lt;family&gt;/&lt;hash&gt;</code>. Deduplication happens within a family only. Version 1.0's global content addressing shared blobs across families, which made deletion depend on cross-family reference counting.</li>
+    <li><b>Shared globally</b>: engine builds, template assets and review rows, none of which hold child content.</li>
+    <li><b>Garbage collection</b> is mark-and-sweep from <code>version_blobs</code>, weekly, not reference counts.</li>
+    <li><b>Inline recipes</b> under 16 KB are also stored in <code>versions</code> as canonical bytes, so the hash can be re-verified without a fetch.</li>
+  </ul>
+
+  <h3><span class="n">9.3</span>Encryption</h3>
+  <p>Each family has a data key in a cloud KMS. Child-data columns (display names, titles, turn text) and the family's blobs are encrypted with it. Deleting a family destroys the key, which also covers backups, replicas and point-in-time recovery that a row delete can't reach.</p>
+
+  <h3><span class="n">9.4</span>Deletion</h3>
+  <table>
+    <thead><tr><th style="width:28%">Store</th><th>How deletion reaches it</th></tr></thead>
+    <tbody>
+      <tr><td>Postgres rows</td><td>Delete by <code>family_id</code> or <code>child_id</code> in one transaction; key destruction for backups</td></tr>
+      <tr><td>Object storage</td><td>Prefix delete under <code>fam/&lt;family&gt;/</code>; key destruction</td></tr>
+      <tr><td>CDN</td><td>Purge by surrogate key per family</td></tr>
+      <tr><td>Turn events, logs and traces</td><td>Turn events expire in 24 h; logs carry ids, not text; traces keep 14 days</td></tr>
+      <tr><td>Eval cassettes</td><td>Built only from consented data, tagged by family, included in the job</td></tr>
+      <tr><td>Link tables</td><td>The friendships the child was in, their invites, the blocks they made and their <code>session_seats</code> rows are deleted. The other family's seat row stays and shows "a friend" (live-play.md 8.4)</td></tr>
+      <tr><td>Play cards</td><td>Deleted with the child, so a friend's view of them stops resolving (live-play.md 8.4)</td></tr>
+      <tr><td>Sessions and seat streams</td><td>The child's seat streams are deleted with their other blobs; the session row stays for the other seats (live-play.md 8.4)</td></tr>
+      <tr><td>Evidence store</td><td>Any combined tape including the child is deleted at once, unless an open report about that child pins it, in which case it goes when the report closes (live-play.md 8.4)</td></tr>
+      <tr><td>Remixes in other families</td><td>Inherited text and drawn looks are replaced with template defaults. Needs counsel's agreement (decision D9)</td></tr>
+    </tbody>
+  </table>
+  <p>The deletion job is idempotent and resumable. Its health is the age of the oldest open request: alert at 7 days, page at 20, against a 30-day obligation.</p>
+
+  <h3><span class="n">9.5</span>Jobs</h3>
+  <p>A job table on the primary database replaces Temporal. Workers claim with <code>SELECT … FOR UPDATE SKIP LOCKED</code>; <code>unique(kind, key)</code> makes enqueueing idempotent; <code>run_at</code> provides timers. Each job is a short state machine whose steps are idempotent by <code>(job id, step)</code>.</p>
+  <table class="plain">
+    <thead><tr><th style="width:22%">Job</th><th>Steps</th></tr></thead>
+    <tbody>
+      <tr><td><code>certify</code></td><td>Replay client tapes; run look and text checks; store; notify (7.10)</td></tr>
+      <tr><td><code>full_build</code></td><td>Sonnet brief; make a sibling version of v1; certify; offer</td></tr>
+      <tr><td><code>share</code></td><td>Ask a grown-up; wait until approved or <code>expires_at</code> (14 days); sign; publish</td></tr>
+      <tr><td><code>report</code></td><td>Unpublish; queue for a moderator; apply decision; recall remixes</td></tr>
+      <tr><td><code>delete</code></td><td>9.4, in order; confirm by email</td></tr>
+      <tr><td><code>recall_trait</code></td><td>Find versions via <code>version_traits</code>; mark for review; unpublish failures</td></tr>
+    </tbody>
+  </table>
+  <p>Certification is lazy: on a share request, and for the current version after 10 seconds idle, coalesced per game so only the newest pending version is certified. Slider drags commit one version on release.</p>
+
+  <h3><span class="n">9.6</span>Recovery</h3>
+  <p>Postgres: continuous archiving with 7 days of point-in-time recovery; RPO 5 minutes, RTO 1 hour <span class="tag info">target</span>. Object storage: versioning with 7-day retention for non-current objects. Both retention windows are inside the deletion obligation, and key destruction covers them.</p>
+</section>
+
+<section class="chapter" data-num="10" data-title="Security">
+  <div class="chapter-head">
+    <div class="num">Section 10</div>
+    <h2>Security</h2>
+    <p class="lead">What each boundary protects, what it relies on, and the specific mechanisms. Content safety and children's privacy policy are in the technical design, section 15; this section covers the engineering.</p>
+  </div>
+
+  <h3><span class="n">10.1</span>Boundaries</h3>
+  <table>
+    <thead><tr><th style="width:24%">Boundary</th><th style="width:36%">Protects</th><th>Relies on</th></tr></thead>
+    <tbody>
+      <tr><td>Browser sandbox and CSP</td><td>The user's device from any game</td><td>WebAssembly; <code>script-src 'self' 'wasm-unsafe-eval'</code>; no <code>unsafe-eval</code>; no <code>new Function</code> anywhere</td></tr>
+      <tr><td>Rule interpreter</td><td>Core state and the verdict from a trait</td><td>The bytecode verifier (5.4), totalised arithmetic, declared-write checks in every action, cost admission</td></tr>
+      <tr><td>Server confirmation</td><td>Stored state from a modified client</td><td>Server applies ops itself (6.7); server compiles traits from source (5.4); certificates (7.10)</td></tr>
+      <tr><td>Op validation</td><td>Recipes from a model or a client</td><td>Id grammar, reserved words, arrays not maps, JSON Pointer paths, whole-document validation (6.1)</td></tr>
+      <tr><td>Signatures</td><td>Players from tampered bundles</td><td>10.2</td></tr>
+      <tr><td>Row-level security</td><td>Families from each other</td><td>Postgres RLS on <code>family_id</code>; the session sets <code>app.family</code></td></tr>
+    </tbody>
+  </table>
+  <p>Version 1.0 said trait modules were sandboxed by WebAssembly while importing the core's memory. WebAssembly bounds checks only stop writes past the end of a memory, so that design relied on the compiler alone. The interpreter design puts the check in the verifier and in each action, both small enough to review.</p>
+
+  <h3><span class="n">10.2</span>Bundle signatures</h3>
+<pre><code><span class="c">// Signed with ECDSA P-256 (verifiable by WebCrypto on every supported target)</span>
+{ kid, game_id, version_id, version_hash, sim_hash, look_hash,
+  engine_build, engine_wasm_sha256, binary_recipe_sha256, trait_bytecode_sha256[],
+  asset_manifest_sha256, verdict, scope, issued_at, expires_at }      <span class="c">// expires 7 days after issue</span></code></pre>
+  <ul>
+    <li>The player verifies the signature, then every hash in the payload against what it fetched, before running anything.</li>
+    <li>Signatures expire after 7 days and are re-issued on fetch while the share is live. Recall is "stop re-issuing" plus a CDN purge, so a cached copy stops working within a week.</li>
+    <li>Only the <code>share</code> job, after reading the stored certificate, can call the KMS sign operation. Every signature is logged.</li>
+    <li>Two key ids are trusted at any time for rotation; keys rotate yearly or on suspicion.</li>
+    <li>The player ships a signed manifest mapping engine builds to <code>.wasm</code> hashes and loads engines with subresource integrity. This replaces version 1.0's single pinned engine hash, which couldn't coexist with per-game engine pins.</li>
+  </ul>
+
+  <h3><span class="n">10.3</span>Model output and prompt injection</h3>
+  <ul>
+    <li>Model output is parsed against the schema and passed to the same validator as client input. It never reaches <code>eval</code>, a shell, a URL or a query.</li>
+    <li>Tools are read-only or deterministic, operate on the current game only, and are scoped by the family's RLS session. No tool can read another family's data, so text inside a remix can't exfiltrate anything.</li>
+    <li>Minimality: ops outside the paths the router predicted for the class, or more ops than the class allows, are rejected before review.</li>
+  </ul>
+
+  <h3><span class="n">10.4</span>Supply chain</h3>
+  <ul>
+    <li><code>@ghosties/rules</code> (compiler) and the bytecode verifier have zero runtime dependencies.</li>
+    <li>The core's dependency list is written down in full, with <code>cargo-deny</code> and <code>cargo-vet</code> in CI. The pilot build has <code>libm</code> and no physics crates.</li>
+    <li>Reproducible builds: pinned <code>rust-toolchain.toml</code>, <code>--remap-path-prefix</code>, <code>codegen-units = 1</code>, pinned <code>wasm-opt</code>. CI builds twice in clean containers and compares hashes. The remote build cache is off for release builds.</li>
+  </ul>
+</section>
+
+<section class="chapter" data-num="11" data-title="Budgets and objectives">
+  <div class="chapter-head">
+    <div class="num">Section 11</div>
+    <h2>Budgets and objectives</h2>
+    <p class="lead">One table of latency objectives with exact start and end events, one table of what has been measured, and service objectives that can actually be computed.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>This section was written on 2026-12-22 for the TypeScript-hosted core and contradicts later decisions, so it isn't a reference. <code>budgets.toml</code> (build-plan.md section 6.8) wins over it.</p></div>
+
+  <h3><span class="n">11.1</span>Latency objectives</h3>
+  <div class="callout"><span class="label">Superseded in part, 2026-12-24</span><p>releases-and-turns.md section 5 adds these lines up from steps, and <code>budgets.toml</code> (build-plan.md section 6.8) holds the current values. "Chat edit visible" below covers only the <code>knob</code>, <code>content</code>, <code>difficulty</code> and <code>explain</code> classes. Structural edits have their own line, <code>structural_edit</code> (7 s and 20 s, proposed), and version 2 of a new game has <code>full_build_offered</code> (30 s and 100 s, proposed). Where this table and those disagree, they win.</p></div>
+  <p>These replace the three inconsistent latency tables in version 1.0 (sections 2.3, 11.1 and 16.1). Speech-to-text time is excluded: the clock starts at the final transcript.</p>
+  <table>
+    <thead><tr><th style="width:24%">Moment</th><th style="width:34%">From → to (trace events)</th><th style="width:10%">p50</th><th style="width:10%">p95</th><th>Measured by</th></tr></thead>
+    <tbody>
+      <tr><td>First words</td><td><code>input.final</code> → <code>line.ack.shown</code></td><td>0.6 s</td><td>1.2 s</td><td>Client</td></tr>
+      <tr><td>First playable game</td><td><code>input.final</code> → <code>v1.first_frame</code></td><td>4 s</td><td>8 s</td><td>Client</td></tr>
+      <tr><td>Chat edit visible</td><td><code>input.final</code> → <code>ops.applied.first_frame</code></td><td>2.5 s</td><td>6 s</td><td>Client</td></tr>
+      <tr><td>Knob or card change</td><td><code>tap</code> → <code>first_frame</code></td><td>100 ms</td><td>250 ms</td><td>Client</td></tr>
+      <tr><td>Client verdict</td><td><code>version.local</code> → <code>review.verdict</code></td><td>300 ms</td><td>1 s</td><td>Client, tier 2</td></tr>
+      <tr><td>Certificate stored</td><td><code>confirm.received</code> → <code>certify.done</code></td><td>2 s</td><td>15 s</td><td>Server</td></tr>
+      <tr><td>New mechanic offered</td><td><code>input.final</code> → <code>mechanic.card.shown</code></td><td>15 s</td><td>45 s</td><td>Client</td></tr>
+    </tbody>
+  </table>
+  <p>All of these are targets. Client-measured events are buffered offline and uploaded with the turn log.</p>
+
+  <h3><span class="n">11.2</span>Frame and memory</h3>
+  <table class="plain">
+    <thead><tr><th style="width:30%">Budget</th><th style="width:22%">Tier 2 target</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Simulation per step</td><td>2 ms</td><td>Up to 500 entities, 50 with traits</td></tr>
+      <tr><td>Render per frame</td><td>8 ms</td><td>WebGL2, ratio capped at 1.5</td></tr>
+      <tr><td>Instances per page</td><td>2</td><td>On tier 3, 1 running at a time: review runs in a worker while play is paused (build-plan B13), so the memory table still lists a review arena. Proposed (pending Naib), tier 3 only: the review instance is released for the length of a live session (live-play.md 5.2 and its open decision 20). Galleries never start an instance</td></tr>
+      <tr><td>Arena per instance</td><td>≤ 8 MB</td><td>Sized at load (3.2)</td></tr>
+      <tr><td>Snapshot store per game</td><td>≤ 16 MB</td><td>Host ArrayBuffers; oldest dropped first</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">11.3</span>What is measured and what isn't</h3>
+  <table>
+    <thead><tr><th style="width:42%">Number</th><th style="width:18%">Status</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Interpreted mechanic 20 to 40× slower than compiled</td><td><span class="tag ok">measured</span></td><td>M3 Pro; same language, so it argues for compiling, not for Rust</td></tr>
+      <tr><td>Compiled mechanic vs hand-written Rust</td><td><span class="tag ok">measured</span></td><td>+26% vs hand-written WebAssembly, +41% vs native (8.2 vs 6.5 and 5.8 ms)</td></tr>
+      <tr><td>WebAssembly vs JavaScript</td><td><span class="tag ok">measured</span></td><td>2.5× on 3D scene work (V8), 1.1 to 1.3× on physics; compiled-to-JS mechanic only 1.23 to 1.27× slower than compiled-to-WebAssembly</td></tr>
+      <tr><td>WebAssembly vs native</td><td><span class="tag ok">measured</span></td><td>Within 10% on workloads B and C; 12% on A</td></tr>
+      <tr><td>Determinism across engines</td><td><span class="tag ok">measured</span></td><td>V8, JSC, native; basic ops only</td></tr>
+      <tr><td>Anything on tier 2 or 3 devices</td><td><span class="tag">not measured</span></td><td>Devices not bought yet (D2)</td></tr>
+      <tr><td>Core size, snapshot cost, review time in Rust</td><td><span class="tag">not measured</span></td><td>First core and Lumen milestones</td></tr>
+    </tbody>
+  </table>
+  <p>The honest case for Rust is therefore: safety for the code that holds and checks state, 2.5× on scene-style work, the simulation and Lumen in one module with no JavaScript boundary per step, and WebAssembly's float determinism without relying on lint rules about JavaScript number handling. The compiled-mechanic numbers alone don't decide it, because compiled JavaScript was close. The tier 2 measurements in the first core milestone are what confirm or reopen decision D1.</p>
+
+  <h3><span class="n">11.4</span>Service objectives</h3>
+  <table>
+    <thead><tr><th style="width:36%">Objective</th><th style="width:16%">Target</th><th>Definition</th></tr></thead>
+    <tbody>
+      <tr><td>Turn success</td><td>99.5% / 28 d</td><td>Good: <code>done</code>. Bad: server error, deadline exceeded. Excluded: client cancel, safety refusal, out-of-scope answer</td></tr>
+      <tr><td>Latency</td><td>Per row of 11.1</td><td>Fraction of events under the p95 limit, per moment and per class</td></tr>
+      <tr><td>Version confirmation</td><td>99.9% / 28 d</td><td>Server hash equals client hash; excludes 426 reloads</td></tr>
+      <tr><td>Certificate replay</td><td>100%</td><td>Any failure pages (7.10)</td></tr>
+      <tr><td>Shared game loads</td><td>99.9% / 28 d</td><td>Player reaches first frame after signature check</td></tr>
+      <tr><td>Deletion</td><td>Invariant</td><td>Oldest open request age; alert 7 d, page 20 d</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter" data-num="12" data-title="Testing">
+  <div class="chapter-head">
+    <div class="num">Section 12</div>
+    <h2>Testing</h2>
+    <p class="lead">Each invariant in this document has a test. The model-facing parts have evals with sample sizes and paired comparisons, because absolute thresholds on a few hundred items can't show a regression.</p>
+  </div>
+
+  <h3><span class="n">12.1</span>Invariant tests</h3>
+  <table>
+    <thead><tr><th style="width:18%">Invariant</th><th style="width:46%">Test</th><th>Runs</th></tr></thead>
+    <tbody>
+      <tr><td>D1 determinism</td><td>Golden traces on seven targets, workerd included (2.5; build-plan.md section 6.7)</td><td><code>ghx</code> native, Node, Chromium, Firefox, WebKit and workerd per commit; iOS and Android WebViews and the deployed live canary nightly; the devices at each gate</td></tr>
+      <tr><td>M1 no growth</td><td>Debug assert on <code>memory.grow</code> across the corpus and fuzzed recipes</td><td>Per commit</td></tr>
+      <tr><td>C1 collision</td><td>Property test with random recipes: resizes, spawns, moving platforms, extreme pushes</td><td>Per commit, 10,000 cases</td></tr>
+      <tr><td>F1 finishable</td><td>Every corpus verdict reproduced; every stored tape replays to a win</td><td>Per commit</td></tr>
+      <tr><td>L1 certificates</td><td>Client tapes replayed by the server build for the corpus</td><td>Per commit</td></tr>
+      <tr><td>Verifier</td><td>Fuzzed bytecode: every rejected program is rejected; every compiler output passes</td><td>Per commit, plus a weekly long run</td></tr>
+      <tr><td>Op path</td><td>Fuzzed ops including hostile ids, through spread, clone and JSON round trips</td><td>Per commit</td></tr>
+      <tr><td>Canonical form</td><td>JCS test vectors; client and server packages produce identical bytes for the corpus</td><td>Per commit</td></tr>
+      <tr><td>Turn state machine</td><td>Concurrent cancel and commit, duplicate requests, reconnects on another replica</td><td>Per commit, against real Postgres</td></tr>
+      <tr><td>Deletion</td><td>Create a family with every data type, delete, then scan every store</td><td>Nightly</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">12.2</span>The corpus</h3>
+  <p>The two pilot templates' starter games, hand-built edge cases for every verdict row in 7.2, the four defects found in the prototype's starter-game QA, and fuzzed recipes that pass validation. Each recipe carries its expected verdict and, where finishable, its tapes. Changing an expected verdict requires a reviewer's approval in the pull request.</p>
+
+  <h3><span class="n">12.3</span>Evals</h3>
+  <ul>
+    <li><b>Size.</b> At least 400 items per suite, stratified by band and surface, so a 95% pass rate has a confidence interval of about ±2 points.</li>
+    <li><b>Paired comparison.</b> A prompt or model change runs k = 3 samples per item for both the current and the candidate configuration. It ships if a McNemar test on per-item pass/fail shows no regression at α = 0.05, not if it clears an absolute bar.</li>
+    <li><b>Judge calibration.</b> The Opus judge for line quality is checked against 100 human-labelled items; we report Cohen's κ and don't use the judge below κ = 0.6.</li>
+    <li><b>What's measured.</b> "Nothing else changed" is enforced by the minimality validator, so the ops eval measures first-try acceptance and repair rate, not the validator.</li>
+    <li><b>Rollout.</b> At pilot traffic a 5% canary can't detect a small regression within days. Candidates are run in shadow over the last 7 days of the turn log (with consent), then switched per cohort.</li>
+  </ul>
+  <p>Recorded responses (cassettes) make end-to-end tests deterministic in CI. A nightly job runs the same flows against the live API.</p>
+</section>
+
+<section class="chapter" data-num="13" data-title="Delivery">
+  <div class="chapter-head">
+    <div class="num">Section 13</div>
+    <h2>Delivery</h2>
+    <p class="lead">Milestones ordered by dependency, with the critical path marked. Estimates are for one engineer working with coding agents, which is the staffing the original 22 to 28 week estimate assumed.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>This section was written on 2026-12-22 and its milestone order no longer applies, so it isn't a reference. build-plan.md sections 4 and 5 win over it.</p></div>
+
+  <h3><span class="n">13.1</span>Dependency graph</h3>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 250" role="img" aria-label="Milestone dependencies">
+        <defs><marker id="e131" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="box gold" x="6" y="20" width="96" height="50" rx="9"/><text class="t-name" x="16" y="40">M0 Legal</text><text class="t-small" x="16" y="56">consent, counsel</text>
+        <rect class="box" x="6" y="100" width="96" height="50" rx="9"/><text class="t-name" x="16" y="120">M1 Spec</text><text class="t-small" x="16" y="136">ops, JCS, hashes</text>
+        <rect class="box apricot" x="122" y="100" width="96" height="50" rx="9"/><text class="t-name" x="132" y="120">M2 Core</text><text class="t-small" x="132" y="136">step, rules, D1</text>
+        <rect class="box apricot" x="238" y="100" width="96" height="50" rx="9"/><text class="t-name" x="248" y="120">M3 Lumen</text><text class="t-small" x="248" y="136">graphs, planner</text>
+        <rect class="box" x="238" y="180" width="96" height="50" rx="9"/><text class="t-name" x="248" y="200">M4 Versions</text><text class="t-small" x="248" y="216">API, Postgres</text>
+        <rect class="box sky" x="354" y="100" width="96" height="50" rx="9"/><text class="t-name" x="364" y="120">M5 Turns</text><text class="t-small" x="364" y="136">handlers, pool</text>
+        <rect class="box" x="354" y="20" width="96" height="50" rx="9"/><text class="t-name" x="364" y="40">M6 Render</text><text class="t-small" x="364" y="56">player, tiers</text>
+        <rect class="box" x="470" y="100" width="96" height="50" rx="9"/><text class="t-name" x="480" y="120">M7 Builder</text><text class="t-small" x="480" y="136">flows, cards</text>
+        <rect class="box sky" x="470" y="180" width="96" height="50" rx="9"/><text class="t-name" x="480" y="200">M8 Mechanics</text><text class="t-small" x="480" y="216">trait writer</text>
+        <rect class="box gold" x="586" y="100" width="88" height="50" rx="9"/><text class="t-name" x="596" y="120">M9 Pilot</text><text class="t-small" x="596" y="136">share, ops</text>
+        <path class="wire" d="M102 125H122" marker-end="url(#e131)"/><path class="wire" d="M218 125H238" marker-end="url(#e131)"/><path class="wire" d="M334 125H354" marker-end="url(#e131)"/><path class="wire" d="M450 125H470" marker-end="url(#e131)"/><path class="wire" d="M566 125H586" marker-end="url(#e131)"/>
+        <path class="wire" d="M54 150V205H238" marker-end="url(#e131)"/><path class="wire" d="M334 205H354V150" marker-end="url(#e131)"/><path class="wire" d="M402 150V180H470" marker-end="url(#e131)"/><path class="wire" d="M566 205H630V150" marker-end="url(#e131)"/>
+        <path class="wire" d="M170 100V45H354" marker-end="url(#e131)"/><path class="wire" d="M450 45H518V100" marker-end="url(#e131)"/><path class="wire" d="M102 45H560Q630 45 630 100" marker-end="url(#e131)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 13.1. Dependencies.</b> The critical path is M1, M2, M3, M5, M7, M9. Legal work (M0) starts in week 0 because consent gates every pilot account.</figcaption>
+  </figure>
+
+  <h3><span class="n">13.2</span>Milestones</h3>
+  <table>
+    <thead><tr><th style="width:16%">Milestone</th><th style="width:12%">Weeks</th><th style="width:44%">Gate</th><th>Depends on</th></tr></thead>
+    <tbody>
+      <tr><td>M0 Legal</td><td>parallel</td><td>Counsel signs off consent flow, provider list, retention, remix-on-delete policy</td><td></td></tr>
+      <tr><td>M1 Spec</td><td>2</td><td>Schema, ops, JCS, two hashes, fuzzing clean, client and server bytes identical; 3D-ready schema and asset kinds (3.6)</td><td></td></tr>
+      <tr><td>M2 Core</td><td>5</td><td>Step, collision C1, rule interpreter and verifier, both starter games running, golden traces equal on all six targets, sizes and snapshot costs measured on tier 2 and 3 devices; transforms with z and the physics-mode interface, tested with a 3D recipe on a stub mode (3.6)</td><td>M1, devices (D2)</td></tr>
+      <tr><td>M3 Lumen</td><td>4.5</td><td>Both graphs, SIPP, planner, treasure DP, fix generators; corpus verdicts exact; 300 ms tier 2 budget measured; decision on the WebAssembly backend (5.7); verdict contract by goal and physics mode (3.6)</td><td>M2</td></tr>
+      <tr><td>M4 Versions</td><td>2</td><td>Versions API, pointer CAS, offline batches, certificates, RLS, job table</td><td>M1</td></tr>
+      <tr><td>M5 Turns</td><td>3</td><td>State machine, event log, router and handlers, engine pool with layout tools, evals at their paired bars, costs priced from cassettes</td><td>M3, M4</td></tr>
+      <tr><td>M6 Render</td><td>3.5</td><td>Tiers, interpolation, diff animator, accessibility; 60 fps on tier 2; render boundary and camera system, with a second renderer drawing the same frame list (3.6)</td><td>M2</td></tr>
+      <tr><td>M7 Builder</td><td>3</td><td>First game, chat edit, fix and undo flows on three devices; cards from engine data only</td><td>M5, M6</td></tr>
+      <tr><td>M8 Mechanics</td><td>3.5</td><td>Trait writer, compile on server, ablation and move probes, parameter stops; 3D-ready API types (3.6)</td><td>M5</td></tr>
+      <tr><td>M9 Pilot</td><td>3</td><td>Sharing with signatures, deletion end to end, objectives met for two weeks in staging, runbooks</td><td>M7, M8, M0</td></tr>
+    </tbody>
+  </table>
+  <p>The critical path sums to 20.5 weeks; with M4, M6 and M8 interleaved by one engineer the total is about 29.5 weeks <span class="tag">estimate</span>. The 3D seams (3.6) account for 2 weeks of the critical path and 3.5 weeks of the total. Version 1.0 presented a similar figure as the output of a four-to-five person team, which was wrong. With a second engineer taking M4, M6 and M8, the total approaches the critical path.</p>
+
+  <h3><span class="n">13.3</span>Pre-pilot signal</h3>
+  <p>Version 1.0 said the pilot would decide whether mechanics come before sharing, but both are built before the pilot starts. Instead, requests are collected from family testing sessions with the prototype in weeks 1 and 2 and classified with the router's classes. If fewer than 10% need a new mechanic, M8 moves after M9.</p>
+</section>
+
+<section class="chapter" data-num="14" data-title="Open questions">
+  <div class="chapter-head">
+    <div class="num">Section 14</div>
+    <h2>Open questions</h2>
+    <p class="lead">Questions this design doesn't settle, each with the evidence that would settle it and when that evidence arrives.</p>
+  </div>
+  <table>
+    <thead><tr><th style="width:5%">#</th><th style="width:38%">Question</th><th style="width:36%">Settled by</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td>Q1</td><td>Does the interpreter meet the tier 2 review budget, or do we need the WebAssembly backend?</td><td>Planner work units per verdict × measured cost per unit on the Celeron device</td><td>M3 gate</td></tr>
+      <tr><td>Q2</td><td>Is Rust still the right core language if compiled JavaScript stays within 1.3× on tier 2?</td><td>Workloads A to C on tier 2 and 3 devices, plus the snapshot and planner loops</td><td>M2 gate</td></tr>
+      <tr><td>Q3</td><td>Is 20 × 11.25 world units (960 × 540 pixels at the proposed 48 pixels per unit) the right canonical viewport for each seat in 2D? World units are defined in kernel-contracts.md section 1.</td><td>Lumen bot results against human tapes in family testing</td><td>M3</td></tr>
+      <tr><td>Q4</td><td>Is a per-child $0.15 daily budget enough for the experience we want?</td><td>Cost per child per day from cassette pricing and family testing</td><td>M5 gate</td></tr>
+      <tr><td>Q5</td><td>Can the acknowledgement line be templated well enough, or does it need a model call?</td><td>Eval of templated acknowledgements against the router's classes</td><td>M5</td></tr>
+      <tr><td>Q6</td><td>What happens to remixes in other families when the source child is deleted?</td><td>Counsel (D9)</td><td>M0</td></tr>
+      <tr><td>Q7</td><td>Do chasers need finishability claims, or is "sampled-only" acceptable to children and parents?</td><td>How often requests produce chasers, and how cards with sampled wording test</td><td>M8</td></tr>
+      <tr><td>Q8</td><td>Do games need rotating rigid bodies (Rapier), and if so, how is Rapier state snapshotted and reviewed? Stacking in the pilot uses the in-house <code>rigid</code> and <code>rope</code> kernel modes, which meet the arena rules (kernel-contracts.md section 3).</td><td>One of the revisit triggers in kernel-contracts.md section 3.4: a stacking game misses parity because boxes don&#39;t rotate, rotating-body requests pass 5% of the &ldquo;not yet&rdquo; share (Proposed, pending Naib, as in kernel-contracts.md section 3.4), or games need more rigid bodies than the per-space cap allows. A trigger starts a measured spike: Rapier state in the arena or serialised into it, allocation, snapshot and restore cost, and size</td><td>After the pilot, unless a trigger fires; then in the current phase</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Known stale sections.</strong> Most of this design was written on 2026-12-22 for the template engine. These parts contradict the decisions of 2026-12-22 and 2026-12-24, and the documents on the right win over them:</p>
+  <table>
+    <thead><tr><th style="width:22%">Section</th><th style="width:44%">What it still says</th><th>What wins</th></tr></thead>
+    <tbody>
+      <tr><td>About this document</td><td>A pilot of platformer and catch templates, family sharing, ages 8 to 11</td><td>releases-and-turns.md section 1; a notice and the revised Pilot convention say so</td></tr>
+      <tr><td>1, the system</td><td>The spec and the renderer in the TypeScript host; a Rapier row waiting for a separate design</td><td>rust-core-structure.md, monorepo.md, kernel-contracts.md section 3</td></tr>
+      <tr><td>2, determinism, 2.1 and 2.4</td><td>The camera outside the determinism contract; the hash stream's "Excluded: camera"</td><td>Revised in place: a camera-relative seat's yaw and pitch are hashed simulation state (kernel-contracts.md section 5, O10), and the state hash is build-plan.md section 3.3's, with each seat's rig</td></tr>
+      <tr><td>2, determinism, R10</td><td>A canonical viewport of 960 × 540 world units</td><td>Revised in place: 20 × 11.25 units per seat (kernel-contracts.md sections 1.3 and 5.4)</td></tr>
+      <tr><td>2, determinism, R4</td><td>One Pad; pointer positions as <code>i16</code> in world units</td><td>kernel-contracts.md sections 1.5 and 4.2: N seats, pointer fields <code>i32</code> in 1/256 of a unit (A9)</td></tr>
+      <tr><td>3, core memory and interface</td><td>A <code>dimensions</code> field; Rapier 2D and 3D as later modes; 3.6's Render boundary row keeping renderers wholly outside the deterministic state; 3.4's single-Pad exports headed "ABI v1" (<code>pad_ptr()</code>, <code>load</code> with no pack buffer, no seats or <code>seat_event</code>)</td><td>build-plan.md section 3.4, kernel-contracts.md sections 3 and 4.2 (ABI v1 with seats); a notice in 3.4 says so. Revised in place: 3.6's Render boundary row names the hashed camera rig of a camera-relative seat as the one exception (kernel-contracts.md section 5, O10)</td></tr>
+      <tr><td>4, the step</td><td>Six phases with Early and Late; handlers ordered by <code>(priority, link_key, slot)</code>; a double-buffered queue delivered at the next step</td><td>rules.md section 4: nine phases, same-step waves, order <code>(phase, priority, rank)</code>, with ids never ordering anything; modules-and-blocks.md section 4. The speed clamp (4.3) is per substep and per axis (kernel-contracts.md section 1.4); 4.4's contact order is <code>(min spawn key, max spawn key, kind)</code> and collision between modes is kernel-contracts.md section 2, with a notice in 4.4; the presentation ring gains the event key (revised in place)</td></tr>
+      <tr><td>5, the rule language</td><td>Game rules and generated mechanics share one language</td><td>rules.md, modules-and-blocks.md, build-plan.md section 3.5</td></tr>
+      <tr><td>6, versions</td><td>The template recipe (6.1) and its projections (6.4); every version moves the pointer and comes from a turn or the API</td><td>build-plan.md sections 3.1 and 3.3, with a notice in 6.1. Revised in place: 6.5's look key gains <code>tier</code>, the Band comment, and 6.6's <code>origin</code>, server versions and offered versions (art-pipeline.md 7.1, releases-and-turns.md 3.2)</td></tr>
+      <tr><td>7, Lumen</td><td>One goal per game, proved through monotone gates</td><td>lumen-composed.md: goals derived from the effect graph, the checkable subset, providers by pattern. 7.7's viewport and the verdict example are revised in place to units</td></tr>
+      <tr><td>8.5 to 8.8, turns</td><td>The template engine's classes, model calls, context and cost</td><td>build-plan.md section 3.7, releases-and-turns.md sections 2 to 5; a notice before 8.5 says so</td></tr>
+      <tr><td>9, data</td><td>One single-family policy on every table; no friendship or session tables</td><td>Revised in place: 9.1 and 9.4 point to live-play.md sections 3.2 and 8.4</td></tr>
+      <tr><td>11, budgets and objectives</td><td>Budgets for the TypeScript-hosted core and Canvas 2D; 11.1's latency table without <code>structural_edit</code> or <code>full_build_offered</code>. 11.2's tier 3 instance note is revised in place</td><td><code>budgets.toml</code>, build-plan.md section 6.8, releases-and-turns.md section 5; a notice in 11.1 says so</td></tr>
+      <tr><td>12, testing</td><td>Six determinism targets</td><td>Revised in place: build-plan.md section 6.7's seven, with workerd</td></tr>
+      <tr><td>13, delivery</td><td>The milestone order for this design</td><td>build-plan.md sections 4 and 5</td></tr>
+      <tr><td>Appendix A</td><td>Rapier determinism and snapshots unaddressed, deferred</td><td>kernel-contracts.md section 3, and Q8 above</td></tr>
+    </tbody>
+  </table>
+  <p>Until they&#39;re revised, no build unit should take an interface, a phase order, an event-delivery rule, a claim model, a budget or a milestone from those sections. Where build-plan.md section 2.4 keeps part of sections 2, 4 or 7 and that part disagrees with a spec, the spec wins. The movement solver in section 4 and the reach graph and planner in section 7 remain the starting point for <code>plat2d</code> and the reach provider, without their phase or goal models.</p>
+  <p>The revision is proposed (pending Naib) as part of the P0-1 decision records, and it lands before the build workflow first runs. It ends with the HTML and PDF rebuilt by <code>node build.cjs</code>: any copy of this document dated 22 December 2026 predates this notice and the revised Q8. The revision is tracked in rust-core-structure.md section 5.</p>
+</section>
+
+<section class="chapter" data-num="A" data-title="Review log">
+  <div class="chapter-head">
+    <div class="num">Appendix A</div>
+    <h2>Review log</h2>
+    <p class="lead">Five reviews of the technical design 1.0, one angle each: engine, verification, rules and sandbox, systems, and simplification. Each was briefed as a principal engineer, given the document, the source notes and the prototype code, and asked for failures with fixes. Their full text is in <code>.docs/design-doc/review-findings.md</code>. This table maps each finding to where it is resolved.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>This log was written on 2026-12-22. Its entry on Rapier determinism and snapshots is superseded, and kernel-contracts.md section 3 wins over it.</p></div>
+  <table>
+    <thead><tr><th style="width:14%">Angle</th><th style="width:46%">Finding</th><th style="width:16%">Resolution</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>Engine</td><td><code>link_trait</code> can't be a core export; imported memory isn't sandboxed</td><td>Adopted, simpler</td><td>3.4, 5.1, 5.7</td></tr>
+      <tr><td>Engine</td><td>Event delivery undefined; one ring for simulation and presentation</td><td>Adopted</td><td>4.5</td></tr>
+      <tr><td>Engine</td><td>Per-phase velocity ownership allows cross-phase clobbering</td><td>Adopted</td><td>4.3</td></tr>
+      <tr><td>Engine</td><td>Resize, spawn and teleport break the collision invariant</td><td>Adopted</td><td>4.1, 4.4</td></tr>
+      <tr><td>Engine</td><td>No anti-tunnelling, no one-way rule, unsorted contacts</td><td>Adopted</td><td>4.4</td></tr>
+      <tr><td>Engine</td><td>Typed-array views detached by <code>memory.grow</code></td><td>Adopted</td><td>3.2</td></tr>
+      <tr><td>Engine</td><td>Snapshot cost unsized; planner multiplies it</td><td>Adopted</td><td>3.3, 7.5</td></tr>
+      <tr><td>Engine</td><td>Benchmarks don't support the Rust argument as stated</td><td>Adopted</td><td>11.3, Q2</td></tr>
+      <tr><td>Engine</td><td>Determinism evidence narrower than claimed; NaN policy</td><td>Adopted</td><td>2.2, 2.3</td></tr>
+      <tr><td>Engine</td><td>State hash has no canonical definition</td><td>Adopted</td><td>2.4</td></tr>
+      <tr><td>Engine</td><td>Accumulator remainder, edge input, 120 Hz judder</td><td>Adopted</td><td>4.7</td></tr>
+      <tr><td>Engine</td><td>32-bit ids wrap in 68 s with a LIFO free list</td><td>Adopted</td><td>3.1</td></tr>
+      <tr><td>Engine</td><td>Trap recovery loops</td><td>Adopted</td><td>3.5</td></tr>
+      <tr><td>Engine</td><td>Rapier determinism and snapshots unaddressed</td><td>Deferred</td><td>1.4, Q8</td></tr>
+      <tr><td>Engine</td><td>60 KB core unrealistic; split play and review builds</td><td>Adopted</td><td>1.2</td></tr>
+      <tr><td>Verification</td><td>Finishable too weak: seeds, input-dependent RNG, dead ends</td><td>Adopted</td><td>7.1</td></tr>
+      <tr><td>Verification</td><td>Treasure verdict contradicts blocking rule; orienteering unbounded</td><td>Adopted</td><td>7.2, 7.5</td></tr>
+      <tr><td>Verification</td><td>Reach graph neither sound nor complete</td><td>Adopted</td><td>7.3</td></tr>
+      <tr><td>Verification</td><td>Foe time windows explode; chasers don't fit</td><td>Adopted</td><td>7.4</td></tr>
+      <tr><td>Verification</td><td>Planner unspecified; review nondeterminism</td><td>Adopted</td><td>7.5, 7.9</td></tr>
+      <tr><td>Verification</td><td>Client and server verdicts not comparable; cache key incomplete</td><td>Adopted, simpler</td><td>6.5, 7.10</td></tr>
+      <tr><td>Verification</td><td>300 ms client budget can't hold bots, fixes and image checks</td><td>Adopted</td><td>7.6</td></tr>
+      <tr><td>Verification</td><td>Bot statistics: stopping, version comparisons, viewport</td><td>Adopted</td><td>7.7</td></tr>
+      <tr><td>Verification</td><td>Declared moves trusted; plant two-state claim asserted</td><td>Adopted</td><td>5.6, 7.3</td></tr>
+      <tr><td>Verification</td><td>Slider sweep doesn't support "never needs review"</td><td>Adopted</td><td>5.6</td></tr>
+      <tr><td>Verification</td><td>Fix generation and ranking; fix undoes the child's request</td><td>Adopted</td><td>7.8</td></tr>
+      <tr><td>Verification</td><td>No verdict for budget exhaustion</td><td>Adopted</td><td>7.2</td></tr>
+      <tr><td>Rules</td><td>Who compiles traits; client could upload arbitrary code</td><td>Adopted</td><td>5.4</td></tr>
+      <tr><td>Rules</td><td>Per-block metering unnecessary; fan-out is the real cost</td><td>Adopted</td><td>5.5</td></tr>
+      <tr><td>Rules</td><td>Three implementations of one semantics</td><td>Adopted</td><td>5.1</td></tr>
+      <tr><td>Rules</td><td>Types and numeric semantics unspecified</td><td>Adopted</td><td>5.3</td></tr>
+      <tr><td>Rules</td><td>Probes not independent; failure outcome contradictory</td><td>Adopted</td><td>5.6</td></tr>
+      <tr><td>Rules</td><td>Op path holes: map keys, null-prototype decay, raw knob paths</td><td>Adopted</td><td>6.1, 6.2</td></tr>
+      <tr><td>Rules</td><td>Signature payload, expiry, rotation, engine pinning</td><td>Adopted</td><td>10.2</td></tr>
+      <tr><td>Rules</td><td>Impossible lints; capabilities aren't a security boundary</td><td>Adopted</td><td>5.4, 10.1</td></tr>
+      <tr><td>Rules</td><td>Supply chain understated</td><td>Adopted</td><td>10.4</td></tr>
+      <tr><td>Systems</td><td>Hash confirmation fragile across deploys; loses offline work</td><td>Adopted</td><td>6.7</td></tr>
+      <tr><td>Systems</td><td>Conflict model contradicts the version tree</td><td>Adopted</td><td>6.6</td></tr>
+      <tr><td>Systems</td><td>Per-game queue on stateless replicas; supersede races</td><td>Adopted</td><td>8.3</td></tr>
+      <tr><td>Systems</td><td>Turn references an unconfirmed version</td><td>Adopted</td><td>8.2</td></tr>
+      <tr><td>Systems</td><td>No event log, idempotency store or held-result design</td><td>Adopted</td><td>8.3, 8.4</td></tr>
+      <tr><td>Systems</td><td>Line spoken before validation and safety checks</td><td>Adopted</td><td>8.5</td></tr>
+      <tr><td>Systems</td><td>Sonnet path costs and count-based caps</td><td>Adopted</td><td>8.8</td></tr>
+      <tr><td>Systems</td><td>Router thinking and serial calls; contradictory repair ladder</td><td>Adopted</td><td>8.6</td></tr>
+      <tr><td>Systems</td><td>Server review on every version is wasteful</td><td>Adopted</td><td>9.5</td></tr>
+      <tr><td>Systems</td><td>Temporal overkill; histories in deletion scope</td><td>Adopted</td><td>9.5</td></tr>
+      <tr><td>Systems</td><td>Global content addressing conflicts with deletion</td><td>Adopted</td><td>9.2, 9.3, 9.4</td></tr>
+      <tr><td>Systems</td><td>Missing tables, tenancy and indexes</td><td>Adopted</td><td>9.1</td></tr>
+      <tr><td>Systems</td><td>Eval methodology can't support its gates</td><td>Adopted</td><td>12.3</td></tr>
+      <tr><td>Systems</td><td>Objectives not measurable as defined</td><td>Adopted</td><td>11.4</td></tr>
+      <tr><td>Simplification</td><td>Server should check the client's proof, not repeat the work</td><td>Adopted</td><td>7.10</td></tr>
+      <tr><td>Simplification</td><td>Undo, card actions and conflicts specified three ways</td><td>Adopted</td><td>6.6, 8.1</td></tr>
+      <tr><td>Simplification</td><td>Delivery estimate and dependency order</td><td>Adopted</td><td>13</td></tr>
+      <tr><td>Simplification</td><td>Components to delete for the pilot</td><td>Adopted</td><td>1.4</td></tr>
+      <tr><td>Simplification</td><td>Age bands inconsistent; uncalibrated age bots</td><td>Adopted</td><td>6.1, 7.7</td></tr>
+      <tr><td>Simplification</td><td>Estimates presented as measurements</td><td>Adopted</td><td>11.3</td></tr>
+      <tr><td>Simplification</td><td>Three latency tables disagree</td><td>Adopted</td><td>11.1</td></tr>
+      <tr><td>Simplification</td><td>Ghost personas in the architecture</td><td>Adopted</td><td>8.4</td></tr>
+      <tr><td>Simplification</td><td>Missing interfaces: engine pool, memory budgets, support matrix, recovery, auth</td><td>Partly</td><td>1.1, 9.6, 11.2; support matrix and play-link auth open</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter" data-num="B" data-title="Errata for the technical design 1.0">
+  <div class="chapter-head">
+    <div class="num">Appendix B</div>
+    <h2>Errata for the technical design 1.0</h2>
+    <p class="lead">Statements in the stakeholder document that this design contradicts. Version 1.1 of that document should carry these changes.</p>
+  </div>
+  <table>
+    <thead><tr><th style="width:12%">Section</th><th style="width:44%">Says</th><th>Should say</th></tr></thead>
+    <tbody>
+      <tr><td>1.2, 5.1</td><td>A playtest farm repeats every review</td><td>The server replays the client's winning tapes and runs look and text checks</td></tr>
+      <tr><td>5.1, 13.1</td><td>Temporal workflows</td><td>A Postgres job table</td></tr>
+      <tr><td>6.1, 11.3</td><td>Compiled mechanics within 30% of hand-written Rust</td><td>+26% vs hand-written WebAssembly, +41% vs native, on an M3 Pro</td></tr>
+      <tr><td>6.2, 9.4</td><td>Traits compiled to WebAssembly importing core memory, sandboxed</td><td>Traits run in the core's verified interpreter</td></tr>
+      <tr><td>6.12</td><td>WebAssembly within 10% of native</td><td>On workloads B and C; 12% on A</td></tr>
+      <tr><td>7.1</td><td>A look change can never invalidate a review</td><td>True once simulation and look hashes are split (6.4 here)</td></tr>
+      <tr><td>8.4, 8.9, 14.2</td><td>Treasure gate above what the route collects is a note</td><td>It blocks, as Unreachable or Couldn't find a way</td></tr>
+      <tr><td>8.10, B</td><td>The whole review runs on the client in about 300 ms</td><td>Graphs and planner only, as a target until tier 2 is measured</td></tr>
+      <tr><td>9.6</td><td>A slider never needs a new review</td><td>Sliders snap to stops; each stop is reviewed and cached</td></tr>
+      <tr><td>11.4</td><td>Opus for hard repairs</td><td>Opus only in offline evals</td></tr>
+      <tr><td>13.4</td><td>Mismatched versions are rejected; first on a base wins</td><td>Server authoritative; branches are legal; pointer CAS</td></tr>
+      <tr><td>16.3</td><td>Under a dollar a month for an active child; mechanics $0.03 to $0.08</td><td>$2.60 to $4.16 for that child; mechanics $0.15 to $0.40</td></tr>
+      <tr><td>17.4</td><td>Turn-count limits</td><td>A per-child dollar budget</td></tr>
+      <tr><td>19.1</td><td>About 24 weeks with four to five people</td><td>About 26 weeks for one engineer with agents; critical path 18.5. With the 3D seams added on 2026-12-22: about 29.5 weeks, critical path 20.5 (3.6, 13.2)</td></tr>
+      <tr><td>20.2</td><td>Cost risk low</td><td>Medium</td></tr>
+    </tbody>
+  </table>
+</section>
+</body></html>

@@ -1,0 +1,53 @@
+<section class="chapter" data-num="13" data-title="Delivery">
+  <div class="chapter-head">
+    <div class="num">Section 13</div>
+    <h2>Delivery</h2>
+    <p class="lead">Milestones ordered by dependency, with the critical path marked. Estimates are for one engineer working with coding agents, which is the staffing the original 22 to 28 week estimate assumed.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>This section was written on 2026-12-22 and its milestone order no longer applies, so it isn't a reference. build-plan.md sections 4 and 5 win over it.</p></div>
+
+  <h3><span class="n">13.1</span>Dependency graph</h3>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 250" role="img" aria-label="Milestone dependencies">
+        <defs><marker id="e131" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="box gold" x="6" y="20" width="96" height="50" rx="9"/><text class="t-name" x="16" y="40">M0 Legal</text><text class="t-small" x="16" y="56">consent, counsel</text>
+        <rect class="box" x="6" y="100" width="96" height="50" rx="9"/><text class="t-name" x="16" y="120">M1 Spec</text><text class="t-small" x="16" y="136">ops, JCS, hashes</text>
+        <rect class="box apricot" x="122" y="100" width="96" height="50" rx="9"/><text class="t-name" x="132" y="120">M2 Core</text><text class="t-small" x="132" y="136">step, rules, D1</text>
+        <rect class="box apricot" x="238" y="100" width="96" height="50" rx="9"/><text class="t-name" x="248" y="120">M3 Lumen</text><text class="t-small" x="248" y="136">graphs, planner</text>
+        <rect class="box" x="238" y="180" width="96" height="50" rx="9"/><text class="t-name" x="248" y="200">M4 Versions</text><text class="t-small" x="248" y="216">API, Postgres</text>
+        <rect class="box sky" x="354" y="100" width="96" height="50" rx="9"/><text class="t-name" x="364" y="120">M5 Turns</text><text class="t-small" x="364" y="136">handlers, pool</text>
+        <rect class="box" x="354" y="20" width="96" height="50" rx="9"/><text class="t-name" x="364" y="40">M6 Render</text><text class="t-small" x="364" y="56">player, tiers</text>
+        <rect class="box" x="470" y="100" width="96" height="50" rx="9"/><text class="t-name" x="480" y="120">M7 Builder</text><text class="t-small" x="480" y="136">flows, cards</text>
+        <rect class="box sky" x="470" y="180" width="96" height="50" rx="9"/><text class="t-name" x="480" y="200">M8 Mechanics</text><text class="t-small" x="480" y="216">trait writer</text>
+        <rect class="box gold" x="586" y="100" width="88" height="50" rx="9"/><text class="t-name" x="596" y="120">M9 Pilot</text><text class="t-small" x="596" y="136">share, ops</text>
+        <path class="wire" d="M102 125H122" marker-end="url(#e131)"/><path class="wire" d="M218 125H238" marker-end="url(#e131)"/><path class="wire" d="M334 125H354" marker-end="url(#e131)"/><path class="wire" d="M450 125H470" marker-end="url(#e131)"/><path class="wire" d="M566 125H586" marker-end="url(#e131)"/>
+        <path class="wire" d="M54 150V205H238" marker-end="url(#e131)"/><path class="wire" d="M334 205H354V150" marker-end="url(#e131)"/><path class="wire" d="M402 150V180H470" marker-end="url(#e131)"/><path class="wire" d="M566 205H630V150" marker-end="url(#e131)"/>
+        <path class="wire" d="M170 100V45H354" marker-end="url(#e131)"/><path class="wire" d="M450 45H518V100" marker-end="url(#e131)"/><path class="wire" d="M102 45H560Q630 45 630 100" marker-end="url(#e131)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 13.1. Dependencies.</b> The critical path is M1, M2, M3, M5, M7, M9. Legal work (M0) starts in week 0 because consent gates every pilot account.</figcaption>
+  </figure>
+
+  <h3><span class="n">13.2</span>Milestones</h3>
+  <table>
+    <thead><tr><th style="width:16%">Milestone</th><th style="width:12%">Weeks</th><th style="width:44%">Gate</th><th>Depends on</th></tr></thead>
+    <tbody>
+      <tr><td>M0 Legal</td><td>parallel</td><td>Counsel signs off consent flow, provider list, retention, remix-on-delete policy</td><td></td></tr>
+      <tr><td>M1 Spec</td><td>2</td><td>Schema, ops, JCS, two hashes, fuzzing clean, client and server bytes identical; 3D-ready schema and asset kinds (3.6)</td><td></td></tr>
+      <tr><td>M2 Core</td><td>5</td><td>Step, collision C1, rule interpreter and verifier, both starter games running, golden traces equal on all six targets, sizes and snapshot costs measured on tier 2 and 3 devices; transforms with z and the physics-mode interface, tested with a 3D recipe on a stub mode (3.6)</td><td>M1, devices (D2)</td></tr>
+      <tr><td>M3 Lumen</td><td>4.5</td><td>Both graphs, SIPP, planner, treasure DP, fix generators; corpus verdicts exact; 300 ms tier 2 budget measured; decision on the WebAssembly backend (5.7); verdict contract by goal and physics mode (3.6)</td><td>M2</td></tr>
+      <tr><td>M4 Versions</td><td>2</td><td>Versions API, pointer CAS, offline batches, certificates, RLS, job table</td><td>M1</td></tr>
+      <tr><td>M5 Turns</td><td>3</td><td>State machine, event log, router and handlers, engine pool with layout tools, evals at their paired bars, costs priced from cassettes</td><td>M3, M4</td></tr>
+      <tr><td>M6 Render</td><td>3.5</td><td>Tiers, interpolation, diff animator, accessibility; 60 fps on tier 2; render boundary and camera system, with a second renderer drawing the same frame list (3.6)</td><td>M2</td></tr>
+      <tr><td>M7 Builder</td><td>3</td><td>First game, chat edit, fix and undo flows on three devices; cards from engine data only</td><td>M5, M6</td></tr>
+      <tr><td>M8 Mechanics</td><td>3.5</td><td>Trait writer, compile on server, ablation and move probes, parameter stops; 3D-ready API types (3.6)</td><td>M5</td></tr>
+      <tr><td>M9 Pilot</td><td>3</td><td>Sharing with signatures, deletion end to end, objectives met for two weeks in staging, runbooks</td><td>M7, M8, M0</td></tr>
+    </tbody>
+  </table>
+  <p>The critical path sums to 20.5 weeks; with M4, M6 and M8 interleaved by one engineer the total is about 29.5 weeks <span class="tag">estimate</span>. The 3D seams (3.6) account for 2 weeks of the critical path and 3.5 weeks of the total. Version 1.0 presented a similar figure as the output of a four-to-five person team, which was wrong. With a second engineer taking M4, M6 and M8, the total approaches the critical path.</p>
+
+  <h3><span class="n">13.3</span>Pre-pilot signal</h3>
+  <p>Version 1.0 said the pilot would decide whether mechanics come before sharing, but both are built before the pilot starts. Instead, requests are collected from family testing sessions with the prototype in weeks 1 and 2 and classified with the router's classes. If fewer than 10% need a new mechanic, M8 moves after M9.</p>
+</section>

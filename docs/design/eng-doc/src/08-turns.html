@@ -1,0 +1,101 @@
+<section class="chapter" data-num="8" data-title="Turns and models">
+  <div class="chapter-head">
+    <div class="num">Section 8</div>
+    <h2>Turns and models</h2>
+    <p class="lead">A turn is one model-backed request. Everything a client can do without a model (knobs, card actions, undo) goes through the versions API instead. Turns are a small state machine in Postgres with an event log, so any replica can serve any stream.</p>
+  </div>
+
+  <h3><span class="n">8.1</span>Two paths</h3>
+  <table>
+    <thead><tr><th style="width:26%">Path</th><th style="width:36%">Used by</th><th>Who makes the version</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /games/:g/versions</code></td><td>Knobs, card actions, fixes, undo, offline edits</td><td>Client applies, server confirms (6.7)</td></tr>
+      <tr><td><code>POST /turns</code></td><td>Anything said or typed</td><td>Server creates it and streams the ops and the expected hash; the client applies and checks</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">8.2</span>The envelope</h3>
+<pre><code><span class="k">interface</span> Turn {
+    requestId: string;                         <span class="c">// UUIDv7, idempotency key</span>
+    gameId: string;
+    confirmedBaseId: string;                   <span class="c">// last version the server has confirmed</span>
+    pending?: { versions: PendingVersion[] };  <span class="c">// local versions not yet confirmed; confirmed inline first</span>
+    surface: Surface;
+    input: { kind: <span class="k">"said"</span>; text: string; via: <span class="k">"voice"</span> | <span class="k">"typed"</span> | <span class="k">"chip"</span>; replaces?: string };
+    selection?: { entities: string[] };
+    play?: { tapeRef: string; summary: RunSummary };
+}</code></pre>
+  <p>A knob change followed immediately by speech is the normal fast path, and the knob's version may still be unconfirmed when the turn arrives. <code>pending</code> lets the server confirm that chain inline before it assembles context, in one round trip. <code>replaces</code> carries the text of a superseded turn ("no, make it blue" has no object otherwise).</p>
+
+  <h3><span class="n">8.3</span>The turn state machine</h3>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 150" role="img" aria-label="Turn states">
+        <defs><marker id="e83" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="box" x="10" y="44" width="100" height="44" rx="9"/><text class="t-name" x="22" y="70">accepted</text>
+        <rect class="box sky" x="150" y="44" width="100" height="44" rx="9"/><text class="t-name" x="162" y="70">running</text>
+        <rect class="box apricot" x="300" y="44" width="120" height="44" rx="9"/><text class="t-name" x="312" y="70">ops_committed</text>
+        <rect class="box gold" x="470" y="44" width="90" height="44" rx="9"/><text class="t-name" x="482" y="70">done</text>
+        <rect class="box q" x="150" y="108" width="100" height="34" rx="9"/><text class="t-name" x="162" y="130">cancelled</text>
+        <rect class="box q" x="300" y="6" width="120" height="30" rx="9"/><text class="t-name" x="312" y="26">held</text>
+        <path class="wire" d="M110 66H150" marker-end="url(#e83)"/><path class="wire" d="M250 66H300" marker-end="url(#e83)"/><path class="wire" d="M420 66H470" marker-end="url(#e83)"/>
+        <path class="wire q" d="M200 88V108" marker-end="url(#e83)"/><path class="wire q" d="M230 44L300 24" marker-end="url(#e83)"/>
+        <text class="t-small" x="440" y="110">Each arrow is a single-row compare-and-swap.</text>
+        <text class="t-small" x="440" y="124">One running turn per game, by partial unique index.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 8.1. Turn states.</b> The <code>ops</code> event is sent only after the move to <code>ops_committed</code> succeeds, so a cancel and a commit can't both win.</figcaption>
+  </figure>
+<pre><code><span class="k">create unique index</span> one_running_turn <span class="k">on</span> turns(game_id) <span class="k">where</span> state = <span class="k">'running'</span>;
+<span class="c">-- commit:  update turns set state='ops_committed', version_id=$v where id=$t and state='running'</span>
+<span class="c">-- cancel:  update turns set state='cancelled' where id=$t and state='running'   (then abort the model fetch)</span></code></pre>
+  <ul>
+    <li><b>One turn in flight per game.</b> The client enforces it; the index makes it true. Supersede is client-side: cancel, then send a new turn with <code>replaces</code>.</li>
+    <li><b>Cancel aborts the upstream request</b> with an AbortController, which stops output token billing at that point.</li>
+    <li><b>Idempotency.</b> <code>unique(child_id, request_id)</code> plus <code>body_sha256</code>. A retry with the same body attaches to the existing stream; the same id with a different body gets 409.</li>
+    <li><b>Stale base.</b> If <code>games.current</code> moved while the turn ran, the ops are re-validated against the new current version before commit. If they no longer apply, the turn is re-run once with fresh context, then held.</li>
+  </ul>
+
+  <h3><span class="n">8.4</span>Streaming</h3>
+  <p>Events go to <code>turn_events(turn_id, seq, kind, payload, created_at)</code>. Text deltas are coalesced into sentence chunks or 100 ms windows, about 10 to 20 writes per turn. A replica serving a stream reads from the table and waits on <code>LISTEN turn_&lt;id&gt;</code>; reconnecting with <code>after=seq</code> works on any replica. Rows live 24 hours and are in the deletion scope (9.4). Progress events carry an <code>actor</code> field that the interface maps to a ghost; the ghosts are presentation and appear nowhere else in the system.</p>
+
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>Sections 8.5 to 8.8 describe the template engine's turn. build-plan.md section 3.7 and releases-and-turns.md sections 2 to 5 win over them: the request classes (with <code>new-game</code> in two versions), the tools, the step order with the line writer running beside Lumen, and the latency and cost lines. Two rules stay: Boo's line has one writer, the line writer, from the validated diff (D17), and no handler output carries a line; and the server holds one writer per game, which a turn in flight, art arrivals and <code>tuning</code> and <code>pack</code> versions share (art-pipeline.md 7.2).</p></div>
+
+  <h3><span class="n">8.5</span>Boo's line</h3>
+  <p>With structured output, the line is generated before the ops are validated. Version 1.0 streamed it and read it aloud at once, so Boo could say "I added seven snowmen" for ops that then failed validation, and model-written words reached speech before the output text check. The line is now in two parts:</p>
+  <ol>
+    <li><b>An acknowledgement,</b> from a template keyed by the router's class and the nouns it extracted ("Snowmen, coming up."). Deterministic, pre-checked, under a second.</li>
+    <li><b>The real line,</b> generated after the ops validate, from the validated diff, so "says what changed" is true by construction. Each sentence passes the word lists synchronously and a Haiku classifier (about 150 ms) before it is shown or spoken.</li>
+  </ol>
+
+  <h3><span class="n">8.6</span>Model calls</h3>
+  <table>
+    <thead><tr><th style="width:20%">Call</th><th style="width:28%">Model and settings</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Router</td><td>Haiku 5.5, thinking off, effort low, max 64 output tokens, structured</td><td>Runs in parallel with the input safety check</td></tr>
+      <tr><td>Content patch</td><td>Haiku 5.5, effort medium, 4 tool steps</td><td>Started speculatively with the router on <code>builder.chat</code>; discarded if the class differs</td></tr>
+      <tr><td>Structural patch</td><td>Sonnet 5.5, effort medium, 8 tool steps</td><td>Thinking can't be fully disabled on Sonnet 5.5; it is billed as output</td></tr>
+      <tr><td>Trait writer</td><td>Sonnet 5.5, effort high</td><td>Source only; the server compiles and probes</td></tr>
+      <tr><td>Line and text checks</td><td>Haiku 5.5, thinking off</td><td>Per sentence</td></tr>
+      <tr><td>Eval judge</td><td>Opus 5.5 via the Batch API</td><td>Offline only</td></tr>
+    </tbody>
+  </table>
+  <p><b>One repair ladder, one deadline.</b> Attempt, repair, repair, then held with an honest line and three alternatives. The turn has a hard deadline per class (8 s content, 20 s structural, 45 s mechanic). Opus isn't on the live path.</p>
+  <p><b>Caching.</b> Prefixes (system prompt, schema summary, examples) are ordered for caching. At pilot traffic the structural and trait-writer prefixes are cold at a 5-minute TTL, so they use the 1-hour TTL. Caches are per model, so a fallback model always starts cold.</p>
+
+  <h3><span class="n">8.7</span>Context</h3>
+  <p>The server assembles context from the confirmed current version: the recipe index (a compact summary of the level, about 400 tokens), the last review summary, the last six turns summarised, the open question and the selection. The model fetches full entities with <code>spec.get</code>. Tools are deterministic and run in the engine pool: <code>layout.*</code> for placement inside jump envelopes, <code>review.quick</code> for a reachability check before committing.</p>
+
+  <h3><span class="n">8.8</span>Cost</h3>
+  <table>
+    <thead><tr><th style="width:30%">Turn class</th><th style="width:22%">Estimate</th><th>Basis</th></tr></thead>
+    <tbody>
+      <tr><td>Content patch</td><td>about $0.002</td><td>Haiku 5.5: 5 calls × (8k cached + 3k uncached) + 800 output</td></tr>
+      <tr><td>Structural patch</td><td>$0.10 to $0.15</td><td>Sonnet 5.5: about 40k uncached input + 3 to 5k output and thinking</td></tr>
+      <tr><td>New mechanic</td><td>$0.15 to $0.40</td><td>Sonnet 5.5 at high effort with up to two repairs</td></tr>
+      <tr><td>New game</td><td>$0.08 to $0.20</td><td>Fast brief plus full brief</td></tr>
+    </tbody>
+  </table>
+  <p>Prices are the reviewers' list-price assumptions and are confirmed against the current price list in the turns milestone. Version 1.0 estimated new mechanics at $0.03 to $0.08 and claimed three games a week with forty edits each would cost under a dollar a month. Its own numbers give $2.60 to $4.16. Turn-count caps also don't bound cost: 10 mechanics a day at $0.40 is $120 a month.</p>
+  <div class="callout decision"><span class="label">Control</span><p>A per-child budget in dollars, computed as a running sum from the turn log: $0.15 a day by default with per-class sub-limits (mechanics at most $0.08 a day), soft warning at 80%, then Boo offers only no-model actions until the next day. Every handler is priced from cassette replays with real usage, including thinking and cache reads, before the turns milestone's gate.</p></div>
+</section>

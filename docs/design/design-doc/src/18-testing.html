@@ -1,0 +1,39 @@
+<section class="chapter" data-num="18" data-title="Testing and quality gates">
+  <div class="chapter-head">
+    <div class="num">Section 18</div>
+    <h2>Testing and quality gates</h2>
+    <p class="lead">Each layer has its own tests, and each part of the delivery plan ends at a gate a person signs off. A gate is passed by evidence: test results, recorded runs, and a walk-through on real devices.</p>
+  </div>
+
+  <h3><span class="n">18.1</span>Tests by layer</h3>
+  <table>
+    <thead><tr><th style="width:20%">Layer</th><th style="width:50%">Tests</th><th>Runs</th></tr></thead>
+    <tbody>
+      <tr><td>Rust core</td><td>Unit tests per system; movement tests ported from Lumischool as the specification; property tests for collision invariants; fuzzing of the binary recipe reader</td><td>Every commit</td></tr>
+      <tr><td>Determinism</td><td>Golden traces across Chrome, Safari, Firefox, Node, iOS and Android web views, hashes every 60 steps</td><td>Every commit (Node), nightly (all)</td></tr>
+      <tr><td>Spec and ops</td><td>Schema round trips, op fuzzing including hostile paths, migrations against the corpus</td><td>Every commit</td></tr>
+      <tr><td>Rules</td><td>Conformance suite, compiler versus interpreter on generated programs, lints</td><td>Every commit</td></tr>
+      <tr><td>Lumen</td><td>A corpus of levels with known answers: finishable, blocked, gated, foe-guarded; fix search must find the known fix</td><td>Every commit</td></tr>
+      <tr><td>Agents</td><td>Eval suites (section 11.6), cassette replays of whole flows</td><td>Every change to prompts, nightly live</td></tr>
+      <tr><td>Interface</td><td>Component tests, visual snapshots, accessibility checks, end-to-end flows on cassettes</td><td>Every commit</td></tr>
+      <tr><td>Performance</td><td>Frame time on tier devices, latency per step, size budgets</td><td>Nightly, on a device lab</td></tr>
+      <tr><td>Safety</td><td>Red-team set across text, pictures and remixes; regression set of every past miss</td><td>Every change to safety code, weekly full</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">18.2</span>The corpus</h3>
+  <p>One corpus of recipes drives most tests: the five starter games, hand-made edge cases for each finding, and anonymised pilot games with consent. Every recipe carries its expected verdict and a winning tape where one exists. A change that alters any expected verdict needs a reviewer to accept the new result.</p>
+
+  <h3><span class="n">18.3</span>Gates</h3>
+  <p>A gate is a meeting with a short written record. The owner shows the evidence; the approvers named in section 19 sign off or list what is missing. The prototype's starter-games QA, where four problems were found by playing and fixed before sign-off, is the pattern: real flows on real screens, not just green tests.</p>
+  <table class="plain">
+    <thead><tr><th style="width:30%">Every gate checks</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td>The flows it covers work</td><td>Recorded walk-through on tier 1 and tier 3 devices</td></tr>
+      <tr><td>Budgets hold</td><td>Dashboard snapshot against section 16</td></tr>
+      <tr><td>Nothing regressed</td><td>Full test and eval results</td></tr>
+      <tr><td>Safety unchanged or better</td><td>Red-team results</td></tr>
+      <tr><td>Open issues are known</td><td>A list with owners</td></tr>
+    </tbody>
+  </table>
+</section>

@@ -1,0 +1,49 @@
+<section class="chapter" data-num="" data-title="About this document">
+  <div class="chapter-head">
+    <div class="num">Document control</div>
+    <h2>About this document</h2>
+    <p class="lead">This is the technical design for Ghosties as reviewed on 22 December 2026. It describes the system we intended to run in production and asks each reviewing group for a specific decision. It is no longer the canonical design: see the status note below.</p>
+  </div>
+
+  <div class="callout"><span class="label">Status, 2026-12-24</span><p>Naib's decisions of 2026-12-24 superseded much of this document. build-plan.md is the plan of record, and the specs in <code>spec/</code> are authoritative for what they define. Where this document disagrees with either, they win. The superseded parts are:</p>
+  <ul>
+    <li><b>Recipe shape</b> (7.1, 7.2): <code>prototypes</code>, <code>entities</code> and entity ops are replaced by eleven blocks over a registered vocabulary (build-plan.md section 3.1, things-and-players.md, rules.md).</li>
+    <li><b>Ordering</b> (6.4): traits by (priority, trait id) is replaced by rules in <code>(phase, priority, rank)</code> and modules by rank, never by id (rules.md sections 3.2 and 4).</li>
+    <li><b>The turn pipeline</b> (10.3 to 10.7, 16.1, D3): the template catalogue, the Haiku template fill and the template-era handlers, tools and latency targets are replaced by releases-and-turns.md sections 2 to 5 and build-plan.md section 3.7.</li>
+    <li><b>Scope</b> (1, 10.5, 20): every game family, 3D and online play with approved friends are in scope, and the releases are R0, R1 and R2 (releases-and-turns.md section 1, proposed there).</li>
+    <li><b>Physics</b> (6, 15, 16, 21): no Rapier build; eleven kernel modes (kernel-contracts.md sections 2 and 3).</li>
+    <li><b>The core interface</b> (6.2): the single-Pad export sketch is replaced by ABI v1 with a Pad per seat (<code>seat_capacity()</code>, <code>pads_ptr()</code>), <code>seat_event</code> and the pack buffer (kernel-contracts.md section 4.2, build-plan.md section 3.4).</li>
+    <li><b>The camera</b> (6.6, the systems table's Camera row): a camera-relative seat's yaw and pitch are hashed simulation state (kernel-contracts.md section 5, O10); the camera isn't wholly outside the hash.</li>
+    <li><b>Delivery plan</b> (1.2's Gated delivery estimate, 19 and figure 19.1): the 22 to 28 weeks for one engineer and the 24 weeks with a team of four to five are replaced by build-plan.md section 5. The approved 46-week calendar of 2026-12-22 stands until Naib accepts the re-baseline proposed in build-plan.md section 5.3 (O21).</li>
+  </ul>
+  <p>build-plan.md section 2.4 names each of these sections. Product context, the experience and the safety design here still inform the specs, but no build unit should take an interface, an order, a turn step or a latency target from this document.</p></div>
+
+  <h4>Reviewers and what each is asked to decide</h4>
+  <table>
+    <thead><tr><th style="width:22%">Group</th><th style="width:44%">Asked to decide</th><th style="width:20%">Read first</th><th>Sign-off</th></tr></thead>
+    <tbody>
+      <tr><td>Engineering</td><td>The architecture, the Rust engine, the agent runtime and the delivery plan</td><td>5 to 13, 18, 19</td><td><span class="tag">Pending</span></td></tr>
+      <tr><td>Product</td><td>The experience, the flows, pilot scope and what is deferred</td><td>1, 2, 4, 14, 19</td><td><span class="tag">Pending</span></td></tr>
+      <tr><td>Design</td><td>The builder, cards, voice and how changes appear on the stage</td><td>4, 12</td><td><span class="tag">Pending</span></td></tr>
+      <tr><td>Trust and safety</td><td>Content checks, moderation and the share ladder</td><td>15</td><td><span class="tag">Pending</span></td></tr>
+      <tr><td>Privacy and legal</td><td>Children's data, consent, voice and model providers</td><td>15, 20</td><td><span class="tag">Pending</span></td></tr>
+      <tr><td>Leadership</td><td>Whether to fund the build as planned, and the pilot's success measures</td><td>1, 16, 19, 20</td><td><span class="tag">Pending</span></td></tr>
+    </tbody>
+  </table>
+
+  <h4>How to review</h4>
+  <ul>
+    <li><b>Comment on the claim you disagree with</b>, and say what evidence would change your mind. Section 20 lists what would change ours.</li>
+    <li><b>Mark your sign-off</b> as approved, approved with comments, or changes requested. Changes requested needs at least one comment saying what has to change.</li>
+    <li><b>Open decisions</b> are collected in section 20.3, each with a recommendation, an owner and a date it's needed by.</li>
+  </ul>
+
+  <h4>Conventions</h4>
+  <dl class="kv">
+    <dt>Must, should, may</dt><dd>Requirements use these words in their usual sense. A "must" has a test in section 18.</dd>
+    <dt>Measurements</dt><dd>Every measured number names the device and workload it came from. Numbers without a source are estimates and say so.</dd>
+    <dt>Names</dt><dd>Boo, Lumen, Fern, Peaches, Pages and Wisp are the ghosts children see. In the system each is a role: Boo talks and edits, Lumen reviews, Fern lays out levels, Peaches draws, Pages checks rules, Wisp writes and checks text.</dd>
+    <dt>Code</dt><dd>Interfaces are sketched in TypeScript or Rust to show shape and ownership. They are not final signatures.</dd>
+  </dl>
+
+</section>

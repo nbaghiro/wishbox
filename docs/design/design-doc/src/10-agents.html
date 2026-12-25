@@ -1,0 +1,145 @@
+<section class="chapter" data-num="10" data-title="Agents and context">
+  <div class="chapter-head">
+    <div class="num">Section 10</div>
+    <h2>Agents and context</h2>
+    <p class="lead">Boo is not one open-ended agent. Each turn is routed to a small handler with its own prompt, tools, model and step limit, and gets exactly the context its surface provides. This keeps turns fast, cheap and predictable, and keeps what a child sees grounded in the engine.</p>
+  </div>
+
+  <h3><span class="n">10.1</span>A turn, end to end</h3>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 260" role="img" aria-label="How a turn is handled">
+        <defs><marker id="a101" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="box" x="6" y="30" width="104" height="62" rx="9"/><text class="t-name" x="18" y="52">Envelope</text><text class="t-body" x="18" y="70">From a surface,</text><text class="t-body" x="18" y="82">with request id</text>
+        <rect class="box" x="126" y="30" width="110" height="62" rx="9"/><text class="t-name" x="138" y="52">Assemble context</text><text class="t-body" x="138" y="70">Age band, index,</text><text class="t-body" x="138" y="82">review, turns</text>
+        <rect class="box rose" x="252" y="6" width="104" height="48" rx="9"/><text class="t-name" x="264" y="28">Safety input</text><text class="t-body" x="264" y="44">Haiku and lists</text>
+        <rect class="box sky" x="252" y="68" width="104" height="48" rx="9"/><text class="t-name" x="264" y="90">Route</text><text class="t-body" x="264" y="106">Haiku, one call</text>
+        <rect class="box sky" x="372" y="30" width="104" height="62" rx="9"/><text class="t-name" x="384" y="52">Handler</text><text class="t-body" x="384" y="70">Prompt, tools,</text><text class="t-body" x="384" y="82">step limit</text>
+        <rect class="box" x="492" y="30" width="182" height="62" rx="9"/><text class="t-name" x="504" y="52">Validate and minimise</text><text class="t-body" x="504" y="70">Schema, references,</text><text class="t-body" x="504" y="82">paths the router predicted</text>
+        <path class="wire" d="M110 61H126" marker-end="url(#a101)"/><path class="wire" d="M236 50L252 34" marker-end="url(#a101)"/><path class="wire" d="M236 72L252 88" marker-end="url(#a101)"/>
+        <path class="wire" d="M356 34L372 50" marker-end="url(#a101)"/><path class="wire" d="M356 88L372 72" marker-end="url(#a101)"/><path class="wire" d="M476 61H492" marker-end="url(#a101)"/>
+        <path class="wire q" d="M583 92V122H424V92" marker-end="url(#a101)"/><text class="t-small" x="436" y="116">repair, at most two</text>
+        <rect class="box apricot" x="372" y="150" width="302" height="62" rx="9"/><text class="t-name" x="384" y="172">Stream to the client</text><text class="t-body" x="384" y="190">Line as it is written, then ops, cards, question</text><text class="t-body" x="384" y="202">Client applies ops, engine runs, Lumen reviews</text>
+        <path class="wire" d="M583 92V150" marker-end="url(#a101)"/>
+        <rect class="box q" x="6" y="150" width="340" height="62" rx="9"/><text class="t-name" x="18" y="172">No model on these surfaces</text><text class="t-body" x="18" y="190">Card actions, knobs, undo, resume: ops come with the request</text><text class="t-body" x="18" y="202">and go straight to validation</text>
+        <path class="wire q" d="M346 181H372" marker-end="url(#a101)"/>
+        <text class="t-small" x="6" y="244">Safety and routing run in parallel, so the safety check adds no time to a turn.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 10.1. A turn.</b> Sky boxes call a model. The handler never sends anything to the client that has not been validated.</figcaption>
+  </figure>
+
+  <h3><span class="n">10.2</span>The turn envelope</h3>
+  <p>Every surface sends the same shape. The client fills what it knows; the server fills what the client can't be trusted with.</p>
+<pre><code><span class="k">interface</span> Turn {
+    requestId: string;                                   <span class="c">// idempotency key, generated on the client</span>
+    surface: Surface;
+    gameId?: string;
+    versionId?: string;                                  <span class="c">// the version the child was looking at</span>
+    input:
+        | { kind: <span class="k">"said"</span>; text: string; via: <span class="k">"voice"</span> | <span class="k">"typed"</span> | <span class="k">"chip"</span> }
+        | { kind: <span class="k">"action"</span>; card: string; action: string }   <span class="c">// fix, swap hero, undo</span>
+        | { kind: <span class="k">"knob"</span>; path: string; value: number | string };
+    selection?: { entities: string[]; kind: string; crop?: AssetRef };
+    play?: { tape: TapeRef; result: RunSummary };          <span class="c">// after a run</span>
+}
+<span class="k">type</span> Surface = <span class="k">"home.prompt"</span> | <span class="k">"home.resume"</span> | <span class="k">"builder.chat"</span> | <span class="k">"stage.select"</span> | <span class="k">"card.action"</span>
+             | <span class="k">"knob"</span> | <span class="k">"play.after"</span> | <span class="k">"lumen.why"</span> | <span class="k">"share"</span> | <span class="k">"grownup.panel"</span>;</code></pre>
+  <p>The server adds the child's age band, the capabilities allowed for that surface and age, the recipe index for <code>versionId</code>, the latest review summary, a summary of recent turns, and the open question if Boo asked one. The client never sends the recipe itself; the server loads it by version id, which also confirms the version belongs to the child.</p>
+
+  <h3><span class="n">10.3</span>Context by surface</h3>
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>Sections 10.3 to 10.7 describe the template engine's turn. releases-and-turns.md sections 2 to 5 and build-plan.md section 3.7 win over them. There's no template catalogue: a new game arrives as version 1 from a golden or preset base, chosen by one Haiku call with no tools, and version 2 is the full block recipe written by Sonnet with tools in the background. The request classes, their tools and their <code>touches</code> scopes are in releases-and-turns.md section 2. "Make it 3D" and "make it two player" are <code>structural</code> requests, not out of scope (D22, D23).</p></div>
+  <table>
+    <thead><tr><th style="width:16%">Surface</th><th style="width:18%">Model</th><th style="width:36%">Context it gets</th><th>What it may return</th></tr></thead>
+    <tbody>
+      <tr><td><code>home.prompt</code></td><td>Haiku, then Sonnet in the background</td><td>The words, the template catalogue, the child's saved world names</td><td>A brief, Boo's line, the plan card</td></tr>
+      <tr><td><code>builder.chat</code></td><td>Haiku routes; Haiku or Sonnet patches</td><td>The words, recipe index, last review, recent turns, open question</td><td>Ops, a line, card types, one question with three answers</td></tr>
+      <tr><td><code>stage.select</code></td><td>As chat</td><td>Plus the selected ids, their kind and parameters, a crop of the stage</td><td>Ops limited to the selected kind unless the words say otherwise</td></tr>
+      <tr><td><code>play.after</code></td><td>Haiku</td><td>Run summary, where hearts were lost, kid-like bot range</td><td>One local difficulty change as ops</td></tr>
+      <tr><td><code>lumen.why</code></td><td>Haiku</td><td>The finding, a trace summary, the age band</td><td>An explanation at the child's reading level</td></tr>
+      <tr><td><code>home.resume</code>, <code>card.action</code>, <code>knob</code>, <code>share</code>, <code>grownup.panel</code></td><td>None</td><td></td><td>Ops carried by the request, or a templated line from history</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">10.4</span>The recipe index</h3>
+  <p>Sending a whole recipe to the model would be slow, costly and noisy for a 5,600 px level. Instead the server builds a compact index, and the model asks for full entities with the <code>spec.get</code> tool when it needs them.</p>
+<pre><code><span class="c"># Lantern Peaks v3 · platformer · 5600 x 600 · gravity 1800 · ages 8 to 10</span>
+hero: snow-cat (speed 230, jump 650, reach 112 px, hearts 4)
+zones: foothills 0..1900 · lantern-caves 1900..3980 · summit 3980..5600
+platforms: 22 (foothills 7, caves 8, summit 7) · checkpoints: camp-1 @1950, camp-2 @3660
+treasure: gem x24 (foothills 8, caves 9, summit 7) · door @5540 needs 18
+foes: snowman x7 (slide, speed 60; ground 4, ledges 3)
+world: dusk sky, mountains, forest, snow ground, snow weather
+last review (v3): finishable; kid-9 bot won 7/10; reached door with 18 gems</code></pre>
+  <p>The index, the schema summary, the primitive docs and worked examples form a stable prefix that is cached, so most input tokens on a turn are cache reads.</p>
+
+  <h3><span class="n">10.5</span>Routing</h3>
+  <p>One Haiku call with structured output classifies the request. The class decides the handler, the model, the paths the ops may touch and how many ops are allowed.</p>
+  <table>
+    <thead><tr><th style="width:16%">Class</th><th style="width:40%">Examples</th><th>Handled by</th></tr></thead>
+    <tbody>
+      <tr><td>Knob</td><td>"Jump higher", "faster snowmen", "double jump", "make it night"</td><td>Direct op from the knob catalogue; no second call</td></tr>
+      <tr><td>Content</td><td>"My hero is a dragon", "call it Snow Dash", "add snowmen"</td><td>Haiku patch with layout tools</td></tr>
+      <tr><td>Structural</td><td>"Add a cave level", "the door opens with a key"</td><td>Sonnet patch with layout tools</td></tr>
+      <tr><td>New mechanic</td><td>"Plants that grow when watered"</td><td>Sonnet trait writer (section 9)</td></tr>
+      <tr><td>Difficulty</td><td>"Too hard", "make it easier"</td><td>Difficulty handler with the run and bot data</td></tr>
+      <tr><td>Explain</td><td>"Why can't I win?"</td><td>Explain handler with Lumen's finding</td></tr>
+      <tr><td>Out of scope</td><td>Superseded: "Make it 3D" and "add multiplayer" are now <code>structural</code> requests (releases-and-turns.md 2.1). Out of scope is what the router refuses, such as online voice chat</td><td>An honest line and three things Boo can do</td></tr>
+      <tr><td>Unsafe</td><td>Real people, personal details, unkind words</td><td>A kind redirect; nothing else runs</td></tr>
+    </tbody>
+  </table>
+  <p>The <b>knob catalogue</b> maps common requests to parameters with known ranges: speed, jump, gravity, air jumps, wall bounce, foe speed and count, treasure count, time of day, weather, palette. Growing this catalogue is the cheapest way to make turns faster and cheaper, and the turn log (section 11.7) shows which requests to add next.</p>
+
+  <h3><span class="n">10.6</span>Handlers</h3>
+  <table>
+    <thead><tr><th style="width:16%">Handler</th><th style="width:16%">Model, effort</th><th style="width:34%">Tools</th><th>Limits</th></tr></thead>
+    <tbody>
+      <tr><td>Brief (fast)</td><td>Haiku, low</td><td>Superseded by <code>new-game</code> version 1 (releases-and-turns.md 3.1). This version said: template catalogue, world library</td><td>One call, about 300 output tokens</td></tr>
+      <tr><td>Brief (full)</td><td>Sonnet, medium</td><td>Layout generators, assets</td><td>Background; offered as a new version</td></tr>
+      <tr><td>Content patch</td><td>Haiku, medium</td><td><code>spec.get</code>, <code>layout.*</code>, <code>assets.find</code>, <code>review.quick</code></td><td>4 tool steps, 20 ops</td></tr>
+      <tr><td>Structural patch</td><td>Sonnet, medium</td><td>As content</td><td>8 tool steps, 80 ops</td></tr>
+      <tr><td>Trait writer</td><td>Sonnet, high</td><td>Rules compiler feedback, probe runner</td><td>Two repairs</td></tr>
+      <tr><td>Difficulty</td><td>Haiku, low</td><td><code>review.quick</code>, run summary</td><td>One change, 10 ops</td></tr>
+      <tr><td>Explain</td><td>Haiku, low</td><td>None</td><td>Two sentences</td></tr>
+    </tbody>
+  </table>
+  <h4>Minimality</h4>
+  <p>Model-written ops are rejected before review if they touch paths outside those the router predicted for the class, exceed the class's op limit, or change text that wasn't asked about. The model is asked again with the reason. This stops a "make the sky pink" request from quietly retuning gravity.</p>
+
+  <h3><span class="n">10.7</span>Tools</h3>
+  <p>Tools are deterministic and fast. The model never computes positions that a generator can compute.</p>
+  <table class="plain">
+    <thead><tr><th style="width:34%">Tool</th><th>Returns</th></tr></thead>
+    <tbody>
+      <tr><td><code>spec.get(id)</code></td><td>A full entity, prototype, rule or zone</td></tr>
+      <tr><td><code>layout.platformRun(zone, params)</code></td><td>Platforms that fit the hero's jump envelope</td></tr>
+      <tr><td><code>layout.placeFoes(kind, zone, count)</code></td><td>Placements with patrol ranges that keep routes open</td></tr>
+      <tr><td><code>layout.placeTreasure(zone, count)</code></td><td>Placements on reachable surfaces and arcs</td></tr>
+      <tr><td><code>assets.find(words)</code></td><td>Looks and parts from the library that match</td></tr>
+      <tr><td><code>review.quick(ops)</code></td><td>A fast reachability check of proposed ops, before committing</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">10.8</span>Output contract</h3>
+<pre><code><span class="k">interface</span> TurnResult {
+    say: string;                                    <span class="c">// Boo's line: one or two sentences</span>
+    ops: Op[];                                      <span class="c">// may be empty</span>
+    cards: { type: CardType; focus?: string }[];    <span class="c">// what to show; the client fills data from the engine</span>
+    question?: { text: string; answers: [Answer, Answer, Answer] };
+    needs?: <span class="k">"trait.write"</span> | <span class="k">"brief.full"</span> | <span class="k">"clarify"</span>;
+}</code></pre>
+  <p>Cards are requested by type and focus ("the foes card, focused on the Summit"). Their numbers, stills and maps come from the version and the review on the client. A model can choose to show a card; it can't decide what the card says.</p>
+
+  <h3><span class="n">10.9</span>The ghosts as roles</h3>
+  <table class="plain">
+    <thead><tr><th style="width:16%">Ghost</th><th style="width:34%">Role children see</th><th>In the system</th></tr></thead>
+    <tbody>
+      <tr><td>Boo</td><td>Builds what you ask for</td><td>Router, brief and patch handlers, Boo's lines</td></tr>
+      <tr><td>Lumen</td><td>Plays every version</td><td>Review pipeline, fix search, explain handler</td></tr>
+      <tr><td>Fern</td><td>Lays out levels</td><td>Layout generators used as tools</td></tr>
+      <tr><td>Peaches</td><td>Draws</td><td>Asset lookup and character parts; generated looks later</td></tr>
+      <tr><td>Pages</td><td>Keeps the rules</td><td>Validation and the rules compiler</td></tr>
+      <tr><td>Wisp</td><td>Writes and checks words</td><td>Titles and text, text safety</td></tr>
+    </tbody>
+  </table>
+</section>

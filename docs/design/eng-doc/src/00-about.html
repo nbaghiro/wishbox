@@ -1,0 +1,37 @@
+<section class="chapter" data-num="" data-title="About this document">
+  <div class="chapter-head">
+    <div class="num">Read first</div>
+    <h2>About this document</h2>
+    <p class="lead">This is the engineering design for the Ghosties pilot. It states mechanisms, invariants and protocols precisely enough to implement and to argue with. Product context, flows and the stakeholder case are in the companion technical design (version 1.0), which this document corrects where they disagree.</p>
+  </div>
+
+  <div class="callout"><span class="label">Superseded in part, 2026-12-24</span><p>Naib's decisions of 2026-12-24 replace several things this document assumes: templates, prototypes and entities, one physics mode, 2D first, and a pilot with family sharing only. build-plan.md is the plan of record. Its section 2.4 lists which sections here still stand and with which changes, and section 14 below lists the stale ones. Where a section here disagrees with build-plan.md or a spec in <code>spec/</code>, they win.</p></div>
+
+  <h4>What changed since the technical design</h4>
+  <p>Five reviews of version 1.0 (engine, verification, rules and sandbox, systems, and simplification) found correctness errors and more machinery than a 50-family pilot needs. This version adopts most of their fixes. The main changes:</p>
+  <table>
+    <thead><tr><th style="width:30%">Area</th><th style="width:35%">Version 1.0 said</th><th>This document</th></tr></thead>
+    <tbody>
+      <tr><td>Generated mechanics</td><td>Compiled to WebAssembly modules that import the core's memory</td><td>One checked bytecode, interpreted by the Rust core. A WebAssembly backend is optional, later, and has a defined ABI with no memory import (5.7)</td></tr>
+      <tr><td>Server review</td><td>A playtest farm repeats the review with more seeds</td><td>The server replays the client's winning tape as a certificate and runs only the checks the client can't (7.10)</td></tr>
+      <tr><td>Versions</td><td>Server rejects mismatched hashes; first version on a base wins</td><td>Versions are insert-only; the server is authoritative for content; only the current pointer is contended, with compare-and-swap (6.6)</td></tr>
+      <tr><td>Durable work</td><td>Temporal, six workflows</td><td>A Postgres job table (9.5)</td></tr>
+      <tr><td>Turn runtime</td><td>"Stateless" service with per-game queues</td><td>A turn state machine in Postgres, events in a table, one in-flight turn per game (8.3)</td></tr>
+      <tr><td>Finishable</td><td>The planner wins on one reviewed seed</td><td>Every served seed has a winning tape, gates are monotone, and randomness is counter-based (7.1)</td></tr>
+      <tr><td>Review cache</td><td>Keyed by recipe hash and engine version</td><td>Separate simulation and look hashes, keyed with engine, rules and review-config versions (6.5)</td></tr>
+      <tr><td>Cost control</td><td>Turn-count limits</td><td>A per-child budget in dollars from the turn log (8.8)</td></tr>
+      <tr><td>Out of the pilot</td><td></td><td>Physics build, multi-region, gateway service, age-labelled bots, maze, runner and quiz templates</td></tr>
+    </tbody>
+  </table>
+  <p>Appendix A maps every review finding to the section that resolves it or to an open question. Appendix B lists the errata for version 1.0.</p>
+
+  <h4>Conventions</h4>
+  <table class="plain">
+    <tbody>
+      <tr><td style="width:22%"><b>Must</b></td><td>An invariant with a test named in section 12. Anything without a test is a should.</td></tr>
+      <tr><td><b>Measured</b></td><td>Numbers marked <span class="tag ok">measured</span> name the device and workload. Everything else is an estimate or a target and is marked <span class="tag info">target</span> or <span class="tag">estimate</span>.</td></tr>
+      <tr><td><b>Pilot</b></td><td>Decision D10 set the pilot as platformer and catch templates, family sharing, about 50 children aged 8 to 11, one region. That is superseded: releases-and-turns.md section 1 proposes (pending Naib) three releases, R0 (the home build for Naib's own children), R1 (the family pilot, about 50 children aged 7 to 12, with approved friends across families) and R2 (the public launch), with every game family in scope. In this document, "pilot" now means R1.</td></tr>
+      <tr><td><b>Code</b></td><td>Rust and TypeScript sketches show shape and ownership, not final signatures.</td></tr>
+    </tbody>
+  </table>
+</section>

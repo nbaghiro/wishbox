@@ -1,0 +1,81 @@
+<section class="chapter" data-num="9" data-title="Data, storage and jobs">
+  <div class="chapter-head">
+    <div class="num">Section 9</div>
+    <h2>Data, storage and jobs</h2>
+    <p class="lead">One Postgres database with row-level security by family, object storage scoped by family and encrypted per family, and a job table for everything durable. Deletion is designed in, not added.</p>
+  </div>
+
+  <h3><span class="n">9.1</span>Schema</h3>
+<pre><code><span class="c">-- Every family table carries family_id; RLS policy: family_id = current_setting('app.family')::uuid.</span>
+<span class="c">-- Exceptions (live-play.md 3.2): play_cards adds a friend-read policy, and the link tables</span>
+<span class="c">-- (friendships, friend_reports, sessions, session_seats) hold two families' ids under a two-family policy.</span>
+families(id, region, plan, consent_method, consented_at, data_key_id)
+children(id, family_id, display_name_enc, band, settings, daily_budget_usd)
+games(id, family_id, child_id, title_enc, current_version, ptr_seq, share_state, remix_of)
+versions(id uuid pk, family_id, game_id, n, parent, sim_hash, look_hash, version_hash,
+         ops jsonb, author, surface, turn_id, state, spec_version, created_at)
+  unique(game_id, n);  index(game_id, created_at);  index(sim_hash)
+version_blobs(version_id, blob_key)            <span class="c">-- recipe, tapes; drives GC</span>
+version_traits(version_id, trait_source_hash)  <span class="c">-- recall without scanning object storage</span>
+reviews(sim_review_key pk, verdict, findings jsonb, tape_keys, created_at)   <span class="c">-- no child content: shared globally</span>
+look_reviews(look_review_key pk, findings jsonb)
+turns(id, family_id, child_id, game_id, request_id, body_sha256, state, base_version, version_id,
+      class, handler, models, tokens jsonb, cost_usd, latency jsonb, created_at)
+  unique(child_id, request_id);  index(child_id, created_at);  index(game_id, created_at)
+turn_events(turn_id, seq, kind, payload, created_at)  pk(turn_id, seq)
+shares(id, family_id, version_id, scope, state, approver, expires_at, bundle_key, kid, friendship_id)
+  <span class="c">-- scope adds 'friend', with friendship_id naming the friendship (live-play.md 3.2)</span>
+  index(state, expires_at)
+reports(id, version_id, reason, state, decision, moderator, created_at)  index(state, created_at)
+deletion_requests(id, family_id, scope, requested_at, due_at, state)
+jobs(id, kind, key, run_at, attempts, state, payload, last_error)  unique(kind, key)
+<span class="c">-- Friendships and live play: play_cards, friend_invites, friendships, blocks, friend_reports,</span>
+<span class="c">-- sessions, session_seats, as live-play.md section 3.2 defines them.</span></code></pre>
+
+  <h3><span class="n">9.2</span>Object storage</h3>
+  <ul>
+    <li><b>Keys are scoped by family</b>: <code>fam/&lt;family&gt;/&lt;hash&gt;</code>. Deduplication happens within a family only. Version 1.0's global content addressing shared blobs across families, which made deletion depend on cross-family reference counting.</li>
+    <li><b>Shared globally</b>: engine builds, template assets and review rows, none of which hold child content.</li>
+    <li><b>Garbage collection</b> is mark-and-sweep from <code>version_blobs</code>, weekly, not reference counts.</li>
+    <li><b>Inline recipes</b> under 16 KB are also stored in <code>versions</code> as canonical bytes, so the hash can be re-verified without a fetch.</li>
+  </ul>
+
+  <h3><span class="n">9.3</span>Encryption</h3>
+  <p>Each family has a data key in a cloud KMS. Child-data columns (display names, titles, turn text) and the family's blobs are encrypted with it. Deleting a family destroys the key, which also covers backups, replicas and point-in-time recovery that a row delete can't reach.</p>
+
+  <h3><span class="n">9.4</span>Deletion</h3>
+  <table>
+    <thead><tr><th style="width:28%">Store</th><th>How deletion reaches it</th></tr></thead>
+    <tbody>
+      <tr><td>Postgres rows</td><td>Delete by <code>family_id</code> or <code>child_id</code> in one transaction; key destruction for backups</td></tr>
+      <tr><td>Object storage</td><td>Prefix delete under <code>fam/&lt;family&gt;/</code>; key destruction</td></tr>
+      <tr><td>CDN</td><td>Purge by surrogate key per family</td></tr>
+      <tr><td>Turn events, logs and traces</td><td>Turn events expire in 24 h; logs carry ids, not text; traces keep 14 days</td></tr>
+      <tr><td>Eval cassettes</td><td>Built only from consented data, tagged by family, included in the job</td></tr>
+      <tr><td>Link tables</td><td>The friendships the child was in, their invites, the blocks they made and their <code>session_seats</code> rows are deleted. The other family's seat row stays and shows "a friend" (live-play.md 8.4)</td></tr>
+      <tr><td>Play cards</td><td>Deleted with the child, so a friend's view of them stops resolving (live-play.md 8.4)</td></tr>
+      <tr><td>Sessions and seat streams</td><td>The child's seat streams are deleted with their other blobs; the session row stays for the other seats (live-play.md 8.4)</td></tr>
+      <tr><td>Evidence store</td><td>Any combined tape including the child is deleted at once, unless an open report about that child pins it, in which case it goes when the report closes (live-play.md 8.4)</td></tr>
+      <tr><td>Remixes in other families</td><td>Inherited text and drawn looks are replaced with template defaults. Needs counsel's agreement (decision D9)</td></tr>
+    </tbody>
+  </table>
+  <p>The deletion job is idempotent and resumable. Its health is the age of the oldest open request: alert at 7 days, page at 20, against a 30-day obligation.</p>
+
+  <h3><span class="n">9.5</span>Jobs</h3>
+  <p>A job table on the primary database replaces Temporal. Workers claim with <code>SELECT … FOR UPDATE SKIP LOCKED</code>; <code>unique(kind, key)</code> makes enqueueing idempotent; <code>run_at</code> provides timers. Each job is a short state machine whose steps are idempotent by <code>(job id, step)</code>.</p>
+  <table class="plain">
+    <thead><tr><th style="width:22%">Job</th><th>Steps</th></tr></thead>
+    <tbody>
+      <tr><td><code>certify</code></td><td>Replay client tapes; run look and text checks; store; notify (7.10)</td></tr>
+      <tr><td><code>full_build</code></td><td>Sonnet brief; make a sibling version of v1; certify; offer</td></tr>
+      <tr><td><code>share</code></td><td>Ask a grown-up; wait until approved or <code>expires_at</code> (14 days); sign; publish</td></tr>
+      <tr><td><code>report</code></td><td>Unpublish; queue for a moderator; apply decision; recall remixes</td></tr>
+      <tr><td><code>delete</code></td><td>9.4, in order; confirm by email</td></tr>
+      <tr><td><code>recall_trait</code></td><td>Find versions via <code>version_traits</code>; mark for review; unpublish failures</td></tr>
+    </tbody>
+  </table>
+  <p>Certification is lazy: on a share request, and for the current version after 10 seconds idle, coalesced per game so only the newest pending version is certified. Slider drags commit one version on release.</p>
+
+  <h3><span class="n">9.6</span>Recovery</h3>
+  <p>Postgres: continuous archiving with 7 days of point-in-time recovery; RPO 5 minutes, RTO 1 hour <span class="tag info">target</span>. Object storage: versioning with 7-day retention for non-current objects. Both retention windows are inside the deletion obligation, and key destruction covers them.</p>
+</section>

@@ -1,0 +1,101 @@
+<section class="chapter" data-num="A" data-title="Review log">
+  <div class="chapter-head">
+    <div class="num">Appendix A</div>
+    <h2>Review log</h2>
+    <p class="lead">Five reviews of the technical design 1.0, one angle each: engine, verification, rules and sandbox, systems, and simplification. Each was briefed as a principal engineer, given the document, the source notes and the prototype code, and asked for failures with fixes. Their full text is in <code>.docs/design-doc/review-findings.md</code>. This table maps each finding to where it is resolved.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>This log was written on 2026-12-22. Its entry on Rapier determinism and snapshots is superseded, and kernel-contracts.md section 3 wins over it.</p></div>
+  <table>
+    <thead><tr><th style="width:14%">Angle</th><th style="width:46%">Finding</th><th style="width:16%">Resolution</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>Engine</td><td><code>link_trait</code> can't be a core export; imported memory isn't sandboxed</td><td>Adopted, simpler</td><td>3.4, 5.1, 5.7</td></tr>
+      <tr><td>Engine</td><td>Event delivery undefined; one ring for simulation and presentation</td><td>Adopted</td><td>4.5</td></tr>
+      <tr><td>Engine</td><td>Per-phase velocity ownership allows cross-phase clobbering</td><td>Adopted</td><td>4.3</td></tr>
+      <tr><td>Engine</td><td>Resize, spawn and teleport break the collision invariant</td><td>Adopted</td><td>4.1, 4.4</td></tr>
+      <tr><td>Engine</td><td>No anti-tunnelling, no one-way rule, unsorted contacts</td><td>Adopted</td><td>4.4</td></tr>
+      <tr><td>Engine</td><td>Typed-array views detached by <code>memory.grow</code></td><td>Adopted</td><td>3.2</td></tr>
+      <tr><td>Engine</td><td>Snapshot cost unsized; planner multiplies it</td><td>Adopted</td><td>3.3, 7.5</td></tr>
+      <tr><td>Engine</td><td>Benchmarks don't support the Rust argument as stated</td><td>Adopted</td><td>11.3, Q2</td></tr>
+      <tr><td>Engine</td><td>Determinism evidence narrower than claimed; NaN policy</td><td>Adopted</td><td>2.2, 2.3</td></tr>
+      <tr><td>Engine</td><td>State hash has no canonical definition</td><td>Adopted</td><td>2.4</td></tr>
+      <tr><td>Engine</td><td>Accumulator remainder, edge input, 120 Hz judder</td><td>Adopted</td><td>4.7</td></tr>
+      <tr><td>Engine</td><td>32-bit ids wrap in 68 s with a LIFO free list</td><td>Adopted</td><td>3.1</td></tr>
+      <tr><td>Engine</td><td>Trap recovery loops</td><td>Adopted</td><td>3.5</td></tr>
+      <tr><td>Engine</td><td>Rapier determinism and snapshots unaddressed</td><td>Deferred</td><td>1.4, Q8</td></tr>
+      <tr><td>Engine</td><td>60 KB core unrealistic; split play and review builds</td><td>Adopted</td><td>1.2</td></tr>
+      <tr><td>Verification</td><td>Finishable too weak: seeds, input-dependent RNG, dead ends</td><td>Adopted</td><td>7.1</td></tr>
+      <tr><td>Verification</td><td>Treasure verdict contradicts blocking rule; orienteering unbounded</td><td>Adopted</td><td>7.2, 7.5</td></tr>
+      <tr><td>Verification</td><td>Reach graph neither sound nor complete</td><td>Adopted</td><td>7.3</td></tr>
+      <tr><td>Verification</td><td>Foe time windows explode; chasers don't fit</td><td>Adopted</td><td>7.4</td></tr>
+      <tr><td>Verification</td><td>Planner unspecified; review nondeterminism</td><td>Adopted</td><td>7.5, 7.9</td></tr>
+      <tr><td>Verification</td><td>Client and server verdicts not comparable; cache key incomplete</td><td>Adopted, simpler</td><td>6.5, 7.10</td></tr>
+      <tr><td>Verification</td><td>300 ms client budget can't hold bots, fixes and image checks</td><td>Adopted</td><td>7.6</td></tr>
+      <tr><td>Verification</td><td>Bot statistics: stopping, version comparisons, viewport</td><td>Adopted</td><td>7.7</td></tr>
+      <tr><td>Verification</td><td>Declared moves trusted; plant two-state claim asserted</td><td>Adopted</td><td>5.6, 7.3</td></tr>
+      <tr><td>Verification</td><td>Slider sweep doesn't support "never needs review"</td><td>Adopted</td><td>5.6</td></tr>
+      <tr><td>Verification</td><td>Fix generation and ranking; fix undoes the child's request</td><td>Adopted</td><td>7.8</td></tr>
+      <tr><td>Verification</td><td>No verdict for budget exhaustion</td><td>Adopted</td><td>7.2</td></tr>
+      <tr><td>Rules</td><td>Who compiles traits; client could upload arbitrary code</td><td>Adopted</td><td>5.4</td></tr>
+      <tr><td>Rules</td><td>Per-block metering unnecessary; fan-out is the real cost</td><td>Adopted</td><td>5.5</td></tr>
+      <tr><td>Rules</td><td>Three implementations of one semantics</td><td>Adopted</td><td>5.1</td></tr>
+      <tr><td>Rules</td><td>Types and numeric semantics unspecified</td><td>Adopted</td><td>5.3</td></tr>
+      <tr><td>Rules</td><td>Probes not independent; failure outcome contradictory</td><td>Adopted</td><td>5.6</td></tr>
+      <tr><td>Rules</td><td>Op path holes: map keys, null-prototype decay, raw knob paths</td><td>Adopted</td><td>6.1, 6.2</td></tr>
+      <tr><td>Rules</td><td>Signature payload, expiry, rotation, engine pinning</td><td>Adopted</td><td>10.2</td></tr>
+      <tr><td>Rules</td><td>Impossible lints; capabilities aren't a security boundary</td><td>Adopted</td><td>5.4, 10.1</td></tr>
+      <tr><td>Rules</td><td>Supply chain understated</td><td>Adopted</td><td>10.4</td></tr>
+      <tr><td>Systems</td><td>Hash confirmation fragile across deploys; loses offline work</td><td>Adopted</td><td>6.7</td></tr>
+      <tr><td>Systems</td><td>Conflict model contradicts the version tree</td><td>Adopted</td><td>6.6</td></tr>
+      <tr><td>Systems</td><td>Per-game queue on stateless replicas; supersede races</td><td>Adopted</td><td>8.3</td></tr>
+      <tr><td>Systems</td><td>Turn references an unconfirmed version</td><td>Adopted</td><td>8.2</td></tr>
+      <tr><td>Systems</td><td>No event log, idempotency store or held-result design</td><td>Adopted</td><td>8.3, 8.4</td></tr>
+      <tr><td>Systems</td><td>Line spoken before validation and safety checks</td><td>Adopted</td><td>8.5</td></tr>
+      <tr><td>Systems</td><td>Sonnet path costs and count-based caps</td><td>Adopted</td><td>8.8</td></tr>
+      <tr><td>Systems</td><td>Router thinking and serial calls; contradictory repair ladder</td><td>Adopted</td><td>8.6</td></tr>
+      <tr><td>Systems</td><td>Server review on every version is wasteful</td><td>Adopted</td><td>9.5</td></tr>
+      <tr><td>Systems</td><td>Temporal overkill; histories in deletion scope</td><td>Adopted</td><td>9.5</td></tr>
+      <tr><td>Systems</td><td>Global content addressing conflicts with deletion</td><td>Adopted</td><td>9.2, 9.3, 9.4</td></tr>
+      <tr><td>Systems</td><td>Missing tables, tenancy and indexes</td><td>Adopted</td><td>9.1</td></tr>
+      <tr><td>Systems</td><td>Eval methodology can't support its gates</td><td>Adopted</td><td>12.3</td></tr>
+      <tr><td>Systems</td><td>Objectives not measurable as defined</td><td>Adopted</td><td>11.4</td></tr>
+      <tr><td>Simplification</td><td>Server should check the client's proof, not repeat the work</td><td>Adopted</td><td>7.10</td></tr>
+      <tr><td>Simplification</td><td>Undo, card actions and conflicts specified three ways</td><td>Adopted</td><td>6.6, 8.1</td></tr>
+      <tr><td>Simplification</td><td>Delivery estimate and dependency order</td><td>Adopted</td><td>13</td></tr>
+      <tr><td>Simplification</td><td>Components to delete for the pilot</td><td>Adopted</td><td>1.4</td></tr>
+      <tr><td>Simplification</td><td>Age bands inconsistent; uncalibrated age bots</td><td>Adopted</td><td>6.1, 7.7</td></tr>
+      <tr><td>Simplification</td><td>Estimates presented as measurements</td><td>Adopted</td><td>11.3</td></tr>
+      <tr><td>Simplification</td><td>Three latency tables disagree</td><td>Adopted</td><td>11.1</td></tr>
+      <tr><td>Simplification</td><td>Ghost personas in the architecture</td><td>Adopted</td><td>8.4</td></tr>
+      <tr><td>Simplification</td><td>Missing interfaces: engine pool, memory budgets, support matrix, recovery, auth</td><td>Partly</td><td>1.1, 9.6, 11.2; support matrix and play-link auth open</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter" data-num="B" data-title="Errata for the technical design 1.0">
+  <div class="chapter-head">
+    <div class="num">Appendix B</div>
+    <h2>Errata for the technical design 1.0</h2>
+    <p class="lead">Statements in the stakeholder document that this design contradicts. Version 1.1 of that document should carry these changes.</p>
+  </div>
+  <table>
+    <thead><tr><th style="width:12%">Section</th><th style="width:44%">Says</th><th>Should say</th></tr></thead>
+    <tbody>
+      <tr><td>1.2, 5.1</td><td>A playtest farm repeats every review</td><td>The server replays the client's winning tapes and runs look and text checks</td></tr>
+      <tr><td>5.1, 13.1</td><td>Temporal workflows</td><td>A Postgres job table</td></tr>
+      <tr><td>6.1, 11.3</td><td>Compiled mechanics within 30% of hand-written Rust</td><td>+26% vs hand-written WebAssembly, +41% vs native, on an M3 Pro</td></tr>
+      <tr><td>6.2, 9.4</td><td>Traits compiled to WebAssembly importing core memory, sandboxed</td><td>Traits run in the core's verified interpreter</td></tr>
+      <tr><td>6.12</td><td>WebAssembly within 10% of native</td><td>On workloads B and C; 12% on A</td></tr>
+      <tr><td>7.1</td><td>A look change can never invalidate a review</td><td>True once simulation and look hashes are split (6.4 here)</td></tr>
+      <tr><td>8.4, 8.9, 14.2</td><td>Treasure gate above what the route collects is a note</td><td>It blocks, as Unreachable or Couldn't find a way</td></tr>
+      <tr><td>8.10, B</td><td>The whole review runs on the client in about 300 ms</td><td>Graphs and planner only, as a target until tier 2 is measured</td></tr>
+      <tr><td>9.6</td><td>A slider never needs a new review</td><td>Sliders snap to stops; each stop is reviewed and cached</td></tr>
+      <tr><td>11.4</td><td>Opus for hard repairs</td><td>Opus only in offline evals</td></tr>
+      <tr><td>13.4</td><td>Mismatched versions are rejected; first on a base wins</td><td>Server authoritative; branches are legal; pointer CAS</td></tr>
+      <tr><td>16.3</td><td>Under a dollar a month for an active child; mechanics $0.03 to $0.08</td><td>$2.60 to $4.16 for that child; mechanics $0.15 to $0.40</td></tr>
+      <tr><td>17.4</td><td>Turn-count limits</td><td>A per-child dollar budget</td></tr>
+      <tr><td>19.1</td><td>About 24 weeks with four to five people</td><td>About 26 weeks for one engineer with agents; critical path 18.5. With the 3D seams added on 2026-12-22: about 29.5 weeks, critical path 20.5 (3.6, 13.2)</td></tr>
+      <tr><td>20.2</td><td>Cost risk low</td><td>Medium</td></tr>
+    </tbody>
+  </table>
+</section>

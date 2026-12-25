@@ -1,0 +1,639 @@
+export const meta = {
+    name: "wishbox-build",
+    description: "Build Wishbox from build-plan.md, unit by unit, tests first, stopping at each founder gate",
+    whenToUse: "Run from the wishbox repo root after the founder approves the previous gate in docs/plan-status.json",
+    phases: [
+        { title: "Sync", detail: "check the unit and gate lists against build-plan.md; stop on any difference" },
+        { title: "Status", detail: "read docs/plan-status.json: units done, gates approved" },
+        { title: "Build batch", detail: "up to three units in parallel: tests, build, verify, then integrate" },
+        { title: "Gate report", detail: "write the milestone report for the founder and stop" },
+    ],
+};
+
+// Draft. Not run. See build-plan.md section 7.6 for the one-time setup before a first run.
+// UNITS and GATES mirror build-plan.md sections 4.1, 5.2 and 7.2, lanes mirror section 5.1, and
+// the ADR gate mirrors section 7.6. The "Sync" phase below checks them against the plan in the
+// repo and stops if they differ, so this list can't silently drift.
+
+const REPO = (args && args.repo) || ".";
+const MAX_BATCHES = (args && args.maxBatches) || 40;
+const PER_BATCH = 3;
+
+// Gates in order. "R0" is the R0 checks on Naib's devices after G3 (releases-and-turns.md 1.3);
+// "L3" is live play with friends, built after G4 inside R1 (build-plan.md O27).
+const GATES = [
+    { id: "G0", milestone: "M0", title: "Phase 0: decisions, skeleton, mechanics spike, blocks spike, determinism proof" },
+    { id: "G1", milestone: "M1", title: "The engine runs the two slice bases (the goose's top-down collect game and Lantern Peaks), and a typed sentence becomes a playable game" },
+    { id: "G2", milestone: "M2", title: "Lumen and mechanics on real games" },
+    { id: "G3", milestone: "M3", title: "A kid can make, change and play a game in the wave 1 families" },
+    { id: "R0", milestone: "R0", title: "The R0 checks on Naib's devices, the home build" },
+    { id: "G4", milestone: "M4", title: "Ready for families, one of the R1 gates" },
+    { id: "L3", milestone: "R1", title: "Live play with friends, inside R1" },
+];
+
+// kind "build": tests first, then build, then verify.
+// kind "spike": throwaway code and measurements written into a report, then verify.
+// kind "outside": done outside this workflow and recorded in docs/plan-status.json (the ADRs).
+// kind "founder": Naib's own actions, recorded in docs/plan-status.json.
+// Later-wave units (suffix L) are done wave by wave in the order of build-plan.md 5.3.3,
+// and count as done only when every wave from 2 to 5 has passed.
+const P0 = ["P0-1", "P0-2", "P0-3", "P0-4", "P0-5", "P0-6", "P0-7", "P0-8"];
+
+// The start gate is split (build-plan.md 7.6, decided by Naib on 2026-12-25). Naib records each
+// merged ADR in docs/plan-status.json as "ADR-NNN". The engine ADRs start Phase 0 and the engine
+// lanes, and P0-1 counts as done once all of them are recorded. Every other ADR gates only its
+// own lane, and ADR 020 (the calendar) gates M2 onward. The lane mapping is proposed in 7.6.
+const ENGINE_ADRS = ["ADR-001", "ADR-002", "ADR-003", "ADR-004", "ADR-005", "ADR-010", "ADR-011", "ADR-019"];
+const LANE_ADRS = {
+    DOC: [],
+    SCH: [],
+    SIM: [],
+    MEC: [],
+    LUM: ["ADR-016"],
+    REN: ["ADR-012"],
+    DAT: ["ADR-006", "ADR-007", "ADR-008"],
+    TRN: ["ADR-017", "ADR-018"],
+    IMG: ["ADR-014"],
+    LIV: ["ADR-009"],
+    WPK: ["ADR-015"],
+    APP: ["ADR-012", "ADR-013"],
+    HAR: ["ADR-021", "ADR-022"],
+    OPS: ["ADR-008", "ADR-021"],
+    CON: ["ADR-022"],
+    PIL: ["ADR-017"],
+};
+const CALENDAR_ADR = "ADR-020";
+
+function adrsFor(u) {
+    if (u.m === "M0") {
+        return ENGINE_ADRS;
+    }
+    const lane = LANE_ADRS[u.lane] || [];
+    const calendar = u.m === "M1" ? [] : [CALENDAR_ADR];
+    return ENGINE_ADRS.concat(lane, calendar);
+}
+
+const UNITS = [
+    { id: "P0-1", m: "M0", lane: "DOC", kind: "outside", deps: [] },
+    { id: "P0-2", m: "M0", lane: "OPS", kind: "build", deps: ["P0-1"] },
+    { id: "P0-3", m: "M0", lane: "SIM", kind: "build", deps: ["P0-2"] },
+    { id: "P0-4", m: "M0", lane: "MEC", kind: "build", deps: ["P0-3"] },
+    { id: "P0-5", m: "M0", lane: "HAR", kind: "build", deps: ["P0-3"] },
+    { id: "P0-6", m: "M0", lane: "HAR", kind: "build", deps: ["P0-4", "P0-5"] },
+    { id: "P0-7", m: "M0", lane: "PIL", kind: "founder", deps: [] },
+    { id: "P0-8", m: "M0", lane: "CON", kind: "spike", deps: ["P0-2"] },
+
+    { id: "SCH-1", m: "M1", lane: "SCH", kind: "build", deps: P0 },
+    { id: "SCH-2", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-1"] },
+    { id: "SCH-3", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-1"] },
+    { id: "SCH-8", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-1"] },
+    { id: "SCH-9", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-1"] },
+    { id: "SCH-4", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2"] },
+    { id: "SCH-5", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2"] },
+    { id: "SCH-6", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2", "SCH-9"] },
+    { id: "SCH-7", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2"] },
+    { id: "SCH-10", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2", "SCH-9"] },
+    { id: "SIM-1", m: "M1", lane: "SIM", kind: "build", deps: P0 },
+    { id: "SIM-2", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-1", "SCH-4"] },
+    { id: "SIM-3", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-2"] },
+    { id: "SIM-4", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-3"] },
+    { id: "SIM-5", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-4"] },
+    { id: "SIM-6", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-5", "SCH-9"] },
+    { id: "SIM-7", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-3"] },
+    { id: "SIM-8", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-6", "SIM-7", "CON-1"] },
+    { id: "SIM-9", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-7"] },
+    { id: "DAT-1", m: "M1", lane: "DAT", kind: "build", deps: P0 },
+    { id: "DAT-2", m: "M1", lane: "DAT", kind: "build", deps: ["SCH-6"] },
+    { id: "DAT-3", m: "M1", lane: "DAT", kind: "build", deps: ["DAT-1", "SCH-3"] },
+    { id: "REN-1", m: "M1", lane: "REN", kind: "build", deps: ["SIM-7"] },
+    { id: "REN-2", m: "M1", lane: "REN", kind: "build", deps: ["REN-1"] },
+    { id: "HAR-1", m: "M1", lane: "HAR", kind: "build", deps: P0 },
+    { id: "HAR-2", m: "M1", lane: "HAR", kind: "build", deps: ["DAT-2"] },
+    { id: "HAR-6", m: "M1", lane: "HAR", kind: "build", deps: ["SIM-9"] },
+    { id: "OPS-1", m: "M1", lane: "OPS", kind: "build", deps: P0 },
+    { id: "CON-1", m: "M1", lane: "CON", kind: "build", deps: ["SCH-9"] },
+    { id: "CON-5", m: "M1", lane: "CON", kind: "build", deps: ["SIM-6"] },
+    // TRN-11 runs as two units: the server and web parts, then the last part that waits for the sim.
+    { id: "TRN-11a", m: "M1", lane: "TRN", kind: "build", deps: ["SCH-2", "DAT-3", "CON-1"] },
+    { id: "TRN-11b", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11a", "SIM-6", "SIM-9"] },
+
+    { id: "MEC-1", m: "M2", lane: "MEC", kind: "build", deps: ["P0-4", "SIM-3"] },
+    { id: "MEC-2", m: "M2", lane: "MEC", kind: "build", deps: ["MEC-1", "SCH-6"] },
+    { id: "MEC-3", m: "M2", lane: "MEC", kind: "build", deps: ["MEC-2"] },
+    { id: "MEC-4", m: "M2", lane: "MEC", kind: "build", deps: ["MEC-3", "LUM-1"] },
+    { id: "MEC-5", m: "M2", lane: "MEC", kind: "build", deps: ["MEC-4", "LUM-5"] },
+    { id: "MEC-6", m: "M2", lane: "MEC", kind: "build", deps: ["MEC-3"] },
+    { id: "LUM-1", m: "M2", lane: "LUM", kind: "build", deps: ["SIM-6"] },
+    { id: "LUM-2", m: "M2", lane: "LUM", kind: "build", deps: ["LUM-1"] },
+    { id: "LUM-3", m: "M2", lane: "LUM", kind: "build", deps: ["LUM-2"] },
+    { id: "LUM-10", m: "M2", lane: "LUM", kind: "build", deps: ["SCH-10", "MEC-1"] },
+    { id: "LUM-11", m: "M2", lane: "LUM", kind: "build", deps: ["LUM-10"] },
+    { id: "LUM-4", m: "M2", lane: "LUM", kind: "build", deps: ["LUM-3", "LUM-11", "MEC-1"] },
+    { id: "LUM-5", m: "M2", lane: "LUM", kind: "build", deps: ["LUM-4"] },
+    { id: "LUM-6", m: "M2", lane: "LUM", kind: "build", deps: ["LUM-4"] },
+    { id: "LUM-7", m: "M2", lane: "LUM", kind: "build", deps: ["LUM-5"] },
+    { id: "LUM-8", m: "M2", lane: "LUM", kind: "build", deps: ["LUM-3", "DAT-4"] },
+    { id: "LUM-9", m: "M2", lane: "LUM", kind: "build", deps: ["REN-6"] },
+    { id: "LUM-12", m: "M2", lane: "LUM", kind: "build", deps: ["LUM-11", "LUM-3"] },
+    { id: "LUM-14", m: "M2", lane: "LUM", kind: "build", deps: ["LUM-12", "CON-8"] },
+    { id: "REN-3", m: "M2", lane: "REN", kind: "build", deps: ["REN-1"] },
+    { id: "REN-4", m: "M2", lane: "REN", kind: "build", deps: ["REN-1"] },
+    { id: "REN-5", m: "M2", lane: "REN", kind: "build", deps: ["REN-4"] },
+    { id: "REN-6", m: "M2", lane: "REN", kind: "build", deps: ["REN-2"] },
+    { id: "REN-9", m: "M2", lane: "REN", kind: "build", deps: ["REN-4"] },
+    { id: "DAT-4", m: "M2", lane: "DAT", kind: "build", deps: ["DAT-3"] },
+    { id: "DAT-5", m: "M2", lane: "DAT", kind: "build", deps: ["DAT-1"] },
+    { id: "DAT-8", m: "M2", lane: "DAT", kind: "build", deps: ["DAT-4"] },
+    { id: "APP-1", m: "M2", lane: "APP", kind: "build", deps: P0 },
+    { id: "APP-2", m: "M2", lane: "APP", kind: "build", deps: ["DAT-2", "SIM-9"] },
+    { id: "HAR-3", m: "M2", lane: "HAR", kind: "build", deps: ["HAR-1", "DAT-3"] },
+    { id: "HAR-4", m: "M2", lane: "HAR", kind: "build", deps: ["HAR-1"] },
+    { id: "HAR-7", m: "M2", lane: "HAR", kind: "build", deps: ["SIM-9"] },
+    { id: "HAR-8", m: "M2", lane: "HAR", kind: "build", deps: ["MEC-1"] },
+    { id: "CON-2", m: "M2", lane: "CON", kind: "build", deps: ["REN-2"] },
+    { id: "CON-3", m: "M2", lane: "CON", kind: "build", deps: ["REN-2"] },
+    { id: "CON-8", m: "M2", lane: "CON", kind: "build", deps: ["SIM-6", "SCH-9"] },
+    { id: "WPK-1", m: "M2", lane: "WPK", kind: "build", deps: ["SCH-3", "SCH-4", "SIM-5"] },
+    { id: "IMG-1", m: "M2", lane: "IMG", kind: "build", deps: ["DAT-4"] },
+    { id: "IMG-2", m: "M2", lane: "IMG", kind: "build", deps: ["SCH-2", "SCH-8"] },
+    { id: "IMG-4", m: "M2", lane: "IMG", kind: "build", deps: ["REN-2"] },
+    { id: "IMG-6", m: "M2", lane: "IMG", kind: "build", deps: ["IMG-1", "DAT-8"] },
+
+    { id: "TRN-1", m: "M3", lane: "TRN", kind: "build", deps: ["DAT-3", "TRN-11b"] },
+    { id: "TRN-2", m: "M3", lane: "TRN", kind: "build", deps: ["TRN-1"] },
+    { id: "TRN-3", m: "M3", lane: "TRN", kind: "build", deps: ["TRN-2"] },
+    { id: "TRN-4", m: "M3", lane: "TRN", kind: "build", deps: ["TRN-3", "SCH-7"] },
+    { id: "TRN-5", m: "M3", lane: "TRN", kind: "build", deps: ["SIM-6", "LUM-2"] },
+    { id: "TRN-6", m: "M3", lane: "TRN", kind: "build", deps: ["TRN-4", "MEC-5"] },
+    { id: "TRN-7", m: "M3", lane: "TRN", kind: "build", deps: ["TRN-4", "DAT-4"] },
+    { id: "TRN-8", m: "M3", lane: "TRN", kind: "build", deps: ["TRN-5", "TRN-7", "TRN-11b", "LUM-8"] },
+    { id: "TRN-9", m: "M3", lane: "TRN", kind: "build", deps: ["TRN-1"] },
+    { id: "TRN-10", m: "M3", lane: "TRN", kind: "build", deps: ["TRN-7"] },
+    { id: "APP-3", m: "M3", lane: "APP", kind: "build", deps: ["APP-1", "APP-2", "REN-5"] },
+    { id: "APP-4", m: "M3", lane: "APP", kind: "build", deps: ["APP-3", "LUM-7"] },
+    { id: "APP-5", m: "M3", lane: "APP", kind: "build", deps: ["APP-3"] },
+    { id: "APP-6", m: "M3", lane: "APP", kind: "build", deps: ["APP-1", "DAT-5"] },
+    { id: "APP-9", m: "M3", lane: "APP", kind: "build", deps: ["APP-3", "REN-1"] },
+    { id: "REN-7", m: "M3", lane: "REN", kind: "build", deps: ["REN-5", "APP-9"] },
+    { id: "REN-8", m: "M3", lane: "REN", kind: "build", deps: ["REN-6", "REN-2"] },
+    { id: "DAT-9", m: "M3", lane: "DAT", kind: "build", deps: ["DAT-4", "LUM-8"] },
+    { id: "HAR-5", m: "M3", lane: "HAR", kind: "build", deps: ["APP-3", "TRN-1"] },
+    { id: "HAR-9", m: "M3", lane: "HAR", kind: "build", deps: ["TRN-4", "CON-6"] },
+    { id: "OPS-2", m: "M3", lane: "OPS", kind: "build", deps: ["DAT-8"] },
+    { id: "OPS-3", m: "M3", lane: "OPS", kind: "build", deps: ["OPS-2"] },
+    { id: "CON-4", m: "M3", lane: "CON", kind: "build", deps: ["SCH-8"] },
+    { id: "CON-6", m: "M3", lane: "CON", kind: "build", deps: ["HAR-2"] },
+    { id: "CON-7", m: "M3", lane: "CON", kind: "build", deps: ["APP-4", "CON-5"] },
+    { id: "WPK-2", m: "M3", lane: "WPK", kind: "build", deps: ["WPK-1", "REN-9", "LUM-5"] },
+    { id: "WPK-3", m: "M3", lane: "WPK", kind: "build", deps: ["WPK-1", "REN-9"] },
+    { id: "WPK-4", m: "M3", lane: "WPK", kind: "build", deps: ["WPK-2", "WPK-3", "IMG-1"] },
+    { id: "IMG-3", m: "M3", lane: "IMG", kind: "build", deps: ["TRN-2", "LUM-9"] },
+    { id: "IMG-7", m: "M3", lane: "IMG", kind: "build", deps: ["DAT-3", "TRN-1", "TRN-7", "APP-2"] },
+    { id: "IMG-8", m: "M3", lane: "IMG", kind: "build", deps: ["TRN-9"] },
+    { id: "IMG-9", m: "M3", lane: "IMG", kind: "build", deps: ["IMG-1", "IMG-4", "CON-2"] },
+    { id: "IMG-10a", m: "M3", lane: "IMG", kind: "build", deps: ["IMG-6", "IMG-7"] },
+    { id: "IMG-11", m: "M3", lane: "IMG", kind: "build", deps: ["IMG-1"] },
+
+    { id: "LIV-2", m: "R0", lane: "LIV", kind: "build", deps: ["SIM-9", "APP-5"] },
+
+    { id: "DAT-6", m: "M4", lane: "DAT", kind: "build", deps: ["DAT-5", "APP-6"] },
+    { id: "DAT-7", m: "M4", lane: "DAT", kind: "build", deps: ["DAT-5"] },
+    { id: "PIL-1", m: "M4", lane: "PIL", kind: "build", deps: ["DAT-9", "APP-6"] },
+    { id: "PIL-2", m: "M4", lane: "PIL", kind: "build", deps: ["PIL-1"] },
+    { id: "PIL-3", m: "M4", lane: "PIL", kind: "build", deps: ["DAT-8", "PIL-1"] },
+    { id: "PIL-4", m: "M4", lane: "PIL", kind: "build", deps: ["HAR-6", "P0-7"] },
+    { id: "PIL-5", m: "M4", lane: "PIL", kind: "build", deps: ["PIL-1"] },
+    { id: "APP-7", m: "M4", lane: "APP", kind: "build", deps: ["PIL-2"] },
+    { id: "APP-8", m: "M4", lane: "APP", kind: "build", deps: ["DAT-6"] },
+    { id: "OPS-4", m: "M4", lane: "OPS", kind: "build", deps: ["OPS-3"] },
+    { id: "OPS-5", m: "M4", lane: "OPS", kind: "build", deps: ["OPS-2"] },
+    { id: "OPS-6", m: "M4", lane: "OPS", kind: "build", deps: ["OPS-2"] },
+    { id: "LIV-1", m: "M4", lane: "LIV", kind: "build", deps: ["DAT-1", "APP-6", "PIL-2"] },
+    { id: "LUM-13", m: "M4", lane: "LUM", kind: "build", deps: ["LUM-5", "LIV-2"] },
+    { id: "SIM-10", m: "M4", lane: "SIM", kind: "build", deps: ["SIM-5"] },
+    { id: "SIM-11", m: "M4", lane: "SIM", kind: "build", deps: ["SIM-5"] },
+    { id: "LUM-2L", m: "M4", lane: "LUM", kind: "build", deps: ["LUM-2", "SIM-10", "SIM-11"] },
+    { id: "LUM-6L", m: "M4", lane: "LUM", kind: "build", deps: ["LUM-6"] },
+    { id: "LUM-12L", m: "M4", lane: "LUM", kind: "build", deps: ["LUM-12"] },
+    { id: "CON-8L", m: "M4", lane: "CON", kind: "build", deps: ["CON-8"] },
+    { id: "CON-1L", m: "M4", lane: "CON", kind: "build", deps: ["CON-1", "SIM-10", "SIM-11", "LUM-12L"] },
+    { id: "CON-7L", m: "M4", lane: "CON", kind: "build", deps: ["CON-7", "CON-1L", "LUM-6L"] },
+    { id: "LUM-14L", m: "M4", lane: "LUM", kind: "build", deps: ["LUM-14", "LUM-12L", "CON-8L"] },
+    { id: "WPK-5", m: "M4", lane: "WPK", kind: "build", deps: ["WPK-4", "DAT-4", "OPS-2"] },
+    { id: "IMG-5", m: "M4", lane: "IMG", kind: "build", deps: ["IMG-4"] },
+    { id: "IMG-10b", m: "M4", lane: "IMG", kind: "build", deps: ["IMG-10a", "PIL-2"] },
+
+    { id: "LIV-3", m: "R1", lane: "LIV", kind: "build", deps: ["SIM-9", "OPS-2"] },
+    { id: "LIV-4", m: "R1", lane: "LIV", kind: "build", deps: ["LIV-3", "APP-2"] },
+    { id: "LIV-5", m: "R1", lane: "LIV", kind: "build", deps: ["LIV-3", "PIL-2"] },
+    { id: "WPK-6", m: "R1", lane: "WPK", kind: "build", deps: ["WPK-5"] },
+];
+
+// PIL-6, the staging soak, depends on every other M4 unit.
+UNITS.push({
+    id: "PIL-6", m: "M4", lane: "PIL", kind: "build",
+    deps: UNITS.filter((u) => u.m === "M4").map((u) => u.id),
+});
+
+const BY_HAND = new Set(["outside", "founder"]);
+
+const STATUS_SCHEMA = {
+    type: "object",
+    properties: {
+        done: { type: "array", items: { type: "string" } },
+        gates: { type: "array", items: { type: "string" } },
+        clean: { type: "boolean" },
+        notes: { type: "string" },
+    },
+    required: ["done", "gates", "clean"],
+};
+
+const SYNC_SCHEMA = {
+    type: "object",
+    properties: {
+        matches: { type: "boolean" },
+        differences: { type: "array", items: { type: "string" } },
+    },
+    required: ["matches", "differences"],
+};
+
+const SPIKE_SCHEMA = {
+    type: "object",
+    properties: {
+        branch: { type: "string" },
+        report: { type: "string" },
+        targetsMet: { type: "boolean" },
+        notes: { type: "string" },
+    },
+    required: ["branch", "report", "targetsMet"],
+};
+
+const TESTS_SCHEMA = {
+    type: "object",
+    properties: {
+        branch: { type: "string" },
+        files: { type: "array", items: { type: "string" } },
+        failForTheRightReason: { type: "boolean" },
+        notes: { type: "string" },
+    },
+    required: ["branch", "files", "failForTheRightReason"],
+};
+
+const BUILD_SCHEMA = {
+    type: "object",
+    properties: {
+        branch: { type: "string" },
+        tiersGreen: { type: "boolean" },
+        interfaceChangeNeeded: { type: "boolean" },
+        notes: { type: "string" },
+    },
+    required: ["branch", "tiersGreen", "interfaceChangeNeeded"],
+};
+
+const VERIFY_SCHEMA = {
+    type: "object",
+    properties: {
+        pass: { type: "boolean" },
+        criteria: {
+            type: "array",
+            items: {
+                type: "object",
+                properties: {
+                    criterion: { type: "string" },
+                    met: { type: "boolean" },
+                    evidence: { type: "string" },
+                },
+                required: ["criterion", "met", "evidence"],
+            },
+        },
+        problems: { type: "array", items: { type: "string" } },
+    },
+    required: ["pass", "criteria", "problems"],
+};
+
+const INTEGRATE_SCHEMA = {
+    type: "object",
+    properties: {
+        merged: { type: "array", items: { type: "string" } },
+        mainGreen: { type: "boolean" },
+        report: { type: "string" },
+        problems: { type: "array", items: { type: "string" } },
+    },
+    required: ["merged", "mainGreen", "problems"],
+};
+
+const GATE_SCHEMA = {
+    type: "object",
+    properties: {
+        report: { type: "string" },
+        summary: { type: "string" },
+        openDecisions: { type: "array", items: { type: "string" } },
+    },
+    required: ["report", "summary", "openDecisions"],
+};
+
+const CONTEXT = `You are working in the Wishbox monorepo at ${REPO}.
+The plan of record is docs/build-plan.md; the layout and rules are docs/monorepo.md and
+CLAUDE.md. The live specs are in docs/spec/; docs/design/ is the archive of older design docs.
+Read the plan's row for your unit in section 5.2, the resolutions it cites in
+section 2, the formats in section 3 and the rules in section 7. Follow the code principles in
+the plan's decision D8 exactly: one longer file per concept, one entry file per crate or
+package, 4-space indentation, double quotes, comments only where needed, and no suppressions of
+any kind. Don't edit files outside the unit's lane except through an approved interface change.`;
+
+function unitBrief(u) {
+    return `Unit ${u.id} (lane ${u.lane}, milestone ${u.m}). Its branch is unit/${u.id}.`;
+}
+
+function testsPrompt(u) {
+    return `${CONTEXT}
+
+${unitBrief(u)}
+
+You write the tests for this unit before anyone implements it. Create branch unit/${u.id} from
+main. Write the unit's tests and any new harness oracles named in its acceptance criteria and
+in the resolutions it cites, register each invariant in harness/invariants.toml, and commit.
+Derive every expectation from the plan and the ADRs, never from existing implementation code.
+Use real collaborators only; the allowed stand-ins are listed in the plan's section 6.1.
+Run the tests and confirm they fail for the right reason (an assertion or a missing function
+inside this unit's files), not because something unrelated is broken. Before you finish, run
+git checkout --detach so the branch is free for the next agent. Return the branch, the files
+you wrote and whether they fail for the right reason.`;
+}
+
+function buildPrompt(u, tests) {
+    return `${CONTEXT}
+
+${unitBrief(u)}
+
+Tests for this unit are committed on unit/${u.id}: ${tests.files.join(", ")}. Check out that
+branch and implement the unit until its tests and every applicable CI tier pass (the plan's
+section 6.9: run the pre-commit and per-commit tiers for what you touched). You may not edit
+the tests, budgets.toml, corpus expectations, cassettes, known-failures.toml or
+tools/guard/exceptions.toml. If the unit can't be done without changing a frozen interface,
+stop, commit what you have, and report interfaceChangeNeeded with the change you need. Commit
+with single-line imperative messages. Before you finish, run git checkout --detach.`;
+}
+
+function spikePrompt(u) {
+    return `${CONTEXT}
+
+${unitBrief(u)}
+
+This unit is a throwaway spike (the plan's section 4.1 row for ${u.id}, and the spec it names).
+Create branch unit/${u.id} from main. Put all code under spikes/${u.id}/; nothing outside that
+folder may import it. Build what the row lists, run every measurement its exit criteria name,
+and write the results to docs/reports/${u.id}.md, naming the machine, the network and the
+workload for every number. Stay inside the live spend cap the row or its spec sets. Say which
+targets were met and which were missed, and for a miss, quote the rule the plan gives for it.
+Keep claims inside the evidence. Commit, then run git checkout --detach.`;
+}
+
+function verifyPrompt(u) {
+    return `${CONTEXT}
+
+${unitBrief(u)}
+
+You are the reviewer for this unit. You didn't write its tests or its code, and your job is to
+find where it falls short. Check out unit/${u.id} detached. Check every acceptance criterion in
+the plan's row for this unit, every resolution it cites, and the standard done criteria in
+section 7.3: tiers green (run them yourself), public API diff empty or matching an approved
+interface PR, budgets met, coverage and mutation floors on changed code, no suppressions, no
+mocks, no edits outside allowed paths, tests that check the plan's intent rather than echo the
+implementation. Give evidence for each criterion (a command and its result, or a file and
+line). Pass only if every criterion is met. Don't commit anything.`;
+}
+
+function integratePrompt(passed) {
+    return `${CONTEXT}
+
+These unit branches passed review: ${passed.map((u) => "unit/" + u.id).join(", ")}.
+In the main checkout, check out main, then rebase each onto main in this order and merge it, re-running the
+per-commit tier after each merge. If a merge conflicts or main goes red, stop, leave main at the
+last green merge and report the problem. Add each merged unit to "done" in
+docs/plan-status.json and commit that. Return the units merged and whether main is green.`;
+}
+
+function gatePrompt(gate) {
+    const units = UNITS.filter((u) => u.m === gate.milestone).map((u) => u.id);
+    return `${CONTEXT}
+
+Every unit of milestone ${gate.milestone} is merged: ${units.join(", ")}.
+Write the gate report for ${gate.id} ("${gate.title}") at docs/reports/${gate.id}.md for the
+founder. Run the release and milestone tier from the plan's section 6.9 and report what it
+measured, naming the device or profile and the workload for every number. Say what was built,
+what each gate criterion measured, what failed and was fixed, what is still open, and which
+decisions in section 1.3 are now due. Link a preview deployment if one exists. Keep claims
+inside the evidence. Commit the report. Don't approve the gate; only the founder does that in
+docs/plan-status.json.`;
+}
+
+phase("Sync");
+const sync = await agent(
+    `${CONTEXT}
+
+Compare this workflow's unit and gate lists with docs/build-plan.md: every unit in sections 4.1
+and 5.2 (including the IMG rows, whose dependencies are in docs/spec/art-pipeline.md section 14,
+which still calls them ART-1 to ART-11), its milestone, its dependencies and its lane against
+section 5.1, the gate names in section 7.2, and the ADR gate (engine ADRs, per-lane ADRs and the
+calendar ADR) against section 7.6. TRN-11 is
+split here into TRN-11a and TRN-11b, and the later-wave rows are LUM-2L, LUM-6L, LUM-12L,
+LUM-14L, CON-1L, CON-7L and CON-8L, as section 5.2 names them. Report every difference.
+Don't change anything.
+
+Units: ${JSON.stringify(UNITS.map((u) => ({ id: u.id, m: u.m, lane: u.lane, deps: u.deps })))}
+Gates: ${JSON.stringify(GATES)}
+Engine ADRs: ${JSON.stringify(ENGINE_ADRS)}
+Lane ADRs: ${JSON.stringify(LANE_ADRS)}
+Calendar ADR, for M2 onward: ${CALENDAR_ADR}`,
+    { label: "sync", schema: SYNC_SCHEMA, effort: "high" },
+);
+
+if (!sync || !sync.matches) {
+    log("The workflow's units or gates don't match build-plan.md. Update build-workflow.js first.");
+    return { stopped: "sync", differences: sync ? sync.differences : ["sync agent failed"] };
+}
+
+phase("Status");
+const status = await agent(
+    `${CONTEXT}
+
+Read docs/plan-status.json and git log on main. Return the ids recorded as done (units, and
+merged ADRs as ADR-NNN), the gate ids the founder has approved, and whether the working tree is
+clean. Don't change anything.`,
+    { label: "status", schema: STATUS_SCHEMA, effort: "low" },
+);
+
+if (!status || !status.clean) {
+    log("The working tree isn't clean, or the status couldn't be read. Stopping.");
+    return { stopped: "status" };
+}
+
+const done = new Set(status.done);
+const approved = new Set(status.gates);
+
+const missingEngineAdrs = ENGINE_ADRS.filter((a) => !done.has(a));
+if (missingEngineAdrs.length > 0) {
+    log(`The engine ADRs aren't all recorded as merged: ${missingEngineAdrs.join(", ")}. Write and merge them outside this workflow first (build-plan.md section 7.6).`);
+    return { stopped: "adrs", missing: missingEngineAdrs };
+}
+done.add("P0-1");
+
+function adrsMissing(u) {
+    return adrsFor(u).filter((a) => !done.has(a));
+}
+
+function currentGate() {
+    for (const gate of GATES) {
+        const open = UNITS.filter((u) => u.m === gate.milestone && !done.has(u.id));
+        if (open.length > 0 || !approved.has(gate.id)) {
+            return gate;
+        }
+    }
+    return null;
+}
+
+function previousGateApproved(gate) {
+    const index = GATES.findIndex((g) => g.id === gate.id);
+    return index === 0 || approved.has(GATES[index - 1].id);
+}
+
+function readyUnits(gate) {
+    const ready = UNITS.filter(
+        (u) => u.m === gate.milestone && !done.has(u.id) && !BY_HAND.has(u.kind)
+            && u.deps.every((d) => done.has(d)) && adrsMissing(u).length === 0,
+    );
+    const picked = [];
+    const lanes = new Set();
+    for (const u of ready) {
+        if (picked.length < PER_BATCH && !lanes.has(u.lane)) {
+            picked.push(u);
+            lanes.add(u.lane);
+        }
+    }
+    for (const u of ready) {
+        if (picked.length < PER_BATCH && !picked.includes(u)) {
+            picked.push(u);
+        }
+    }
+    return picked;
+}
+
+async function runUnit(u) {
+    if (u.kind === "spike") {
+        const spike = await agent(spikePrompt(u), {
+            label: `${u.id} spike`,
+            phase: batchTitle,
+            schema: SPIKE_SCHEMA,
+            isolation: "worktree",
+        });
+        if (!spike) {
+            return { unit: u, pass: false, problems: ["spike agent failed"] };
+        }
+    } else {
+        const tests = await agent(testsPrompt(u), {
+            label: `${u.id} tests`,
+            phase: batchTitle,
+            schema: TESTS_SCHEMA,
+            isolation: "worktree",
+        });
+        if (!tests || !tests.failForTheRightReason) {
+            return { unit: u, pass: false, problems: ["tests not ready: " + (tests ? tests.notes : "agent failed")] };
+        }
+        const built = await agent(buildPrompt(u, tests), {
+            label: `${u.id} build`,
+            phase: batchTitle,
+            schema: BUILD_SCHEMA,
+            isolation: "worktree",
+        });
+        if (!built || built.interfaceChangeNeeded || !built.tiersGreen) {
+            return { unit: u, pass: false, problems: ["build not green: " + (built ? built.notes : "agent failed")] };
+        }
+    }
+    const verdict = await agent(verifyPrompt(u), {
+        label: `${u.id} verify`,
+        phase: batchTitle,
+        schema: VERIFY_SCHEMA,
+        isolation: "worktree",
+        effort: "high",
+    });
+    if (!verdict) {
+        return { unit: u, pass: false, problems: ["reviewer failed"] };
+    }
+    return { unit: u, pass: verdict.pass, problems: verdict.problems, criteria: verdict.criteria };
+}
+
+let batchTitle = "Build batch";
+const history = [];
+
+for (let batch = 1; batch <= MAX_BATCHES; batch++) {
+    const gate = currentGate();
+    if (!gate) {
+        log("Every gate is approved. The plan is complete.");
+        return { complete: true, history };
+    }
+    if (!previousGateApproved(gate)) {
+        log(`Waiting for the founder to approve the gate before ${gate.id}.`);
+        return { waitingFor: "approval", history };
+    }
+
+    const open = UNITS.filter((u) => u.m === gate.milestone && !done.has(u.id));
+    if (open.length === 0) {
+        phase("Gate report");
+        const report = await agent(gatePrompt(gate), { label: `${gate.id} report`, schema: GATE_SCHEMA });
+        log(`${gate.id} report written. Approve it in docs/plan-status.json to continue.`);
+        return { waitingFor: gate.id, report, history };
+    }
+
+    const units = readyUnits(gate);
+    const byHand = open.filter((u) => BY_HAND.has(u.kind));
+    if (units.length === 0 && byHand.length > 0) {
+        log(`Waiting for the founder to record ${byHand.map((u) => u.id).join(", ")} in docs/plan-status.json.`);
+        return { waitingFor: "founder", open: byHand.map((u) => u.id), history };
+    }
+    const waitingOnAdrs = open.filter(
+        (u) => !BY_HAND.has(u.kind) && u.deps.every((d) => done.has(d)) && adrsMissing(u).length > 0,
+    );
+    if (units.length === 0 && waitingOnAdrs.length > 0) {
+        const adrs = [...new Set(waitingOnAdrs.flatMap(adrsMissing))];
+        log(`Waiting for ADRs ${adrs.join(", ")} before ${waitingOnAdrs.map((u) => u.id).join(", ")} (build-plan.md section 7.6).`);
+        return { waitingFor: "adrs", adrs, open: waitingOnAdrs.map((u) => u.id), history };
+    }
+    if (units.length === 0) {
+        log(`No unit in ${gate.milestone} is ready, but ${open.length} are open: ${open.map((u) => u.id).join(", ")}.`);
+        return { stopped: "dependencies", open: open.map((u) => u.id), history };
+    }
+
+    batchTitle = `Batch ${batch}: ${units.map((u) => u.id).join(", ")}`;
+    phase(batchTitle);
+    const results = await pipeline(units, (_item, unit) => runUnit(unit));
+    const passed = results.filter((r) => r && r.pass).map((r) => r.unit);
+    const failed = results.filter((r) => !r || !r.pass);
+
+    if (passed.length > 0) {
+        const merge = await agent(integratePrompt(passed), {
+            label: "integrate",
+            phase: batchTitle,
+            schema: INTEGRATE_SCHEMA,
+        });
+        if (!merge || !merge.mainGreen) {
+            log("Integration stopped with main at the last green merge.");
+            return { stopped: "integration", merge, history };
+        }
+        merge.merged.forEach((id) => done.add(id));
+    }
+
+    history.push({
+        batch,
+        passed: passed.map((u) => u.id),
+        failed: failed.map((r) => (r ? { id: r.unit.id, problems: r.problems } : { id: "unknown" })),
+    });
+
+    if (failed.length > 0) {
+        log(`Stopping: ${failed.length} unit(s) failed review. Fix and run again; passed units are merged.`);
+        return { stopped: "review", history };
+    }
+}
+
+log(`Stopped after ${MAX_BATCHES} batches without reaching a gate.`);
+return { stopped: "batch limit", history };

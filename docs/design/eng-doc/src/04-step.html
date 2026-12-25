@@ -1,0 +1,91 @@
+<section class="chapter" data-num="4" data-title="The step">
+  <div class="chapter-head">
+    <div class="num">Section 4</div>
+    <h2>The step</h2>
+    <p class="lead">One step is six phases. Rules run in four of them and can only request changes; the movement phase is the only place position changes. That one rule makes the collision invariant hold whatever a trait does.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>Parts of this section, written on 2026-12-22, contradict later decisions; build-plan.md section 2.4 lists the parts that still stand. Where they differ, the newer documents win. rules.md section 4 and modules-and-blocks.md section 4 win for the phases, the order and event delivery in same-step waves; spec/abi-v1.md section 7 wins for the frame and the presentation ring. The movement solver here is still the starting point for <code>plat2d</code>.</p></div>
+
+  <h3><span class="n">4.1</span>Phases</h3>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 180" role="img" aria-label="Phases of a step">
+        <defs><marker id="e41" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="box" x="6" y="20" width="96" height="66" rx="9"/><text class="t-name" x="16" y="40">1 Input</text><text class="t-body" x="16" y="58">Pad latched;</text><text class="t-body" x="16" y="70">queue delivered</text>
+        <rect class="box sky" x="116" y="20" width="96" height="66" rx="9"/><text class="t-name" x="126" y="40">2 Early</text><text class="t-body" x="126" y="58">Rules on input</text><text class="t-body" x="126" y="70">and last step's events</text>
+        <rect class="box apricot" x="226" y="20" width="118" height="66" rx="9"/><text class="t-name" x="236" y="40">3 Movement</text><text class="t-body" x="236" y="58">Apply commands,</text><text class="t-body" x="236" y="70">kinematic, dynamic</text>
+        <rect class="box sky" x="358" y="20" width="96" height="66" rx="9"/><text class="t-name" x="368" y="40">4 Contact</text><text class="t-body" x="368" y="58">Sorted contact</text><text class="t-body" x="368" y="70">events</text>
+        <rect class="box sky" x="468" y="20" width="96" height="66" rx="9"/><text class="t-name" x="478" y="40">5 Late</text><text class="t-body" x="478" y="58">Timers, zones,</text><text class="t-body" x="478" y="70">score</text>
+        <rect class="box" x="578" y="20" width="96" height="66" rx="9"/><text class="t-name" x="588" y="40">6 Outcome</text><text class="t-body" x="588" y="58">Gates, win,</text><text class="t-body" x="588" y="70">lose, swap queue</text>
+        <path class="wire" d="M102 53H116" marker-end="url(#e41)"/><path class="wire" d="M212 53H226" marker-end="url(#e41)"/><path class="wire" d="M344 53H358" marker-end="url(#e41)"/><path class="wire" d="M454 53H468" marker-end="url(#e41)"/><path class="wire" d="M564 53H578" marker-end="url(#e41)"/>
+        <rect class="box q sand" x="116" y="112" width="448" height="50" rx="9"/>
+        <text class="t-name" x="128" y="132">Rules write only: own state, velocity channels, overrides, commands, events</text>
+        <text class="t-body" x="128" y="150">Commands (spawn, remove, resize, teleport, carry) are applied at the start of the next Movement</text>
+        <path class="wire q" d="M164 86V112"/><path class="wire q" d="M406 86V112"/><path class="wire q" d="M516 86V112"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 4.1. Phases.</b> Sky phases run rules in order key order (4.2). Apricot is the only phase that writes position.</figcaption>
+  </figure>
+
+  <h3><span class="n">4.2</span>Order</h3>
+  <p>Within a phase, handlers run in order of <code>(priority, link_key, slot)</code>. <code>link_key</code> is an integer assigned when a <code>link</code> op attaches a trait, stored in the recipe, and never reused. It is stable across edits to the trait's body or parameters; a content hash would not be, and would silently reorder traits after a typo fix. Core movement traits have fixed priorities below every generated trait's, so the interaction between native and generated code is defined.</p>
+  <p>Reads within a phase are sequential: a handler sees writes made earlier in the same phase. The order is total, so this is deterministic and cheap.</p>
+
+  <h3><span class="n">4.3</span>Velocity</h3>
+  <p>Each (trait, entity, axis) has its own persistent velocity channel. Gravity is a channel owned by the movement trait. A trait may also set an override for an axis with an expiry.</p>
+<pre><code>v_axis = if let Some(o) = winning_override(axis)      <span class="c">// highest priority, then lowest link_key</span>
+             o.value
+         else
+             Σ channel[t][axis] for t in order_key_order   <span class="c">// fixed summation order: float + is not associative</span>
+<span class="c">// push(axis, dv):         channel[self][axis] += dv</span>
+<span class="c">// override(axis, v, n):   sets this trait's override for n steps (n ≥ 1)</span>
+<span class="c">// channels decay only when their owner says so; nothing decays implicitly</span></code></pre>
+  <p>Version 1.0 had per-phase ownership of <code>vel</code>, which accepted a wall bounce in Contact that the platformer trait overwrote in the next step's Early phase. With channels the bounce persists until its owner clears it, and overrides conflict only with other overrides, which validation checks across all phases. After the sum, each axis is clamped on its own to <code>min_collider_thickness × 60</code> per second per substep, with up to 4 substeps for every continuous mode. The clamp is per axis, not on the speed's magnitude, as kernel-contracts.md section 1.4 now states (4.4).</p>
+
+  <h3><span class="n">4.4</span>Movement and collision</h3>
+  <ol>
+    <li><b>Apply commands</b> queued by rules in the previous step, in queue order. <code>spawn</code> allocates its slot here; <code>remove</code> frees it here. <code>resize</code> grows a collider only into free space. If it would overlap a dynamic body standing on it, it pushes that body up when the collider is one-way from below, and otherwise clamps to the free extent. <code>teleport-to</code> goes to an anchor and is resolved like a move with zero path.</li>
+    <li><b>Kinematic pass.</b> Path-following platforms and foes move first. Each records its displacement.</li>
+    <li><b>Dynamic pass.</b> Entities standing on a kinematic body receive its displacement as carry, then integrate their own velocity. Per axis, x then y, the swept box is tested against every grid cell it covers. The first contact clips the move.</li>
+    <li><b>One-way rule.</b> A one-way collider blocks a body only if <code>prev_bottom ≤ top + ε</code> and <code>vy ≥ 0</code> and the body isn't dropping through.</li>
+    <li><b>Contacts</b> are collected, then sorted by <code>(min spawn key, max spawn key, kind)</code> before any event is raised, so their order doesn't depend on how the grid stores cells or on recipe ids. This replaces the original sort by id (kernel-contracts.md section 2.4).</li>
+  </ol>
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>The passes above describe one movement mode. With eleven kernel modes, kernel-contracts.md section 2 wins on collision between modes: modes run in its fixed order (2.3), each body is seen by the other modes as a kinematic proxy (2.4), every pair of classes has a declared response (2.5), and the mode and space table is checked at load (2.6). The swept test and the one-way rule here remain the starting point for <code>plat2d</code>.</p></div>
+  <p>The grid's cell size is at least the largest dynamic collider. Static colliders larger than a cell are inserted into every cell they cover. The speed clamp guarantees that no body moves further than the thinnest collider in one step, so the swept test can't skip one.</p>
+  <div class="callout rule"><span class="label">Invariant C1</span><p>Position is written only in the Movement phase. At the end of every step, no dynamic body overlaps a solid collider, except a body rising through a one-way collider. The property test generates random recipes with resizing, spawning and moving platforms and checks C1 on every step.</p></div>
+
+  <h3><span class="n">4.5</span>Events</h3>
+  <p>There are two channels with different guarantees.</p>
+  <table>
+    <thead><tr><th style="width:18%">Channel</th><th style="width:44%">Carries</th><th>Guarantees</th></tr></thead>
+    <tbody>
+      <tr><td>Contact events</td><td><code>land</code>, <code>hit-wall(side)</code>, <code>bump-head</code>, <code>touch(tag, side)</code></td><td>Raised by Movement, handled in Contact the same step, in sorted order</td></tr>
+      <tr><td>Simulation queue</td><td>Custom events, <code>var-changed</code>, <code>spawned</code>, <code>removed</code>, <code>timer</code>, <code>enter</code>/<code>leave</code></td><td>Double-buffered. Delivered at the next step's Early phase (timers and zones at Late). In the snapshot and the hash. Capacity 256 per step; overflow is a fault.</td></tr>
+      <tr><td>Presentation ring</td><td>Collect, hurt, win and every simulation event, for sound and the interface</td><td>Lossy, not hashed. A write counter lets the host detect drops. Sized for 4 steps × the per-step cap. Each record carries a 64-bit event key, and the host marks it predicted or confirmed when it drains the ring, so a cue plays once per step and event key across rollbacks (build-plan A9, live-play.md 5.5).</td></tr>
+    </tbody>
+  </table>
+  <p>Because a handler never sees an event raised in its own step, an emit cycle (A emits y, B emits x on y) advances one step per hop and terminates trivially within a step. The cost is one step, about 16 ms, on chained mechanics.</p>
+
+  <h3><span class="n">4.6</span>Systems in the pilot</h3>
+  <table class="plain">
+    <thead><tr><th style="width:24%">System</th><th>Pilot behaviour</th></tr></thead>
+    <tbody>
+      <tr><td>Movement traits</td><td><code>move.platformer</code>, <code>move.path</code>, <code>move.catch</code>. Coyote time 6 steps, jump buffer 6 steps, variable jump by release</td></tr>
+      <tr><td>Pickups and gates</td><td>Counters and switches are monotone: counts only rise, doors only open, keys aren't consumed, treasure can't be destroyed</td></tr>
+      <tr><td>Hazards</td><td>Hearts, 60 invulnerability steps, respawn at the last checkpoint with gate state kept</td></tr>
+      <tr><td>Foes</td><td>Patrol and path with periods from a fixed set (multiples of 30 steps). Chasers exist but are marked "sampled-only" for review (7.4)</td></tr>
+      <tr><td>Spawners</td><td>Per-spawner and per-game caps enforced by the core; <code>spawn</code> at a cap returns none</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">4.7</span>The frame loop</h3>
+<pre><code><span class="c">// Host, per animation frame. acc is an integer number of microseconds.</span>
+acc = min(acc + elapsed_us, 4 * STEP_US)          <span class="c">// excess is dropped, never caught up</span>
+if tab_hidden or stall > 250 ms: acc = 0; pause()
+n = floor(acc / STEP_US)                           <span class="c">// STEP_US = 16_667, 16_666, 16_667 repeating: exact 60 Hz</span>
+latch_edges()                                      <span class="c">// a press and release inside one frame reach the first step</span>
+core.step(n); acc -= n * STEP_US
+render(lerp(prev, cur, acc / STEP_US))             <span class="c">// interpolation removes judder at 120 Hz</span></code></pre>
+  <p>Tier 3 devices render at 30 Hz and run two steps per frame; the presentation ring is sized for four.</p>
+</section>

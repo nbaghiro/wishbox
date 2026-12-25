@@ -1,0 +1,85 @@
+<section class="chapter" data-num="4" data-title="The product experience">
+  <div class="chapter-head">
+    <div class="num">Section 4</div>
+    <h2>The product experience</h2>
+    <p class="lead">This section describes Ghosties as a child and a grown-up meet it, as if it already exists. The rest of the document explains how each part of it works.</p>
+  </div>
+
+  <h3><span class="n">4.1</span>Two scenes</h3>
+  <p><b>Home</b> asks one question, "What game shall we make?", over a game being played live behind it. A large prompt with a microphone sits in the middle, with a few ideas under it. <b>The builder</b> follows the moment the child speaks: the game in the middle at the largest 16:9 size the window allows, Boo's chat in a column on the right, and a top bar with the title, the version, Lumen's status, Share and Play.</p>
+  <figure>
+    <img src="figures/home.jpg" alt="The Ghosties home page: a centred prompt over a live game">
+    <figcaption><b>Figure 4.1. Home.</b> The prompt sits over Lantern Peaks, played live by Lumen. Ideas under the prompt start the same flow as speaking.</figcaption>
+  </figure>
+  <figure>
+    <img src="figures/lumen.jpg" alt="The builder with Lumen's playtest card">
+    <figcaption><b>Figure 4.2. The builder after Lumen's first playtest.</b> Lumen couldn't reach the door: the card shows where it got stuck, the numbers behind it (a 130 px jump against a 112 px reach) and two fixes as buttons. The top bar carries Lumen's verdict for the current version.</figcaption>
+  </figure>
+
+  <h3><span class="n">4.2</span>A first session</h3>
+  <p>The sequence below is the reference session for this design. Section 14 traces it through the system, and the end-to-end test suite runs it on every build.</p>
+  <ol>
+    <li><b>The idea.</b> The child holds the microphone and says "a snow cat who climbs lantern mountains and collects gems". Their words appear in the prompt as they speak.</li>
+    <li><b>The build.</b> Within about a second Boo answers. The page turns into the builder, and the game builds itself in order: sky, land, ground, ledges, gems, lanterns, the door, then the hero, while the camera sweeps the level and back. A plan card names the three parts of the level and how to win.</li>
+    <li><b>Lumen plays.</b> Lumen plays the level live on the stage at triple speed. It reaches the Summit and fails a jump, and its card explains why and offers two fixes.</li>
+    <li><b>A fix.</b> The child taps "Move that ledge down 20". A version card shows before and after, and Lumen plays again and finishes.</li>
+    <li><b>More changes.</b> "Add some grumpy snowmen that slide around." Seven snowmen pop in along a camera sweep. "The door should open with 18 gems." A rules card confirms it, and Lumen checks it can collect 18.</li>
+    <li><b>Play.</b> "Let me play!" The chat slides away and the game fills the window. When the run ends, a card shows the child's time, gems, hearts lost and path.</li>
+    <li><b>Share.</b> The share card shows a poster, Lumen's checks and "Ask a grown-up to share". A grown-up approves it from their dashboard.</li>
+  </ol>
+  <div class="fig-pair">
+    <figure><img src="figures/fix.jpg" alt="Version card after a fix"><figcaption><b>Figure 4.3.</b> A version card with before and after, the number that moved, and Undo.</figcaption></figure>
+    <figure><img src="figures/share.jpg" alt="Share card"><figcaption><b>Figure 4.4.</b> The share card: a poster drawn from the game, Lumen's checks, and a grown-up's approval.</figcaption></figure>
+  </div>
+
+  <h3><span class="n">4.3</span>Surfaces</h3>
+  <p>A surface is a place where a child or grown-up can act. Each one sends its own kind of request, with its own context (section 10.2), and only some call a model.</p>
+  <table>
+    <thead><tr><th style="width:20%">Surface</th><th style="width:48%">What happens there</th><th>Model</th></tr></thead>
+    <tbody>
+      <tr><td>Home prompt</td><td>A new idea, spoken or typed, or an idea chip</td><td>Yes: a fast brief, then a fuller one in the background</td></tr>
+      <tr><td>Home resume</td><td>Coming back to the last game</td><td>No</td></tr>
+      <tr><td>Chat</td><td>Any change in words: "make it night", "add snowmen"</td><td>Yes</td></tr>
+      <tr><td>Stage selection</td><td>Tap something in the game, then say what to change</td><td>Yes, scoped to the selection</td></tr>
+      <tr><td>Card action</td><td>A fix, a hero swap, Undo, Play again</td><td>No: the card carries its ops</td></tr>
+      <tr><td>Knob</td><td>A slider or swatch in grown-up mode</td><td>No</td></tr>
+      <tr><td>After play</td><td>"Too hard", "too easy", "play again"</td><td>Yes, with the run's tape</td></tr>
+      <tr><td>Lumen, why?</td><td>Asking Lumen to explain a finding</td><td>Yes, at the child's reading level</td></tr>
+      <tr><td>Share</td><td>Ask a grown-up to share a version</td><td>No; classifiers run in the workflow</td></tr>
+      <tr><td>Grown-up dashboard</td><td>Approve shares, see what was made and changed, set limits</td><td>No</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">4.4</span>Cards</h3>
+  <p>Boo and Lumen answer with a short line, and anything with substance comes as a card under it. Every card is drawn from the version it names, so it always matches the stage.</p>
+  <table>
+    <thead><tr><th style="width:16%">Card</th><th style="width:10%">From</th><th style="width:44%">Shows</th><th>Drawn from</th></tr></thead>
+    <tbody>
+      <tr><td>Plan</td><td>Boo</td><td>Title, pitch, the parts of the level, how to win</td><td>Zones and rules</td></tr>
+      <tr><td>Hero</td><td>Boo</td><td>The hero large, speed, jump height and hearts as meters, three alternatives</td><td>World, recipe, jump calculation</td></tr>
+      <tr><td>World</td><td>Boo</td><td>A small scene and the world's colours with names</td><td>World</td></tr>
+      <tr><td>Level map</td><td>Boo</td><td>The level as a strip: parts, ledges, treasure, checkpoints, foes and their range, the door</td><td>Recipe</td></tr>
+      <tr><td>Playtest</td><td>Lumen</td><td>Verdict, a still of the problem, explanation, numbers, Lumen's path, fixes</td><td>Review and live run</td></tr>
+      <tr><td>Version</td><td>Boo</td><td>What changed, before and after, the numbers that moved, Undo</td><td>Ops and both versions</td></tr>
+      <tr><td>Foes</td><td>Boo</td><td>The foe, how many, how fast, where they patrol</td><td>World and recipe</td></tr>
+      <tr><td>Rules</td><td>Boo</td><td>How to win and lose, what opens the door</td><td>Rules</td></tr>
+      <tr><td>Mechanic</td><td>Boo</td><td>A rule as a sentence, its sliders and a looping preview</td><td>Trait and its probe</td></tr>
+      <tr><td>Choices</td><td>Boo</td><td>One question with three picture answers</td><td>Turn result and world</td></tr>
+      <tr><td>Progress</td><td>Boo</td><td>Who is working on what during a long turn</td><td>Turn events</td></tr>
+      <tr><td>Run</td><td>Boo</td><td>Time, treasure, hearts lost and path for the child's own run</td><td>Input tape</td></tr>
+      <tr><td>Share</td><td>Boo</td><td>Poster, Lumen's checks, the grown-up step</td><td>Still and review</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">4.5</span>How Boo talks</h3>
+  <ul>
+    <li><b>Do first, then ask.</b> Boo makes the change, shows it, then asks the next question. It never asks permission for something the child clearly asked for.</li>
+    <li><b>One question, three answers.</b> Each answer is a full sentence the child could have said, so tapping it is the same as saying it. Free speech always works too.</li>
+    <li><b>Short lines, read aloud.</b> One or two sentences that name what changed, so the child can link the words to what moved.</li>
+    <li><b>Honest about limits.</b> When Boo can't do something, it says so and offers what it can. It never claims a change it didn't make.</li>
+    <li><b>Lumen speaks for itself.</b> Lumen has its own messages and status, one spoken line per review, and its detail in the card.</li>
+  </ul>
+
+  <h3><span class="n">4.6</span>Grown-ups</h3>
+  <p>A grown-up creates the account, gives consent, and sees each child's games, versions and time. Every share request arrives in their dashboard with the version's poster and Lumen's checks. They can also see what the ghosts blocked or changed and why, set daily limits, and export or delete their child's data.</p>
+</section>

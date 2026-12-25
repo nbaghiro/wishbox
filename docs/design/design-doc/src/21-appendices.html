@@ -1,0 +1,115 @@
+<section class="chapter" data-num="A" data-title="Glossary">
+  <div class="chapter-head">
+    <div class="num">Appendix A</div>
+    <h2>Glossary</h2>
+  </div>
+  <table class="plain">
+    <thead><tr><th style="width:22%">Term</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>Age band</td><td>The child's age range (7 to 8, 9 to 10, 11 to 12), used for capabilities, reading level and bots</td></tr>
+      <tr><td>Card</td><td>A component in the conversation that shows engine data and offers actions</td></tr>
+      <tr><td>Core</td><td>The Rust engine compiled to WebAssembly</td></tr>
+      <tr><td>Envelope (movement)</td><td>The region a jump can reach for given movement parameters</td></tr>
+      <tr><td>Envelope (turn)</td><td>The typed request every surface sends</td></tr>
+      <tr><td>Fix</td><td>A set of ops Lumen found that makes a blocked version pass</td></tr>
+      <tr><td>Golden trace</td><td>A recorded run whose state hashes must match on every target</td></tr>
+      <tr><td>Host</td><td>The TypeScript side of the engine: recipe, rendering, input</td></tr>
+      <tr><td>Knob</td><td>A parameter with a known range that a common request maps to directly</td></tr>
+      <tr><td>Op</td><td>One change to a recipe</td></tr>
+      <tr><td>Planner</td><td>Lumen's search that plays a level to prove it can be won</td></tr>
+      <tr><td>Probe</td><td>A scene, an input tape and an expected result that tests a trait</td></tr>
+      <tr><td>Recipe</td><td>The full description of a game</td></tr>
+      <tr><td>Recipe index</td><td>A compact summary of a recipe given to the model</td></tr>
+      <tr><td>Surface</td><td>Where in the product a turn comes from</td></tr>
+      <tr><td>Tape</td><td>A recording of inputs per step that replays a run exactly</td></tr>
+      <tr><td>Trait</td><td>A set of rules attached to a tag; core traits are Rust, generated traits are compiled</td></tr>
+      <tr><td>Turn</td><td>One request and everything the system does in response</td></tr>
+      <tr><td>Version</td><td>An immutable recipe with its parent, ops, author and review</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter" data-num="B" data-title="Questions reviewers will ask">
+  <div class="chapter-head">
+    <div class="num">Appendix B</div>
+    <h2>Questions reviewers will ask</h2>
+    <p class="lead">Short answers, with the section that has the long one.</p>
+  </div>
+  <h4>Leadership</h4>
+  <p><b>What are the three most likely reasons this won't succeed?</b> Turns feel slow, so children give up before the game is theirs (16.1); generated mechanics fail too often to feel magical (9, 20.2); and grown-ups find consent and approvals too much work (15.4, 20.4). The pilot is designed to measure all three.</p>
+  <p><b>Why build an engine at all?</b> No existing engine gives determinism across browsers and review at thousands of times real time, and those two properties are what let us promise a game works (6.1, 20.1).</p>
+  <p><b>What does it cost to run?</b> Cents per new game and fractions of a cent per edit, with limits on the long tail (16.3).</p>
+  <h4>Engineering</h4>
+  <p><b>Why not write the engine in TypeScript and move to Rust later?</b> The review, the trait sandbox and the binary recipe all depend on the core's contract. Changing language later means rebuilding the parts that took longest (6.1, 20.1).</p>
+  <p><b>How do we know the server and client agree?</b> The same <code>.wasm</code> runs in both, golden traces check every target, and the server confirms every version by hash (6.7, 13.4).</p>
+  <p><b>What stops a model from breaking a game?</b> Models produce ops, not state, and ops pass schema, reference, budget and minimality checks before a version exists (7.3, 10.6).</p>
+  <h4>Product and design</h4>
+  <p><b>Will children wait for Lumen?</b> No. The client review runs in a worker in about 300 ms, and children can play while it runs (8.10).</p>
+  <p><b>Can a child make anything?</b> Anything the engine and rule language can express, reviewed. When they can't, Boo says so and offers the nearest thing (9, 11.3).</p>
+  <h4>Trust, safety and privacy</h4>
+  <p><b>Can a stranger reach a child?</b> No messaging, comments or public profiles exist at any sharing scope (15.5).</p>
+  <p><b>Is children's voice recorded?</b> No. Audio is transcribed and dropped (12.5, 15.4).</p>
+  <p><b>Is children's data used to train models?</b> Not by our providers, and by us only with a separate opt-in consent (15.4).</p>
+</section>
+
+<section class="chapter" data-num="C" data-title="Benchmarks">
+  <div class="chapter-head">
+    <div class="num">Appendix C</div>
+    <h2>Benchmarks</h2>
+    <p class="lead">Times in milliseconds for the same algorithm in each language, on an Apple M3 Pro laptop. Lower is better. These are microbenchmarks at engine scale, not whole games.</p>
+  </div>
+  <table>
+    <thead><tr><th style="width:36%">Workload</th><th>JS, V8</th><th>JS, Safari</th><th>Wasm, V8</th><th>Wasm, Safari</th><th>Native Rust</th></tr></thead>
+    <tbody>
+      <tr><td>A. Mechanic, interpreted</td><td>323</td><td>171</td><td>218</td><td>197</td><td>157</td></tr>
+      <tr><td>A. Mechanic, compiled at runtime to WebAssembly</td><td></td><td></td><td>8.2</td><td>6.4</td><td></td></tr>
+      <tr><td>A. Mechanic, compiled at runtime to JavaScript</td><td>10.4</td><td>7.9</td><td></td><td></td><td></td></tr>
+      <tr><td>A. Mechanic, hand-written</td><td>10.1</td><td>7.5</td><td>6.5</td><td>4.8</td><td>5.8</td></tr>
+      <tr><td>B. 2D physics</td><td>421</td><td>362</td><td>343</td><td>332</td><td>342</td></tr>
+      <tr><td>C. 3D scene</td><td>369</td><td>265</td><td>148</td><td>154</td><td>160</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>Rapier 3D (deterministic build, 0.21.0) from JavaScript: 1.5 ms a step for 2,000 bodies, plus 0.17 ms to read every body back. Its module is 1.17 MB gzipped, which is why physics was planned as a separate build. That plan is superseded: Rapier is deferred, and the pilot's physics modes are in-house (kernel-contracts.md section 3).</li>
+    <li>Compiling a mechanic to WebAssembly produced a 1.5 KB module in about 1 ms. It needs the <code>wasm-unsafe-eval</code> content security policy, not <code>unsafe-eval</code>.</li>
+    <li>Every variant produced the same checksum.</li>
+  </ul>
+  <p>Before part 2's gate these are re-run on tier 2 and tier 3 devices with the real core.</p>
+</section>
+
+<section class="chapter" data-num="D" data-title="References">
+  <div class="chapter-head">
+    <div class="num">Appendix D</div>
+    <h2>References</h2>
+  </div>
+  <h4>Internal</h4>
+  <ul>
+    <li>Engine plan, engine review and benchmarks: <code>.docs/engine.md</code>, <code>.docs/engine-review.md</code></li>
+    <li>Platform plan: <code>.docs/platform.md</code></li>
+    <li>Talk-to-make study: <code>.docs/talk-to-make.md</code></li>
+    <li>Worlds and the stage studio: <code>.docs/worlds.md</code></li>
+    <li>Product walk-through and starter-games QA: <code>.docs/product-walkthrough.md</code>, <code>.docs/qa-starter-games.md</code></li>
+    <li>Production plan with gates: <code>.docs/production-plan.md</code></li>
+  </ul>
+  <h4>Shape of this document</h4>
+  <ul>
+    <li>Malte Ubl, Design docs at Google. industrialempathy.com/posts/design-docs-at-google</li>
+    <li>Kubernetes enhancement proposal template, and KEP 753 (sidecar containers). github.com/kubernetes/enhancements</li>
+    <li>Go proposal for type parameters. go.googlesource.com/proposal</li>
+    <li>Chromium, Site isolation design document. chromium.org/developers/design-documents/site-isolation</li>
+    <li>Figma, How Figma's multiplayer technology works. figma.com/blog</li>
+    <li>Rust RFC template. github.com/rust-lang/rfcs</li>
+    <li>Oxide, RFD 1: Requests for discussion. rfd.shared.oxide.computer/rfd/0001</li>
+    <li>HashiCorp, RFC template. hashicorp.com/how-hashicorp-works</li>
+    <li>The Pragmatic Engineer, RFCs and design docs. blog.pragmaticengineer.com/rfcs-and-design-docs</li>
+    <li>Working Backwards, the PR/FAQ process. workingbackwards.com</li>
+  </ul>
+
+  <h4>Revision history</h4>
+  <table class="plain">
+    <thead><tr><th style="width:16%">Version</th><th style="width:22%">Date</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr><td>1.0</td><td>22 December 2026</td><td>First complete version for review. Consolidates the engine plan, the engine review, the platform plan, the talk-to-make study and the product walk-through into one design.</td></tr>
+    </tbody>
+  </table>
+</section>

@@ -1,0 +1,61 @@
+<section class="chapter" data-num="17" data-title="Reliability and operations">
+  <div class="chapter-head">
+    <div class="num">Section 17</div>
+    <h2>Reliability and operations</h2>
+    <p class="lead">What we promise about uptime and quality, how each failure degrades, what we watch, and how changes reach children safely.</p>
+  </div>
+
+  <h3><span class="n">17.1</span>Service levels</h3>
+  <table>
+    <thead><tr><th style="width:36%">Indicator</th><th style="width:30%">Objective</th><th>Window</th></tr></thead>
+    <tbody>
+      <tr><td>Turns that complete without error</td><td>99.5%</td><td>28 days</td></tr>
+      <tr><td>Turns meeting the p95 latency limit</td><td>95%</td><td>28 days</td></tr>
+      <tr><td>Client-made versions confirmed by the server</td><td>99.9%</td><td>28 days</td></tr>
+      <tr><td>Shared games that load</td><td>99.9%</td><td>28 days</td></tr>
+      <tr><td>Server reviews that agree with the client verdict</td><td>99%</td><td>7 days</td></tr>
+      <tr><td>Deletion requests completed in time</td><td>100%</td><td>Always</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">17.2</span>How failures degrade</h3>
+  <table>
+    <thead><tr><th style="width:26%">Failure</th><th style="width:44%">Child sees</th><th>System does</th></tr></thead>
+    <tbody>
+      <tr><td>Model provider down</td><td>Boo says he can't talk right now; knobs, cards, play and undo keep working</td><td>Fallback model per handler, then a status banner</td></tr>
+      <tr><td>Speech provider down</td><td>Microphone greyed out with a note; typing works</td><td>Retry in the background</td></tr>
+      <tr><td>Turn service down</td><td>As model down</td><td>Health checks, rollback</td></tr>
+      <tr><td>Playtest farm slow</td><td>Nothing until they share; sharing waits</td><td>Queue grows; autoscale</td></tr>
+      <tr><td>Postgres unavailable</td><td>Building works offline; new versions wait to be confirmed</td><td>Client queues confirmations</td></tr>
+      <tr><td>Engine trap</td><td>The game restarts from a moment ago</td><td>Version marked faulty, trap reported with its tape</td></tr>
+      <tr><td>Client and server verdicts disagree</td><td>Lumen: “I looked again and found…”</td><td>Server wins; the disagreement is a bug report</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">17.3</span>Observability</h3>
+  <ul>
+    <li><b>Traces</b> follow a turn from the client through the gateway, the turn service, model calls and the farm, by request id.</li>
+    <li><b>The turn log</b> (section 11.7) drives dashboards for latency per step, cost per surface and class, repairs, refusals and held turns.</li>
+    <li><b>Engine telemetry</b> reports frame times by tier, traps with tapes, and hash mismatches. No telemetry includes game text.</li>
+    <li><b>Safety dashboards</b> show blocks by category, reports, moderation queue age and decisions.</li>
+  </ul>
+
+  <h3><span class="n">17.4</span>Limits</h3>
+  <table class="plain">
+    <thead><tr><th style="width:40%">Limit</th><th>Default</th></tr></thead>
+    <tbody>
+      <tr><td>Model turns per child per day</td><td>200, set by the grown-up from 50 to 400</td></tr>
+      <tr><td>New mechanics per child per day</td><td>10</td></tr>
+      <tr><td>Share requests per child per day</td><td>5</td></tr>
+      <tr><td>Requests per family per minute</td><td>60</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">17.5</span>Rollout</h3>
+  <ul>
+    <li><b>Flags per feature and per handler,</b> so a model, prompt or mechanic can be turned off for everyone or a cohort without a deploy.</li>
+    <li><b>Engine releases are pinned per game</b> (section 7.6). A new engine is reviewed against the corpus and goes to new versions first; existing shared games move only after their review passes on it.</li>
+    <li><b>Prompt and model changes ship behind their eval suites,</b> then to 5% of turns, with automatic rollback if error rate or held turns rise.</li>
+    <li><b>Runbooks</b> exist for provider outages, a safety incident, a trait recall and a bad engine release, each with an owner on call.</li>
+  </ul>
+</section>

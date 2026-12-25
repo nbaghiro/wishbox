@@ -1,0 +1,61 @@
+<section class="chapter" data-num="20" data-title="Alternatives, risks and decisions">
+  <div class="chapter-head">
+    <div class="num">Section 20</div>
+    <h2>Alternatives, risks and decisions</h2>
+    <p class="lead">What we considered and didn't choose, what could make this fail, and the decisions reviewers are asked to make.</p>
+  </div>
+
+  <h3><span class="n">20.1</span>Alternatives considered</h3>
+  <table>
+    <thead><tr><th style="width:24%">Alternative</th><th style="width:40%">Why it was attractive</th><th>Why not</th></tr></thead>
+    <tbody>
+      <tr><td>Engine in TypeScript</td><td>One language, no build step, fast to change</td><td>Interpreted mechanics ran 20 to 40 times slower than compiled; JIT differences risk determinism; review on device would miss its budget</td></tr>
+      <tr><td>Engine in Zig or C++</td><td>Small, fast WebAssembly</td><td>Weaker safety for code that runs generated programs; a smaller hiring and library pool than Rust</td></tr>
+      <tr><td>An existing engine (Godot, Phaser, Bevy)</td><td>Years of features</td><td>Large downloads, no determinism guarantees across browsers, and no way to review or replay at thousands of times real time</td></tr>
+      <tr><td>The model writes JavaScript</td><td>Unlimited mechanics</td><td>Can't be sandboxed, metered or reviewed with confidence; a security and safety risk for children</td></tr>
+      <tr><td>One open-ended agent</td><td>Simple to start</td><td>Slow, costly and unpredictable; hard to test; context grows without bound</td></tr>
+      <tr><td>Review only on the server</td><td>One place to trust</td><td>Children would wait seconds after every edit to know if it works; offline would be impossible</td></tr>
+      <tr><td>Review only on the client</td><td>Instant, cheap</td><td>Can't be trusted for sharing; devices differ in budget</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">20.2</span>Risks</h3>
+  <table>
+    <thead><tr><th style="width:30%">Risk</th><th style="width:14%">Likelihood</th><th>Mitigation</th></tr></thead>
+    <tbody>
+      <tr><td>Kid-like bots don't match real children, so difficulty labels mislead</td><td>Medium</td><td>Calibrate on pilot tapes by age band before showing ages; show ranges, not promises</td></tr>
+      <tr><td>Model latency on the hot path misses the 3 s target</td><td>Medium</td><td>Knob catalogue for common requests, fast brief, streaming lines first; measure in part 5</td></tr>
+      <tr><td>Determinism breaks on a new browser release</td><td>Low</td><td>Golden traces nightly on all targets; engine pinned per game</td></tr>
+      <tr><td>Generated traits are too often wrong to be useful</td><td>Medium</td><td>Probes and repairs; promote popular traits to core; fall back to nearest core mechanic</td></tr>
+      <tr><td>A safety miss in a shared game</td><td>Low, high impact</td><td>Five layers, family-only sharing in the pilot, report-first unpublishing, runbook</td></tr>
+      <tr><td>Children's privacy law changes or is read more strictly</td><td>Medium</td><td>Minimal data by design; counsel review before pilot; regional storage</td></tr>
+      <tr><td>Rust slows down iteration for a small team</td><td>Medium</td><td>Core kept small and numeric; all schema and product logic in TypeScript</td></tr>
+      <tr><td>Model costs rise or long-tail use dominates</td><td>Low</td><td>Daily limits, Haiku on most turns, caching, cost per surface on a dashboard</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">20.3</span>Decisions requested</h3>
+  <table>
+    <thead><tr><th style="width:6%">Id</th><th style="width:30%">Decision</th><th style="width:44%">Recommendation</th><th>Owner</th></tr></thead>
+    <tbody>
+      <tr><td>D1</td><td>Engine core language</td><td>Rust compiled to WebAssembly, as decided on 20 December 2026</td><td>Engineering</td></tr>
+      <tr><td>D2</td><td>Test devices</td><td>Buy a Celeron N4000 Chromebook, a 7th-generation iPad and a Fire HD 8 before part 4; until then gates use throttling and say so</td><td>Engineering</td></tr>
+      <tr><td>D3</td><td>The fast first version</td><td>Haiku fills a template in one call; Sonnet's fuller game is offered as version 2. Superseded on 2026-12-24: there are no templates. Version 1 is a golden or preset base with the kid's cast and look, chosen by one Haiku call with no tools, and version 2 is the full block recipe (releases-and-turns.md section 3)</td><td>Product</td></tr>
+      <tr><td>D4</td><td>Speech provider</td><td>Zero retention with a children's privacy agreement, chosen in a spike during part 6; push to talk only</td><td>Product, Privacy</td></tr>
+      <tr><td>D5</td><td>Which fix comes first</td><td>The local fix first, the global one second, neither applied without the child's tap</td><td>Product</td></tr>
+      <tr><td>D6</td><td>Sharing beyond the family</td><td>Off for the pilot; reconsider once moderation staffing and queue times are known</td><td>Trust and safety</td></tr>
+      <tr><td>D7</td><td>Order of parts 8 and 9</td><td>Rule language before sharing, because new mechanics are what children ask for most</td><td>Leadership</td></tr>
+      <tr><td>D8</td><td>Changes during play</td><td>Looks apply at once; rule changes wait for the next go, with a note on the stage</td><td>Design</td></tr>
+      <tr><td>D9</td><td>Privacy review</td><td>Counsel reviews consent, provider list and retention before the pilot starts</td><td>Privacy and legal</td></tr>
+      <tr><td>D10</td><td>Pilot scope</td><td>Platformer and catch games, family sharing, ages 8 to 11, about 50 children. Superseded on 2026-12-24: every family is in scope, and the releases are R0, R1 (about 50 children aged 7 to 12, with approved friends across families) and R2, as releases-and-turns.md section 1 proposes, pending Naib</td><td>Leadership</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">20.4</span>What would change our mind</h3>
+  <ul>
+    <li>If WebAssembly's lead over JavaScript on our own workloads drops below 1.5 times on tier 2 devices, and compiled traits can be generated as JavaScript with equal determinism, the core language decision should be revisited.</li>
+    <li>If children rarely ask for new mechanics in the pilot, part 8 moves after sharing.</li>
+    <li>If kid-like bots can't be calibrated within a reasonable error, Lumen stops describing difficulty by age and shows only "Lumen won N of 10".</li>
+    <li>If grown-ups find approvals a burden, we look at approved contact lists rather than weaker checks.</li>
+  </ul>
+</section>

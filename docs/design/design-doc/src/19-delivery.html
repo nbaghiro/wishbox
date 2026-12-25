@@ -1,0 +1,56 @@
+<section class="chapter" data-num="19" data-title="Delivery plan">
+  <div class="chapter-head">
+    <div class="num">Section 19</div>
+    <h2>Delivery plan</h2>
+    <p class="lead">Ten parts, each ending at a gate. The order puts the engine contract and its review first, because everything else is built against them, and puts sharing last, because it needs everything else.</p>
+  </div>
+
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>The ten parts, figure 19.1's 24 weeks with a team of four to five and the 22 to 28 week range were planned for the template pilot. The work breakdown is now build-plan.md section 5, for one founder working with coding agents. The approved calendar is the 46-week one of 2026-12-22, and build-plan.md section 5.3 proposes a re-baseline of about 71 weeks to R0 and about 91 to G4 (estimates, O21, pending Naib). The 46-week calendar stands until Naib accepts it. 19.3's reuse of the prototype still holds; 19.4's pilot is now R1 (releases-and-turns.md section 1, proposed).</p></div>
+
+  <h3><span class="n">19.1</span>Roadmap</h3>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 330" role="img" aria-label="Delivery roadmap">
+        <g class="t-small"><text x="170" y="16">0</text><text x="248" y="16">4</text><text x="326" y="16">8</text><text x="404" y="16">12</text><text x="482" y="16">16</text><text x="560" y="16">20</text><text x="638" y="16">24 weeks</text></g>
+        <g stroke="rgba(58,46,39,.14)"><line x1="172" y1="22" x2="172" y2="320"/><line x1="250" y1="22" x2="250" y2="320"/><line x1="328" y1="22" x2="328" y2="320"/><line x1="406" y1="22" x2="406" y2="320"/><line x1="484" y1="22" x2="484" y2="320"/><line x1="562" y1="22" x2="562" y2="320"/><line x1="640" y1="22" x2="640" y2="320"/></g>
+        <g class="t-body">
+          <text x="6" y="44">1 Spec and ops</text><rect class="box" x="172" y="32" width="58" height="16" rx="8"/>
+          <text x="6" y="72">2 Rust core</text><rect class="box apricot" x="191" y="60" width="117" height="16" rx="8"/>
+          <text x="6" y="100">3 Lumen</text><rect class="box apricot" x="269" y="88" width="117" height="16" rx="8"/>
+          <text x="6" y="128">4 Renderer and player</text><rect class="box" x="250" y="116" width="97" height="16" rx="8"/>
+          <text x="6" y="156">5 Agents and turns</text><rect class="box sky" x="250" y="144" width="136" height="16" rx="8"/>
+          <text x="6" y="184">6 Builder interface</text><rect class="box" x="328" y="172" width="117" height="16" rx="8"/>
+          <text x="6" y="212">7 Services and data</text><rect class="box" x="289" y="200" width="117" height="16" rx="8"/>
+          <text x="6" y="240">8 Rule language</text><rect class="box sky" x="406" y="228" width="117" height="16" rx="8"/>
+          <text x="6" y="268">9 Safety and sharing</text><rect class="box rose" x="445" y="256" width="117" height="16" rx="8"/>
+          <text x="6" y="296">10 Pilot readiness</text><rect class="box gold" x="543" y="284" width="97" height="16" rx="8"/>
+        </g>
+        <g fill="#3A2E27"><path d="M230 40l5-5 5 5-5 5z"/><path d="M308 68l5-5 5 5-5 5z"/><path d="M386 96l5-5 5 5-5 5z"/><path d="M347 124l5-5 5 5-5 5z"/><path d="M386 152l5-5 5 5-5 5z"/><path d="M445 180l5-5 5 5-5 5z"/><path d="M406 208l5-5 5 5-5 5z"/><path d="M523 236l5-5 5 5-5 5z"/><path d="M562 264l5-5 5 5-5 5z"/><path d="M640 292l5-5 5 5-5 5z"/></g>
+      </svg>
+    </div>
+    <figcaption><b>Figure 19.1. About 24 weeks with a team of four to five.</b> Diamonds are gates. The plan assumes two engineers on the core and Lumen, one on agents, one on interface, and shared services work; the range is 22 to 28 weeks.</figcaption>
+  </figure>
+
+  <h3><span class="n">19.2</span>Parts and gates</h3>
+  <table>
+    <thead><tr><th style="width:22%">Part</th><th style="width:44%">Done when</th><th>Gate approvers</th></tr></thead>
+    <tbody>
+      <tr><td>1 Spec and ops</td><td>Schema, ops with allowlisted paths, hashing and migrations; op fuzzing clean</td><td>Engineering</td></tr>
+      <tr><td>2 Rust core</td><td>All systems, five starter games running, golden traces equal on all targets, size budget met</td><td>Engineering</td></tr>
+      <tr><td>3 Lumen</td><td>Reach graph, planner with treasure routing, kid-like bots, fix search; corpus verdicts all correct</td><td>Engineering, Product</td></tr>
+      <tr><td>4 Renderer and player</td><td>Tiers, diff animator, accessibility; 60 fps on tier 2 with the starter games</td><td>Engineering, Design</td></tr>
+      <tr><td>5 Agents and turns</td><td>Router, handlers, streaming, evals at their bars, latency budgets met on cassettes and live</td><td>Engineering, Product</td></tr>
+      <tr><td>6 Builder interface</td><td>Flows 14.1 to 14.3 walk-through on three devices, cards from engine data only</td><td>Product, Design</td></tr>
+      <tr><td>7 Services and data</td><td>Workflows, confirmation by hash, deletion end to end, regions</td><td>Engineering, Privacy</td></tr>
+      <tr><td>8 Rule language</td><td>Compiler, probes, lints, sliders measured; trait eval at its bar</td><td>Engineering, Trust and safety</td></tr>
+      <tr><td>9 Safety and sharing</td><td>Layers in place, red-team clean on blocking categories, sharing ladder to family scope, consent flow</td><td>Trust and safety, Privacy and legal</td></tr>
+      <tr><td>10 Pilot readiness</td><td>Service levels met for two weeks in staging, runbooks, on-call, pilot families recruited with consent</td><td>All, Leadership</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">19.3</span>Building on the prototype</h3>
+  <p>The prototype proved the flows and found real defects, and parts of it carry over: the Lumischool movement tests become the core's specification, the starter games and their QA findings seed the corpus, the walk-through becomes the interface reference, and the planner's treasure-routing fix carries into part 3. Each part's first week lists what it reuses and what it replaces.</p>
+
+  <h3><span class="n">19.4</span>The pilot</h3>
+  <p>The pilot runs for eight weeks with about 50 families, recruited with informed consent, with sharing at family scope only. It measures the outcomes in section 2.4, calibrates the kid-like bots against real tapes, and decides whether link sharing and class scope are next.</p>
+</section>

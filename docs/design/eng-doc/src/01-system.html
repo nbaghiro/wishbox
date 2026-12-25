@@ -1,0 +1,70 @@
+<section class="chapter" data-num="1" data-title="The system">
+  <div class="chapter-head">
+    <div class="num">Section 1</div>
+    <h2>The system</h2>
+    <p class="lead">Four deployables: a browser client, one Node service, Postgres and object storage behind a CDN. The Rust core runs in three places from two builds of one crate.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>This section was written on 2026-12-22 for the template engine and contradicts later decisions, so it isn't a reference. rust-core-structure.md section 4, monorepo.md and kernel-contracts.md section 3 win over it.</p></div>
+
+  <h3><span class="n">1.1</span>Components</h3>
+  <figure>
+    <div class="frame white">
+      <svg viewBox="0 0 680 330" role="img" aria-label="Pilot architecture">
+        <defs><marker id="e11" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="zone" x="8" y="8" width="664" height="118" rx="12"/><text class="t-zone" x="22" y="28">Browser</text>
+        <rect class="box" x="22" y="40" width="150" height="72" rx="9"/><text class="t-name" x="34" y="62">Builder UI</text><text class="t-body" x="34" y="80">Chat, cards, stage</text><text class="t-body" x="34" y="94">Speech capture</text>
+        <rect class="box" x="186" y="40" width="150" height="72" rx="9"/><text class="t-name" x="198" y="62">TS host</text><text class="t-body" x="198" y="80">Spec, ops, versions</text><text class="t-body" x="198" y="94">Renderer, input, tapes</text>
+        <rect class="box apricot" x="350" y="40" width="150" height="72" rx="9"/><text class="t-name" x="362" y="62">play.wasm</text><text class="t-body" x="362" y="80">Main thread, 60 Hz</text><text class="t-body" x="362" y="94">Sim only</text>
+        <rect class="box apricot" x="514" y="40" width="150" height="72" rx="9"/><text class="t-name" x="526" y="62">review.wasm</text><text class="t-body" x="526" y="80">Web Worker</text><text class="t-body" x="526" y="94">Sim plus Lumen</text>
+        <rect class="zone" x="8" y="150" width="664" height="92" rx="12"/><text class="t-zone" x="22" y="170">Node service (one deployable, horizontally scaled)</text>
+        <rect class="box" x="22" y="180" width="150" height="50" rx="9"/><text class="t-name" x="34" y="200">HTTP and SSE</text><text class="t-body" x="34" y="216">Turns, versions, shares</text>
+        <rect class="box sky" x="186" y="180" width="150" height="50" rx="9"/><text class="t-name" x="198" y="200">Turn handlers</text><text class="t-body" x="198" y="216">Claude API calls</text>
+        <rect class="box apricot" x="350" y="180" width="150" height="50" rx="9"/><text class="t-name" x="362" y="200">Engine pool</text><text class="t-body" x="362" y="216">review.wasm, workers</text>
+        <rect class="box" x="514" y="180" width="150" height="50" rx="9"/><text class="t-name" x="526" y="200">Job runner</text><text class="t-body" x="526" y="216">Postgres queue</text>
+        <rect class="box" x="22" y="266" width="200" height="50" rx="9"/><text class="t-name" x="34" y="286">Postgres</text><text class="t-body" x="34" y="302">Rows, turn events, jobs</text>
+        <rect class="box" x="240" y="266" width="200" height="50" rx="9"/><text class="t-name" x="252" y="286">Object storage and CDN</text><text class="t-body" x="252" y="302">Recipes, tapes, bundles</text>
+        <rect class="box sky" x="458" y="266" width="206" height="50" rx="9"/><text class="t-name" x="470" y="286">Providers</text><text class="t-body" x="470" y="302">Claude, speech, KMS</text>
+        <path class="wire" d="M261 112V180" marker-start="url(#e11)" marker-end="url(#e11)"/><text class="t-small" x="268" y="144">turns (SSE), versions</text>
+        <path class="wire" d="M122 230V266" marker-end="url(#e11)"/><path class="wire" d="M340 230V266" marker-end="url(#e11)"/><path class="wire" d="M560 230V266" marker-end="url(#e11)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 1.1. Pilot deployment.</b> Apricot boxes run the Rust core. The engine pool serves layout tools, trait probes and certificate replay to the turn handlers and the job runner.</figcaption>
+  </figure>
+
+  <h3><span class="n">1.2</span>Builds of the core</h3>
+  <p>One Rust crate, two WebAssembly builds. LLVM never contracts floating-point operations without fast-math flags, so both builds produce identical simulation results.</p>
+  <table>
+    <thead><tr><th style="width:20%">Build</th><th style="width:40%">Contains</th><th style="width:20%">Runs in</th><th>Size budget (gzip)</th></tr></thead>
+    <tbody>
+      <tr><td><code>play.wasm</code></td><td>World, step, movement, collision, rule interpreter, hashing</td><td>Main thread</td><td>40 KB <span class="tag">estimate</span></td></tr>
+      <tr><td><code>review.wasm</code></td><td>The above plus reach graphs, planner, bot, fix generators</td><td>Worker; Node worker threads</td><td>120 KB <span class="tag">estimate</span></td></tr>
+    </tbody>
+  </table>
+  <p>Both are built with a pinned nightly toolchain, <code>-Zbuild-std</code> and <code>panic_immediate_abort</code>, so bounds-check panics don't pull in <code>core::fmt</code>. The 10.5 KB benchmark module had no allocator, no panics and no review code, so these budgets are estimates until the first core milestone measures them.</p>
+
+  <h3><span class="n">1.3</span>Trust boundaries</h3>
+  <table>
+    <thead><tr><th style="width:24%">Input</th><th style="width:22%">Trusted for</th><th>Enforced by</th></tr></thead>
+    <tbody>
+      <tr><td>Client-made versions</td><td>Nothing</td><td>The server re-applies ops with the pinned spec package and stores its own result (6.6)</td></tr>
+      <tr><td>Client review verdict</td><td>Interface only</td><td>Server replays the winning tape before a version can be shared (7.10)</td></tr>
+      <tr><td>Model output</td><td>Nothing</td><td>Op validator, minimality check, output text checks (8.5)</td></tr>
+      <tr><td>Trait source</td><td>Nothing</td><td>Server-side compile to bytecode, verifier, interpreter limits (5.4)</td></tr>
+      <tr><td>Published bundle</td><td>Verified by player</td><td>ECDSA signature over a manifest of every content hash (10.2)</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">1.4</span>What we removed, and when it comes back</h3>
+  <table class="plain">
+    <thead><tr><th style="width:28%">Removed</th><th style="width:40%">Why</th><th>Returns when</th></tr></thead>
+    <tbody>
+      <tr><td>Temporal</td><td>Six short state machines; histories would hold child data inside the deletion scope</td><td>Workflows outgrow a job table, measured by job latency and retries</td></tr>
+      <tr><td>Playtest farm</td><td>Determinism makes a re-run redundant; certificate replay costs milliseconds</td><td>Never as a separate service; the engine pool scales instead</td></tr>
+      <tr><td>Rapier physics build</td><td>Its state lives outside the arena, which breaks snapshots, hashing and the planner</td><td>A separate design covers snapshotting and reachability for physics games</td></tr>
+      <tr><td>WebAssembly trait compiler</td><td>Interpreter cost fits the play budget <span class="tag">estimate</span>; the compiler adds a sandbox problem</td><td>The tier 2 review budget misses with the interpreter (5.7)</td></tr>
+      <tr><td>Age-labelled bots</td><td>No calibration data exists</td><td>Pilot tapes are fitted per age band</td></tr>
+      <tr><td>Second region, API gateway</td><td>Pilot is one region; one service is enough</td><td>EU launch; traffic needs a separate edge</td></tr>
+    </tbody>
+  </table>
+</section>

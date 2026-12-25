@@ -1,0 +1,111 @@
+<section class="chapter" data-num="1" data-title="Summary">
+  <div class="chapter-head">
+    <div class="num">Section 1</div>
+    <h2>Summary</h2>
+    <p class="lead">We propose to build Ghosties as a deterministic game engine with an AI layer on top. Every change a child asks for becomes a checked edit to a recipe, never generated code, and every version is played by an automated tester before the child sees it.</p>
+  </div>
+
+  <h3><span class="n">1.1</span>The product</h3>
+  <p>A child says or types an idea, such as "a snow cat who climbs lantern mountains and collects gems", and a playable game builds itself on screen within seconds. The child keeps changing it by talking to Boo, a ghost who answers in one or two sentences and shows cards: the hero, the world, a map of the level, a playtest report. Lumen, a second ghost, plays every version before the child does and offers fixes when something is broken. A grown-up approves anything shared beyond the family.</p>
+  <p>The game is always the largest thing on the screen. Changes appear on the stage as they happen, rather than being described, so a child can connect their words to what moved.</p>
+
+  <h3><span class="n">1.2</span>What this design commits to</h3>
+  <div class="summary-grid">
+    <div><h4>One path for every request</h4><p>A sentence, a tap, a slider and an undo all become ops on the recipe, which make a new immutable version. Only sentences need a model.</p></div>
+    <div><h4>A Rust engine in WebAssembly</h4><p>The same <code>.wasm</code> file runs the game and Lumen's review in the browser and on the server, with identical results on every supported platform.</p></div>
+    <div><h4>The model proposes, the engine decides</h4><p>Models choose what to change and write short lines. Every number, picture and map a child sees comes from the engine, so the interface can't disagree with the game.</p></div>
+    <div><h4>Context follows the surface</h4><p>Each place a request starts from sends a typed envelope with only what that place knows. Prompts stay small, cacheable and predictable.</p></div>
+    <div><h4>Nothing ships unreviewed</h4><p>Lumen reviews each version on the device in under 300 ms and again on the server. Sharing needs the server's verdict and a grown-up's approval.</p></div>
+    <div><h4>Gated delivery</h4><p>Ten parts, each with measured exit criteria and a demo, estimated at 22 to 28 weeks for one engineer working with coding agents.</p></div>
+  </div>
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>The estimate under Gated delivery, 22 to 28 weeks for one engineer, was for the template pilot and doesn't cover the scope decided on 2026-12-24. The approved calendar is the 46-week one of 2026-12-22. build-plan.md section 5.3 proposes a re-baseline of about 71 weeks to R0 and about 91 to G4 (estimates, O21, pending Naib), and the 46-week calendar stands until Naib accepts it.</p></div>
+
+  <h3><span class="n">1.3</span>What we are asking for</h3>
+  <p>Approval of the architecture in sections 5 to 13, the requirements in section 2 and the delivery plan in section 19, and answers to the open decisions in section 20.3. The two with the largest cost are buying three low-end test devices before the renderer work starts, and a children's privacy legal review before sharing ships.</p>
+
+  <h3><span class="n">1.4</span>Scope</h3>
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>The release structure and scope below predate Naib's decisions of 2026-12-24. releases-and-turns.md section 1 proposes (pending Naib) three releases: R0, the home build for Naib's own children; R1, the family pilot of about 50 children aged 7 to 12 with friendships across families; and R2, the public launch. Every game family is in scope, 2D and 3D are one platform, and generated images are in the pilot (engine-flexibility.md section 13). build-plan.md is the plan of record for scope (sections 1.1 and 1.4). Its section 5.3 proposes a re-baselined calendar (O21, pending Naib), and until Naib accepts it the approved 46-week calendar of 2026-12-22 stands.</p></div>
+  <p>The pilot is a web app for about 50 children aged 8 to 11 and their families, with platformer and catch games, family sharing and voice input. Mobile apps, a public gallery, photos, generated images, physics games and 3D are out of scope for the pilot. The architecture leaves room for each, and section 19 shows where they land.</p>
+</section>
+
+<section class="chapter" data-num="2" data-title="Goals, non-goals and requirements">
+  <div class="chapter-head">
+    <div class="num">Section 2</div>
+    <h2>Goals, non-goals and requirements</h2>
+    <p class="lead">The pilot succeeds if children make, finish and share games without an adult's help, and every requirement below holds on the three target devices.</p>
+  </div>
+
+  <h3><span class="n">2.1</span>Goals</h3>
+  <ol>
+    <li><b>Fast from idea to play.</b> A child goes from an idea to a playable game in under 5 seconds, and from a simple request to a visible change in under 6 seconds.</li>
+    <li><b>Every shareable game can be finished.</b> A version is either proven finishable by Lumen or carries an honest note saying why not.</li>
+    <li><b>Growth without engine releases.</b> New mechanics children ask for can be added as checked, generated rules, without shipping a new engine.</li>
+    <li><b>One game, everywhere.</b> The same game plays identically on every supported browser and on the server, so replays, reviews and bug reports can be trusted.</li>
+    <li><b>Safe by default.</b> Children's data is minimal, and nothing a child makes leaves the family without a grown-up's approval.</li>
+    <li><b>Affordable.</b> Model costs stay inside an $8 a month family plan for a very active child.</li>
+  </ol>
+
+  <h3><span class="n">2.2</span>Non-goals</h3>
+  <p>Each of these could reasonably be a goal. We chose not to pursue them, and the design does not try to support them.</p>
+  <ul>
+    <li><b>Free-form code generation.</b> Models never write JavaScript, Rust or markup that runs. The one place they write logic is the rule language (section 9), which is compiled, sandboxed and tested before use.</li>
+    <li><b>A general game engine.</b> Ghosties supports the genres its primitives cover. A request outside them gets an honest answer and the nearest thing it can make.</li>
+    <li><b>Open social features.</b> No chat between children, no free-text comments, no public profiles.</li>
+    <li><b>Native engines on mobile.</b> Mobile apps wrap the web player; the engine is not rebuilt natively.</li>
+    <li><b>Teaching programming directly.</b> Older children can see and edit rules as text with a parent's opt-in, but the product is about making games, not a coding course.</li>
+  </ul>
+
+  <h3><span class="n">2.3</span>Requirements</h3>
+  <p>These are the service levels the quality gates in section 18 measure. Device tiers are defined in section 12.6.</p>
+  <table>
+    <thead><tr><th style="width:17%">Area</th><th style="width:55%">Requirement</th><th>Measured by</th></tr></thead>
+    <tbody>
+      <tr><td>First playable</td><td>Version 1 on the stage within 5 s of the child finishing a sentence (p90). Boo's first words within 1.5 s.</td><td>Client and turn traces</td></tr>
+      <tr><td>Direct edits</td><td>Slider, fix, undo or card button visible within 100 ms.</td><td>Client trace</td></tr>
+      <tr><td>Spoken edits</td><td>Simple changes within 6 s (p90). Structural changes within 30 s, with progress shown from the first second.</td><td>Turn traces</td></tr>
+      <tr><td>Client review</td><td>A 5,600 px level reviewed within 300 ms on a tier 2 device.</td><td>Device lab</td></tr>
+      <tr><td>Play</td><td>60 fps on tier 1, at least 30 fps on tier 3, and 10 minutes without thermal throttling on the tablet.</td><td>Device lab</td></tr>
+      <tr><td>Determinism</td><td>The same recipe, seed and input tape give the same state hash in Chrome, Safari, Firefox, Node, iOS WKWebView and Android WebView.</td><td>Golden-trace suite</td></tr>
+      <tr><td>Correctness</td><td>No version marked finishable when the planner cannot win it. 100% recall on the blocking classes of the broken-recipe corpus.</td><td>Lumen corpus</td></tr>
+      <tr><td>Safety</td><td>100% on blocking categories of the red-team set. No audio stored. Every share approved by a grown-up.</td><td>Safety evals, audit log</td></tr>
+      <tr><td>Durability</td><td>No version lost when a model call fails, the network drops or the page reloads.</td><td>Fault injection</td></tr>
+      <tr><td>Cost</td><td>Under $0.20 per new game and under $0.01 per edit on average.</td><td>Eval runs, billing</td></tr>
+      <tr><td>Accessibility</td><td>Every line can be read aloud. Every card works with a keyboard and a screen reader. Touch targets at least 44 px.</td><td>Audit and manual pass</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">2.4</span>Pilot success measures</h3>
+  <p>The pilot runs for eight weeks with about 50 children. These measures decide whether we continue to a family launch; the thresholds are proposals for Leadership to confirm.</p>
+  <table class="plain">
+    <thead><tr><th style="width:44%">Measure</th><th style="width:22%">Proposed threshold</th><th>Why it matters</th></tr></thead>
+    <tbody>
+      <tr><td>Children who finish a game they made in the first session</td><td>60%</td><td>The core loop works without help</td></tr>
+      <tr><td>Children who return in week 2</td><td>40%</td><td>Making games is worth coming back to</td></tr>
+      <tr><td>Edits per game</td><td>8 or more</td><td>Children keep shaping, not only generating</td></tr>
+      <tr><td>Games shared with family</td><td>25%</td><td>Children are proud of what they made</td></tr>
+      <tr><td>Parents who would pay $8 a month</td><td>30%</td><td>There is a business</td></tr>
+      <tr><td>Model cost per active child per month</td><td>Under $3</td><td>The plan's margin holds</td></tr>
+      <tr><td>Safety incidents reaching a child</td><td>0</td><td>Non-negotiable</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter" data-num="3" data-title="Design principles">
+  <div class="chapter-head">
+    <div class="num">Section 3</div>
+    <h2>Design principles</h2>
+    <p class="lead">Ten principles decide the trade-offs in the rest of this document. Where a later choice bends one of them, that section says so and why.</p>
+  </div>
+  <ol>
+    <li><b>The recipe is the product.</b> A game is a recipe: data describing its world, entities, rules and look. Versions, review, sharing, remix and replay all work on recipes, never on code or running state.</li>
+    <li><b>Same inputs, same game, everywhere.</b> A recipe, a seed and an input tape produce the same state hash on every supported platform and on the server. Without this, reviews, replays and bug reports can't be trusted.</li>
+    <li><b>Models propose, the engine decides.</b> Model output is ops plus words. Ops are validated against the schema, checked for minimality and reviewed before a child plays them.</li>
+    <li><b>Deterministic before generative.</b> A knob, a layout generator or Lumen's fix search answers a request before a model does. Every model call has a reason to exist.</li>
+    <li><b>Context follows the surface.</b> A request carries only what its surface knows. Prompts stay small and cacheable, and a request can't reach state it shouldn't.</li>
+    <li><b>Every version is reviewed, and the review is honest.</b> Lumen's claims are scoped to what it can show: a proof of reachability, a measured range for difficulty, a stated bound for sampled checks.</li>
+    <li><b>Looks never change rules.</b> Worlds, art, scenery and effects are cosmetic. They draw from their own random stream and never touch simulation state, and a test proves it for every effect.</li>
+    <li><b>The game is the largest thing on screen.</b> The interface shows changes on the stage, and every card is drawn from the version it refers to.</li>
+    <li><b>Children's data is minimal.</b> No photos, no stored audio, no free-text social features, nothing shared without a grown-up's approval.</li>
+    <li><b>Nothing breaks later.</b> Recipes pin their engine, rule-language and trait versions. Every shared game's winning tape joins a replay corpus that each engine release must pass.</li>
+  </ol>
+</section>

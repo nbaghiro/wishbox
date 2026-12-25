@@ -1,0 +1,44 @@
+<section class="chapter" data-num="14" data-title="Open questions">
+  <div class="chapter-head">
+    <div class="num">Section 14</div>
+    <h2>Open questions</h2>
+    <p class="lead">Questions this design doesn't settle, each with the evidence that would settle it and when that evidence arrives.</p>
+  </div>
+  <table>
+    <thead><tr><th style="width:5%">#</th><th style="width:38%">Question</th><th style="width:36%">Settled by</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td>Q1</td><td>Does the interpreter meet the tier 2 review budget, or do we need the WebAssembly backend?</td><td>Planner work units per verdict × measured cost per unit on the Celeron device</td><td>M3 gate</td></tr>
+      <tr><td>Q2</td><td>Is Rust still the right core language if compiled JavaScript stays within 1.3× on tier 2?</td><td>Workloads A to C on tier 2 and 3 devices, plus the snapshot and planner loops</td><td>M2 gate</td></tr>
+      <tr><td>Q3</td><td>Is 20 × 11.25 world units (960 × 540 pixels at the proposed 48 pixels per unit) the right canonical viewport for each seat in 2D? World units are defined in kernel-contracts.md section 1.</td><td>Lumen bot results against human tapes in family testing</td><td>M3</td></tr>
+      <tr><td>Q4</td><td>Is a per-child $0.15 daily budget enough for the experience we want?</td><td>Cost per child per day from cassette pricing and family testing</td><td>M5 gate</td></tr>
+      <tr><td>Q5</td><td>Can the acknowledgement line be templated well enough, or does it need a model call?</td><td>Eval of templated acknowledgements against the router's classes</td><td>M5</td></tr>
+      <tr><td>Q6</td><td>What happens to remixes in other families when the source child is deleted?</td><td>Counsel (D9)</td><td>M0</td></tr>
+      <tr><td>Q7</td><td>Do chasers need finishability claims, or is "sampled-only" acceptable to children and parents?</td><td>How often requests produce chasers, and how cards with sampled wording test</td><td>M8</td></tr>
+      <tr><td>Q8</td><td>Do games need rotating rigid bodies (Rapier), and if so, how is Rapier state snapshotted and reviewed? Stacking in the pilot uses the in-house <code>rigid</code> and <code>rope</code> kernel modes, which meet the arena rules (kernel-contracts.md section 3).</td><td>One of the revisit triggers in kernel-contracts.md section 3.4: a stacking game misses parity because boxes don&#39;t rotate, rotating-body requests pass 5% of the &ldquo;not yet&rdquo; share (Proposed, pending Naib, as in kernel-contracts.md section 3.4), or games need more rigid bodies than the per-space cap allows. A trigger starts a measured spike: Rapier state in the arena or serialised into it, allocation, snapshot and restore cost, and size</td><td>After the pilot, unless a trigger fires; then in the current phase</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Known stale sections.</strong> Most of this design was written on 2026-12-22 for the template engine. These parts contradict the decisions of 2026-12-22 and 2026-12-24, and the documents on the right win over them:</p>
+  <table>
+    <thead><tr><th style="width:22%">Section</th><th style="width:44%">What it still says</th><th>What wins</th></tr></thead>
+    <tbody>
+      <tr><td>About this document</td><td>A pilot of platformer and catch templates, family sharing, ages 8 to 11</td><td>releases-and-turns.md section 1; a notice and the revised Pilot convention say so</td></tr>
+      <tr><td>1, the system</td><td>The spec and the renderer in the TypeScript host; a Rapier row waiting for a separate design</td><td>rust-core-structure.md, monorepo.md, kernel-contracts.md section 3</td></tr>
+      <tr><td>2, determinism, 2.1 and 2.4</td><td>The camera outside the determinism contract; the hash stream's "Excluded: camera"</td><td>Revised in place: a camera-relative seat's yaw and pitch are hashed simulation state (kernel-contracts.md section 5, O10), and the state hash is build-plan.md section 3.3's, with each seat's rig</td></tr>
+      <tr><td>2, determinism, R10</td><td>A canonical viewport of 960 × 540 world units</td><td>Revised in place: 20 × 11.25 units per seat (kernel-contracts.md sections 1.3 and 5.4)</td></tr>
+      <tr><td>2, determinism, R4</td><td>One Pad; pointer positions as <code>i16</code> in world units</td><td>kernel-contracts.md sections 1.5 and 4.2: N seats, pointer fields <code>i32</code> in 1/256 of a unit (A9)</td></tr>
+      <tr><td>3, core memory and interface</td><td>A <code>dimensions</code> field; Rapier 2D and 3D as later modes; 3.6's Render boundary row keeping renderers wholly outside the deterministic state; 3.4's single-Pad exports headed "ABI v1" (<code>pad_ptr()</code>, <code>load</code> with no pack buffer, no seats or <code>seat_event</code>)</td><td>build-plan.md section 3.4, kernel-contracts.md sections 3 and 4.2 (ABI v1 with seats); a notice in 3.4 says so. Revised in place: 3.6's Render boundary row names the hashed camera rig of a camera-relative seat as the one exception (kernel-contracts.md section 5, O10)</td></tr>
+      <tr><td>4, the step</td><td>Six phases with Early and Late; handlers ordered by <code>(priority, link_key, slot)</code>; a double-buffered queue delivered at the next step</td><td>rules.md section 4: nine phases, same-step waves, order <code>(phase, priority, rank)</code>, with ids never ordering anything; modules-and-blocks.md section 4. The speed clamp (4.3) is per substep and per axis (kernel-contracts.md section 1.4); 4.4's contact order is <code>(min spawn key, max spawn key, kind)</code> and collision between modes is kernel-contracts.md section 2, with a notice in 4.4; the presentation ring gains the event key (revised in place)</td></tr>
+      <tr><td>5, the rule language</td><td>Game rules and generated mechanics share one language</td><td>rules.md, modules-and-blocks.md, build-plan.md section 3.5</td></tr>
+      <tr><td>6, versions</td><td>The template recipe (6.1) and its projections (6.4); every version moves the pointer and comes from a turn or the API</td><td>build-plan.md sections 3.1 and 3.3, with a notice in 6.1. Revised in place: 6.5's look key gains <code>tier</code>, the Band comment, and 6.6's <code>origin</code>, server versions and offered versions (art-pipeline.md 7.1, releases-and-turns.md 3.2)</td></tr>
+      <tr><td>7, Lumen</td><td>One goal per game, proved through monotone gates</td><td>lumen-composed.md: goals derived from the effect graph, the checkable subset, providers by pattern. 7.7's viewport and the verdict example are revised in place to units</td></tr>
+      <tr><td>8.5 to 8.8, turns</td><td>The template engine's classes, model calls, context and cost</td><td>build-plan.md section 3.7, releases-and-turns.md sections 2 to 5; a notice before 8.5 says so</td></tr>
+      <tr><td>9, data</td><td>One single-family policy on every table; no friendship or session tables</td><td>Revised in place: 9.1 and 9.4 point to live-play.md sections 3.2 and 8.4</td></tr>
+      <tr><td>11, budgets and objectives</td><td>Budgets for the TypeScript-hosted core and Canvas 2D; 11.1's latency table without <code>structural_edit</code> or <code>full_build_offered</code>. 11.2's tier 3 instance note is revised in place</td><td><code>budgets.toml</code>, build-plan.md section 6.8, releases-and-turns.md section 5; a notice in 11.1 says so</td></tr>
+      <tr><td>12, testing</td><td>Six determinism targets</td><td>Revised in place: build-plan.md section 6.7's seven, with workerd</td></tr>
+      <tr><td>13, delivery</td><td>The milestone order for this design</td><td>build-plan.md sections 4 and 5</td></tr>
+      <tr><td>Appendix A</td><td>Rapier determinism and snapshots unaddressed, deferred</td><td>kernel-contracts.md section 3, and Q8 above</td></tr>
+    </tbody>
+  </table>
+  <p>Until they&#39;re revised, no build unit should take an interface, a phase order, an event-delivery rule, a claim model, a budget or a milestone from those sections. Where build-plan.md section 2.4 keeps part of sections 2, 4 or 7 and that part disagrees with a spec, the spec wins. The movement solver in section 4 and the reach graph and planner in section 7 remain the starting point for <code>plat2d</code> and the reach provider, without their phase or goal models.</p>
+  <p>The revision is proposed (pending Naib) as part of the P0-1 decision records, and it lands before the build workflow first runs. It ends with the HTML and PDF rebuilt by <code>node build.cjs</code>: any copy of this document dated 22 December 2026 predates this notice and the revised Q8. The revision is tracked in rust-core-structure.md section 5.</p>
+</section>

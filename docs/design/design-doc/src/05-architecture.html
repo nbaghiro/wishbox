@@ -1,0 +1,107 @@
+<section class="chapter" data-num="5" data-title="System architecture">
+  <div class="chapter-head">
+    <div class="num">Section 5</div>
+    <h2>System architecture</h2>
+    <p class="lead">Ghosties runs in three layers: a client that plays the game and reviews it on the device, services that run the agents and the authoritative review, and storage. The same Rust engine file runs in the client and in the playtest farm, which is what lets the two reviews agree.</p>
+  </div>
+
+  <h3><span class="n">5.1</span>Components</h3>
+  <figure>
+    <div class="frame white">
+      <svg viewBox="0 0 680 440" role="img" aria-label="Ghosties system architecture">
+        <defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="zone" x="10" y="10" width="660" height="130" rx="12"/>
+        <text class="t-zone" x="24" y="30">Client · browser or app web view</text>
+        <rect class="box" x="24" y="44" width="150" height="80" rx="9"/><text class="t-name" x="36" y="66">Builder UI</text><text class="t-body" x="36" y="84">Home, chat, cards</text><text class="t-body" x="36" y="98">Stage and voice</text>
+        <rect class="box" x="186" y="44" width="150" height="80" rx="9"/><text class="t-name" x="198" y="66">TypeScript host</text><text class="t-body" x="198" y="84">Recipe, ops, versions</text><text class="t-body" x="198" y="98">Renderer and player</text>
+        <rect class="box apricot" x="348" y="44" width="150" height="80" rx="9"/><text class="t-name" x="360" y="66">Rust core · play</text><text class="t-body" x="360" y="84">Simulation at 60 Hz</text><text class="t-body" x="360" y="98">Main thread instance</text>
+        <rect class="box apricot" x="510" y="44" width="150" height="80" rx="9"/><text class="t-name" x="522" y="66">Rust core · review</text><text class="t-body" x="522" y="84">Lumen in a worker</text><text class="t-body" x="522" y="98">Same .wasm module</text>
+        <path class="wire" d="M174 84H186" marker-end="url(#a5)"/><path class="wire" d="M336 84H348" marker-end="url(#a5)"/><path class="wire" d="M498 84H510" marker-end="url(#a5)"/>
+
+        <rect class="zone" x="10" y="170" width="660" height="130" rx="12"/>
+        <text class="t-zone" x="24" y="190">Ghosties services</text>
+        <rect class="box" x="24" y="204" width="150" height="80" rx="9"/><text class="t-name" x="36" y="226">API gateway</text><text class="t-body" x="36" y="244">Auth, rate limits</text><text class="t-body" x="36" y="258">Streams over SSE</text>
+        <rect class="box" x="186" y="204" width="150" height="80" rx="9"/><text class="t-name" x="198" y="226">Turn service</text><text class="t-body" x="198" y="244">Router and handlers</text><text class="t-body" x="198" y="258">Context by surface</text>
+        <rect class="box" x="348" y="204" width="150" height="80" rx="9"/><text class="t-name" x="360" y="226">Workflow workers</text><text class="t-body" x="360" y="244">Review, bundles</text><text class="t-body" x="360" y="258">Shares, deletion</text>
+        <rect class="box apricot" x="510" y="204" width="150" height="80" rx="9"/><text class="t-name" x="522" y="226">Playtest farm</text><text class="t-body" x="522" y="244">Same .wasm in Node</text><text class="t-body" x="522" y="258">Bots across seeds</text>
+        <path class="wire" d="M174 244H186" marker-end="url(#a5)"/><path class="wire" d="M336 244H348" marker-end="url(#a5)"/><path class="wire" d="M498 244H510" marker-end="url(#a5)"/>
+        <path class="wire" d="M99 124V204" marker-start="url(#a5)" marker-end="url(#a5)"/>
+        <text class="t-small" x="106" y="158">turn envelope up</text><text class="t-small" x="106" y="170">events back over SSE</text>
+
+        <rect class="zone" x="10" y="330" width="660" height="100" rx="12"/>
+        <text class="t-zone" x="24" y="350">Data and providers</text>
+        <rect class="box" x="24" y="364" width="150" height="54" rx="9"/><text class="t-name" x="36" y="386">Postgres</text><text class="t-body" x="36" y="404">Accounts, games, versions</text>
+        <rect class="box sky" x="186" y="364" width="150" height="54" rx="9"/><text class="t-name" x="198" y="386">Model and voice APIs</text><text class="t-body" x="198" y="404">Claude, speech, voice</text>
+        <rect class="box" x="348" y="364" width="150" height="54" rx="9"/><text class="t-name" x="360" y="386">Temporal cluster</text><text class="t-body" x="360" y="404">Workflow state</text>
+        <rect class="box" x="510" y="364" width="150" height="54" rx="9"/><text class="t-name" x="522" y="386">Object storage, CDN</text><text class="t-body" x="522" y="404">Recipes, bundles, replays</text>
+        <path class="wire" d="M99 284V364" marker-end="url(#a5)"/><path class="wire" d="M261 284V364" marker-end="url(#a5)"/><path class="wire" d="M423 284V364" marker-end="url(#a5)"/><path class="wire" d="M585 284V364" marker-end="url(#a5)"/>
+        <path class="wire q" d="M660 391H674V84H660" marker-end="url(#a5)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 5.1. Components and what calls what.</b> Washed apricot boxes run the same engine file. The dashed line on the right is published bundles reaching players through the CDN; the player checks each bundle's signature before it runs it.</figcaption>
+  </figure>
+
+  <h3><span class="n">5.2</span>One path for every request</h3>
+  <p>Every change follows the same seven steps, whatever started it. Only step 3 ever calls a model, and only for sentences. Steps 4 to 7 are deterministic, which is what makes undo, replay, caching by hash and server checks possible.</p>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 150" role="img" aria-label="The seven steps of a request">
+        <defs><marker id="a52" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <g>
+          <rect class="box" x="6" y="30" width="84" height="70" rx="9"/><text class="t-small" x="16" y="48">1</text><text class="t-name" x="16" y="66">Surface</text><text class="t-body" x="16" y="84">Child acts</text>
+          <rect class="box" x="102" y="30" width="84" height="70" rx="9"/><text class="t-small" x="112" y="48">2</text><text class="t-name" x="112" y="66">Envelope</text><text class="t-body" x="112" y="84">Typed request</text>
+          <rect class="box sky" x="198" y="30" width="84" height="70" rx="9"/><text class="t-small" x="208" y="48">3</text><text class="t-name" x="208" y="66">Ops</text><text class="t-body" x="208" y="84">Model if words</text>
+          <rect class="box" x="294" y="30" width="84" height="70" rx="9"/><text class="t-small" x="304" y="48">4</text><text class="t-name" x="304" y="66">Version</text><text class="t-body" x="304" y="84">Hash, immutable</text>
+          <rect class="box apricot" x="390" y="30" width="84" height="70" rx="9"/><text class="t-small" x="400" y="48">5</text><text class="t-name" x="400" y="66">Run</text><text class="t-body" x="400" y="84">Stage animates</text>
+          <rect class="box apricot" x="486" y="30" width="84" height="70" rx="9"/><text class="t-small" x="496" y="48">6</text><text class="t-name" x="496" y="66">Review</text><text class="t-body" x="496" y="84">Device, server</text>
+          <rect class="box" x="582" y="30" width="92" height="70" rx="9"/><text class="t-small" x="592" y="48">7</text><text class="t-name" x="592" y="66">Record</text><text class="t-body" x="592" y="84">Stored with ops</text>
+          <path class="wire" d="M90 65H102" marker-end="url(#a52)"/><path class="wire" d="M186 65H198" marker-end="url(#a52)"/><path class="wire" d="M282 65H294" marker-end="url(#a52)"/><path class="wire" d="M378 65H390" marker-end="url(#a52)"/><path class="wire" d="M474 65H486" marker-end="url(#a52)"/><path class="wire" d="M570 65H582" marker-end="url(#a52)"/>
+          <path class="wire q" d="M48 100V124H240V100" marker-end="url(#a52)"/><text class="t-small" x="62" y="138">card buttons, sliders and undo carry their ops and skip the model</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption><b>Figure 5.2. The request path.</b> The sky box is the only step that may call a model. Apricot steps run the engine.</figcaption>
+  </figure>
+
+  <h3><span class="n">5.3</span>Responsibilities</h3>
+  <table>
+    <thead><tr><th style="width:18%">Component</th><th style="width:44%">Owns</th><th>Does not own</th></tr></thead>
+    <tbody>
+      <tr><td>Rust core</td><td>Simulation state, movement and collision, compiled traits, Lumen's analysis, state hashes</td><td>Parsing recipes, drawing, strings, I/O</td></tr>
+      <tr><td>TypeScript host</td><td>Recipe schema and ops, versions, the rules compiler, rendering, input, sound, accessibility</td><td>Game logic</td></tr>
+      <tr><td>Builder UI</td><td>What the child sees and does: chat, cards, stage animation, voice capture and playback</td><td>Deciding what a request means</td></tr>
+      <tr><td>API gateway</td><td>Authentication, rate limits per child and family, the event stream to the client</td><td>Business logic</td></tr>
+      <tr><td>Turn service</td><td>Understanding requests, choosing ops, Boo's and Lumen's lines, picking cards</td><td>Game state between turns; it is stateless</td></tr>
+      <tr><td>Workflow workers</td><td>Authoritative review, bundles and signatures, sharing, moderation queues, deletion</td><td>Anything a child waits on directly</td></tr>
+      <tr><td>Playtest farm</td><td>Bot runs across seeds, probes, rendered-frame checks</td><td>Verdict policy, which lives in the review package</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">5.4</span>Trust boundaries</h3>
+  <p>The client is fast but untrusted. Anything a child can share, and anything a grown-up approves, rests on work the server repeated.</p>
+  <ul>
+    <li><b>Ops are re-applied on the server.</b> The client sends the ops it applied and the hash it got. The server applies the same ops to the same base version and stores the version only if the hashes match.</li>
+    <li><b>Reviews are repeated.</b> The client's review drives the interface. The server's review, in the playtest farm, is the one stored, shown to grown-ups and required for sharing.</li>
+    <li><b>Bundles are signed.</b> A published bundle carries a server signature over its recipe hash, engine version and verdict. Players verify it and never trust a verdict inside the payload.</li>
+    <li><b>Model output is data.</b> The turn service treats every model response as untrusted input to the op validator, the same as anything a client sends.</li>
+  </ul>
+
+  <h3><span class="n">5.5</span>Code layout</h3>
+  <p>One monorepo with pnpm workspaces and Turborepo. The Rust core is a Cargo workspace inside it, built to WebAssembly in CI and published to the other packages as a versioned artifact.</p>
+  <table class="plain">
+    <thead><tr><th style="width:28%">Package or app</th><th>Contents</th></tr></thead>
+    <tbody>
+      <tr><td><code>core/</code> (Rust)</td><td>World, phases, systems, traits host, effects, review, optional physics; builds <code>ghosties_core.wasm</code> and <code>ghosties_core_physics.wasm</code></td></tr>
+      <tr><td><code>@ghosties/spec</code></td><td>Recipe types, JSON Schema, validation, ops with allowlisted paths, migrations, compiler to the core's binary layout</td></tr>
+      <tr><td><code>@ghosties/rules</code></td><td>The rule language: parser, checks, lints, compiler to WebAssembly, reference interpreter</td></tr>
+      <tr><td><code>@ghosties/engine</code></td><td>Loads the core, instance pool, typed views of frames and events, tapes</td></tr>
+      <tr><td><code>@ghosties/review</code></td><td>Lumen's orchestration: bots, seed tests, probes, look and text checks, verdicts, card data</td></tr>
+      <tr><td><code>@ghosties/render</code></td><td>Canvas 2D renderer and WebGL2 batcher, look atlas, device tiers, the diff animator</td></tr>
+      <tr><td><code>@ghosties/player</code></td><td>One scheduler for every game on a page, input, sound, accessibility, embed API</td></tr>
+      <tr><td><code>@ghosties/agents</code></td><td>Turn envelope types, handlers, prompts, tools, the output contract, eval suites</td></tr>
+      <tr><td><code>@ghosties/ui</code>, <code>@ghosties/brand</code></td><td>Builder components, cards, the Ink and wash tokens and type</td></tr>
+      <tr><td><code>apps/web</code></td><td>Home, builder, player, grown-up dashboard</td></tr>
+      <tr><td><code>apps/api</code>, <code>apps/turns</code>, <code>apps/worker</code>, <code>apps/admin</code></td><td>Gateway, turn service, Temporal workers and playtest farm, moderation console</td></tr>
+    </tbody>
+  </table>
+</section>

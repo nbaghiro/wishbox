@@ -1,0 +1,79 @@
+<section class="chapter" data-num="5" data-title="The rule language">
+  <div class="chapter-head">
+    <div class="num">Section 5</div>
+    <h2>The rule language</h2>
+    <p class="lead">Game rules and generated mechanics share one language, one checked bytecode and one interpreter, which lives in the Rust core. That interpreter is the reference semantics. A WebAssembly backend for the same bytecode is a later optimisation with its own design.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>This section was written on 2026-12-22 and contradicts later decisions, so it isn't a reference. rules.md, modules-and-blocks.md and build-plan.md section 3.5 win over it.</p></div>
+
+  <h3><span class="n">5.1</span>Why one interpreter</h3>
+  <p>Version 1.0 had three implementations of one semantics: bytecode rules in Rust, traits compiled to WebAssembly, and a TypeScript reference interpreter. Keeping three equal forever is a large cost. The compiled path also has a sandbox problem: a module that imports the core's memory can store anywhere in it, so isolation would depend entirely on our compiler being correct.</p>
+  <p>The interpreter's cost fits the play budget. Appendix C's interpreted mechanic ran about 2.4 million entity-steps in 218 ms in WebAssembly on V8, about 90 ns per entity-step <span class="tag ok">measured, M3 Pro</span>. Fifty trait-carrying entities cost about 5 µs a step, against a 2 ms simulation budget. The open question is review throughput, where the planner steps the world many thousands of times. Section 5.7 says when we'd add the compiler.</p>
+
+  <h3><span class="n">5.2</span>Shape of a trait</h3>
+<pre><code><span class="k">trait</span> wall-bounce <span class="k">on</span> player
+  <span class="k">param</span> strength: num = 0.8 <span class="k">stops</span> [0.4, 0.6, 0.8, 1.0, 1.2] "How bouncy walls are"
+  <span class="k">param</span> max: int = 2 <span class="k">stops</span> [1, 2, 3, 4] "Bounces before you land"
+  <span class="k">state</span> used: int = 0
+  <span class="k">on</span> hit-wall(side) <span class="k">in</span> contact <span class="k">if not</span> grounded <span class="k">and</span> used &lt; max:
+    override x = -sign(side) * strength * player.speed <span class="k">for</span> 8
+    push y = min(0, -0.6 * player.jump - vel.y)
+    used += 1
+    emit bounce
+  <span class="k">on</span> land <span class="k">in</span> contact: used = 0
+  <span class="k">moves</span>: wall-kick(from: wall, press: away)
+  <span class="k">probe</span> "kicks off a wall to reach a high ledge"
+    scene wall-gap(w: 160, h: 220); tape "run-right, jump, hold-left@18"; expect reach(ledge)</code></pre>
+
+  <h3><span class="n">5.3</span>Types and arithmetic</h3>
+  <table>
+    <thead><tr><th style="width:16%">Type</th><th>Semantics</th></tr></thead>
+    <tbody>
+      <tr><td><code>num</code></td><td>Computed in f64, stored as f32 at every state write. Division by zero yields 0. Every result clamps to ±1e9. NaN and infinity can't be produced.</td></tr>
+      <tr><td><code>int</code></td><td>i32 with saturating arithmetic. Conversion from <code>num</code> saturates and truncates toward zero.</td></tr>
+      <tr><td><code>bool</code>, <code>side</code></td><td><code>side</code> is an enum (left, right, up, down); <code>sign(side)</code> converts explicitly</td></tr>
+      <tr><td><code>tag</code>, <code>event</code></td><td>Interned to integers at compile</td></tr>
+      <tr><td><code>entity?</code></td><td>Returned by queries such as <code>nearest(tag, range)</code>. Fields can be read only after narrowing: <code>if let e = nearest(foe, 200): …</code></td></tr>
+    </tbody>
+  </table>
+  <p>There are no loops, no recursion and no strings. <code>random(a, b)</code> draws from the trait's counter-based stream (2.3 R6). Parameters take values from declared stops only (5.6).</p>
+
+  <h3><span class="n">5.4</span>Pipeline and trust</h3>
+  <ol>
+    <li><b>Parse and check</b> (TypeScript, <code>@ghosties/rules</code>, zero runtime dependencies): types, narrowing, declared writes, capability use.</li>
+    <li><b>Lint</b>: the slot-machine rule as a taint check (a value from <code>random</code> reaching a condition that guards <code>add</code> on a score or a reward <code>spawn</code>, inside a handler triggered by input). Timer and persistence lints are dropped: there is no wall clock and no storage to abuse.</li>
+    <li><b>Lower to bytecode.</b> A small stack bytecode with constant pools, one function per handler.</li>
+    <li><b>Verify</b> in Rust, at load, independently of the compiler: stack discipline, jump targets inside the function and forward-only (no loops), state offsets inside the trait's block, only allowed opcodes and actions.</li>
+    <li><b>Probe</b> in the server's engine pool (5.6).</li>
+  </ol>
+  <div class="callout rule"><span class="label">Trust rule</span><p>The recipe stores trait <b>source</b> and the rules-language version. Bytecode is a cache keyed by <code>H(source, compiler build)</code> and is not part of the recipe hash. The server compiles from source and never accepts bytecode from a client. A client may compile for offline use, but its bytecode only runs locally. Shared bundles carry server-compiled bytecode under the signature.</p></div>
+
+  <h3><span class="n">5.5</span>Cost admission</h3>
+  <p>Handlers have no loops, so each one's worst-case cost is the longest path through its bytecode, computed at compile time. What varies at runtime is how many times handlers run and what queries cost. Admission is static:</p>
+<pre><code>step_bound = Σ over handlers h:  wcet(h) × max_invocations(h)
+max_invocations: entity cap for the tag × (1, or contact cap 8 per entity for touch events, or queue cap 256)
+query costs:     nearest/overlapping/count charge grid cells visited plus candidates, with range clamped to level size;
+                 ray length clamped; history limited to 60 steps
+admit if step_bound ≤ STEP_BUDGET, else reject at compile with the handler that dominates</code></pre>
+  <p>With admission, an overrun at runtime should be impossible. The interpreter still counts work and treats an overrun as a fault (3.5), which would indicate a bug in the bound. The budget is in abstract units, identical on every device.</p>
+
+  <h3><span class="n">5.6</span>Probes and parameters</h3>
+  <ul>
+    <li><b>Ablation.</b> A probe counts only if its expectation fails with the trait unlinked and passes with it. Otherwise it proves nothing about the trait and is rejected.</li>
+    <li><b>Move probes.</b> For each declared move, the layout generator builds a scene where the base envelope can't reach and the move is required. The planner must use the move to pass.</li>
+    <li><b>One failure path.</b> A failing probe goes back to the model with the trace, at most twice, then the trait is rejected. There is no "bonus" state.</li>
+    <li><b>Undeclared movement.</b> A trait that writes hero velocity or gravity without a declared move turns off negative reachability claims for that game (7.3).</li>
+    <li><b>Parameter stops.</b> Sliders snap to 4 to 7 declared stops. Each stop is a separate value in the recipe, so each is a version reviewed like any other, lazily and cached by hash. Version 1.0's claim that a slider never needs review is withdrawn.</li>
+  </ul>
+
+  <h3><span class="n">5.7</span>The WebAssembly backend, later</h3>
+  <p>We add it only if the planner misses its tier 2 budget with the interpreter, measured in the Lumen milestone. Its design is fixed now so it can't regress the sandbox:</p>
+  <ul>
+    <li>Trait modules import <b>no memory</b>, no globals and no tables. They import only the core's accessor functions (get and set by entity and field), which check the running trait's declared reads and writes.</li>
+    <li>The host instantiates each module and writes its handler exports into a <code>funcref</code> table the core exports. The core dispatches with <code>call_indirect</code> and a fixed type index.</li>
+    <li>A byte-level validator, separate from the compiler, rejects any module with a memory, table or global, <code>memory.grow</code>, or an import outside the ABI list. It runs on client and server before instantiation.</li>
+    <li>Differential testing runs whole review tapes interpreted and compiled and compares the state hash every step.</li>
+  </ul>
+  <p>Accessor calls cost more than the benchmark's direct loads, so the 8.2 ms figure in Appendix C must be re-measured in this shape before the decision.</p>
+</section>

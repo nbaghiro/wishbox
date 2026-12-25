@@ -1,0 +1,37 @@
+<section class="chapter" data-num="12" data-title="Testing">
+  <div class="chapter-head">
+    <div class="num">Section 12</div>
+    <h2>Testing</h2>
+    <p class="lead">Each invariant in this document has a test. The model-facing parts have evals with sample sizes and paired comparisons, because absolute thresholds on a few hundred items can't show a regression.</p>
+  </div>
+
+  <h3><span class="n">12.1</span>Invariant tests</h3>
+  <table>
+    <thead><tr><th style="width:18%">Invariant</th><th style="width:46%">Test</th><th>Runs</th></tr></thead>
+    <tbody>
+      <tr><td>D1 determinism</td><td>Golden traces on seven targets, workerd included (2.5; build-plan.md section 6.7)</td><td><code>ghx</code> native, Node, Chromium, Firefox, WebKit and workerd per commit; iOS and Android WebViews and the deployed live canary nightly; the devices at each gate</td></tr>
+      <tr><td>M1 no growth</td><td>Debug assert on <code>memory.grow</code> across the corpus and fuzzed recipes</td><td>Per commit</td></tr>
+      <tr><td>C1 collision</td><td>Property test with random recipes: resizes, spawns, moving platforms, extreme pushes</td><td>Per commit, 10,000 cases</td></tr>
+      <tr><td>F1 finishable</td><td>Every corpus verdict reproduced; every stored tape replays to a win</td><td>Per commit</td></tr>
+      <tr><td>L1 certificates</td><td>Client tapes replayed by the server build for the corpus</td><td>Per commit</td></tr>
+      <tr><td>Verifier</td><td>Fuzzed bytecode: every rejected program is rejected; every compiler output passes</td><td>Per commit, plus a weekly long run</td></tr>
+      <tr><td>Op path</td><td>Fuzzed ops including hostile ids, through spread, clone and JSON round trips</td><td>Per commit</td></tr>
+      <tr><td>Canonical form</td><td>JCS test vectors; client and server packages produce identical bytes for the corpus</td><td>Per commit</td></tr>
+      <tr><td>Turn state machine</td><td>Concurrent cancel and commit, duplicate requests, reconnects on another replica</td><td>Per commit, against real Postgres</td></tr>
+      <tr><td>Deletion</td><td>Create a family with every data type, delete, then scan every store</td><td>Nightly</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">12.2</span>The corpus</h3>
+  <p>The two pilot templates' starter games, hand-built edge cases for every verdict row in 7.2, the four defects found in the prototype's starter-game QA, and fuzzed recipes that pass validation. Each recipe carries its expected verdict and, where finishable, its tapes. Changing an expected verdict requires a reviewer's approval in the pull request.</p>
+
+  <h3><span class="n">12.3</span>Evals</h3>
+  <ul>
+    <li><b>Size.</b> At least 400 items per suite, stratified by band and surface, so a 95% pass rate has a confidence interval of about ±2 points.</li>
+    <li><b>Paired comparison.</b> A prompt or model change runs k = 3 samples per item for both the current and the candidate configuration. It ships if a McNemar test on per-item pass/fail shows no regression at α = 0.05, not if it clears an absolute bar.</li>
+    <li><b>Judge calibration.</b> The Opus judge for line quality is checked against 100 human-labelled items; we report Cohen's κ and don't use the judge below κ = 0.6.</li>
+    <li><b>What's measured.</b> "Nothing else changed" is enforced by the minimality validator, so the ops eval measures first-try acceptance and repair rate, not the validator.</li>
+    <li><b>Rollout.</b> At pilot traffic a 5% canary can't detect a small regression within days. Candidates are run in shadow over the last 7 days of the turn log (with consent), then switched per cohort.</li>
+  </ul>
+  <p>Recorded responses (cassettes) make end-to-end tests deterministic in CI. A nightly job runs the same flows against the live API.</p>
+</section>

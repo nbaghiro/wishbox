@@ -1,0 +1,80 @@
+<section class="chapter" data-num="13" data-title="Services and data">
+  <div class="chapter-head">
+    <div class="num">Section 13</div>
+    <h2>Services and data</h2>
+    <p class="lead">Services are TypeScript on Node, with Postgres for records, object storage behind a CDN for anything large, and Temporal for work that must finish even if a process dies. Nothing a child is waiting on runs as a workflow.</p>
+  </div>
+
+  <h3><span class="n">13.1</span>Workflows</h3>
+  <table>
+    <thead><tr><th style="width:18%">Workflow</th><th style="width:48%">Steps</th><th>Why durable</th></tr></thead>
+    <tbody>
+      <tr><td><code>ReviewVersion</code></td><td>Re-apply ops and check the hash, run the full review in the playtest farm, store the verdict, notify the client</td><td>Sharing depends on it; it must finish</td></tr>
+      <tr><td><code>BuildFull</code></td><td>Run the full brief in the background, make it a version, review it, offer it</td><td>Runs for tens of seconds while the child plays</td></tr>
+      <tr><td><code>ShareRequest</code></td><td>Check the verdict, ask a grown-up, wait for approval for up to 14 days, moderate if beyond the family, sign and publish the bundle</td><td>Waits on people for days</td></tr>
+      <tr><td><code>ReportGame</code></td><td>Unpublish pending review, queue for a moderator, apply the decision, recall copies and remixes if needed</td><td>Must reach every copy</td></tr>
+      <tr><td><code>DeleteChild</code></td><td>Delete games, versions, transcripts and assets; remove from caches and the CDN; confirm to the parent</td><td>A legal duty with a deadline</td></tr>
+      <tr><td><code>RecallTrait</code></td><td>Find every game using a trait by its hash, mark them for review, unpublish those that fail</td><td>Fans out to many games</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">13.2</span>Data model</h3>
+  <table class="plain">
+    <thead><tr><th style="width:20%">Table</th><th>Key columns</th></tr></thead>
+    <tbody>
+      <tr><td><code>families</code></td><td>id, region, plan, consent record, created</td></tr>
+      <tr><td><code>grownups</code></td><td>id, family, role, verified method, email (encrypted)</td></tr>
+      <tr><td><code>children</code></td><td>id, family, display name (never shown outside the family), age band, settings</td></tr>
+      <tr><td><code>games</code></td><td>id, child, title, current version, share state, remix parent</td></tr>
+      <tr><td><code>versions</code></td><td>id, game, n, parent, hash, ops, author, surface, turn, state, created</td></tr>
+      <tr><td><code>reviews</code></td><td>recipe hash, engine version, seed set, verdict, findings, tapes, fixes; one row per hash and engine</td></tr>
+      <tr><td><code>turns</code></td><td>id, game, surface, class, handler, models, tokens, cost, latency, outcome, cleaned text</td></tr>
+      <tr><td><code>traits</code></td><td>hash, source, compiled module ref, probes, capabilities, first game, state</td></tr>
+      <tr><td><code>shares</code></td><td>game, version, scope, approver, moderation decision, bundle ref, signature</td></tr>
+      <tr><td><code>reports</code></td><td>game, version, reason, reporter type, decision, moderator</td></tr>
+    </tbody>
+  </table>
+  <p>Recipes are stored in object storage by hash and referenced from <code>versions</code>; small recipes are also inlined for fast reads. Reviews are keyed by recipe hash and engine version, so two versions with the same recipe share one review.</p>
+
+  <h3><span class="n">13.3</span>Storage</h3>
+  <table>
+    <thead><tr><th style="width:22%">Object</th><th style="width:22%">Where</th><th>Retention</th></tr></thead>
+    <tbody>
+      <tr><td>Recipes</td><td>Object storage by hash</td><td>While any version references them</td></tr>
+      <tr><td>Compiled traits</td><td>Object storage by hash</td><td>While any recipe references them</td></tr>
+      <tr><td>Review tapes</td><td>Object storage</td><td>Winning tape kept; others 30 days</td></tr>
+      <tr><td>Child play tapes</td><td>Object storage</td><td>Session only, unless used as proof for sharing</td></tr>
+      <tr><td>Published bundles</td><td>CDN, signed</td><td>Until unshared or deleted</td></tr>
+      <tr><td>Posters and loops</td><td>CDN</td><td>As their game</td></tr>
+      <tr><td>Voice audio</td><td>Not stored</td><td></td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">13.4</span>Client writes, server confirms</h3>
+  <p>The client makes versions immediately so the child never waits. The server confirms them.</p>
+  <ol>
+    <li>The client applies ops, computes the hash and shows the version as current.</li>
+    <li>It sends the base version id, the ops and the hash.</li>
+    <li>The server loads the base version, re-applies the ops through the same validator, and compares hashes.</li>
+    <li>On a match it stores the version and starts <code>ReviewVersion</code>. On a mismatch it rejects the version, the client rolls back to the server's last confirmed version, and the mismatch is logged as a bug.</li>
+  </ol>
+  <p>Conflicts are rare because one child edits one game, but a game open on two devices is possible. The server accepts the first version on a given base and returns a conflict for the second; the second device then rebases its ops onto the new version, as it would for a stale turn (section 11.2).</p>
+
+  <h3><span class="n">13.5</span>APIs</h3>
+  <table class="plain">
+    <thead><tr><th style="width:38%">Endpoint</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /turns</code></td><td>Send a turn envelope; returns a stream of events</td></tr>
+      <tr><td><code>GET /turns/:id/events?after=n</code></td><td>Resume a stream</td></tr>
+      <tr><td><code>POST /games/:id/versions</code></td><td>Confirm a client-made version</td></tr>
+      <tr><td><code>GET /games/:id</code>, <code>/versions/:id</code></td><td>Load a game and its versions</td></tr>
+      <tr><td><code>POST /games/:id/share</code></td><td>Start a share request</td></tr>
+      <tr><td><code>GET /play/:bundle</code></td><td>Player page for a published game</td></tr>
+      <tr><td><code>/grownup/*</code></td><td>Approvals, activity, settings, export, deletion</td></tr>
+    </tbody>
+  </table>
+  <p>Types are shared from <code>@ghosties/spec</code> and <code>@ghosties/agents</code>, and requests are validated at the edge with the same schemas.</p>
+
+  <h3><span class="n">13.6</span>Regions</h3>
+  <p>Families are stored in one region chosen at sign-up: North America or the European Union to start. Model calls and speech go to providers in the same region where they offer it, and the data-processing terms list where each one runs.</p>
+</section>

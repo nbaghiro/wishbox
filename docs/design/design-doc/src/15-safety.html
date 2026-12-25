@@ -1,0 +1,93 @@
+<section class="chapter" data-num="15" data-title="Safety, privacy and security">
+  <div class="chapter-head">
+    <div class="num">Section 15</div>
+    <h2>Safety, privacy and security</h2>
+    <p class="lead">Ghosties is used by children aged 7 to 12, so safety is a system property, not a filter at the end. The design assumes that model output, client input and generated code are all untrusted, and that every protection will occasionally miss.</p>
+  </div>
+
+  <h3><span class="n">15.1</span>Threat model</h3>
+  <table>
+    <thead><tr><th style="width:30%">Threat</th><th style="width:42%">Main defences</th><th>Section</th></tr></thead>
+    <tbody>
+      <tr><td>A child shares personal details in a game</td><td>Text and picture checks, sharing ladder, grown-up approval</td><td>15.3, 15.5</td></tr>
+      <tr><td>Unkind or unsafe content in a shared game</td><td>Model safety, word checks, human moderation beyond the family, reports</td><td>15.3</td></tr>
+      <tr><td>Prompt injection through game text or remixes</td><td>Model output is data; ops pass the validator; no tool can reach other children's data</td><td>5.4, 10.6</td></tr>
+      <tr><td>Malicious ops from a modified client</td><td>Server re-applies ops and checks the hash; schema paths and ranges</td><td>7.2, 13.4</td></tr>
+      <tr><td>Generated code escaping its sandbox</td><td>WebAssembly with a fixed import table, granted capabilities, static metering</td><td>15.6</td></tr>
+      <tr><td>A tampered shared bundle</td><td>Server signatures checked by the player</td><td>15.7</td></tr>
+      <tr><td>Strangers contacting children</td><td>No messaging, no comments, no public profiles</td><td>15.5</td></tr>
+      <tr><td>Manipulative design</td><td>Semantic lints, no streaks or loot, no advertising</td><td>9.7</td></tr>
+    </tbody>
+  </table>
+  <h4>Out of scope for this design</h4>
+  <ul>
+    <li>A compromised family device or grown-up account. We rely on platform security and offer sign-in alerts.</li>
+    <li>Content a child shows another person in the room.</li>
+    <li>Nation-state attacks on our cloud providers.</li>
+  </ul>
+
+  <h3><span class="n">15.2</span>Layers</h3>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 140" role="img" aria-label="Safety layers">
+        <rect class="box rose" x="6" y="20" width="126" height="90" rx="9"/><text class="t-name" x="18" y="42">Input</text><text class="t-body" x="18" y="60">Words checked</text><text class="t-body" x="18" y="74">before any model</text><text class="t-body" x="18" y="88">acts on them</text>
+        <rect class="box sky" x="142" y="20" width="126" height="90" rx="9"/><text class="t-name" x="154" y="42">Model</text><text class="t-body" x="154" y="60">Child-safe prompts,</text><text class="t-body" x="154" y="74">refusals handled</text><text class="t-body" x="154" y="88">kindly</text>
+        <rect class="box" x="278" y="20" width="126" height="90" rx="9"/><text class="t-name" x="290" y="42">Ops and rules</text><text class="t-body" x="290" y="60">Allowlisted paths,</text><text class="t-body" x="290" y="74">lints, capabilities</text>
+        <rect class="box apricot" x="414" y="20" width="126" height="90" rx="9"/><text class="t-name" x="426" y="42">Output</text><text class="t-body" x="426" y="60">Every string and</text><text class="t-body" x="426" y="74">picture in the game</text><text class="t-body" x="426" y="88">checked again</text>
+        <rect class="box gold" x="550" y="20" width="124" height="90" rx="9"/><text class="t-name" x="562" y="42">People</text><text class="t-body" x="562" y="60">Grown-up approval,</text><text class="t-body" x="562" y="74">moderators,</text><text class="t-body" x="562" y="88">reports</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 15.1. Five layers.</b> Each assumes the one before it will sometimes miss.</figcaption>
+  </figure>
+
+  <h3><span class="n">15.3</span>Text and pictures</h3>
+  <ul>
+    <li><b>Normalisation first.</b> NFKC, zero-width characters removed, confusable letters folded, spacing and leetspeak collapsed, so "j 0 h n @ g m a i l" is seen as an email address.</li>
+    <li><b>Personal details are blocked</b>: emails, phone numbers, street addresses, school names, full names, ages with locations. A child's own first name is allowed inside their family only.</li>
+    <li><b>Unkind words are blocked</b> with word lists per language and a Haiku classifier for meaning, including words split across entities.</li>
+    <li><b>Real people</b> (celebrities, classmates) can't be added as characters or named in text.</li>
+    <li><b>Pictures</b> are rendered and passed through OCR and an image classifier, because a shape can spell what text checks never see.</li>
+  </ul>
+
+  <h3><span class="n">15.4</span>Privacy and children's law</h3>
+  <table>
+    <thead><tr><th style="width:24%">Requirement</th><th>How the design meets it</th></tr></thead>
+    <tbody>
+      <tr><td>Verifiable parental consent (COPPA, as amended; in full effect from 22 April 2026)</td><td>A grown-up creates the family and consents before a child can build; consent is recorded with its method and date</td></tr>
+      <tr><td>Separate consent for disclosure to third parties</td><td>Model and speech providers are listed at consent; using child data to improve models needs a separate, optional consent, off by default</td></tr>
+      <tr><td>Data minimisation</td><td>No audio stored; no birth date (an age band only); no location; display names never leave the family</td></tr>
+      <tr><td>Retention limits</td><td>A written policy with periods per data type (section 13.3); turns' text kept 90 days</td></tr>
+      <tr><td>Access and deletion</td><td>Grown-ups can export and delete everything from their panel; deletion completes within 30 days</td></tr>
+      <tr><td>GDPR-K and the UK Children's Code</td><td>EU data in the EU region; high-privacy defaults; no profiling for advertising; a DPIA before the EU launch</td></tr>
+      <tr><td>Provider terms</td><td>Zero data retention with model providers where offered; no training on children's data</td></tr>
+    </tbody>
+  </table>
+  <div class="callout risk"><span class="label">Needs counsel</span><p>This section is the engineering view. Privacy counsel must review the consent flow, the provider list and the retention policy before the pilot (decision D9).</p></div>
+
+  <h3><span class="n">15.5</span>The sharing ladder</h3>
+  <table>
+    <thead><tr><th style="width:18%">Scope</th><th style="width:44%">Who can play</th><th>Requirements</th></tr></thead>
+    <tbody>
+      <tr><td>Private</td><td>The child and their grown-ups</td><td>None</td></tr>
+      <tr><td>Family</td><td>People the grown-up invites</td><td>Grown-up approval, server verdict, checks</td></tr>
+      <tr><td>Class</td><td>A teacher's class, through the teacher</td><td>As family, plus teacher approval</td></tr>
+      <tr><td>Link</td><td>Anyone with the link</td><td>As family, plus human moderation; off in the pilot</td></tr>
+    </tbody>
+  </table>
+  <p>There is no public gallery, no comments, no messaging and no profile at any scope. Play counts are shown only to the child's own family.</p>
+
+  <h3><span class="n">15.6</span>The trait sandbox</h3>
+  <ul>
+    <li>A trait module imports only the core's memory and a fixed function table. It has no clock, no randomness except the seeded stream, no network, no host functions beyond its granted capabilities.</li>
+    <li>Memory access is through offsets the core validates; a trait can write only its own state fields and the fields it owns in a phase.</li>
+    <li>Static metering bounds every call. Running out is a deterministic fault.</li>
+    <li>The compiler, not the model, produces the module. The model only writes the small language, which has no loops or recursion.</li>
+  </ul>
+
+  <h3><span class="n">15.7</span>Signatures and supply chain</h3>
+  <ul>
+    <li>Published bundles are signed with a key held in a cloud key service. The player verifies the signature and the engine version before running.</li>
+    <li>The engine <code>.wasm</code> is built reproducibly in CI and its hash pinned in the player; a mismatch refuses to load.</li>
+    <li>Dependencies are pinned and audited; the Rust core has a small, reviewed dependency list (<code>libm</code>; Rapier was listed for physics, but it's deferred and the pilot's physics modes are in-house, kernel-contracts.md section 3).</li>
+  </ul>
+</section>

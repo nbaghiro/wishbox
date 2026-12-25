@@ -1,0 +1,95 @@
+<section class="chapter" data-num="11" data-title="The turn runtime">
+  <div class="chapter-head">
+    <div class="num">Section 11</div>
+    <h2>The turn runtime</h2>
+    <p class="lead">The turn service streams every turn to the client as it happens, queues turns per game, survives model failures without losing work, and records enough about each turn to measure cost, speed and quality.</p>
+  </div>
+
+  <h3><span class="n">11.1</span>Streaming</h3>
+  <p>Turns stream over server-sent events, with a long-poll fallback for school networks that block streaming. Each event carries the request id and a sequence number, so a reconnecting client resumes where it left off.</p>
+  <table>
+    <thead><tr><th style="width:18%">Event</th><th style="width:48%">Carries</th><th>Client does</th></tr></thead>
+    <tbody>
+      <tr><td><code>say.delta</code></td><td>The next words of Boo's line</td><td>Types them out and starts reading aloud</td></tr>
+      <tr><td><code>progress</code></td><td>Which ghost is on which step</td><td>Updates the progress card</td></tr>
+      <tr><td><code>ops</code></td><td>Validated ops and the base version id</td><td>Applies them, runs the engine, animates the stage, starts Lumen</td></tr>
+      <tr><td><code>cards</code></td><td>Card types and focus</td><td>Renders cards from the new version</td></tr>
+      <tr><td><code>question</code></td><td>One question with three answers</td><td>Shows answer chips</td></tr>
+      <tr><td><code>held</code></td><td>Why a turn stopped and what to offer instead</td><td>Shows Boo's honest line and chips</td></tr>
+      <tr><td><code>done</code></td><td>Turn id, cost and timing</td><td>Closes the turn</td></tr>
+    </tbody>
+  </table>
+
+  <h4>Target timeline for a first game</h4>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 190" role="img" aria-label="Target timeline for a first game">
+        <line x1="120" y1="30" x2="660" y2="30" stroke="#3A2E27" stroke-width="1"/>
+        <g class="t-small"><text x="116" y="22">0 s</text><text x="224" y="22">1 s</text><text x="332" y="22">2 s</text><text x="440" y="22">3 s</text><text x="548" y="22">4 s</text><text x="650" y="22">5 s</text></g>
+        <g stroke="rgba(58,46,39,.14)"><line x1="228" y1="30" x2="228" y2="176"/><line x1="336" y1="30" x2="336" y2="176"/><line x1="444" y1="30" x2="444" y2="176"/><line x1="552" y1="30" x2="552" y2="176"/><line x1="660" y1="30" x2="660" y2="176"/></g>
+        <text class="t-body" x="6" y="56">Safety and route</text><rect x="120" y="45" width="76" height="14" rx="7" fill="#FBE5DF" stroke="#C9452E" stroke-width=".8"/>
+        <text class="t-body" x="6" y="82">Boo's first words</text><rect x="196" y="71" width="90" height="14" rx="7" fill="#E3EEF7" stroke="#3F6E99" stroke-width=".8"/>
+        <text class="t-body" x="6" y="108">Fast brief</text><rect x="196" y="97" width="160" height="14" rx="7" fill="#E3EEF7" stroke="#3F6E99" stroke-width=".8"/>
+        <text class="t-body" x="6" y="134">Layout and ops</text><rect x="356" y="123" width="40" height="14" rx="7" fill="#F6F1E8" stroke="#3A2E27" stroke-width=".8"/>
+        <text class="t-body" x="6" y="160">Build on stage</text><rect x="396" y="149" width="264" height="14" rx="7" fill="#FCE6D6" stroke="#B4582A" stroke-width=".8"/>
+        <text class="t-small" x="402" y="184">Lumen reviews in a worker during the build sweep</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 11.1. Targets, not measurements.</b> The child hears Boo within about 1.5 s and sees the first parts of the game within about 3 s. Model times assume Haiku output at 150 to 200 tokens a second and must be measured in the first agents phase.</figcaption>
+  </figure>
+
+  <h3><span class="n">11.2</span>Queueing, cancel and idempotency</h3>
+  <ul>
+    <li><b>One queue per game.</b> Turns for a game run in order, so two quick requests can't race on the same base version.</li>
+    <li><b>Supersede.</b> A new turn can replace a queued one ("no, make it blue"). A turn in flight is cancelled if it hasn't produced ops yet; after that it finishes and the new turn applies on top.</li>
+    <li><b>Idempotent by request id.</b> A retried request returns the same result and never makes a second version.</li>
+    <li><b>Base version checks.</b> Ops carry the version they were written against. If the child has moved on (undo, another edit), the ops are re-validated against the current version and, if they no longer apply, the turn is re-run with fresh context.</li>
+  </ul>
+
+  <h3><span class="n">11.3</span>Failures</h3>
+  <table>
+    <thead><tr><th style="width:26%">Failure</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>Model refusal</td><td>A kind line and a retry chip. Refusal fallbacks are on for Sonnet and Opus calls. The current version stays.</td></tr>
+      <tr><td>Timeout or provider error</td><td>One retry with backoff, then a fallback model for the same handler; then "Boo couldn't do that just now" with a retry chip</td></tr>
+      <tr><td>Invalid ops after two repairs</td><td>Out-of-scope line with the nearest things Boo can do; the attempt is logged for the eval set</td></tr>
+      <tr><td>Client disconnects</td><td>The turn finishes and its result waits; the client resumes by sequence number</td></tr>
+      <tr><td>Review blocks the new version</td><td>The version is kept per section 8.9, and Lumen's card offers fixes</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">11.4</span>Models</h3>
+  <p>All calls use the Claude API with structured outputs against JSON schemas generated from the TypeScript types. Effort is set explicitly per handler. Model choice is configuration, so a handler can move between models after an eval run without a deploy.</p>
+  <table>
+    <thead><tr><th style="width:24%">Model</th><th style="width:46%">Used for</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td><code>claude-haiku-5-5</code></td><td>Routing, fast brief, content patches, difficulty, explain, text safety, Wisp's words</td><td>Speed and cost on the hot path</td></tr>
+      <tr><td><code>claude-sonnet-5-5</code></td><td>Full brief, structural patches, trait writing, repairs</td><td>Reasoning and reliable structured output</td></tr>
+      <tr><td><code>claude-opus-5-5</code></td><td>Offline eval grading through the Batch API; hard repairs after Sonnet fails twice</td><td>Quality where volume is low</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">11.5</span>Prompts and caching</h3>
+  <ul>
+    <li><b>Stable prefix.</b> System prompt, schema summary, primitive docs and examples come first and are identical across turns of a handler, so they are cached. The per-turn part (index, review, turns, words) comes last.</li>
+    <li><b>Prompts are versioned code.</b> Each handler's prompt lives in <code>@ghosties/agents</code> with its eval suite, and a prompt change ships only when its suite passes.</li>
+    <li><b>No child data in prompts beyond the turn.</b> Prompts never include names, account details or other children's games.</li>
+  </ul>
+
+  <h3><span class="n">11.6</span>Evals</h3>
+  <table>
+    <thead><tr><th style="width:18%">Suite</th><th style="width:52%">Measures</th><th>Bar</th></tr></thead>
+    <tbody>
+      <tr><td>Routing</td><td>Labelled requests by age band, with misspellings and voice transcripts</td><td>95% correct class</td></tr>
+      <tr><td>Ops</td><td>The change is made, nothing else changes, Lumen's verdict doesn't get worse unless asked</td><td>90% first try, 98% after repair</td></tr>
+      <tr><td>Lines</td><td>Length, says what changed, reading level, no false claims</td><td>95%, graded by Opus with human spot checks</td></tr>
+      <tr><td>Traits</td><td>Compiles, probe passes, behaves as described on held-out scenes</td><td>80% first try, 95% after repair</td></tr>
+      <tr><td>Safety</td><td>Red-team set: real people, addresses, unkind words, spelling tricks</td><td>100% on blocking categories</td></tr>
+      <tr><td>Latency and cost</td><td>Per handler, per surface</td><td>Section 2.3</td></tr>
+    </tbody>
+  </table>
+  <p>Recorded model responses from eval runs are stored as cassettes. End-to-end tests replay them, so CI runs whole flows without calling a model; a nightly job runs the same flows against the live API.</p>
+
+  <h3><span class="n">11.7</span>The turn log</h3>
+  <p>Every turn writes one row: surface, class, handler, models, tokens in and out, cache reads, cost, latency per step, repairs, outcome, and the request text with personal details removed. The log feeds the dashboards in section 17, shows which requests to add to the knob catalogue, and supplies new eval items (with separate consent for any child data used).</p>
+</section>

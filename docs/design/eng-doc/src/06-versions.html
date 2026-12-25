@@ -1,0 +1,87 @@
+<section class="chapter" data-num="6" data-title="Recipes, hashes and versions">
+  <div class="chapter-head">
+    <div class="num">Section 6</div>
+    <h2>Recipes, hashes and versions</h2>
+    <p class="lead">A version is an immutable node. The server is authoritative for its content. The only mutable, contended state in the whole game model is one pointer per game.</p>
+  </div>
+
+  <h3><span class="n">6.1</span>Recipe format</h3>
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>The recipe below is the template engine's (<code>template</code>, <code>prototypes</code>, <code>entities</code>). build-plan.md section 3.1 and the specs in <code>spec/</code> replace it with eleven blocks over a registered vocabulary, templates with <code>count</code>, players and layout provenance, and section 6.4's projections with build-plan.md section 3.3's. The id grammar, JSON Pointer paths and whole-document validation below still hold.</p></div>
+<pre><code><span class="k">interface</span> Recipe {
+    format: <span class="k">"ghosties/1"</span>;
+    pins: { spec: SemVer; rules: SemVer; generators: SemVer; engineAbi: number };
+    meta: { title: string; pitch: string; band: Band };            <span class="c">// look projection</span>
+    template: <span class="k">"platformer"</span> | <span class="k">"catch"</span>;                               <span class="c">// pilot</span>
+    world: WorldRef;                                                 <span class="c">// look projection</span>
+    physics: { gravity: number };
+    level: { width: number; height: number; zones: Zone[] };
+    prototypes: Prototype[];                                         <span class="c">// arrays of {id, …}, never maps</span>
+    entities: Placed[];
+    rules: TraitSource[];  traits: TraitLink[];                      <span class="c">// source text + link_key + params at stops</span>
+}
+<span class="k">type</span> Band = <span class="k">"7-8"</span> | <span class="k">"9-10"</span> | <span class="k">"11-12"</span>;                              <span class="c">// the only age enum; one age band, 7 to 12, uses all three (releases-and-turns.md 1.2)</span></code></pre>
+  <ul>
+    <li><b>Ids</b> match <code>^[a-z][a-z0-9-]{0,31}$</code> and are checked against one reserved-word list (<code>constructor</code>, <code>prototype</code>, <code>__proto__</code> and the schema's own keys). Keyed collections are arrays sorted by id, so no user-chosen string ever becomes an object key.</li>
+    <li><b>Paths</b> are JSON Pointer segment arrays everywhere, including errors and knobs. There is no dotted syntax.</li>
+    <li><b>Validation</b> runs on the whole document after all ops are applied, not per op, so a <code>move</code> delta is range-checked on its result.</li>
+  </ul>
+
+  <h3><span class="n">6.2</span>Ops</h3>
+  <p><code>set</code>, <code>add</code>, <code>remove</code>, <code>move</code>, <code>link</code>, <code>unlink</code>, <code>look</code>, and <code>place</code>. <code>place</code> is resolved by the layout generators at the pinned <code>generators</code> version into concrete <code>add</code> ops before a version is made, so stored versions contain only concrete ops. Knob ops carry a catalogue id, not a path; the catalogue maps it to a pointer and a range. Limits: 200 ops per version, 2,000 entities per recipe.</p>
+
+  <h3><span class="n">6.3</span>Canonical form</h3>
+  <p>RFC 8785 (JSON Canonicalization Scheme). It fixes number formatting to ECMAScript shortest round trip and key order to UTF-16 code units, and the validator rejects <code>−0</code>, NaN and non-finite numbers before canonicalisation. A hand-rolled canonicaliser built on <code>JSON.stringify</code> would turn <code>−0</code> into <code>0</code> and NaN into <code>null</code>, so distinct recipes could collide.</p>
+
+  <h3><span class="n">6.4</span>Two projections, two hashes</h3>
+  <table>
+    <thead><tr><th style="width:16%">Hash</th><th style="width:44%">Covers</th><th>Keys</th></tr></thead>
+    <tbody>
+      <tr><td><code>simHash</code></td><td>Superseded: build-plan.md section 3.3 defines it over the block recipe's simulation projection. This version said template, physics, level, prototypes without look ids, entities, rule and trait source, link keys, params, pins</td><td>Reach graph, planner tapes, bot results, fix candidates</td></tr>
+      <tr><td><code>lookHash</code></td><td>world, look ids, cast looks, meta text</td><td>Contrast, flash, OCR, text checks</td></tr>
+      <tr><td><code>versionHash</code></td><td><code>BLAKE3(simHash ‖ lookHash)</code></td><td>Storage identity, confirmation</td></tr>
+    </tbody>
+  </table>
+  <p>Version 1.0 said a look change can never invalidate a review, then hashed looks and logic together. With two projections, "make it night" reuses every simulation result and only reruns the look checks. This is also what makes decision D8 cheap: looks apply during play, rules wait.</p>
+
+  <h3><span class="n">6.5</span>Review cache key</h3>
+<pre><code>sim_review_key  = (simHash, engine_build_hash, rules_version, review_config_hash)
+look_review_key = (lookHash, simHash, route_tape_hash, render_build_hash, check_versions, viewports, tier)
+review_config   = { seed_set, work_unit_budget, bot_profile_version, verdict_policy_version }</code></pre>
+  <p>Recalibrating the bot, changing verdict policy or changing seeds changes <code>review_config_hash</code>, so stale verdicts can't be served. The look key carries the device <code>tier</code> because each tier draws different world pack geometry (world-packs.md 7.4), so a look review on one tier is never reused for another. build-plan.md section 3.3 is authoritative for both keys.</p>
+
+  <h3><span class="n">6.6</span>Versions and the pointer</h3>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 160" role="img" aria-label="Versions and the current pointer">
+        <defs><marker id="e66" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="box" x="10" y="20" width="90" height="44" rx="9"/><text class="t-name" x="22" y="47">v1</text>
+        <rect class="box" x="130" y="20" width="90" height="44" rx="9"/><text class="t-name" x="142" y="47">v2</text>
+        <rect class="box" x="250" y="20" width="90" height="44" rx="9"/><text class="t-name" x="262" y="47">v3</text>
+        <rect class="box" x="370" y="20" width="110" height="44" rx="9"/><text class="t-name" x="382" y="40">v4</text><text class="t-small" x="382" y="55">device A</text>
+        <rect class="box" x="370" y="92" width="110" height="44" rx="9"/><text class="t-name" x="382" y="112">v5</text><text class="t-small" x="382" y="127">device B, offline</text>
+        <rect class="box sky" x="130" y="92" width="120" height="44" rx="9"/><text class="t-name" x="142" y="112">v6 full build</text><text class="t-small" x="142" y="127">sibling of v2</text>
+        <path class="wire" d="M100 42H130" marker-end="url(#e66)"/><path class="wire" d="M220 42H250" marker-end="url(#e66)"/><path class="wire" d="M340 42H370" marker-end="url(#e66)"/><path class="wire" d="M300 64V114H370" marker-end="url(#e66)"/><path class="wire" d="M55 64V114H130" marker-end="url(#e66)"/>
+        <rect class="box gold" x="530" y="50" width="140" height="56" rx="9"/><text class="t-name" x="542" y="72">games.current</text><text class="t-body" x="542" y="90">= v4, ptr_seq 9</text>
+        <path class="wire q" d="M530 70H484" marker-end="url(#e66)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 6.1. Branches never conflict.</b> v4 and v5 are both valid children of v3. Only moving <code>games.current</code> is contended.</figcaption>
+  </figure>
+  <ul>
+    <li><b>Insert-only.</b> A version's id is a client-generated UUIDv7. <code>n</code>, the number the child sees, is assigned by the server; the client shows a provisional number until confirmed. Two versions with the same parent are siblings, never a conflict.</li>
+    <li><b>Pointer compare-and-swap.</b> Undo, restore, accepting a full build and every new version move the pointer with <code>UPDATE games SET current = $v, ptr_seq = ptr_seq + 1 WHERE id = $g AND ptr_seq = $expected</code>. On failure, the client shows "your other device changed this" with both branches.</li>
+    <li><b>Origin and server versions.</b> Every version records its <code>origin</code>: <code>turn</code>, <code>edit</code>, <code>art</code>, <code>tuning</code> or <code>pack</code> (art-pipeline.md section 7.1; <code>tuning</code> and <code>pack</code> proposed there). Server versions move the pointer with the same compare-and-swap, behind any turn in flight, through the one writer per game (art-pipeline.md 7.2). A new game's version 2 is stored as <b>offered</b> and doesn't move the pointer until the kid accepts it (releases-and-turns.md section 3.2).</li>
+    <li><b>No rebasing.</b> Version 1.0 rebased ops onto a new base after a conflict. That is ill-defined (a remove meets a sibling move of the same entity), and it isn't needed once branches are legal.</li>
+  </ul>
+
+  <h3><span class="n">6.7</span>Confirmation: the server is authoritative</h3>
+  <ol>
+    <li>The client applies ops locally, shows the result, and sends <code>{id, parent, ops, clientHash, specVersion}</code> to <code>POST /games/:g/versions</code>. Offline chains upload in one batch in topological order.</li>
+    <li>The server applies the ops to the parent with the spec package named by <code>specVersion</code>. It keeps the last N spec packages loaded; an older client gets <code>426</code> and reloads.</li>
+    <li>The server stores the result under its own hash and returns it. If it differs from <code>clientHash</code>, the client adopts the server's recipe, and the server records both canonical byte streams as a telemetry event for debugging. Nothing the child made is discarded.</li>
+  </ol>
+  <p>Version 1.0 rejected the version on a mismatch and rolled the client back. Any deploy while a builder was open would then have caused systematic mismatches, and an offline chain of five versions would have been thrown away.</p>
+
+  <h3><span class="n">6.8</span>Pins and bundles</h3>
+  <p>A published bundle stores the compiled binary recipe and server-compiled trait bytecode, produced at review time, plus the engine ABI version. Players load <code>engine.wasm</code> at the pinned build plus the binary, and never recompile with a newer compiler. The host keeps an adapter per ABI major version, and the CDN keeps every engine build referenced by a live share. A page that shows games with different pins compiles one module per pin, which counts against the device tier's instance budget.</p>
+</section>

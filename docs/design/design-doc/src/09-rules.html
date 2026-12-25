@@ -1,0 +1,94 @@
+<section class="chapter" data-num="9" data-title="Rules and generated mechanics">
+  <div class="chapter-head">
+    <div class="num">Section 9</div>
+    <h2>Rules and generated mechanics</h2>
+    <p class="lead">When a child asks for something the engine can't do yet, such as "plants that grow into platforms when you water them", the model writes a trait in a small rule language. The trait is compiled to a sandboxed WebAssembly module, tested by probes in the real simulation, and only then offered to the child.</p>
+  </div>
+
+  <h3><span class="n">9.1</span>One rule language</h3>
+  <p>Game rules (win when, open the door if) and mechanics (bounce off walls, grow when watered) use the same language. One language means one compiler, one review path, one way for children to see logic, and one versioning story. Common requests such as double jump, wall bounce and weather are parameters on core traits, so they cost a knob change rather than a generated trait (section 10.5).</p>
+
+  <h3><span class="n">9.2</span>Traits</h3>
+  <p>A trait is a set of rules attached to a tag, with parameters, its own state fields, rules grouped by phase, declared reads and writes, at least one probe, and optional declared moves. Core movement traits use the same interface, written natively in Rust.</p>
+<pre><code><span class="k">trait</span> wall-bounce <span class="k">on</span> player
+  <span class="k">param</span> strength 0.8 <span class="k">in</span> 0.3..1.2 "How bouncy walls are"
+  <span class="k">param</span> max 2 <span class="k">in</span> 1..5 "Bounces before you land"
+  <span class="k">state</span> used = 0
+  <span class="k">writes</span> vel <span class="k">in</span> contact (priority 10)
+  <span class="k">on</span> hit-wall(side) <span class="k">if not</span> grounded <span class="k">and</span> used &lt; max:
+    set-vel x = -side * strength * player.speed
+    set-vel y = min(vel.y, -0.6 * player.jump)
+    used += 1; emit "bounce"
+  <span class="k">on</span> land: used = 0
+  <span class="k">probe</span>: scene wall-gap(w: 160, h: 220); tape "run-right, jump, hold-left@0.3s"; expect reach(ledge)
+  <span class="k">moves</span>: wall-kick(from: wall, press: away)</code></pre>
+  <p>"Plants that grow into platforms" is two traits that talk through an event. <code>watering-can</code> on the player spawns a drop when an action is pressed; <code>plant</code> counts drops on <code>touch(drop)</code>, grows with <code>resize</code> up to a maximum, and becomes a one-way platform. Its only declared write is its own collider, and Lumen treats each plant as a switch with two states.</p>
+
+  <h3><span class="n">9.3</span>The language</h3>
+  <table>
+    <thead><tr><th style="width:16%">Part</th><th>Vocabulary</th></tr></thead>
+    <tbody>
+      <tr><td>Events</td><td><code>tick</code>, <code>pressed</code>, <code>held</code>, <code>released</code>, <code>land</code>, <code>hit-wall(side)</code>, <code>bump-head</code>, <code>touch(tag, side)</code>, <code>enter</code> and <code>leave(zone)</code>, <code>timer</code>, <code>spawned</code>, <code>removed</code>, <code>var-changed</code>, custom events</td></tr>
+      <tr><td>Queries</td><td><code>grounded</code>, <code>nearest(tag, range)</code>, <code>overlapping(tag)</code>, <code>ray(dir, len)</code>, <code>count(tag)</code>, <code>distance</code>, <code>history(action, frames)</code></td></tr>
+      <tr><td>Actions</td><td><code>push</code>, <code>set-vel</code>, <code>set</code> a flag (gravity scale, solid, one-way), <code>resize</code> within limits, <code>spawn</code>, <code>remove</code>, <code>look</code>, <code>anim</code>, <code>emit</code>, <code>add</code>, <code>start-timer</code>, <code>carry</code>, <code>follow</code>, <code>teleport-to(anchor)</code></td></tr>
+      <tr><td>Expressions</td><td>Numbers, parameters, state fields, entity properties, arithmetic, comparisons, <code>min</code>, <code>max</code>, <code>abs</code>, <code>clamp</code>; no loops, no recursion, no strings</td></tr>
+    </tbody>
+  </table>
+  <p>The model writes the short text form. A text DSL with compiler feedback is more reliable for a model than deeply nested JSON through structured output, and errors come back with line numbers, as a compiler would report them.</p>
+
+  <h3><span class="n">9.4</span>From text to running code</h3>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 150" role="img" aria-label="Trait compilation pipeline">
+        <defs><marker id="a94" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="box sky" x="6" y="24" width="98" height="62" rx="9"/><text class="t-name" x="18" y="46">Model writes</text><text class="t-body" x="18" y="64">Trait text</text><text class="t-body" x="18" y="76">with a probe</text>
+        <rect class="box" x="120" y="24" width="98" height="62" rx="9"/><text class="t-name" x="132" y="46">Parse, check</text><text class="t-body" x="132" y="64">Types, writes,</text><text class="t-body" x="132" y="76">capabilities</text>
+        <rect class="box" x="234" y="24" width="98" height="62" rx="9"/><text class="t-name" x="246" y="46">Lint</text><text class="t-body" x="246" y="64">Semantic rules</text><text class="t-body" x="246" y="76">by age band</text>
+        <rect class="box apricot" x="348" y="24" width="98" height="62" rx="9"/><text class="t-name" x="360" y="46">Compile</text><text class="t-body" x="360" y="64">Wasm module,</text><text class="t-body" x="360" y="76">metered blocks</text>
+        <rect class="box apricot" x="462" y="24" width="98" height="62" rx="9"/><text class="t-name" x="474" y="46">Probe</text><text class="t-body" x="474" y="64">Real simulation,</text><text class="t-body" x="474" y="76">vs interpreter</text>
+        <rect class="box gold" x="576" y="24" width="98" height="62" rx="9"/><text class="t-name" x="588" y="46">Offer</text><text class="t-body" x="588" y="64">Mechanic card,</text><text class="t-body" x="588" y="76">measured sliders</text>
+        <path class="wire" d="M104 55H120" marker-end="url(#a94)"/><path class="wire" d="M218 55H234" marker-end="url(#a94)"/><path class="wire" d="M332 55H348" marker-end="url(#a94)"/><path class="wire" d="M446 55H462" marker-end="url(#a94)"/><path class="wire" d="M560 55H576" marker-end="url(#a94)"/>
+        <path class="wire q" d="M283 86V112H55V86" marker-end="url(#a94)"/><path class="wire q" d="M511 86V124H55V86"/>
+        <text class="t-small" x="300" y="108">errors with line numbers, at most two repairs</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 9.1. A generated trait, end to end.</b> Failures at checking, linting or probing go back to the model with the error. After two failed repairs, Boo says so and offers the nearest thing the engine can do.</figcaption>
+  </figure>
+  <p>The compiler, in <code>@ghosties/rules</code>, emits a WebAssembly module whose functions are the trait's phase handlers. The module imports the core's memory and a fixed table of query and action functions. That table is the trait's whole world: it has no other imports, so a trait can't do anything its capabilities don't grant. Compiling takes about a millisecond, and the module is stored by content hash inside the recipe.</p>
+
+  <h3><span class="n">9.5</span>Capabilities and metering</h3>
+  <ul>
+    <li><b>Capabilities are granted, not declared.</b> We set the allowed queries and actions per age band; a trait's own declaration can only narrow them.</li>
+    <li><b>Cost is static.</b> Each basic block has a fixed cost, deducted on entry, so the count is identical everywhere. One budget per game per step covers all traits, fixed and never scaled by device.</li>
+    <li><b>Running out is a fault.</b> A budget overrun is deterministic, so Lumen finds it at review and blocks the version. It never degrades play on a slow device.</li>
+    <li><b>A reference interpreter guards the compiler.</b> Every compiled trait must match the interpreter's results on its probes, which catches compiler bugs before a child sees them.</li>
+  </ul>
+
+  <h3><span class="n">9.6</span>Probes and moves</h3>
+  <p>Every trait ships at least one probe: a small scene, an input tape and an expected result, run in the real simulation. A probe is independent evidence that the trait does what its card says, which a description written by the same model is not. Traits that change movement declare moves (<code>wall-kick</code> above), which teach the planner a new kind of take-off so it can use the mechanic when checking a level.</p>
+  <p>A trait whose probe fails can ship only as a bonus, and Lumen blocks any level whose only route needs it. At generation time Lumen also sweeps each parameter's minimum, default and maximum and narrows the slider to the range where the checks pass, so a child moving a slider never needs a new review.</p>
+
+  <h3><span class="n">9.7</span>Semantic lints</h3>
+  <p>Some rules are valid and safe for the engine but wrong for children. The linter rejects them before compilation:</p>
+  <ul>
+    <li>Random rewards tied to repeated input, which work like a slot machine.</li>
+    <li>Timers that punish being away from the game.</li>
+    <li>Rewards that persist across sessions or games.</li>
+    <li>Unbounded spawning, and spawning tied to input without a cap.</li>
+  </ul>
+
+  <h3><span class="n">9.8</span>How children see mechanics</h3>
+  <ol>
+    <li><b>Sliders,</b> with measured ranges, for everyone.</li>
+    <li><b>Rule cards,</b> from about age 9: each rule reads as a sentence ("When the cat hits a wall in the air, bounce back up, at most 2 times"), numbers are tappable, and a rule can be switched off.</li>
+    <li><b>Text,</b> for ages 11 and 12 with a parent's opt-in.</li>
+  </ol>
+
+  <h3><span class="n">9.9</span>Versioning and promotion</h3>
+  <ul>
+    <li>The rule language carries a version, and its meaning is frozen per major version, with a conformance suite run against every core build.</li>
+    <li>Generated traits are content-addressed inside the recipe, so they keep working when their author's account is gone.</li>
+    <li>A trait approved in one game is reviewed again inside every game that uses it, follows the same sharing approvals, and can be recalled everywhere through its provenance.</li>
+    <li>Popular generated traits can be promoted to core as a new version. Existing games keep the generated one until the child accepts the upgrade and Lumen reviews the game again.</li>
+  </ul>
+</section>

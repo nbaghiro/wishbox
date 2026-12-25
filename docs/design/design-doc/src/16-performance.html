@@ -1,0 +1,52 @@
+<section class="chapter" data-num="16" data-title="Performance, cost and capacity">
+  <div class="chapter-head">
+    <div class="num">Section 16</div>
+    <h2>Performance, cost and capacity</h2>
+    <p class="lead">Budgets for what a child feels, what a game costs us, and how much load the system takes. These are targets the design must meet; the pilot replaces each estimate with a measurement.</p>
+  </div>
+
+  <h3><span class="n">16.1</span>Latency budgets</h3>
+  <div class="callout"><span class="label">Superseded, 2026-12-24</span><p>These targets were set for the template turn. The latency lines in <code>budgets.toml</code> (build-plan.md section 6.8) win, as releases-and-turns.md section 5 adds them up from steps: for example <code>chat_edit = [2500, 6000]</code> ms for <code>knob</code>, <code>content</code>, <code>difficulty</code> and <code>explain</code>, and <code>first_playable</code> for version 1 of a new game. Every line stays a target until the thin slice measures it.</p></div>
+  <table>
+    <thead><tr><th style="width:34%">Moment</th><th style="width:22%">Target (p50)</th><th style="width:22%">Limit (p95)</th><th>Main cost</th></tr></thead>
+    <tbody>
+      <tr><td>Boo's first words, new game</td><td>1.0 s</td><td>2.0 s</td><td>Route plus first tokens</td></tr>
+      <tr><td>First parts on stage, new game</td><td>3 s</td><td>6 s</td><td>Fast brief and layout</td></tr>
+      <tr><td>Knob or card change visible</td><td>100 ms</td><td>250 ms</td><td>Apply, step, render</td></tr>
+      <tr><td>Chat edit visible</td><td>2.5 s</td><td>5 s</td><td>Route, patch, validate</td></tr>
+      <tr><td>Client review verdict</td><td>300 ms</td><td>1 s</td><td>Planner on tier 2</td></tr>
+      <tr><td>Server review stored</td><td>5 s</td><td>20 s</td><td>Farm queue and seeds</td></tr>
+      <tr><td>New mechanic offered</td><td>12 s</td><td>30 s</td><td>Sonnet trait writing and probes</td></tr>
+      <tr><td>Game loads from a share link</td><td>1.5 s</td><td>3 s on 4G</td><td>Bundle, engine, art</td></tr>
+    </tbody>
+  </table>
+  <p>The old plan took 80 to 150 s before a child could play a new game, because it waited for the full build and review. The fast first version, with the full build in the background, is the change that brings this to seconds.</p>
+
+  <h3><span class="n">16.2</span>Frame budget</h3>
+  <p>At 60 Hz a frame has 16.7 ms. On a tier 2 device the targets are: simulation under 2 ms for a typical game with up to 500 entities, rendering under 8 ms, interface and the rest under 4 ms. Rapier measured 1.5 ms a step for 2,000 bodies (Rapier is now deferred, and the pilot's <code>rigid</code> and <code>rope</code> modes are in-house with their own cost still to measure, kernel-contracts.md section 3.2), so physics games fit the same budget at their smaller sizes. The worker running Lumen never shares the main thread.</p>
+
+  <h3><span class="n">16.3</span>Cost model</h3>
+  <table>
+    <thead><tr><th style="width:36%">Item</th><th style="width:24%">Estimate</th><th>Basis</th></tr></thead>
+    <tbody>
+      <tr><td>New game (fast and full brief, review)</td><td>$0.08 to $0.20</td><td>Haiku then Sonnet, cached prefix, farm time</td></tr>
+      <tr><td>Chat edit, blended</td><td>about $0.003</td><td>Most edits are knob or content class on Haiku</td></tr>
+      <tr><td>Card action, knob, undo</td><td>Effectively zero</td><td>No model; review cached or local</td></tr>
+      <tr><td>New mechanic</td><td>$0.03 to $0.08</td><td>Sonnet with high effort, up to two repairs</td></tr>
+      <tr><td>Server review</td><td>under $0.001</td><td>Seconds of CPU in the farm</td></tr>
+      <tr><td>Voice per minute</td><td>Measured in the pilot</td><td>Speech in and out</td></tr>
+    </tbody>
+  </table>
+  <p>A family that makes three games a week with forty edits each would cost under a dollar a month in models. The real risk is long tails: children who talk to Boo for hours. Per-child daily turn limits, with a friendly line when reached, cap that (section 17.4).</p>
+
+  <h3><span class="n">16.4</span>Capacity</h3>
+  <ul>
+    <li><b>Turn service</b> is stateless and scales on concurrent streams. Model rate limits, not our servers, are the first ceiling; we request tier increases ahead of each cohort.</li>
+    <li><b>Playtest farm</b> scales on queue depth. Reviews are cached by hash, so undo and restore add no load.</li>
+    <li><b>Postgres</b> holds small rows; recipes and tapes live in object storage. One primary with read replicas covers well beyond the pilot.</li>
+    <li><b>CDN</b> serves shared bundles, posters and the engine; origin load is small.</li>
+  </ul>
+
+  <h3><span class="n">16.5</span>Size budgets</h3>
+  <p>The builder's first load, excluding art, must stay under 400 KB gzip; the player under 150 KB with the engine. CI fails builds that exceed either.</p>
+</section>

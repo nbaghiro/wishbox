@@ -1,0 +1,109 @@
+<section class="chapter" data-num="8" data-title="Lumen: verification">
+  <div class="chapter-head">
+    <div class="num">Section 8</div>
+    <h2>Lumen: verification</h2>
+    <p class="lead">Lumen plays every version before a child does. It proves what can be proved, measures what can only be sampled, and says which is which. A version a child can share has either a winning input tape from Lumen or an honest note.</p>
+  </div>
+
+  <h3><span class="n">8.1</span>What Lumen promises</h3>
+  <table>
+    <thead><tr><th style="width:20%">Kind of claim</th><th style="width:50%">What Lumen says</th><th>Based on</th></tr></thead>
+    <tbody>
+      <tr><td>Finishable</td><td>"The goal can be reached, and here is a winning run that replays identically everywhere."</td><td>Reach graph and the planner's tape</td></tr>
+      <tr><td>Difficulty</td><td>"Lumen's 9-year-old bot won 7 of 10 tries." Always a range, never a promise about a given child.</td><td>Kid-like bot runs, sequential test</td></tr>
+      <tr><td>New mechanics</td><td>"The rule passed its tests, and Lumen found no fault in 40 runs. Problems rarer than about 1 in 13 may still exist."</td><td>Probes and sampled runs, with the bound stated</td></tr>
+      <tr><td>Looks and words</td><td>"Every word and picture passed automated checks; anything shared beyond the family was also seen by a person."</td><td>Text and image checks, moderation</td></tr>
+    </tbody>
+  </table>
+  <p>Lumen can't promise a game is fun, or fair for a particular child. Cards and grown-up views never say otherwise.</p>
+
+  <h3><span class="n">8.2</span>The review pipeline</h3>
+  <figure>
+    <div class="frame">
+      <svg viewBox="0 0 680 250" role="img" aria-label="Lumen's review pipeline">
+        <defs><marker id="a82" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3A2E27"/></marker></defs>
+        <rect class="box" x="8" y="20" width="118" height="64" rx="9"/><text class="t-name" x="20" y="42">Static checks</text><text class="t-body" x="20" y="60">Counts, gates,</text><text class="t-body" x="20" y="72">budgets, NaN</text>
+        <rect class="box apricot" x="144" y="20" width="118" height="64" rx="9"/><text class="t-name" x="156" y="42">Reach graph</text><text class="t-body" x="156" y="60">Envelopes, foes,</text><text class="t-body" x="156" y="72">switches as state</text>
+        <rect class="box apricot" x="280" y="20" width="118" height="64" rx="9"/><text class="t-name" x="292" y="42">Planner</text><text class="t-body" x="292" y="60">Wins on reviewed</text><text class="t-body" x="292" y="72">seeds, real physics</text>
+        <rect class="box apricot" x="416" y="20" width="118" height="64" rx="9"/><text class="t-name" x="428" y="42">Kid-like bots</text><text class="t-body" x="428" y="60">Per age band,</text><text class="t-body" x="428" y="72">sequential test</text>
+        <rect class="box" x="552" y="20" width="120" height="64" rx="9"/><text class="t-name" x="564" y="42">Look and text</text><text class="t-body" x="564" y="60">Contrast, flashes,</text><text class="t-body" x="564" y="72">words, OCR</text>
+        <path class="wire" d="M126 52H144" marker-end="url(#a82)"/><path class="wire" d="M262 52H280" marker-end="url(#a82)"/><path class="wire" d="M398 52H416" marker-end="url(#a82)"/><path class="wire" d="M534 52H552" marker-end="url(#a82)"/>
+        <rect class="box gold" x="280" y="128" width="118" height="56" rx="9"/><text class="t-name" x="292" y="150">Verdict</text><text class="t-body" x="292" y="168">Block, warn or note</text>
+        <path class="wire" d="M612 84V156H398" marker-end="url(#a82)"/>
+        <rect class="box sky" x="8" y="128" width="200" height="56" rx="9"/><text class="t-name" x="20" y="150">Fix search</text><text class="t-body" x="20" y="168">Local first, each fix re-verified</text>
+        <path class="wire" d="M280 156H208" marker-end="url(#a82)"/><text class="t-small" x="214" y="146">if blocking</text>
+        <rect class="box" x="416" y="128" width="256" height="56" rx="9"/><text class="t-name" x="428" y="150">Card data</text><text class="t-body" x="428" y="168">Still, path, numbers, fixes as ops</text>
+        <path class="wire" d="M398 172H416" marker-end="url(#a82)"/>
+        <text class="t-small" x="8" y="214">The client runs the whole pipeline in a worker within a work-unit budget; the server repeats it with more seeds and stores the result.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 8.1. Review pipeline.</b> Apricot stages run inside the Rust core. A blocking verdict triggers the fix search, whose candidates go back through the same pipeline before they are offered.</figcaption>
+  </figure>
+
+  <h3><span class="n">8.3</span>The reach graph</h3>
+  <p>The reach graph answers "can the hero get from here to there" for every pair of standing places, using the hero's movement parameters. It is built from <b>envelopes</b>: for a given speed, jump strength, gravity and set of movement traits, the envelope is the region a jump can reach across the full range of hold times and run-up speeds. A platform pair is connected if the target's standing surface intersects the source's envelope without passing through a solid collider.</p>
+  <ul>
+    <li><b>Foes are part of the graph.</b> Foes that never move are solid obstacles. Moving foes become time windows on an edge, so a gap guarded by a patrolling snowman is passable only in some phases of its patrol.</li>
+    <li><b>Switches and gates are state.</b> A door that needs a key or 18 gems makes the graph a product of positions and gate states, searched lazily.</li>
+    <li><b>New moves extend the envelope.</b> A generated trait that declares a move (a wall kick, an air jump) adds its take-off to the envelope builder (section 9.6).</li>
+    <li><b>Envelopes are cached</b> by movement parameters, so a change that doesn't touch movement reuses them.</li>
+  </ul>
+
+  <h3><span class="n">8.4</span>The planner</h3>
+  <p>The graph says a route should exist; the planner proves it by playing. It searches over graph edges, executing each candidate jump in the real simulation from a snapshot, and stops at the first complete winning run. The output is an input tape: the proof that the version is finishable, replayable on any platform.</p>
+  <p>When the goal needs treasure ("open the door with 18 gems"), the planner routes through treasure using an orienteering heuristic: it plans the cheapest tour that collects enough treasure before the goal, then plays it. A planner that only heads for the door would see a treasure-gated level as stuck, which is what the prototype did.</p>
+  <div class="callout rule"><span class="label">Blocking rule</span><p>A version is finishable only if the planner wins on at least one reviewed seed. Reachability alone never makes a version shareable, because a reproduced defect showed three stationary foes in front of a door passing a reach-only check while every bot run failed.</p></div>
+
+  <h3><span class="n">8.5</span>Kid-like bots</h3>
+  <p>The planner is frame-perfect and plans against exactly where each foe will be, so it never loses a heart; adding foes doesn't change its result. Difficulty therefore comes from kid-like bots that play through the same input path with human limits:</p>
+  <table class="plain">
+    <thead><tr><th style="width:30%">Limit</th><th>Modelled as</th></tr></thead>
+    <tbody>
+      <tr><td>Reaction time</td><td>A seeded delay between a hazard becoming visible on screen and the bot's response</td></tr>
+      <tr><td>Timing error</td><td>Seeded noise on jump start and hold duration</td></tr>
+      <tr><td>Hesitation</td><td>A habit of jumping late at the edge of a gap, and of waiting when a foe approaches</td></tr>
+      <tr><td>Partial view</td><td>The bot sees only what is on screen, not the whole level</td></tr>
+    </tbody>
+  </table>
+  <p>Profiles exist for ages 7, 9 and 11. Their parameters start as estimates and are calibrated against real tapes from the pilot, by age band, before any card describes difficulty with an age.</p>
+
+  <h3><span class="n">8.6</span>Seeds and sampling</h3>
+  <ul>
+    <li><b>Children only play reviewed seeds.</b> Every version stores its reviewed seed set, and the player picks from it. A child never plays a configuration Lumen never ran.</li>
+    <li><b>Sequential tests.</b> Kid-like bot runs continue until the win rate is clearly inside or outside a difficulty band, or a budget runs out. Difficulty is shown as a band with its range.</li>
+    <li><b>Stated bounds.</b> With no failures in n runs, the failure rate can only be bounded below about 3 in n. Cards for sampled claims say so in plain words.</li>
+  </ul>
+
+  <h3><span class="n">8.7</span>Fix search</h3>
+  <p>When a version blocks, Lumen looks for the smallest changes that make it pass. Candidates come from generators, each producing ops:</p>
+  <ol>
+    <li><b>Local geometry.</b> Move the blocking ledge down or closer, widen it, add a stepping ledge in the gap.</li>
+    <li><b>Local rules.</b> Lower a treasure gate to what the planner collected, slow or remove the foe that blocks a route.</li>
+    <li><b>Global movement.</b> Jump strength, gravity, speed.</li>
+  </ol>
+  <p>Every candidate is applied to a snapshot and sent back through the full pipeline; only passing candidates are offered. They are ranked local first and by size of change, because a local fix doesn't change how every other jump in the game feels. At most two are offered. When the child picks one, its ops are recomputed against the current version, since an edit in between can make a stored fix stale.</p>
+
+  <h3><span class="n">8.8</span>Looks and words</h3>
+  <ul>
+    <li><b>Contrast.</b> Rendered frames are sampled along the planner's route, and the hero, foes, treasure and goal must reach a contrast threshold against what is drawn behind them, including weather and scenery. Look problems are fixed quietly by adjusting colour, never by changing rules.</li>
+    <li><b>Flashes.</b> The renderer caps flash rate, saturated red and luminance change per frame whatever an effect asks for, so input-driven flashes can't exceed the limit.</li>
+    <li><b>Words.</b> Every visible string, including ids that reach the screen, is normalised (NFKC, zero-width characters removed, confusables folded) and checked (section 15.3).</li>
+    <li><b>Pictures.</b> Every look and baked scenery layer is rendered on its own and passed through OCR and an image classifier, because vector paths can draw letters and numbers.</li>
+  </ul>
+
+  <h3><span class="n">8.9</span>Verdicts</h3>
+  <table>
+    <thead><tr><th style="width:26%">Finding</th><th style="width:16%">Level</th><th>What the child can do</th></tr></thead>
+    <tbody>
+      <tr><td>Goal unreachable</td><td><span class="tag must">Block</span></td><td>Keep playing it; share only after a fix or after their own winning run replays on the server</td></tr>
+      <tr><td>Trait fault or budget overrun</td><td><span class="tag must">Block</span></td><td>Can't keep it; the previous version stays current</td></tr>
+      <tr><td>Personal details in text or art</td><td><span class="tag must">Block</span></td><td>Can't keep it; Boo explains why</td></tr>
+      <tr><td>Treasure gate higher than the route collects</td><td><span class="tag info">Note</span></td><td>Explore, or take the "Need 12 instead" fix</td></tr>
+      <tr><td>Hard for the age band</td><td><span class="tag">Warn</span></td><td>Play it, or ask to make it easier</td></tr>
+      <tr><td>Low contrast</td><td><span class="tag ok">Fixed</span></td><td>Nothing; colour adjusted quietly</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">8.10</span>Budgets and placement</h3>
+  <p>Review work is counted in work units (graph nodes expanded, simulation steps, rollouts), not milliseconds, so the same recipe gets the same result on every device. The client review runs in a Web Worker with a budget sized to finish within 300 ms on a tier 2 device; if it runs out, the verdict is "still checking" and the server's result arrives later. Results are cached by version hash on both sides. When the server disagrees with the client, the server wins and Lumen says so on the card ("I looked again and found…").</p>
+</section>

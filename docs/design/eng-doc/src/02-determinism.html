@@ -1,0 +1,64 @@
+<section class="chapter" data-num="2" data-title="The determinism contract">
+  <div class="chapter-head">
+    <div class="num">Section 2</div>
+    <h2>The determinism contract</h2>
+    <p class="lead">Undo, replay, review caching, certificate replay and the golden-trace suite all rest on one property. This section states it, lists exactly what it covers, and says how each source of divergence is closed.</p>
+  </div>
+
+  <div class="callout risk"><span class="label">Stale, 2026-12-25</span><p>Parts of this section, written on 2026-12-22, contradict later decisions; build-plan.md section 2.4 lists the parts that still stand. Where they differ, the newer documents win. kernel-contracts.md sections 1.5 and 4.2 (A9) win for the Pad and pointer in row R4; spec/abi-v1.md sections 2 and 9 win for the float and NaN rules, the state stream and its hashes; build-plan.md A2 wins for the random draw.</p></div>
+
+  <h3><span class="n">2.1</span>Statement</h3>
+  <div class="callout rule"><span class="label">Invariant D1</span><p>For a fixed core build, binary recipe, seed and per-step input tape, the canonical state hash after every step is identical on every supported target: Chrome, Safari, Firefox, Node, iOS WKWebView and Android WebView.</p></div>
+  <p>The contract covers simulation state only. Rendering, the camera's framing, effects, sound and the presentation event ring are outside it and may differ between devices. Revised 2026-12-24: the stored part of each seat's camera rig (yaw and pitch for a camera-relative seat) is simulation state and is in the hash (kernel-contracts.md section 5, O10; build-plan.md section 3.3).</p>
+
+  <h3><span class="n">2.2</span>What WebAssembly gives us, and what it doesn't</h3>
+  <p>Scalar <code>f32</code> and <code>f64</code> arithmetic in WebAssembly is IEEE 754 with round-to-nearest-even and no fused operations, so it is bit-identical across engines. The exceptions:</p>
+  <ul>
+    <li><b>NaN bit patterns.</b> The sign and payload of a NaN result are nondeterministic.</li>
+    <li><b>Relaxed SIMD and threads.</b> Both are excluded from the core.</li>
+    <li><b>Anything the host computes.</b> Input values, time and canvas sizes come from JavaScript and differ by device.</li>
+    <li><b>Our own code.</b> Hash-map iteration order, uninitialised memory and allocator layout can all leak into results.</li>
+  </ul>
+  <p>Evidence so far <span class="tag ok">measured</span>: <code>+ − × ÷</code>, <code>sqrt</code> and f32 rounding gave identical checksums on V8, JavaScriptCore and native Rust, on an M3 Pro. SpiderMonkey, Wasmtime, Android WebView and the <code>libm</code> functions have not been tested. They are in the first core milestone's gate, not a nightly job.</p>
+
+  <h3><span class="n">2.3</span>Rules</h3>
+  <p>Other documents cite these as "eng rule R1" to "eng rule R10" (for example build-plan.md's "eng rule R9"). They're determinism rules, and have nothing to do with the releases R0, R1 and R2 in releases-and-turns.md section 1.</p>
+  <table>
+    <thead><tr><th style="width:5%">#</th><th style="width:32%">Rule</th><th>Mechanism</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td>No NaN or infinity in state</td><td>Rule-language arithmetic is total: <code>x / 0 = 0</code>, results clamp to ±1e9 (5.3). Every action that writes state checks finiteness; a failure is a deterministic fault with the step number. NaN is unreachable from generated code and a bug anywhere else.</td></tr>
+      <tr><td>R2</td><td>No negative zero</td><td><code>−0</code> is normalised to <code>+0</code> at the recipe compile boundary and in the hash stream.</td></tr>
+      <tr><td>R3</td><td>Explicit maths</td><td><code>sin</code>, <code>cos</code>, <code>atan2</code>, <code>exp</code>, <code>pow</code> come from the <code>libm</code> crate on every target.</td></tr>
+      <tr><td>R4</td><td>Quantised input</td><td>The host writes the Pad as integers: axes as <code>i8</code>, buttons as a bitmask, pointer positions in world units as <code>i16</code>. Tapes record exactly these bytes.</td></tr>
+      <tr><td>R5</td><td>Ordered collections only</td><td>No <code>HashMap</code> or <code>HashSet</code> with a random hasher anywhere in the core, including review code. Iteration is over arrays in slot order, or <code>BTreeMap</code>.</td></tr>
+      <tr><td>R6</td><td>Counter-based randomness</td><td>Every random draw is <code>splitmix64(H(seed, entity, stream, draw_index))</code>. A spawner's k-th draw doesn't depend on any other draw, so input order can't change which value goes where (7.1).</td></tr>
+      <tr><td>R7</td><td>Fixed arena</td><td>Memory is sized at load and never grows (3.2), so allocation patterns can't differ between runs.</td></tr>
+      <tr><td>R8</td><td>Integer time</td><td>The host's accumulator counts microseconds in an integer (4.7). The core only ever sees step counts.</td></tr>
+      <tr><td>R9</td><td>One build per pin</td><td>The server runs the same <code>.wasm</code> bytes as the browser. There is no native build.</td></tr>
+      <tr><td>R10</td><td>Canonical viewport</td><td>Anything in the simulation or review that depends on "what is visible" uses a fixed logical viewport of 20 × 11.25 world units per seat (960 × 540 pixels at the default 48 pixels per unit; kernel-contracts.md sections 1.3 and 5.4), never the device's canvas.</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="n">2.4</span>The canonical state hash</h3>
+  <p>Hashing "world memory" would include dead slots, padding, free-list layout and presentation state. Two equal games would hash differently. The hash is defined over an explicit stream instead:</p>
+<pre><code><span class="c">// Canonical hash stream, in this order. xxh3-64 for divergence checks; BLAKE3-256 where the result is trusted.</span>
+for slot in live_slots_in_slot_order:
+    write(slot, generation)
+    for column in SIM_COLUMNS:            <span class="c">// fixed order, defined in the core</span>
+        write(canon(column[slot]))         <span class="c">// canon: −0 → +0; NaN is already a fault</span>
+write(free_list_in_order)
+write(rng_counters, step_count)
+write(rule_and_trait_state)                <span class="c">// per-trait state blocks, in link order</span>
+write(sim_event_queue)                      <span class="c">// pending next-step events (4.5)</span>
+<span class="c">// Revised 2026-12-24: each seat's state, controller, latched Pad and stored rig are written too</span>
+<span class="c">// (kernel-contracts.md 4.2 and 5.3; build-plan.md 3.3).</span>
+<span class="c">// Excluded: camera framing, effects, presentation ring, static collision grid, snapshot slots.</span></code></pre>
+  <p>The core also exposes a hash per component group (transform, velocity, gates, traits, queue) so a golden-trace failure names what diverged, not only when.</p>
+
+  <h3><span class="n">2.5</span>How it is tested</h3>
+  <ul>
+    <li><b>Golden traces.</b> Every corpus recipe with recorded tapes runs on every target of build-plan.md section 6.7 (seven, with workerd; revised 2026-12-24). Hashes are compared every step for the first 600 steps and every 60 steps after. The first difference fails the build with step and component.</li>
+    <li><b>Adversarial cases.</b> Traces that exercise <code>libm</code> at extreme arguments, totalised division, clamping, saturation of float-to-int conversion and long sessions (100,000 steps).</li>
+    <li><b>Replay round trip.</b> For a random sample of tapes: snapshot at step k, restore, replay to the end, compare with a straight run.</li>
+  </ul>
+</section>
