@@ -528,7 +528,7 @@ function scanScript(
 
 const lintsHeader = /^\s*\[\s*(workspace\s*\.\s*)?lints\b/;
 const lintsKey = /^\s*(workspace\s*\.\s*)?lints\s*\./;
-const allowLevel = /=\s*["']allow["']/;
+const lowLevel = /=\s*["'](allow|warn)["']/;
 
 function scanCargoLints(
     text: string,
@@ -540,10 +540,73 @@ function scanCargoLints(
         if (/^\s*\[/.test(line)) {
             inLints = lintsHeader.test(line);
         }
-        if ((inLints || lintsKey.test(line)) && allowLevel.test(line)) {
-            add(offset, "suppression", "lint tables deny, forbid or inherit; they never allow");
+        if ((inLints || lintsKey.test(line)) && lowLevel.test(line)) {
+            add(offset, "suppression", "lint tables deny, forbid or inherit; they never lower one");
         }
         offset += line.length + 1;
+    }
+}
+
+// A crate or tool without `[lints] workspace = true` builds at the default lint levels.
+const crateManifest = /^(crates\/[^/]+|tools\/.+)\/Cargo\.toml$/;
+
+function inheritsLints(text: string): boolean {
+    try {
+        const lints = parse(text)["lints"];
+        return typeof lints === "object" && "workspace" in lints && lints["workspace"] === true;
+    } catch {
+        return false;
+    }
+}
+
+// A config deeper in the tree replaces or relaxes the shared one for the files beside it, so each
+// lives only where monorepo.md puts it.
+const configNames =
+    /^(eslint\.config\.[cm]?[jt]s|\.prettierrc.*|prettier\.config\.[cm]?[jt]s|\.editorconfig|\.?(clippy|rustfmt)\.toml)$/;
+const configPlaces = new Set([
+    "eslint.config.js",
+    "packages/config/eslint.config.js",
+    "packages/config/prettier.config.js",
+    "clippy.toml",
+    "rustfmt.toml",
+    ".cargo/config.toml",
+]);
+
+const strictFlags = [
+    "strict",
+    "noImplicitAny",
+    "strictNullChecks",
+    "strictFunctionTypes",
+    "strictBindCallApply",
+    "strictPropertyInitialization",
+    "noImplicitThis",
+    "useUnknownInCatchVariables",
+    "alwaysStrict",
+    "noUncheckedIndexedAccess",
+    "exactOptionalPropertyTypes",
+    "noImplicitOverride",
+    "noPropertyAccessFromIndexSignature",
+    "noImplicitReturns",
+    "noFallthroughCasesInSwitch",
+    "noUnusedLocals",
+    "noUnusedParameters",
+];
+const strictOff = new RegExp(`"(${strictFlags.join("|")})"\\s*:\\s*false\\b`, "g");
+
+function scanPlacement(
+    path: string,
+    text: string,
+    add: (index: number, rule: string, message: string) => void,
+): void {
+    const name = posix.basename(path);
+    const config = configNames.test(name) || path.endsWith(".cargo/config.toml");
+    if (config && !configPlaces.has(path)) {
+        add(0, "suppression", "configs live at the root and in packages/config, never deeper");
+    }
+    if (/^tsconfig.*\.json$/.test(name)) {
+        for (const index of matches(strictOff, text)) {
+            add(index, "suppression", "a tsconfig never turns off a strict check");
+        }
     }
 }
 
@@ -556,7 +619,7 @@ function scanManifest(
     add: (index: number, rule: string, message: string) => void,
 ): void {
     const name = posix.basename(path);
-    if (/(^|\/)\.cargo\/config\.toml$/.test(path)) {
+    if (path === ".cargo/config.toml") {
         const code = text.replace(/^\s*#.*/gm, blank);
         for (const index of matches(lintFlags, code)) {
             add(
@@ -568,6 +631,9 @@ function scanManifest(
     }
     if (name === "Cargo.toml") {
         scanCargoLints(text, add);
+        if (crateManifest.test(path) && !inheritsLints(text)) {
+            add(0, "suppression", "a crate takes its lint levels from the workspace's table");
+        }
         const library = w("mock", "all");
         const pattern = new RegExp(`^\\s*(\\[[^\\]\\n]*\\.)?["']?${library}["']?\\s*[=.\\]]`, "gm");
         for (const index of matches(pattern, text)) {
@@ -606,6 +672,7 @@ export function scanFile(path: string, content: string, exceptions: Exception[])
             add(at, "legacy-name", "the old name is retired (ADR 019)");
         }
     }
+    scanPlacement(path, content, add);
     for (const index of matches(prettierSkip, content)) {
         add(index, "suppression", "formatter skips are not allowed; let Prettier format it");
     }
