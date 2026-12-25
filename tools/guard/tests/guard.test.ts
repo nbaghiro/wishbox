@@ -135,6 +135,41 @@ describe("suppressions (D8, A8)", () => {
         expect(rules("Cargo.toml", workspace)).toEqual([]);
     });
 
+    it("reads lint tables and dotted lint keys in every spacing TOML allows", () => {
+        const allow = j("al", "low");
+        const plants = [
+            `  [lints.clippy]\nunwrap_used = "${allow}"\n`,
+            `[ lints.clippy ]\nunwrap_used = "${allow}"\n`,
+            `[ workspace . lints . clippy ]\nfloat_cmp = "${allow}"\n`,
+            `[workspace. lints.rust]\nunused = "${allow}"\n`,
+            `[workspace .lints.rust]\nunused = "${allow}"\n`,
+            `lints.clippy.float_cmp = "${allow}"\n`,
+            `  lints . clippy . float_cmp = "${allow}"\n`,
+            `lints .clippy.float_cmp = "${allow}"\n`,
+            `workspace.lints.rust.unused = "${allow}"\n`,
+            `workspace . lints.rust.unused = "${allow}"\n`,
+            `workspace. lints.rust.unused = "${allow}"\n`,
+            `[lints.clippy]\nunwrap_used="${allow}"\n`,
+            `[lints.clippy]\nunwrap_used = '${allow}'\n`,
+        ];
+        for (const src of plants) {
+            expect(rules("Cargo.toml", src), src).toContain("suppression");
+        }
+    });
+
+    it("leaves an allow outside the lint tables alone and reports the lint's own line", () => {
+        const allow = j("al", "low");
+        for (const src of [
+            `[package.metadata.policy]\nmode = "${allow}"\n`,
+            `[package]\nmetadata.lints.mode = "${allow}"\n`,
+            `[lints.clippy]\npedantic = "deny"\n\n[features]\nmode = "${allow}"\n`,
+        ]) {
+            expect(rules("crates/sim/Cargo.toml", src), src).toEqual([]);
+        }
+        const src = `[package]\nname = "sim"\n\n[lints.clippy]\nfloat_cmp = "${allow}"\n`;
+        expect(scanFile("crates/sim/Cargo.toml", src, []).map((v) => v.line)).toEqual([5]);
+    });
+
     it("rejects a planted ESLint directive in every comment form", () => {
         const forms = [
             j("/* eslint-", "disable */\n"),
@@ -219,6 +254,18 @@ describe("the any type (D8)", () => {
             "export function anyOf(): number { return 1; }\n",
         );
         expect(rules("apps/web/src/index.ts", src)).toEqual([]);
+    });
+
+    it("leaves single casts, other parameters and other flags alone", () => {
+        const sources = [
+            "export function f(a: number, another: string): string { return another; }\n",
+            "export const n = v as number;\n",
+            "export const u = ready ? v as unknown : w;\n",
+            'export const flags = ["--disable-gpu", "--enable-logging"];\n',
+        ];
+        for (const src of sources) {
+            expect(rules("apps/web/src/index.ts", src), src).toEqual([]);
+        }
     });
 });
 
@@ -346,6 +393,28 @@ describe("determinism bans (A3, A8, abi-v1.md 2.4)", () => {
         ).toEqual([]);
         const src = "let n = len.min(cap).max(1);\nlet v = x.sqrt().abs();\nfn sine() {}\n";
         expect(rules("crates/sim/src/step.rs", src)).toEqual([]);
+        const integers = [
+            "let n = len.clamp(0, 9);\n",
+            "let s = delta.signum();\n",
+            "let r = step.rem_euclid(60);\n",
+            "let q = step.div_euclid(60);\n",
+        ];
+        for (const line of integers) {
+            expect(rules("crates/sim/src/step.rs", line), line).toEqual([]);
+        }
+    });
+
+    it("leaves names that only share a prefix with a banned word alone", () => {
+        const sources = [
+            "use std::hash::{Hash, Hasher};\n",
+            "let mocked = 1;\nfn all() {}\n",
+            "fn is_safe() -> bool { true }\nlet undo = 1;\n",
+            "let a: u32 = 2;\nlet b: i32 = -2;\n",
+            "let f3d = 0;\n",
+        ];
+        for (const src of sources) {
+            expect(rules("crates/sim/src/step.rs", src), src).toEqual([]);
+        }
     });
 
     it("rejects the 32-bit float type in sim, script and lumen outside math.rs", () => {
@@ -459,6 +528,11 @@ describe("import boundaries (monorepo.md, Packages and apps)", () => {
             "apps/server/src/index.ts",
             j("export const m = await WebAssembly.", "compileStreaming(fetch(url));\n"),
         ],
+        ["apps/server/src/index.ts", j("export const m = await WebAssembly .", "compile(b);\n")],
+        ["apps/server/src/index.ts", j("export const m = await WebAssembly. ", "compile(b);\n")],
+        ["apps/server/src/index.ts", j("export const a = 1;\nimport ", '"pg"', ";\n")],
+        ["apps/server/src/a.ts", imp("{ plan }", "../../../spikes")],
+        ["packages/agents/src/index.ts", imp("{ model }", "../../../harness/sessions/faults")],
     ];
 
     it("rejects each import outside its allowed package", () => {
@@ -497,6 +571,7 @@ describe("import boundaries (monorepo.md, Packages and apps)", () => {
         ["packages/agents/src/index.ts", imp("{ prompt }", "./prompts.ts")],
         ["harness/sessions/faults/drop.ts", imp("{ model }", "./model.ts")],
         ["spikes/P0-8/run.ts", imp("{ plan }", "./plan.ts")],
+        ["tools/codegen/run.ts", imp("{ layout }", "../apps/layout.ts")],
         [
             "apps/server/src/index.ts",
             j(
@@ -670,6 +745,47 @@ describe("what the scan reads as code (strings, comments, templates and regular 
         expect(scanFile(rs, nested, []).map((v) => v.rule)).toEqual(["disallowed-type"]);
         const lines = 'let s = "a\nb";\n/* c\nd */\nlet m: ' + H + "<u8, u8>;\n";
         expect(scanFile(rs, lines, []).map((v) => v.line)).toEqual([5]);
+    });
+
+    it("skips the text of plain strings and a comment that opens with a slash", () => {
+        for (const src of [
+            'const s = "v: ' + A + '";\n',
+            "const s = 'v: " + A + "';\n",
+            "/*/ v: " + A + " */\n",
+        ]) {
+            expect(rules(ts, src), src).toEqual([]);
+        }
+    });
+
+    it("reads the code on the lines after a line comment and right after a block comment", () => {
+        expect(rules(ts, "// c\nexport const v: " + A + " = 1;\n")).toContain("any");
+        expect(rules(rs, "// c\nlet m: " + H + "<u8, u8>;\n")).toContain("disallowed-type");
+        expect(rules(rs, "let m = /* c */" + H + "::new();\n")).toContain("disallowed-type");
+    });
+
+    it("reports the line of a violation after many strings, comments, templates and regular expressions", () => {
+        const script = [
+            'const s = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]; // a trailing comment',
+            "const q = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']; /* a block comment */",
+            "const r = [/a/, /b/, /c/, /d/, /e/, /f/, /g/, /h/, /i/, /j/];",
+            "const t = [`a`, `b`, `c${x}`, `d${y}`, `e${{ k: 1 }.k}`, `f${`g${z}`}`];",
+            "f(v as " + A + ");",
+            "",
+            "export {};",
+            "",
+        ].join("\n");
+        expect(scanFile(ts, script, []).map((v) => v.line)).toEqual([5]);
+        const rust = [
+            'let s = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]; // a trailing comment',
+            "let c = ['a', 'b', 'c', 'd', 'e', '\\x41', '\\u{1F600}', '\\'', 'x', 'y'];",
+            'let r = [r"a", r#"b"#, b"c", br"d", r"e", r"f", r"g", r"h", r"i", r"j"];',
+            "/* a /* b */ c */ /* d */ /* e */ /* f */ /* g */ /* h */ let n = 1;",
+            H + "::new();",
+            "",
+            "let z = 1;",
+            "",
+        ].join("\n");
+        expect(scanFile(rs, rust, []).map((v) => v.line)).toEqual([5]);
     });
 });
 
@@ -856,6 +972,48 @@ describe("files a build branch may not change (section 7.1, monorepo.md Rules)",
             ].sort(),
         );
     });
+
+    it("matches the protected paths exactly, from the repo root", () => {
+        const protectedPaths = [
+            "tests/smoke.rs",
+            "harness/corpus/a.json",
+            "packages/db/src/jobs.spec.cts",
+            "apps/web/src/stage.test.jsx",
+            "packages/db/src/jobs.test.mjs",
+        ];
+        expect(protectedChanges(protectedPaths)).toEqual(protectedPaths);
+        const lookalikes = [
+            "infra/budgets.toml",
+            "budgets.toml.bak",
+            "budgetsxtoml",
+            "vendor/tools/guard/exceptions.toml",
+            "tools/guard/exceptions.toml.orig",
+            "docs/harness/invariants.toml",
+            "harness/invariants.toml.bak",
+            "docs/harness/corpus/a.json",
+            "docs/harness/cassettes/a.json",
+            "harness/cassettes.md",
+            "crates/sim/src/contests/a.rs",
+            "crates/sim/testsuite/a.rs",
+            "packages/db/src/latest.ts",
+            "packages/db/src/jobs.tests.ts",
+            "packages/db/src/jobs.test.ts.snap",
+            "vendor/crates/sim/src/lib.rs",
+            "crates/sim/src/lib.rs.orig",
+            "crates/sim/src/math/lib.rs",
+            "crates/sim/extra/src/lib.rs",
+            "vendor/packages/db/src/index.ts",
+            "packages/db/src/index.tsx",
+            "packages/db/src/feature/index.ts",
+            "vendor/crates/sim/public-api.txt",
+            "crates/sim/public-api.txt.bak",
+            "crates/sim/docs/public-api.txt",
+            "vendor/packages/engine/etc/engine.api.md",
+            "packages/engine/etc/engine.api.mdx",
+            "packages/engine/etc/old/engine.api.md",
+        ];
+        expect(protectedChanges(lookalikes)).toEqual([]);
+    });
 });
 
 describe("the repo as committed", () => {
@@ -999,6 +1157,40 @@ describe("the guard command", () => {
             const { status, out } = run(dir, ["--protected", tests]);
             expect(status, path).toBe(1);
             expect(out, path).toContain(path);
+        }
+    });
+
+    it("fails when a build branch moves or deletes a test after the test commit", () => {
+        const moves: [string, string[]][] = [
+            [
+                "crates/sim/tests/step.rs",
+                ["mv", "crates/sim/tests/step.rs", "crates/sim/src/old.rs"],
+            ],
+            [
+                "packages/db/tests/jobs.test.ts",
+                ["mv", "packages/db/tests/jobs.test.ts", "packages/db/src/jobs-check.ts"],
+            ],
+            ["crates/sim/tests/step.rs", ["rm", "-q", "crates/sim/tests/step.rs"]],
+        ];
+        for (const [path, args] of moves) {
+            const dir = scratch({
+                "budgets.toml": "[size]\n",
+                "crates/sim/src/step.rs": "pub fn step() {}\n",
+                "packages/db/src/jobs.ts": "export const jobs: number = 1;\n",
+            });
+            const tests = commit(
+                dir,
+                {
+                    "crates/sim/tests/step.rs": "#[test]\nfn steps() {\n    assert_eq!(1, 1);\n}\n",
+                    "packages/db/tests/jobs.test.ts": 'it("runs", () => {});\n',
+                },
+                "tests",
+            );
+            execFileSync("git", args, { cwd: dir });
+            commit(dir, {}, "build");
+            const { status, out } = run(dir, ["--protected", tests]);
+            expect(status, args.join(" ")).toBe(1);
+            expect(out, args.join(" ")).toContain(path);
         }
     });
 

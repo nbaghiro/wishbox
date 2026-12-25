@@ -140,6 +140,12 @@ describe("the Rust toolchain (P0-2, D1 as amended)", () => {
         }
         expect(existsSync(join(root, "supply-chain/config.toml"))).toBe(true);
     });
+
+    it("commits the audit imports that cargo vet --locked reads without fetching", () => {
+        const imports = Object.keys(table(toml("supply-chain/config.toml")["imports"] ?? {}));
+        const lock = existsSync(join(root, "supply-chain/imports.lock"));
+        expect(imports.length === 0 || lock, imports.join(", ")).toBe(true);
+    });
 });
 
 describe("the TypeScript workspace (P0-2, D8, monorepo.md)", () => {
@@ -347,7 +353,8 @@ describe("hooks, agents and the local stack (D19, section 7.4, O16)", () => {
 });
 
 describe("CI tiers (section 6.9, A1, A5)", () => {
-    type Job = { "runs-on"?: unknown; strategy?: unknown; steps?: { run?: string }[] };
+    type Step = { if?: string; run?: string };
+    type Job = { "runs-on"?: unknown; strategy?: unknown; uses?: string; steps?: Step[] };
     type Workflow = { on?: unknown; jobs?: Record<string, Job> };
 
     const dir = join(root, ".github/workflows");
@@ -499,5 +506,86 @@ describe("CI tiers (section 6.9, A1, A5)", () => {
         const config = text(".cargo/config.toml");
         expect(config).not.toMatch(/build-std-features=[^"]*panic_immediate_abort/);
         expect(`${config}\n${text("Cargo.toml")}`).toMatch(/immediate-abort/);
+    });
+
+    // A job's text with the repo files it names, so a step may call a script or a scratch crate.
+    // Tests and docs are left out, since they describe the plants rather than plant them.
+    function filesUnder(path: string): string[] {
+        if (statSync(path).isFile()) {
+            return [path];
+        }
+        return readdirSync(path).flatMap((name) => filesUnder(join(path, name)));
+    }
+
+    function withReferences(job: Job): string {
+        const body = JSON.stringify(job);
+        const named = [...new Set(body.match(/[\w.-]+(?:\/[\w.-]+)+/g) ?? [])]
+            .map((p) => join(root, p))
+            .filter((p) => existsSync(p))
+            .flatMap((p) => (p.endsWith("Cargo.toml") ? filesUnder(dirname(p)) : filesUnder(p)))
+            .filter((p) => !/\/(tests|docs|node_modules)\/|\.test\.|\.md$/.test(p));
+        return [body, ...[...new Set(named)].map((p) => readFileSync(p, "utf8"))].join("\n");
+    }
+
+    const perCommitJobs = (): Job[] =>
+        workflows()
+            .filter(({ parsed }) => {
+                const t = triggers(parsed);
+                return "push" in t && "pull_request" in t;
+            })
+            .flatMap(({ parsed }) => Object.values(parsed.jobs ?? {}));
+
+    it("plants each float violation of ABI-15 in a scratch crate and runs clippy on it now", () => {
+        const plants: [string, RegExp][] = [
+            ["an f32 field", /\w+\s*:\s*f32\b/],
+            ["f64::sin", /\bf64\s*::\s*sin\b/],
+            ["f64::mul_add", /\bf64\s*::\s*mul_add\b/],
+            ["f64::min", /\bf64\s*::\s*min\b/],
+            ["the method form x.min(y)", /\b\w+\s*\.\s*min\s*\(\s*\w+\s*\)/],
+            ["a float as cast", /\bas\s+[iu](8|16|32|64|128|size)\b/],
+        ];
+        const jobs = perCommitJobs().map(withReferences);
+        const missing = plants
+            .filter(
+                ([, plant]) => !jobs.some((body) => /cargo clippy/.test(body) && plant.test(body)),
+            )
+            .map(([name]) => name);
+        expect(missing, "plants no per-commit clippy job carries").toEqual([]);
+        const planting = perCommitJobs().filter((job) => {
+            const body = withReferences(job);
+            return /cargo clippy/.test(body) && plants.every(([, plant]) => plant.test(body));
+        });
+        expect(planting.length).toBeGreaterThan(0);
+        for (const job of planting) {
+            for (const step of (job.steps ?? []).filter((s) => /clippy/.test(s.run ?? ""))) {
+                expect(step.if ?? "", step.run).not.toMatch(/crates\//);
+            }
+        }
+    });
+
+    it("fails a per-commit job when coverage falls below the budgets.toml [coverage] lines", () => {
+        const gated = perCommitJobs().filter((job) => {
+            const steps = JSON.stringify(job.steps ?? []);
+            return /llvm-cov|coverage/.test(steps) && /budgets\.toml/.test(withReferences(job));
+        });
+        expect(gated.length).toBeGreaterThan(0);
+    });
+
+    it("runs every tier above in the release and milestone gate (section 6.9)", () => {
+        const all = workflows();
+        const gate = all.find((w) => /^gate\.ya?ml$/.test(w.file));
+        expect(gate).toBeDefined();
+        const gateJobs = gate?.parsed.jobs ?? {};
+        const called = Object.values(gateJobs).map((job) => job.uses ?? "");
+        for (const tier of ["ci", "nightly", "weekly"]) {
+            const workflow = all.find((w) => w.file === `${tier}.yml`);
+            expect(workflow, tier).toBeDefined();
+            const calls = called.includes(`./.github/workflows/${tier}.yml`);
+            const copies = Object.keys(workflow?.parsed.jobs ?? {}).every((id) => id in gateJobs);
+            expect(calls || copies, `gate.yml runs ${tier}.yml`).toBe(true);
+            if (calls) {
+                expect(triggers(workflow?.parsed ?? {}), tier).toHaveProperty("workflow_call");
+            }
+        }
     });
 });
