@@ -104,6 +104,12 @@ const floatCall = new RegExp(`\\.\\s*(${floatOnly.join("|")})\\s*\\(`, "g");
 const f32Type = new RegExp(w("\\bf3", "2\\b"), "g");
 const mathFile = "crates/sim/src/math.rs";
 const f32Crates = /^crates\/(sim|script|lumen)\//;
+const sharedStateCrates = /^crates\/(sim|lumen)\//;
+const sharedState = /\b(RefCell|Rc|dyn)\b/g;
+const renderCrate = /^crates\/render\//;
+const glFile = "crates/render/src/webgl2.rs";
+const glTypes = /\b(WebGl\w*|glow)\b/g;
+const includeAsset = /\binclude_(bytes|str)\s*!\s*\(\s*"/g;
 
 const tsSuppressions: { pattern: RegExp; message: string }[] = [
     {
@@ -479,6 +485,25 @@ function scanRust(
                     "f32-type",
                     "the 32-bit float type is used only in crates/sim/src/math.rs",
                 );
+            }
+        }
+    }
+    if (sharedStateCrates.test(path)) {
+        for (const index of matches(sharedState, code)) {
+            add(index, "disallowed-type", "sim and lumen use no RefCell, Rc or trait objects");
+        }
+    }
+    if (renderCrate.test(path)) {
+        if (path !== glFile) {
+            for (const index of matches(glTypes, code)) {
+                add(index, "import-boundary", "render uses GL types only in webgl2.rs");
+            }
+        }
+        for (const m of code.matchAll(includeAsset)) {
+            const start = m.index + m[0].length;
+            const literal = text.slice(start, code.indexOf('"', start));
+            if (/(^|\/)packages\/brand\//.test(literal)) {
+                add(m.index, "import-boundary", "the renderer never imports brand");
             }
         }
     }
