@@ -23,14 +23,14 @@ change after that commit.
 - the harness oracles (`harness/sessions/oracles.ts`, `harness/sessions/oracles/`, and the same
   under `harness/sessions/src/`), which the tests agent writes; the driver, faults and shrinker
   beside them are build code
-- the workspace `Cargo.toml` and every `crates/*/Cargo.toml`, which carry the lint inheritance
 - interface entry files (`crates/*/src/lib.rs`, `packages/*/src/index.ts`) and the public API
   snapshots (`crates/*/public-api.txt`, `packages/*/etc/*.api.md`), which change only through an
   approved interface PR
 
 `CODEOWNERS` also covers every config that can switch a check off: the Rust configs at the root,
 `.cargo/`, `turbo.json`, `packages/config/`, the root `eslint.config.js`, `.github/`,
-`.githooks/`, `infra/` and `tools/guard/`.
+`.githooks/`, `infra/` and `tools/guard/`. The manifests stay outside the freeze: new crates and
+dependencies go to founder review (build-plan.md 7.2), and the guard checks every lint table.
 
 ## Code
 

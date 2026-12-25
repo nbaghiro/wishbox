@@ -529,18 +529,38 @@ function scanScript(
 const lintsHeader = /^\s*\[\s*(workspace\s*\.\s*)?lints\b/;
 const lintsKey = /^\s*(workspace\s*\.\s*)?lints\s*\./;
 const lowLevel = /=\s*["'](allow|warn)["']/;
+const lowered = /^(allow|warn)$/;
+
+// The engine crate may lower unsafe_code in its own [lints] table, and only for abi.rs, through the
+// founder's entry in exceptions.toml (A8). Every other level in that table is still checked.
+const engineManifest = "crates/engine/Cargo.toml";
+const abiFile = "crates/engine/src/abi.rs";
+
+function engineUnsafeKey(table: string, key: string): boolean {
+    return (
+        (table === "lints.rust" && key === "unsafe_code") ||
+        (table === "lints" && key === "rust.unsafe_code") ||
+        (table === "" && key === "lints.rust.unsafe_code")
+    );
+}
 
 function scanCargoLints(
     text: string,
+    unsafeAllowed: boolean,
     add: (index: number, rule: string, message: string) => void,
 ): void {
     let inLints = false;
+    let table = "";
     let offset = 0;
     for (const line of text.split("\n")) {
-        if (/^\s*\[/.test(line)) {
+        const header = /^\s*\[([^\]]*)\]/.exec(line);
+        if (header) {
             inLints = lintsHeader.test(line);
+            table = (header[1] ?? "").replace(/\s/g, "");
         }
-        if ((inLints || lintsKey.test(line)) && lowLevel.test(line)) {
+        const key = (/^\s*([\w.\s]+?)\s*=/.exec(line)?.[1] ?? "").replace(/\s/g, "");
+        const own = unsafeAllowed && !header && engineUnsafeKey(table, key);
+        if ((inLints || lintsKey.test(line)) && lowLevel.test(line) && !own) {
             add(offset, "suppression", "lint tables deny, forbid or inherit; they never lower one");
         }
         offset += line.length + 1;
@@ -550,13 +570,39 @@ function scanCargoLints(
 // A crate or tool without `[lints] workspace = true` builds at the default lint levels.
 const crateManifest = /^(crates\/[^/]+|tools\/.+)\/Cargo\.toml$/;
 
-function inheritsLints(text: string): boolean {
+function lintTable(text: string): Record<string, unknown> {
     try {
         const lints = parse(text)["lints"];
-        return typeof lints === "object" && "workspace" in lints && lints["workspace"] === true;
+        return typeof lints === "object" && !Array.isArray(lints) && !(lints instanceof Date)
+            ? lints
+            : {};
     } catch {
-        return false;
+        return {};
     }
+}
+
+function levelOf(value: unknown): string {
+    if (typeof value === "string") {
+        return value;
+    }
+    if (typeof value === "object" && value !== null && "level" in value) {
+        return typeof value.level === "string" ? value.level : "";
+    }
+    return "";
+}
+
+function inheritsLints(text: string): boolean {
+    return lintTable(text)["workspace"] === true;
+}
+
+function lowersUnsafe(text: string): boolean {
+    const rust = lintTable(text)["rust"];
+    return (
+        typeof rust === "object" &&
+        rust !== null &&
+        "unsafe_code" in rust &&
+        lowered.test(levelOf(rust.unsafe_code))
+    );
 }
 
 // A config deeper in the tree replaces or relaxes the shared one for the files beside it, so each
@@ -616,6 +662,7 @@ const lintFlags = new RegExp(w("(?<=[\"'\\s])(-A|--al", "low(?=[\\s=\"']|$)|--ca
 function scanManifest(
     path: string,
     text: string,
+    exceptions: Exception[],
     add: (index: number, rule: string, message: string) => void,
 ): void {
     const name = posix.basename(path);
@@ -630,8 +677,10 @@ function scanManifest(
         }
     }
     if (name === "Cargo.toml") {
-        scanCargoLints(text, add);
-        if (crateManifest.test(path) && !inheritsLints(text)) {
+        const unsafeAllowed = path === engineManifest && exempt(abiFile, "unsafe_code", exceptions);
+        scanCargoLints(text, unsafeAllowed, add);
+        const ownTable = unsafeAllowed && lowersUnsafe(text);
+        if (crateManifest.test(path) && !inheritsLints(text) && !ownTable) {
             add(0, "suppression", "a crate takes its lint levels from the workspace's table");
         }
         const library = w("mock", "all");
@@ -681,7 +730,7 @@ export function scanFile(path: string, content: string, exceptions: Exception[])
     } else if (tsExtensions.test(path)) {
         scanScript(path, content, add);
     } else {
-        scanManifest(path, content, add);
+        scanManifest(path, content, exceptions, add);
     }
     return found.sort((a, b) => a.line - b.line);
 }

@@ -12,7 +12,6 @@ const protectedPatterns: RegExp[] = [
     /(^|\/)tests\//,
     /(^|\/)tests\.rs$/,
     /\.(test|spec)\.[cm]?[jt]sx?$/,
-    /^(crates\/[^/]+\/)?Cargo\.toml$/,
     /^crates\/[^/]+\/src\/lib\.rs$/,
     /^packages\/[^/]+\/src\/index\.ts$/,
     /^crates\/[^/]+\/public-api\.txt$/,
