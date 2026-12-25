@@ -207,3 +207,36 @@ against the default.
 Owned elsewhere: fact kinds and providers (ADR 016), `Num` expressions in action parameters
 (rules.md open decision 22, ADR 004), `in-state` on a template with no such machine (ADR 004), how
 a body takes up space (ADR 010), and the family waves (ADR 020).
+
+## Amended 2026-12-25
+
+Decided (Naib, 2026-12-25, console-release.md section 6 item 4): controller semantics live in the
+registry, so every game made from v1 on has a known controller story. Lumen and the bots already
+play through the Pad, so this adds bindings and a validation record, not mechanics. The decision
+is the four rules below; the entry fields they name (stick, speed, snapping, buttons) are a
+contract SCH-9 can refine without an ADR.
+
+- **A gamepad binding on every Pad layout entry.** Each layout (abi-v1.md 6.1) maps its axis
+  pairs to the left and right sticks (with the d-pad as a digital copy of the first pair) and each
+  assigned button bit to a standard gamepad button. A layout entry with no binding fails the
+  registry build.
+- **A stick cursor spec on every pointer scheme.** A pointer scheme is a control scheme whose
+  input includes the Pad's `pointer_x` and `pointer_y` (`place`, and any scheme that aims or
+  taps on the stage). Its entry gives the cursor's stick, speed in units per second, acceleration
+  and snapping (to cells for a grid space, to the scheme's targets otherwise), and which button
+  acts as the tap. The host moves the cursor in the control's plane and writes the Pad's pointer
+  fields exactly as a tap does, so tapes, the Pad and every hash are unchanged. A pointer scheme
+  with no cursor spec fails the registry build.
+- **Navigation actions.** Overlays take the abstract actions `move` (a direction), `confirm` and
+  `back` (ui-and-brand.md 2.7). Each layout's binding names the gamepad buttons for them, and the
+  web host maps keys to the same actions.
+- **`pad_playable` per game.** Validation records, as a fact on the version and never as a
+  rejection, whether the game can be played with a gamepad alone: every seat's Pad layout has a
+  binding, every pointer scheme has a cursor spec, and every overlay can be driven through the
+  navigation actions. Cards and later console builds read it.
+- **Unit:** SCH-9, with SIM-5 checking that the cursor's pointer writes stay in each scheme's
+  control plane and the space's bounds.
+
+## Decided 2026-12-25
+
+Presets: decided by Naib on 2026-12-25 as the default reads. They are catalogue data for the model and for `new-game` version 1 bases, with no kid-facing picker. Every other still-open item here keeps its written default.

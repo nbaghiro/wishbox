@@ -39,7 +39,7 @@ Each statement carries one of four labels, as in kernel-contracts.md:
 
 **Contract.**
 
-- **Endianness.** Every multi-byte integer and float in every layout here is little-endian. WebAssembly memory is little-endian, so the host reads the regions through typed arrays or a `DataView` with `littleEndian = true`. The native `wbx` build runs only on little-endian hosts (x86-64 and aarch64) and refuses to start on any other.
+- **Endianness.** Every multi-byte integer and float in every layout here is little-endian. WebAssembly memory is little-endian, so the host reads the regions through typed arrays or a `DataView` with `littleEndian = true`. The native host library (`engine/native.rs`, ADR 011 as amended on 2026-12-25) and `wbx`, which runs through it, build only for little-endian hosts (x86-64 and aarch64) and refuse to start on any other.
 - **Types.** `u8` to `u64` and `i8` to `i32` are fixed-width integers. `f32` is IEEE 754 binary32. `[u8; n]` is n raw bytes. A **key** is a spawn key (things-and-players.md section 2.2), a `u32`. An **index** is a compiled index in rank order (things-and-players.md section 7.1): a template index, a stat index, a Control index, a rule index.
 - **None.** "None" is the all-ones value of the field's width: `0xFF` for a `u8`, `0xFFFF` for a `u16`, `0xFFFF_FFFF` for a `u32`. A key of none means no instance (the game, static geometry or nothing, as the field says).
 - **Reserved.** Every reserved field and every padding byte is written as zero and checked as zero by every decoder that reads untrusted bytes (tapes, snapshots, recipes). No layout has implicit padding: every byte is a named field or a reserved one.
@@ -400,6 +400,8 @@ A9 sets 16 bytes with these fields. **Decided (Naib, 2026-12-25):** this field o
 
 The tape keeps the bytes as the host wrote them (11.3), so a recorded -128 and -127 replay the same way.
 
+**Controllers.** Decided (Naib, 2026-12-25, console-release.md section 6 item 4): each Pad layout's registry entry carries a gamepad binding for its axes and button bits, and each pointer scheme carries a stick cursor spec (ADR 003 as amended, ui-and-brand.md 2.9). A host driving the pointer with a stick writes `pointer_x`, `pointer_y` and the tap button exactly as a stage tap does, so this layout, latching and Tape v1 are unchanged.
+
 ### 6.2 Seat events
 
 **Decided** for the three kinds and kernel-contracts.md 4.2 and 4.3's argument meanings, including `choice` (adopted 2026-12-25). **Contract** for the numbers.
@@ -469,7 +471,7 @@ Each section starts with an 8-byte count block (`count u32`, `reserved u32`) fol
 | 2 | `rigs` | `RigView`, 48 bytes | `seat_capacity` |
 | 3 | `hud` | `HudValue`, 16 bytes | Σ over HUD entries of (`seat_capacity` if the entry reads `viewer`, else 1) |
 | 4 | `hud_items` | `HudItem`, 8 bytes | Σ over HUD entries bound to a Slots block of that block's largest capacity, times the same copies |
-| 5 | `interactions` | `Interaction`, 16 bytes | number of Controls × `seat_capacity` |
+| 5 | `interactions` | `Interaction`, 24 bytes | number of Controls × `seat_capacity` |
 | 6 | `options` | `OptionView`, 16 bytes | Σ over Controls of (its options, its palette entries, its bag's largest capacity, or for a graph-backed `choose` the most out-edges of any choice node in its graph) × `seat_capacity` |
 | 7 | `panels` | `PanelView`, 12 bytes | number of panels × `seat_capacity` |
 | 8 | `end` | `EndView`, 8 bytes | 1 |
@@ -528,7 +530,7 @@ HudItem (8 bytes): one per held item of a HUD entry bound to a Slots block, in p
   4   template       u16     // template index, for the host to pick the item's look
   6   reserved       u16
 
-Interaction (16 bytes): one per open interaction per seat, seat order then Control index
+Interaction (24 bytes): one per open interaction per seat, seat order then Control index
   0   seat           u8
   1   control        u8      // Control index in rank order
   2   kind           u8      // 1 choose, 2 palette, 3 code, 4 bag
@@ -537,6 +539,11 @@ Interaction (16 bytes): one per open interaction per seat, seat order then Contr
   8   selected       u16     // palette entry index or bag item index, or none
   10  option_count   u16
   12  option_first   u32     // index of the first OptionView in `options`
+  16  focus_default  u16     // the `option` value (OptionView offset 0) that takes focus when the overlay opens;
+                             // none means the first enabled option; always none for `code`
+  18  focus_order    u8      // this interaction's place in the seat's navigation order, 0 first; unique per seat
+  19  placement      u8      // placement hint: 0 auto, 1 at `anchor`, 2 top, 3 bottom, 4 centre, 5 start side, 6 end side
+  20  anchor         u32     // placement 1: spawn key of the thing the overlay sits against; otherwise none
 
 OptionView (16 bytes)
   0   option         u16     // option or entry index in rank order; for a graph-backed choose, the out-edge index
@@ -569,6 +576,8 @@ EndSeat (8 bytes): seat order
 ```
 
 **Slot and graph widgets** (slots-and-graphs.md 8.3): a HUD entry bound to a container writes a `HudValue` of kind 1 and one `HudItem` per held item in put-in order; a HUD entry bound to a node writes kind 2 with the node index; a graph-backed `choose` writes an `Interaction` with flag bit 1 while the owner's current node is a choice node, and one `OptionView` per out-edge of that node in rank order, with the edge's text id and whether it's enabled; a panel bound to a graph writes the current node's text id in its `PanelView`, and is listed while that owner has a current node with text. Held items keep their `DrawItem`, with flag bit 5 set, so a look can draw them on their holder.
+
+**Focus and placement.** Decided (Naib, 2026-12-25, console-release.md section 6 item 5): each interaction carries a default focus, a focus order and a placement hint. **Contract:** the four fields and their values above. They complete the widget data, so the DOM overlays become one renderer of the layout and a native renderer can follow the same data. They come from the View's overlay entry (ui-and-brand.md 2.3), which is look projection, so they change `lookHash` only and never touch state. `focus_default` resolves the entry's `focus` option id to the index space `OptionView.option` uses, or none when the entry names none or the named option is disabled this frame. `focus_order` ranks the seat's open interactions by the entry's `order`, then by Control index. `placement` 1 is written only while the View's `at` selector resolves to one live instance, whose spawn key goes in `anchor`; when it resolves to none, the record falls back to the entry's fallback hint (0 when it has none). The section version stays 1, since the layout freezes with the rest of section 7 in Phase 0 and nothing has been built against the 16-byte record. The navigation actions that move between interactions and options (`move`, `confirm`, `back`) are host input and never reach the frame or the tape (ui-and-brand.md 2.7).
 
 Two things differ from ui-and-brand.md 2.4's sketch, and section 16 lists them: a HUD number is an f32, not an i32, because stats with `perSecond` and timers are fractional and this spec stores them as f32; and the end card's `stars` is per seat, because ui-and-brand.md defines it per viewer's side. The code lock has no option records: its symbols, alphabet and length are Control data the host already has from the recipe, and only `opened` and the open state change during play.
 
@@ -1107,14 +1116,14 @@ Each test names the unit that builds it (build-plan.md section 5.2).
 | ABI-3 Tape rejects | one fixture per canonical rule in 11.3 (a choice before a join at one step, five choices, a repeated Pad, a Pad outside its window, a second join, a non-zero reserved byte, trailing bytes, a truncated stream), each rejected with its rule number | SIM-7 |
 | ABI-4 Snapshot | the P0-3 recipe's snapshot at steps 0, 1 and 600, byte-identical on every target; one fixture per restore check in 10.5, each rejected before anything is written | SIM-2 |
 | ABI-5 Hash rule | `H` test vectors for every tag in 9.1 with XXH3-64 and BLAKE3-256, equal in the Rust and TypeScript implementations | SIM-1 |
-| ABI-6 Frame | the frame region of a two-seat recipe with a `choose` overlay, a bag and a panel, at a fixed step: header, descriptors and records byte-identical on every target | SIM-7, REN-1 |
+| ABI-6 Frame | the frame region of a two-seat recipe with a `choose` overlay, a bag and a panel, at a fixed step: header, descriptors and records byte-identical on every target; the `Interaction` focus and placement fields match the View's overlay entries, an anchored overlay whose thing is removed falls back to its hint, and a look-only change to `focus`, `order` or `place` leaves `simHash` and every state hash unchanged | SIM-7, REN-1, APP-9 |
 | ABI-7 Review out | the P0-3 trivial Proved review's output bytes, and the same bytes when polled in slices of 1, 7 and 1,000 units | LUM-1 |
 
 **Cross-target hash checks** (the determinism matrix, build-plan.md 6.7):
 
 | Test | Checks | Unit |
 |---|---|---|
-| ABI-8 Per-step hashes | `trace` output equal on `wbx` native, Node, Chromium, Firefox, WebKit, workerd, the iOS WKWebView app and the Android WebView app, for every golden tape, every step for 600 steps and every 60th after | P0-5, HAR-6 |
+| ABI-8 Per-step hashes | `trace` output equal on the native host library on x86-64 and aarch64, Node, Chromium, Firefox, WebKit, workerd, the iOS WKWebView app and the Android WebView app, for every golden tape, every step for 600 steps and every 60th after | P0-5, HAR-6 |
 | ABI-9 Groups | `hash_groups` equal on every target; changing one field of one section in a test build changes that group's hash and no other | SIM-2 |
 | ABI-10 Final hash | `hash256` after a certificate replay equal on every target and equal to the tape's `final_hash` | SIM-7, LUM-8 |
 | ABI-11 Exclusions | changing framing, pixels per unit, the frame region, the presentation ring, `pads` bytes after the last step, or queued seat events that are then cleared by `restore_from` leaves every state hash unchanged; rebuilding the dynamic grid leaves it unchanged | SIM-2, SIM-3 |
@@ -1200,7 +1209,7 @@ These were the proposed defaults. Naib adopted every one as written on 2026-12-2
 5. **`hash256` and `Status` returns** on `snapshot_into` and `hash_groups` (4.1). **(freeze)**
 6. **Status codes and fault kinds** as numbered in 5.1 and 5.4. **(freeze)**
 7. **Pad v1 field order** for alignment, and the latch normalisation (6.1). **(freeze)**
-8. **Frame sections and records** of 7.1 and 7.2, including the f32 HUD value and per-seat stars. **(freeze)**
+8. **Frame sections and records** of 7.1 and 7.2, including the f32 HUD value and per-seat stars, and the 24-byte `Interaction` with default focus, focus order and a placement hint, added on 2026-12-25 (console-release.md section 6 item 5). **(freeze)**
 9. **Panel and stars pass every step**, with `opened` carried across a restore (7.1).
 10. **Presentation ring** at 1,024 records of 48 bytes, 256 per step (7.4); the record layout **(freeze)**, the capacity build-local.
 11. **Ghost pose** layout (7.5).

@@ -86,6 +86,14 @@ Validation rejects an interactive widget in `hud`, a decorative one in `overlays
 
 Every scheme here also has the `id` and `player` fields of any Control (things-and-players.md section 5.2). Every `open` defaults to true, and the kernel drops a `choice` for a control whose `open` is false for that seat (2.5). The answer to a code lock isn't a field of the scheme: a rule on `{ event: "choice", control: <the lock>, verb: "confirm" }` compares `event(option)` with a code literal, `event(option) == code(1, 2, 3, 4)`, which the schema packs into the number the overlay sends. `option` is a `Num` here because the rule's `control` filter names a `code` Control; rules.md section 2.1 gives that typing rule and the packing order, and rejects a bare number in that comparison. So what a right or wrong code does is ordinary rules, and Lumen reads it from the condition tree. The bag's `verbs` decide which buttons the overlay shows, and the kernel drops a `choice` with a verb the scheme doesn't list. A `bag` whose `holder` can select several owners for one seat is a validation error that names the owner-kind default as the fix.
 
+**Focus, order and placement on an overlay entry.** Decided (Naib, 2026-12-25, console-release.md section 6 item 5): each interaction carries a default focus, a focus order and placement hints. **Contract:** the field forms below. Each entry in `overlays` carries three look fields, so the overlay's layout is data any renderer can follow:
+
+- `focus?`, the id of the option or palette entry of the overlay's Control that takes focus when the overlay opens. Left out, focus goes to the first enabled option. A bag focuses its first item and a code lock its first symbol, so neither takes `focus`.
+- `order?`, a whole number giving the overlay's place in the seat's navigation order when several are open at once, lowest first. Ties and left-out values follow Control index.
+- `place?`, a placement hint: one of `auto` (the default: the host picks), `top`, `bottom`, `centre`, `start` and `end` (the sides, by reading direction), or `{ at: Selector, else?: <one of those> }` to sit against one thing, falling back to `else` while the selector resolves to none.
+
+The simulation copies them into each `Interaction` record (2.4, abi-v1.md 7.2), resolving `focus` to an option index and `at` to a spawn key. They're look projection, so changing one changes `lookHash` only. Validation rejects a `focus` that names no option of the overlay's Control and an `at` selector that can resolve to more than one instance.
+
 **Panels bound to a graph (Decided, Naib, 2026-12-25, slots-and-graphs.md section 5.3).** A panel may name `graph: Ref<"graph">` (and `owner?`, defaulting through `viewer` as for a graph-backed `choose`) in place of `text`, and then shows the text of the owner's current node. A panel with its own `text` and `when: at-node(...)` stays valid.
 
 ### 2.4 What the simulation emits
@@ -106,6 +114,9 @@ Interaction
   options:  [(option u16, text_id u32, enabled bool)]   // graph-backed choose: the current node's out-edges in rank order
   selected: u16 | none     // the palette entry or bag item currently picked (2.5)
   opened:   step u32
+  focus:    option u16 | none          // default focus, from the View's `focus` (2.3)
+  order:    u8                         // place in the seat's navigation order
+  place:    auto | at(key u32) | top | bottom | centre | start | end   // placement hint
 ```
 
 **Decided (Naib, 2026-12-25, with spec/abi-v1.md 7.1), open decision 20: who evaluates panel and end-card conditions.** A panel's `when` and the end card's `stars` conditions read simulation state, which the host can't see, so the simulation evaluates them. It does so in the Frame phase of every step, as an output-only pass like the `hud` values (abi-v1.md section 7.1), so `opened` is exact even when a host runs several steps per call: it reads state and writes nothing, and the results aren't part of the state hash. `panel` is the panel's index in the View's `panels` list (rank order), and `opened` is the first step of the current run of steps in which its `when` held, so the host can tell a panel that has just opened from one that has stayed open. `end` is set from the step the round ends (rules.md section 4.1, phase 8): the seat results come from the outcome model (things-and-players.md section 6), and `stars` is the first `stars` row whose `if` holds for that seat's side, so it's one value per seat. The conditions live in the look projection, so changing one changes `lookHash` only, which is safe because they never write simulation state.
@@ -118,7 +129,7 @@ The simulation holds no ids at run time, so the frame carries compiled indices: 
 
 Text goes through ids into the version's string table, so the simulation holds no runtime strings, the same rule build-plan.md section 3.5 sets for modules. Every string in the table is a `VisibleText` that has passed E11's checks before the version can be played, so the overlay never shows text that wasn't checked.
 
-The host reads `interactions` for the seat it draws (`viewer`, things-and-players.md section 5.4), and places each overlay with the renderer's `anchor(key)` rectangle when the View ties it to a thing, or at the View's screen position otherwise.
+The host reads `interactions` for the seat it draws (`viewer`, things-and-players.md section 5.4), and places each overlay from its placement hint: with the renderer's `anchor(key)` rectangle for the key in an `at` hint, or at the screen edge or centre the hint names otherwise. The DOM overlays are one renderer of this layout; a native renderer reads the same records and needs no other source (console-release.md section 6 item 5).
 
 ### 2.5 What the overlays send back
 
@@ -174,9 +185,19 @@ Lumen's bots for the `choose` scheme act through the same seat events (engine-fl
 
 ### 2.7 Keyboard, screen readers and touch
 
+**Navigation actions.** Decided (Naib, 2026-12-25, console-release.md section 6 item 5): overlays use abstract navigation actions rather than DOM key names. There are three actions, and each input device maps to them (**Contract** for the table):
+
+| Action | What it does | Keyboard (web) | Gamepad (the Pad layout's binding, ADR 003 as amended) |
+|---|---|---|---|
+| `move(direction)` | Moves focus to the next option in that direction; past the last option, to the next open interaction in `focus_order` | Arrow keys; Tab and Shift+Tab step through `focus_order` | D-pad or left stick |
+| `confirm` | Selects the focused option, enters the focused symbol, or presses the focused button | Enter or Space | The layout's confirm button |
+| `back` | Closes an overlay that can be closed, or clears a code lock's last symbol | Escape | The layout's back button |
+
+The mapping sits in one place in `@wishbox/overlays`, so a native host maps its own devices to the same three actions. They're host input: they never reach the simulation or the tape, and only the `choice` events they lead to do (2.5).
+
 **Contract.** When an interaction opens for the seat the kid controls:
 
-- Focus moves to the overlay's first enabled option, and the stage's key capture stops writing the Pad until the overlay closes. Arrow keys move between options, Enter or Space selects, and Escape closes an overlay that can be closed.
+- Focus moves to the interaction's default focus (`focus` in its record, else the first enabled option), and the stage's key capture stops writing the Pad until the overlay closes. With several open, the first in `focus_order` takes focus. `move`, `confirm` and `back` work as the table above says.
 - Each option is a real button with an accessible name from its text id and the picture's alt text. Panels use headings and paragraphs, and the live region announces that a panel opened.
 - Touch targets are at least 44 px. On phones, an overlay that doesn't fit over the stage opens as a sheet below it, still in the game's look (section 5).
 - When the overlay closes, focus returns to the stage.
@@ -191,6 +212,14 @@ Kids type in three places: the home prompt, the chat and the code lock. There's 
 - **The stage's key capture** listens on the stage element rather than the window, and ignores every key event while a text field has focus or a composition is in progress. A kid typing in the chat never moves the hero.
 - **The code lock** takes taps on its symbol buttons. A `digits` lock also takes the digit keys, normalised with NFKC first, so full-width digits from an IME (`１`) count as `1`. `colours` and `shapes` locks take taps and arrow-key focus with Enter, since there is no letter symbol set in the pilot and no key maps to a colour or a shape. Symbols outside the lock's alphabet are ignored.
 - **Free text inside a game** ("type a name for your pet") isn't supported. **Proposed (pending Naib):** in-game naming picks from a vetted list, or the kid asks in the chat ("call my dog Rex"), which becomes an op on a `VisibleText` and is checked like any other text. If free text entry is added later, it's a DOM input that commits on `compositionend` and on submit, the text is checked before anyone sees it, and it's stored as look data, never in the simulation.
+
+### 2.9 Controllers and the stick cursor
+
+Decided (Naib, 2026-12-25, console-release.md section 6 item 4): every Pad layout in the registry has a gamepad binding, every pointer scheme (a control scheme that writes the Pad's pointer fields, such as `place`) has a stick cursor spec, and validation records `pad_playable`. **Contract:** what a cursor spec holds, which is the stick that drives it, its speed in units per second and acceleration, its snapping (to cells in a grid space, to the scheme's targets otherwise) and the button that acts as a tap. ADR 003's amended section defines the entries.
+
+- The host draws the cursor on the stage and moves it in the control's plane (kernel-contracts.md 5.5). On the tap button it writes the pointer and the button to the Pad exactly as a stage tap does, so the Pad, the tape and every hash are unchanged.
+- The cursor is look and host state. Nothing about it is in the simulation, and Lumen's bots keep writing the Pad's pointer fields directly.
+- Validation records `pad_playable` on each version: true when every seat's layout has a binding, every pointer scheme has a cursor spec, and every overlay can be driven by `move`, `confirm` and `back` alone. It's a fact for cards and later native builds, never a reason to reject a recipe.
 
 ---
 
@@ -359,6 +388,9 @@ The Wishbox theme can be dark or light (the brand sheet has both) as an app sett
 | Choice order | A seat that queues `pick` then `combine` in one step gets two `choice` events in that order, with the combine using the picked item; a fifth choice in one step returns `ChoiceQueueFull` and leaves the tape unchanged; a tape with a choice before a join at the same step, or five choices at one step, fails to decode; a `Session` fed eight choices for one seat in one batch stamps them over two steps in arrival order, and client and server state hashes match |
 | No WebGL input | No decorative widget has a hit target; a property test over the corpus finds no input that reaches the simulation except through the Pad or a seat event |
 | Overlay access | Every interactive widget in the corpus has an accessible name and is reachable by keyboard; axe and the scripted screen-reader check pass (extends G5) |
+| Navigation actions | Every overlay in the corpus can be completed with `move`, `confirm` and `back` alone, from a keyboard and from a gamepad fixture; focus opens on the record's `focus` and steps through `focus_order`; `@wishbox/overlays` reads no DOM key name outside its one mapping (APP-9) |
+| Placement | An `at` overlay follows its thing's `anchor(key)` and falls back to `else` when the thing is removed; changing `focus`, `order` or `place` changes `lookHash` only |
+| Controllers | Every Pad layout has a gamepad binding and every pointer scheme a cursor spec (SCH-9); a stick cursor tape and a tap tape at the same positions record identical bytes (SIM-5); `pad_playable` is recorded for every corpus game |
 | No unchecked text | Every string in an overlay traces back to a `VisibleText` that passed E11 (extends E11's property test to the overlay path) |
 | IME | With a Japanese and a Chinese input method, Enter during composition doesn't send a chat message, typing in the chat doesn't move the hero, and full-width digits open the code lock |
 | Overlay contrast | Every starter world and 1,000 random worlds give overlay tokens that pass 5.3, or fall back to the finish's neutral set |

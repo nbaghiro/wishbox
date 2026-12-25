@@ -256,3 +256,27 @@ Split screen isn't decided for the pilot; the kernel needs nothing extra for it.
 To measure: tape size per minute for one to four seats; `hash64` cost per step at the entity
 cap on tier 3 (SIM-2); snapshot length at the caps against the 8 MB rollback line (SIM-2);
 staged bytes per instance (P0-6); rollback cost on low-end devices (LIV-4).
+
+## Amended 2026-12-25
+
+Decided (Naib, 2026-12-25, console-release.md section 6 item 1): a native host library.
+
+- The `engine` crate gets a Rust API (`Game`, `Reviewer`, the frame hand-off and the
+  presentation ring) and a thin C ABI over it, in `engine/native.rs` (monorepo.md). The wasm
+  exports in section 2 become a shim over the same functions, so the export list, the regions and
+  every byte layout in spec/abi-v1.md are unchanged. The `unsafe` pointer handling for both stays
+  in `abi.rs`.
+- It builds per commit for x86-64 and aarch64, and the golden tapes run through it in the
+  determinism matrix (build-plan.md 6.7). Native and wasm must give equal per-step hashes and fuel
+  counts (build-plan.md oracle O11), so cross-play between a native player and the web stays
+  possible later, and the wasm2c fallback in console-release.md section 2 keeps its precondition.
+- build-plan.md D1 and A1 are rescoped to "no native build on the verdict path": verdicts,
+  certificates and served results still come only from the pinned wasm. Section 6's split between
+  client search and server replay is unchanged.
+- Units: P0-2 (targets and CI), P0-3 (the skeleton written once as the Rust API, with the wasm
+  shim), P0-5 (the native runners in the matrix), SIM-9 (the full library and its C header).
+- ABI-8 in spec/abi-v1.md section 15 adds the native host on both architectures to its targets.
+
+## Decided 2026-12-25
+
+Still open item 6 (`review.quick` before commit): decided by Naib on 2026-12-25. The server's `review.quick` runs every stage except the planner and generic search, and the client's search result follows as build-plan 3.7 step 6's "client review to follow" path. Every other still-open item here keeps its written default.

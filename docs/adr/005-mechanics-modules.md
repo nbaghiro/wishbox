@@ -267,3 +267,24 @@ he answers. Numbers are modules-and-blocks.md's open decisions.
 
 Still to measure: the module pass on tier 3 (P0-4), a probe's wall time at the caps on the server
 pool, how often first probes pass ablation (MEC-4), and in-game ablation cost per review.
+
+## Amended 2026-12-25
+
+Decided (Naib, 2026-12-25, console-release.md section 6 item 10): the capability boundary for
+mechanics is written down and tested as an invariant.
+
+- **The boundary.** A module reaches only its game: the stats, slots, states and events its needs
+  bind, the commands the API offers, and checked text keys. It can't reach network, storage,
+  platform services or UI outside the game surface. That's already true of the design (section 2
+  and build-plan.md 3.5); this records it as a rule an API change can't break quietly.
+- **Why it's written down.** It's the argument for treating made games as content rather than new
+  product features under platform rules on downloaded code (console-release.md section 2), and it
+  keeps the interpreter acceptable on hosts with no JIT.
+- **How it's tested.** MEC-2 adds a registry check that fails CI if any API entry's declared
+  effects name anything outside the game's own state, events, commands and checked text keys, and
+  the C3 hostile corpus gains cases that try each excluded capability (build-plan.md oracle O12).
+  A new API entry that needs anything outside the boundary is an ADR, not a registry change.
+
+## Decided 2026-12-25
+
+Still open item 19 (P0-4 as written): decided by Naib on 2026-12-25. P0-4 runs on a named throwaway kernel under `spikes/`, gate (d) is measured against the prototype `lumen.js`, and LUM-3 measures it again on the real planner. Every other still-open item here keeps its written default.

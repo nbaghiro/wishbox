@@ -439,6 +439,19 @@ When a client re-simulates a step, the kernel raises that step's events again. W
 
 This adds a field to each presentation-ring record (A9 or eng 4.5 owns the layout). In solo play nothing is ever predicted, so the dedupe set stays empty.
 
+### 5.6 The `LiveClient` in Rust
+
+**Decided (Naib, 2026-12-25, console-release.md section 6 item 3).** The client side of sections 5.1 to 5.5 is one Rust type, `LiveClient`, in `crates/engine/src/live.rs` (monorepo.md), compiled into `sim.wasm` and the native host library and built by LIV-4. Wherever this section says "the client" or "the host" does something to the simulation, the `LiveClient` does it:
+
+- prediction: repeating each other seat's last confirmed Pad, and the cap at P (5.1);
+- on every confirmation, restoring the one rollback snapshot, re-simulating to the new confirmed step, taking the new snapshot and re-simulating forward (5.1, 5.2);
+- marking each presentation-ring record predicted or confirmed, stepping one step at a time during rollback and draining the ring after each, and the once-per-key cue set (5.5);
+- the outgoing `choice` queue: choices rejected with `ChoiceQueueFull` are kept in order and sent again after the step runs (ui-and-brand.md 2.5), and confirmed choices are applied in exactly the order the `Session` relayed.
+
+TypeScript keeps only the socket: `partysocket`, the message encoding, the clock-sync exchange and the "Waiting for your friend" and "Catching up" overlays. It passes confirmed records and acknowledgements into the `LiveClient` through `@wishbox/engine` and takes outgoing inputs and drained cues back out. `packages/client` holds no rollback, prediction or dedupe logic (the thin client rule, ADR 021).
+
+Why it's in Rust: rollback logic written twice drifts, keeping it beside the simulation removes copies of snapshots and ring records across the wasm boundary on the web, and a native host runs the same code (ADR 011 as amended). The `Session` object in workerd steps confirmed inputs only and doesn't use the `LiveClient`.
+
 ---
 
 ## 6. Running `sim.wasm` in a Durable Object (M5)
@@ -599,6 +612,7 @@ This settles kernel-contracts.md open decision 20 (deleting one child's inputs f
 - **Ghost runs:** a ghost replays in the review instance with no second play instance created; the ghost's poses match a straight replay of its tape; a starved buffer freezes the ghost without changing the kid's run or the ghost's result; a planted hash mismatch fades the ghost and logs an incident; review resumes on the draft after the race.
 - **Deadline:** an input arriving after its deadline is dropped, the seat's last Pad is repeated, and every client's tape agrees.
 - **Rollback:** for every game in the parity set that is live-eligible, a session with random late inputs ends with the same final hash as a straight replay of its confirmed tape.
+- **`LiveClient`:** the rollback, cue and choice-queue tests run against the Rust `LiveClient` through both `sim.wasm` and the native host library with the same hashes, and a guard check finds no rollback, prediction or dedupe code in `packages/client` (5.6).
 - **Cues:** in a session with forced rollbacks, every cosmetic cue's key plays at most once; no outcome is shown before it's confirmed; a predicted cue that's contradicted fades within the set time.
 - **Tier 3 profile:** a session between a tier 1 and a tier 3 profile has identical hashes on both, with the tier 3 seat's Pad records held for two steps.
 - **Rollback gate:** the gate in 5.3 runs per game version in review and stores a result per profile; a game over a profile's X isn't offered on it; a tier 2 seat whose version fails `tier2@60` and passes `tier2@30` plays at 30 Hz with the session's delay floor at 6 and its own P and K at 5, and a room with a seat that passes no profile closes before a `Session` exists.

@@ -177,3 +177,7 @@ Each item has a default that agents build against until Naib answers.
 
 Open items in the areas of other ADRs, such as the calendar (O21, ADR 020) and the releases
 (ADR 017), are listed in those ADRs.
+
+## Decided 2026-12-25
+
+Still open item 3 (two specs that disagree with no named owner): decided by Naib on 2026-12-25 as the default reads. Neither wins, the unit records the clash and asks Naib, and builds nothing that depends on that point until he answers. Every other still-open item here keeps its written default.

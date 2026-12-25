@@ -19,12 +19,20 @@ inside `src/`, `schema` ← `art` ← `render` in the crate graph, the catalogue
 `apps/builds` renamed `apps/packs`, `harness/sim` renamed `harness/sessions`, `docs/spec/`
 promoted out of `docs/design/`, and the file moves the layout review found (section 5.1 there).
 
+Revised 2026-12-25 for the console changes Naib adopted that day
+([console-release.md](console-release.md) section 6): `engine` gains `native.rs` and `live.rs`,
+`render` gains `glyphs.rs`, `catalog/` gains `fonts/` and `sounds/`, the thin client rule and
+its import rules are added, and the determinism matrix gains the native host.
+
 ## Decided
 
 - **Server side:** TypeScript services (API, turn service, job workers). The review workers run
   the same `.wasm` the browser runs, in isolated worker threads, so verdicts match the browser by
   construction and model-written code stays sandboxed. (Changed 2026-12-22 from a native addon
-  after three reviewers flagged drift and in-process model code.)
+  after three reviewers flagged drift and in-process model code.) Amended 2026-12-25 (build-plan
+  D1): there's no native build on the verdict path, and verdicts come only from the pinned wasm.
+  A native host library of `engine` builds per commit for x86-64 and aarch64 and runs the golden
+  tapes in the determinism matrix, but never produces a verdict.
 - **Workflows:** a job table in Postgres, not Temporal. Deleting a child's data is a normal
   delete.
 - **Mechanics runtime:** the model writes a small typed TypeScript subset against the `.d.ts`,
@@ -89,6 +97,26 @@ Decided by Naib on 2026-12-25 (engine-readiness-2026-12-25.md section 7):
 - **All eleven blocks are built in M1.** `slots.rs` and `graphs.rs` are scaffolded in `schema`
   and `sim` with the rest, against spec/slots-and-graphs.md (adopted 2026-12-25).
 
+Decided by Naib on 2026-12-25 (console-release.md section 6, all ten changes), and what each
+means for the repo:
+
+- **A native host library.** `engine/native.rs` holds the Rust API (`Game`, `Reviewer`, the
+  frame hand-off and the presentation ring) and a thin C ABI over it, and the wasm exports become
+  a shim over the same functions. The `unsafe` pointer handling for both stays in `abi.rs`. It
+  builds per commit for x86-64 and aarch64, and `wbx` runs through it.
+- **The `LiveClient` in Rust.** `engine/live.rs` holds online play's client logic: prediction,
+  restore and re-simulation to the confirmed step, predicted and confirmed marking, presentation
+  ring de-duplication and the outgoing `choice` queue (live-play.md 5.6). TypeScript keeps only
+  the socket.
+- **Glyphs drawn in Rust.** `render/glyphs.rs` holds the `GlyphSource` trait and the Rust
+  rasteriser; the bundled game font set is an asset in `catalog/fonts/`, beside the other
+  content the build embeds. `packages/brand` keeps the Wishbox app's own fonts, which games never
+  use.
+- **Audio as data.** Cue kinds map to a sound-asset table in `catalog/sounds/`, in a portable
+  format; look data holds no Web Audio graphs, and any synthesis runs in Rust and outputs PCM.
+- **The thin client rule** (ADR 021) and the **mechanics capability boundary** (ADR 005) are
+  in "Rules" and under "Packages and apps" below.
+
 ## Layout
 
 Paths inside a crate are written from its `src/` folder: `sim/modes/collide.rs` is
@@ -143,14 +171,18 @@ wishbox/
                            overlay.rs  contrast.rs
     render/src/            lib.rs  frame.rs  framing.rs  webgl2.rs  cpu.rs  ink2d.rs  toon3d.rs
                            mesh.rs  pack.rs  text.rs  diff.rs  pick.rs
+                           glyphs.rs     GlyphSource and the Rust rasteriser (REN-3)
                            hud.rs        the decorative HUD
                            look.rs       look checks on CPU frames (LUM-9, moved from lumen)
     engine/src/            lib.rs  abi.rs, then one entry file per wasm build:
                            sim.rs  review.rs  render.rs  schema.rs
+                           native.rs     the native host: Rust API plus a thin C ABI (unsafe stays in abi.rs)
+                           live.rs       the LiveClient for online play (LIV-4)
     cli/src/               main.rs: wbx codegen | replay | trace | corpus | minimise | bench | pack
   catalog/                 content and assets, not Rust: registry/ (entries), presets/, bases/
                            (golden bases), worlds/, parts/ (parts art), text/ (text tables),
-                           bank/ (the question bank)
+                           bank/ (the question bank), fonts/ (the game font set render
+                           embeds), sounds/ (the sound-asset table)
   fuzz/                    cargo-fuzz targets
   packages/
     config/                every TypeScript config: tsconfig.base.json, ESLint, Prettier
@@ -204,6 +236,7 @@ These aren't in the first scaffold. Each unit creates its folder or files when i
 | Folder or files | Created by | When |
 |---|---|---|
 | `apps/live` | LIV-3 | R1 |
+| `engine/live.rs` (shown in the tree) | LIV-4 | R1 |
 | `apps/admin` | IMG-10a, with the daily art review page | M3 |
 | `apps/packs` (was `apps/builds`) and `infra/sandbox` | WPK-4 and WPK-5 | M3 to M4 |
 | `apps/site` | APP-8 | M4 |
@@ -269,9 +302,9 @@ Files that moved crate in the 2026-12-25 review, and why:
 | `script` | Mechanic modules: bytecode, verifier, interpreter with exact fuel, the API registry and its costs, needs bound to stats, slots, states and events, and the module pass in the Rules phase | `verify(&[u8], api_major) -> Result<Module, VerifyError>`, `Scripts::load(&[Module], &BoundNeeds) -> Result<Scripts, Fault>`, `impl sim::StepHooks for Scripts` (the module pass is its `module_pass`, called by `sim` inside the Rules phase), `api_registry() -> &Registry` |
 | `lumen` | Review: verdicts, the effect graph, the checkable subset, derived goals, sub-goals and traps, fact providers recognised by pattern, reach graphs, planner, generic search, sampled play, kid bot, per-seat checks and fairness, findings, fixes, certificates, module probes and admission | `Reviewer::begin(&Game, &ReviewConfig)` (a bot profile per seat), `poll(units) -> Poll<Review>`, `certify(&Game, &Tape) -> Outcome`, `Review`, `Claim`, `Finding`, `Fix` |
 | `art` | Parametric parts and shapes in 2D and 3D forms, finishes and their palettes, world look tokens, overlay tokens for in-game widgets, contrast and colour-vision maths | `Character`, `Shape`, `Finish`, `build(&Character) -> Geometry`, `overlay_tokens(&WorldLook, &Finish) -> OverlayTokens`, `contrast(a, b)`, `simulate_cvd` |
-| `render` | One renderer instance per page: frame list, framing (the look part of each camera), WebGL2 and CPU backends, the `ink2d` and `toon3d` pipelines, meshes and world pack look parts per tier, decorative HUD, text atlas, diff animator, picking, anchors, stills, and look checks on CPU frames (`look.rs`, for Lumen's look findings) | `Renderer::new(Backend, Tier)`, `frame(&FrameData, alpha)`, `draw`, `still(region, size)`, `animate_diff(old, new)`, `anchor(key) -> Rect`, `pick(x, y)` |
-| `engine` | The WebAssembly facade and the four builds, one entry file each (`sim` with `script`, `review` with `sim`, `script` and `lumen`, `render`, `schema`); steps each game as `game.step(pads, &mut scripts)`; the only crate with `unsafe`, in `abi.rs` | The numeric ABI for `sim.wasm` and `review.wasm` (build-plan 3.4); wasm-bindgen exports for `render.wasm` and `schema.wasm` |
-| `cli` | `wbx`, a native dev tool, never deployed and never producing a verdict | `codegen [--check]`, `replay`, `trace`, `corpus [--compare-wasm]`, `minimise`, `bench`, `pack` (load, validate, render a camera path, play a sample game; the tool a build agent uses inside its sandbox) |
+| `render` | One renderer instance per page: frame list, framing (the look part of each camera), WebGL2 and CPU backends behind a small backend trait with no GL types outside `webgl2.rs`, the `ink2d` and `toon3d` pipelines, meshes and world pack look parts per tier, decorative HUD, glyphs drawn in Rust through `GlyphSource` into the text atlas, diff animator, picking, anchors, stills, and look checks on CPU frames (`look.rs`, for Lumen's look findings) | `Renderer::new(Backend, Tier)`, `frame(&FrameData, alpha)`, `draw`, `still(region, size)`, `animate_diff(old, new)`, `anchor(key) -> Rect`, `pick(x, y)` |
+| `engine` | The WebAssembly facade and the four builds, one entry file each (`sim` with `script`, `review` with `sim`, `script` and `lumen`, `render`, `schema`); the native host library (`native.rs`), whose functions the wasm exports shim; the `LiveClient` (`live.rs`); steps each game as `game.step(pads, &mut scripts)`; the only crate with `unsafe`, all of it in `abi.rs`, which does the pointer handling for both the wasm exports and the C ABI, so the guard's one exception doesn't widen | The numeric ABI for `sim.wasm` and `review.wasm` (build-plan 3.4); wasm-bindgen exports for `render.wasm` and `schema.wasm`; the native Rust API and its C ABI with a generated header, built for x86-64 and aarch64 and never on the verdict path; `LiveClient` |
+| `cli` | `wbx`, a native dev tool that runs through the native host library, never deployed and never producing a verdict | `codegen [--check]`, `replay`, `trace`, `corpus [--compare-wasm]`, `minimise`, `bench`, `pack` (load, validate, render a camera path, play a sample game; the tool a build agent uses inside its sandbox) |
 
 What `sim` does not contain: a `dims` flag, a `dim3` feature or a Rapier dependency. `rapier2d`
 and `rapier3d` keep explicit discriminants in the mode enum in `schema` (A7), and validation
@@ -287,14 +320,14 @@ Each package exposes its interface from `src/index.ts` only.
 |---|---|---|
 | `@wishbox/config` | Every TypeScript config in the repo; Rust configs stay at the root | `tsconfig.base.json`, `eslint.config.js`, Prettier config |
 | `@wishbox/spec` | Generated types and schemas, no runtime | `Recipe`, `Op`, `TurnResult`, `CardRequest`, `schemas/*.json`, `wishbox-mechanics.d.ts`, slices |
-| `@wishbox/engine` | The only code that touches wasm | `loadSim`, `loadReview`, `loadRender`, `Schema.apply/validate/hash/index`, `Game`, `Reviewer` (worker in browsers, `worker_threads` in Node), `Stage`, `TapeRecorder`, `EnginePool` (by pin) |
+| `@wishbox/engine` | The only code that touches wasm | `loadSim`, `loadReview`, `loadRender`, `Schema.apply/validate/hash/index`, `Game`, `Reviewer` (worker in browsers, `worker_threads` in Node), `Stage`, `TapeRecorder`, `EnginePool` (by pin), and from LIV-4 a binding to the Rust `LiveClient` that the socket feeds |
 | `@wishbox/protocol` | The client and server contract | `Turn`, `TurnEvent`, `VersionUpload`, `ShareRequest`, `ApiError`, validators |
 | `@wishbox/mechanics` | Compile model-written modules to bytecode (server only) | `compile(source, apiMajor) -> { bytecode, header, diagnostics }`, `canonicalise(source)` |
-| `@wishbox/client` | Everything the builder does that isn't drawing; no DOM | `createSession(deps)`, stores for game, versions, turns and cards; actions `say`, `knob`, `fix`, `undo`, `play`, `share` |
+| `@wishbox/client` | Session state only, under the thin client rule below: everything the builder does that isn't drawing, with no DOM, no business rules and no ops or hashes; online play's socket, with the rollback logic in the `LiveClient` | `createSession(deps)`, stores for game, versions, turns and cards; actions `say`, `knob`, `fix`, `undo`, `play`, `share` |
 | `@wishbox/agents` | One turn, model side | `runTurn(ctx, turn, deps): AsyncIterable<TurnEvent>`; `ModelClient` (live, cassette) |
 | `@wishbox/db` | Data access | `db`, `withFamily(id, tx => ...)`, typed queries, `jobs.enqueue/claim/complete`, migrations |
 | `@wishbox/ui` | Solid components for the Wishbox app | Tokens, controls, card shell, accessible primitives |
-| `@wishbox/overlays` | Interactive in-game widgets as DOM over the stage (ui-and-brand.md section 2) | `GameOverlays(props: { widgets: FrameWidgets, seat, tokens: OverlayTokens, send })`: reads the frame's widget section, places each overlay with `anchor(key)`, sends `choice` seat events and Pad writes back through `@wishbox/engine` |
+| `@wishbox/overlays` | Interactive in-game widgets as DOM over the stage (ui-and-brand.md section 2); one renderer of the frame's widget layout, which a native renderer can follow too | `GameOverlays(props: { widgets: FrameWidgets, seat, tokens: OverlayTokens, send })`: reads the frame's widget section, places each overlay from its placement hint and `anchor(key)`, takes focus from the frame's default focus and focus order, maps keys and gamepad buttons to the navigation actions `move`, `confirm` and `back`, and sends `choice` seat events and Pad writes back through `@wishbox/engine` |
 | `@wishbox/images` | The whole image lane, server only (art-pipeline.md section 9.2): provider adapters, safety gates, post-processing, the asset store, arrival and art cost | `ImageProvider` for `nb3` and `gpt26`, the per-kind provider config, failover, one telemetry shape, and the lane's job steps that the `jobs` role runs |
 | `@wishbox/brand` | Wishbox identity | Tokens, fonts, the mark, app icons, Hatch and Tick art |
 | `apps/web` | The product | Routes for home, builder, play, embed, grown-up |
@@ -310,8 +343,11 @@ wasm; only `db` imports Drizzle and `pg`; only `agents` imports the Anthropic SD
 the DOM; `overlays` imports neither `@wishbox/ui` nor `@wishbox/brand`, since `ui` exports
 the Wishbox tokens and `overlays` → `ui` → `brand` would get around the rule, and the renderer
 never imports `brand`, so no game picks up the app's colours (overlay tokens come from
-`art::overlay_tokens`); `apps/live` imports only `protocol`, `engine` and `spec`, and never `db`; apps
-never import each other; nothing imports mocking libraries; the fault-injection model is
+`art::overlay_tokens`); `apps/live` imports only `protocol`, `engine` and `spec`, and never `db`; `client`
+imports no business rules: it doesn't import `agents`, `db`, `mechanics` or `images`, and
+re-implements no op, hash or rollback step (it calls `engine` for them); `overlays` reads no
+DOM key names outside its one navigation-action mapping; `render` pipeline code imports no GL
+types outside `webgl2.rs`; apps never import each other; nothing imports mocking libraries; the fault-injection model is
 importable only from `harness/sessions/faults`.
 
 `apps/live` can't compile WebAssembly from bytes at run time (to confirm against current
@@ -319,6 +355,18 @@ Cloudflare docs, live-play.md section 6.1), so its build imports the carried `si
 as modules, listed by sha256 in its deploy manifest. `apps/packs` runs agent sessions only
 inside sandboxes made from `infra/sandbox`; its gates run outside the sandbox, and every
 verdict they use comes from `review.wasm` in the engine pool, never from `wbx`.
+
+**The thin client rule** (ADR 021, decided 2026-12-25). Business rules stay on the server, and
+ops and hashes stay in `schema`. `@wishbox/client` holds only session state, so a native shell
+re-implements little: it binds the same server API and the same engine functions through the
+native host. An embedded interpreter without a JIT (QuickJS or Hermes) is recorded as an escape
+hatch for running `client` inside a native shell, subject to each platform's policy. It isn't
+planned.
+
+**The mechanics capability boundary** (ADR 005, amended 2026-12-25). Modules can't reach
+network, storage, platform services or UI outside the game surface. The `script` API registry
+has no entry that could, and MEC-2's registry check and the hostile corpus test it as an
+invariant (build-plan oracle O12).
 
 Types flow one way: a change to `crates/schema` or the `script` API registry runs `wbx
 codegen`, which rewrites `packages/spec`; Turbo rebuilds the wasm; everything else imports types
@@ -387,7 +435,8 @@ re-implements `apply` or a hash.
 The test strategy is in [build-plan.md](build-plan.md) section 6: the simulation harness and
 its oracles, the e2e flows, unit and integration policy, the determinism matrix, fuzzing, evals,
 `budgets.toml` and the CI tiers. The determinism matrix gains workerd on every commit
-(live-play.md section 6.3), and `budgets.toml` gains the combined `sim.wasm` size line, the
+(live-play.md section 6.3) and the native host library on x86-64 and aarch64, which runs the
+golden tapes per commit and must give the same hashes as the wasm (build-plan 6.7, oracle O11), and `budgets.toml` gains the combined `sim.wasm` size line, the
 `live_worker_bundle` line and the `pack_sim` row. The other per-tier 3D and pack lines in
 world-packs.md section 7.3 join it only once the P0-7 devices have measured them (build-plan.md
 sections 3.8 and 6.8).
