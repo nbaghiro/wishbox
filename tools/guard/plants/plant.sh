@@ -46,6 +46,26 @@ pub fn wave(x: f32) -> f32 {
     f32::sin(x)
 }'
 
+sin_cos_path='#[must_use]
+pub fn turn(x: f64) -> (f64, f64) {
+    f64::sin_cos(x)
+}'
+
+sin_cos_method='#[must_use]
+pub fn turn(x: f64) -> (f64, f64) {
+    x.sin_cos()
+}'
+
+f32_sin_cos_path='#[must_use]
+pub fn turn(x: f32) -> (f32, f32) {
+    f32::sin_cos(x)
+}'
+
+f32_sin_cos_method='#[must_use]
+pub fn turn(x: f32) -> (f32, f32) {
+    x.sin_cos()
+}'
+
 hash_map='use std::collections::HashMap;
 
 #[must_use]
@@ -125,6 +145,14 @@ clippy_rejects "the method form x.min(y)" disallowed_methods "$min_method"
 clippy_rejects "a float as cast" cast_possible_truncation "$float_cast"
 clippy_rejects "f32::sin" disallowed_methods "$f32_sin_path"
 guard_rejects "f32::sin" float-method "$f32_sin_path"
+clippy_rejects "f64::sin_cos" disallowed_methods "$sin_cos_path"
+guard_rejects "f64::sin_cos" float-method "$sin_cos_path"
+clippy_rejects "the method form x.sin_cos() on f64" disallowed_methods "$sin_cos_method"
+guard_rejects "the method form x.sin_cos() on f64" float-method "$sin_cos_method"
+clippy_rejects "f32::sin_cos" disallowed_methods "$f32_sin_cos_path"
+guard_rejects "f32::sin_cos" float-method "$f32_sin_cos_path"
+clippy_rejects "the method form x.sin_cos() on f32" disallowed_methods "$f32_sin_cos_method"
+guard_rejects "the method form x.sin_cos() on f32" float-method "$f32_sin_cos_method"
 clippy_rejects "a HashMap" disallowed_types "$hash_map"
 guard_rejects "a HashMap" disallowed-type "$hash_map"
 clippy_rejects "a lint attribute" allow_attributes "$lint_attribute"

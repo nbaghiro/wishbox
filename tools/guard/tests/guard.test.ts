@@ -718,6 +718,21 @@ describe("determinism bans (A3, A8, abi-v1.md 2.4)", () => {
         }
     });
 
+    // sin_cos is sin and cos in one call, so abi-v1.md 2.4 bans it with them.
+    it("rejects sin_cos through its path and as a method on both float types", () => {
+        const plants = [
+            j("let a = f6", "4::sin_cos(x);\n"),
+            j("let a = f3", "2::sin_cos(x);\n"),
+            j("let (s, c) = angle.sin", "_cos();\n"),
+            j("let (s, c) = 0.5_f32.sin", "_cos();\n"),
+            j("let a = <f6", "4>::sin_cos(x);\n"),
+        ];
+        for (const src of plants) {
+            expect(rules("crates/sim/src/step.rs", src), src).toContain("float-method");
+            expect(rules("crates/render/src/frame.rs", src), src).toContain("float-method");
+        }
+    });
+
     it("leaves the pinned float functions and longer names alone", () => {
         for (const name of [
             "sqrt",

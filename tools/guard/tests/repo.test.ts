@@ -142,6 +142,7 @@ describe("the Rust toolchain (P0-2, D1 as amended)", () => {
             "signum",
             "rem_euclid",
             "div_euclid",
+            "sin_cos",
         ];
         const allowed = ["sqrt", "abs", "copysign", "floor", "ceil", "trunc", "round_ties_even"];
         const methods = paths("disallowed-methods");
@@ -236,7 +237,8 @@ describe("the TypeScript workspace (P0-2, D8, monorepo.md)", () => {
         }
     });
 
-    // The Solid apps and packages (monorepo.md) are .tsx, and `pnpm typecheck` must read them.
+    // The Solid apps and packages (monorepo.md) are .tsx, and `pnpm typecheck` must read them, the
+    // harness flows, evals and fuzz included.
     it("type-checks the Solid .tsx files with the workspace's compiler options", () => {
         const config = json("packages/config/tsconfig.json");
         const include = (config["include"] ?? []) as string[];
@@ -248,6 +250,9 @@ describe("the TypeScript workspace (P0-2, D8, monorepo.md)", () => {
             "packages/overlays/src/panel.tsx",
             "packages/client/src/index.ts",
             "tools/guard/src/index.ts",
+            "harness/flows/families/play.tsx",
+            "evals/src/runner.ts",
+            "fuzz/src/specs.ts",
         ]) {
             expect(reads(path), path).toBe(true);
         }
