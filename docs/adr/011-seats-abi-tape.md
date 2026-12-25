@@ -234,7 +234,7 @@ Contract rows: reversible by ADR during Phase 0, an interface change after it.
 | Server certifies a multi-seat tape and rejects a wrong winner; 10× retry | LUM-8 |
 | One end-to-end test through web, server, worker and wasm; API snapshots committed | P0-3 |
 | P0-3 recipe, the eight spike modules and a two-seat tape equal on seven targets over 100,000 steps; reproducible build | P0-5 |
-| New Lumen cost spike: search time and memory on a named tier 3 device | no unit id yet |
+| New Lumen cost spike: search time and memory on a named tier 3 device | P0-9 |
 
 ## Still open
 
@@ -249,7 +249,7 @@ the default until he answers.
 | 4 | Deleting one child's inputs from a shared tape | That child's seat stream and every combined tape that includes it are deleted; the other family keeps its own stream and result, no longer replayable as a full session. ADR 009 owns it | kc 7 item 20; live-play 8.4 |
 | 5 | Finishability per player in multi-player games | As proposed in lumen-composed.md 9.1. ADR 016 owns it | kc 7 item 21 |
 | 6 | `review.quick` before commit | build-plan.md 3.7 step 6 and releases-and-turns.md still put `review.quick` on the server pool before commit, which section 6 doesn't settle. Default, proposed here: the server's `review.quick` runs every stage except the planner and generic search, and the client's search result follows as step 6's "client review to follow" path. ADR 016 or 018 should settle it | build-plan 3.7; engine-readiness 2 item 6 |
-| 7 | The Lumen cost spike's unit | It has no row in build-plan.md 4.1. Default: it runs after P0-4 and before P0-5, per engine-readiness section 6 step 5 | engine-readiness 2 item 4, 6 |
+| 7 | The Lumen cost spike's unit | Settled 2026-12-25: it is P0-9 in build-plan.md 4.1, depending on P0-3 and running beside P0-4 and P0-5 | engine-readiness 2 item 4, 6 |
 
 Split screen isn't decided for the pilot; the kernel needs nothing extra for it.
 

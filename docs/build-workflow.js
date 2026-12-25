@@ -27,7 +27,7 @@ const GATES = [
     { id: "G2", milestone: "M2", title: "Lumen and mechanics on real games" },
     { id: "G3", milestone: "M3", title: "A kid can make, change and play a game in the wave 1 families" },
     { id: "R0", milestone: "R0", title: "The R0 checks on Naib's devices, the home build" },
-    { id: "G4", milestone: "M4", title: "Ready for families, one of the R1 gates" },
+    { id: "G4", milestone: "M4", title: "Ready for families, one of the eight R1 gates" },
     { id: "L3", milestone: "R1", title: "Live play with friends, inside R1" },
 ];
 
@@ -37,7 +37,7 @@ const GATES = [
 // kind "founder": Naib's own actions, recorded in docs/plan-status.json.
 // Later-wave units (suffix L) are done wave by wave in the order of build-plan.md 5.3.3,
 // and count as done only when every wave from 2 to 5 has passed.
-const P0 = ["P0-1", "P0-2", "P0-3", "P0-4", "P0-5", "P0-6", "P0-7", "P0-8"];
+const P0 = ["P0-1", "P0-2", "P0-3", "P0-4", "P0-5", "P0-6", "P0-7", "P0-8", "P0-9"];
 
 // The start gate is split (build-plan.md 7.6, decided by Naib on 2026-12-25). Naib records each
 // merged ADR in docs/plan-status.json as "ADR-NNN". The engine ADRs start Phase 0 and the engine
@@ -78,10 +78,11 @@ const UNITS = [
     { id: "P0-2", m: "M0", lane: "OPS", kind: "build", deps: ["P0-1"] },
     { id: "P0-3", m: "M0", lane: "SIM", kind: "build", deps: ["P0-2"] },
     { id: "P0-4", m: "M0", lane: "MEC", kind: "build", deps: ["P0-3"] },
-    { id: "P0-5", m: "M0", lane: "HAR", kind: "build", deps: ["P0-3"] },
-    { id: "P0-6", m: "M0", lane: "HAR", kind: "build", deps: ["P0-4", "P0-5"] },
+    { id: "P0-5", m: "M0", lane: "HAR", kind: "build", deps: ["P0-3", "P0-4"] },
+    { id: "P0-6", m: "M0", lane: "HAR", kind: "build", deps: ["P0-3"] },
     { id: "P0-7", m: "M0", lane: "PIL", kind: "founder", deps: [] },
     { id: "P0-8", m: "M0", lane: "CON", kind: "spike", deps: ["P0-2"] },
+    { id: "P0-9", m: "M0", lane: "LUM", kind: "spike", deps: ["P0-3"] },
 
     { id: "SCH-1", m: "M1", lane: "SCH", kind: "build", deps: P0 },
     { id: "SCH-2", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-1"] },

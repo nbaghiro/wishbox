@@ -912,6 +912,23 @@ alongside P0-4.
 | P0-6 Sizes and budgets | Measure each of the four wasm builds with realistic dependencies, with every pilot physics mode in `sim.wasm` and both the 2D batcher and `toon3d` in `render.wasm` (D9); the live Worker bundle with the carried engine builds; first-load bytes and time to first frame on the throttled profile | `budgets.toml` size ceilings set to measurement plus 10%; the size gate runs per commit; a written answer to whether one simulation build carries 2D and 3D within budget, or a separate 3D build is needed (D9) |
 | P0-7 Founder actions | Order the three devices (Celeron N4000 Chromebook, 7th-generation iPad, Fire HD 8) with a delivery date; claim the port block; engage counsel; start eval dataset drafting and label the P0-8 open prompts (O14); run prototype sessions with own kids and classify requests (eng 13.3); ask Google in writing whether Nano Banana 3 may be used in a service directed at children, ask OpenAI about the consent and zero-retention conditions for gpt-image-2.6 flare, and have counsel start the list of providers whose terms R1 needs (O28) | Recorded in `docs/plan-status.json` |
 | P0-8 Blocks spike | releases-and-turns.md section 7: the block schema as TypeScript types with a registry stub, 20 demo prompts and about 50 open prompts, the version 1 and version 2 pipelines, a throwaway validator and a throwaway block interpreter over the prototype cores; the twenty demo games hand-written as block recipes inside the spike, which serve as the base index, the `example` pool (demo prompts scored leave-one-out) and the input to a throwaway effect-graph and potential pass, so the cost of Lumen's static pass per version has a first figure (lumen-composed.md section 10). No trap-seeking bot; its cost is first measured in LUM-5. Throwaway code, except the prompt set, with the demo recipes kept as drafts for CON-8. Estimate about three weeks, alongside P0-4 (releases-and-turns.md section 7.3) | The eight measurements of releases-and-turns.md section 7.2 on about 420 runs, the eighth being the static pass's time per demo recipe, written into the Phase 0 report with the machine and network named; the targets of section 7.3 (proposed there) met, or a written decision on a miss under the rule in 7.3; live spend within the cap (US$150, proposed there) |
+| P0-9 Lumen cost spike | A throwaway planner and trap search over the prototype's reach graph, run on the Lantern Peaks base and one `char3d` heightfield case (engine-readiness-2026-12-25.md section 2, item 4), under `spikes/P0-9/`, with a report | Search time and memory per version measured on a named tier 3 device (or its throttled profile until P0-7's devices arrive), stated against `client_verdict_tier2` and `work_units` in `budgets.toml`; the G0 report says whether the client-side proof search (ADR 011) fits, and if not, what LUM-3 and LUM-5 must change |
+
+**Dependencies and lanes (decided 2026-12-25).** The workflow reads these; it doesn't infer them.
+
+| Unit | Depends on | Lane | Kind |
+|---|---|---|---|
+| P0-1 | none | DOC | outside the workflow (the ADRs) |
+| P0-2 | P0-1 | OPS | build |
+| P0-3 | P0-2 | SIM | build. It scaffolds every crate, package and app path in the tree, beyond SIM's own paths; each lane owns its paths after P0-3 |
+| P0-4 | P0-3 | MEC | build. The compiler, verifier and interpreter are kept in `packages/mechanics` and `crates/script`; only its kernel is throwaway, under `spikes/P0-4/` (ADR 005) |
+| P0-5 | P0-3, P0-4 | HAR | build. It runs P0-4's eight modules on every target, workerd included |
+| P0-6 | P0-3 | HAR | build. It measures the builds as they stand and folds in P0-4's interpreter size when that lands |
+| P0-7 | none | PIL | founder. It counts as done when the three devices are on the desk, not when they're ordered; Naib records `P0-7` then |
+| P0-8 | P0-2 | CON | spike, under `spikes/P0-8/` |
+| P0-9 | P0-3 | LUM | spike, under `spikes/P0-9/` |
+
+A spike's `spikes/<unit>/` folder belongs to that unit's lane. G0 needs all nine units. P0-7 can finish late: G0's report then says which measurements are on throttled profiles and must be repeated on the devices.
 
 ### 4.2 The Phase 0 ADRs
 
@@ -1178,7 +1195,7 @@ days cover the six providers of waves 3 to 5.
 | LIV-2 (new) | Ghost runs in the review worker (live-play.md section 7); built during the R0 checks for use within a family, and across families with LIV-1 in R1 | SIM-9, APP-5 | 5 | live-play.md section 9 ghost tests; the ghost track within its memory line |
 
 **M4: Sharing, safety operations, later families and ghost runs across families. Gate G4
-"ready for families", one of the R1 gates (releases-and-turns.md section 1.4).**
+"ready for families", one of the eight R1 gates in releases-and-turns.md section 1.4.**
 
 | Unit | Builds | Depends | Days | Accept |
 |---|---|---|---|---|
@@ -1344,12 +1361,12 @@ change at 2.5, and about a week more at 3.0, which would move that row of 5.3.6 
 
 | Weeks (estimate) | Milestone | Unit-days (estimate) | Critical path, days (estimate) | Critical path | Parallel lanes |
 |---|---|---|---|---|---|
-| 1 to 4 | M0 Phase 0, G0 | Not costed per unit | | P0-1 (ADRs 001 to 022), P0-3, P0-4 with P0-8 alongside, P0-5 | P0-2, P0-6, P0-7 |
+| 1 to 4 | M0 Phase 0, G0 | Not costed per unit | | P0-1 (the engine ADRs), P0-2, P0-3, P0-4 with P0-8 alongside, P0-5 | P0-6, P0-7, P0-9 |
 | 5 to 19 | M1, G1 | 150 | 55 | SCH-1, SCH-2, SCH-4, SIM-2 to SIM-6, the last part of TRN-11 | SCH-3, 5 to 10, SIM-1, 7 to 9, DAT-1 to 3, REN-1, 2, HAR-1, 2, 6, OPS-1, CON-1, 5, the rest of TRN-11 |
 | 20 to 44 | M2, G2 | 263 | 43 | LUM-1, LUM-2, LUM-3, LUM-4, LUM-5, LUM-7, with MEC-1, LUM-10 and LUM-11 joining at LUM-4 | MEC-2 to 6, LUM-6, 8, 9, 12, 14, REN-3 to 6, 9, DAT-4, 5, 8, APP-1, 2, HAR-3, 4, 7, 8, CON-2, 3, 8, WPK-1, IMG-1, 2, 4, 6 |
 | 45 to 68 | M3, G3 (wave 1) | 250 | 53 | TRN-1 to TRN-4, TRN-7, IMG-7, IMG-10a; the next longest chain, TRN-1 to TRN-4, TRN-7 and TRN-8, is 34 days | TRN-5, 6, 9, 10, APP-3 to 6, 9, REN-7, 8, DAT-9, OPS-2, 3, CON-4, 6, 7, HAR-5, 9, WPK-2 to 4, IMG-3, 8, 9, 11 |
 | 69 to 71 | R0 checks | 5 for LIV-2; the checks themselves aren't costed per unit | | The R0 checks of releases-and-turns.md 1.3 on Naib's devices | LIV-2 within the family; wave 2 parity (its CON-8L demos and LUM-14L runs, counted in M4) |
-| 72 to 91 | M4, G4 (one of the R1 gates), waves 2 to 5 | 202 | 48 | SIM-10, CON-1L, CON-7L, PIL-6 (DAT-6 is built first so consent is tested early, but doesn't sit on this chain) | PIL-1 to 5, LIV-1, DAT-6, APP-7, 8, OPS-4 to 6, DAT-7, SIM-11, LUM-2L, LUM-6L, LUM-12L, LUM-14L, LUM-13, CON-8L, WPK-5, IMG-5, 10b |
+| 72 to 91 | M4, G4 (one of the eight R1 gates), waves 2 to 5 | 202 | 48 | SIM-10, CON-1L, CON-7L, PIL-6 (DAT-6 is built first so consent is tested early, but doesn't sit on this chain) | PIL-1 to 5, LIV-1, DAT-6, APP-7, 8, OPS-4 to 6, DAT-7, SIM-11, LUM-2L, LUM-6L, LUM-12L, LUM-14L, LUM-13, CON-8L, WPK-5, IMG-5, 10b |
 | About 4 weeks of R1 after G4 | Live play at home (L1) and with friends (L3) | 27 | 18 | LIV-3, LIV-4 | LIV-5, WPK-6 |
 
 **Pending re-baseline input (console changes, 2026-12-25):** the ten console-release.md changes add about 22 unit-days (estimate) that the table above doesn't count: 7 in M1 (SCH-9, SIM-5, SIM-9, REN-1, REN-2), 7 in M2 (REN-3, REN-6, DAT-5, MEC-2), 3 in M3 (TRN-1, APP-9) and 5 after G4 (LIV-4), plus about 1 to 2 days in Phase 0, with SIM-5 and TRN-1 on their milestones' critical paths and SIM-9 on the chain to TRN-11b; ADR 020 takes them up when it is re-planned.
