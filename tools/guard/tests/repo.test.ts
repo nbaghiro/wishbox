@@ -745,6 +745,20 @@ describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
         expect(gated.length).toBeGreaterThan(0);
     });
 
+    it("never reads V8 coverage from a turbo cache hit that does not restore it", () => {
+        const test = table(table(json("turbo.json")["tasks"])["test"]);
+        const outputs = Array.isArray(test["outputs"]) ? (test["outputs"] as string[]) : [];
+        const restored = outputs.includes("coverage/**");
+        const runs = inTier("commit").filter(
+            (s) => /--coverage/.test(s.command) && /\bturbo run test\b/.test(s.command),
+        );
+        expect(runs.length).toBeGreaterThan(0);
+        const uncached = runs.every((s) =>
+            /--force\b|--cache=local:,remote:|--no-cache\b/.test(s.command),
+        );
+        expect(restored || uncached).toBe(true);
+    });
+
     it("calls one validation command with a tier from every schedule (section 6.10)", () => {
         const scripts = table(json("package.json")["scripts"]);
         expect(typeof scripts["validate"]).toBe("string");

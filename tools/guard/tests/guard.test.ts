@@ -811,6 +811,90 @@ describe("determinism bans (A3, A8, abi-v1.md 2.4)", () => {
     });
 });
 
+describe("no RefCell, Rc or trait objects in sim and lumen (B3, monorepo.md Strictness)", () => {
+    const plants = [
+        j("use std::cell::Ref", "Cell;\n"),
+        j("pub struct W {\n    pub cell: std::cell::Ref", "Cell<u32>,\n}\n"),
+        j("use std::rc::R", "c;\n"),
+        j("pub struct W {\n    pub shared: R", "c<u32>,\n}\n"),
+        j("let w = R", "c::new(0);\n"),
+        j("pub fn modes() -> Vec<Box<d", "yn Mode>> {\n    Vec::new()\n}\n"),
+        j("pub fn run(p: &d", "yn FactProvider) {}\n"),
+    ];
+
+    it("rejects each in sim and lumen", () => {
+        for (const path of ["crates/sim/src/step.rs", "crates/lumen/src/providers.rs"]) {
+            for (const src of plants) {
+                expect(rules(path, src), `${path}: ${src}`).toContain("disallowed-type");
+            }
+        }
+    });
+
+    it("leaves other crates alone", () => {
+        for (const path of [
+            "crates/render/src/glyphs.rs",
+            "crates/engine/src/native.rs",
+            "crates/script/src/interp.rs",
+        ]) {
+            for (const src of plants) {
+                expect(rules(path, src), `${path}: ${src}`).toEqual([]);
+            }
+        }
+    });
+
+    it("leaves names that only share a prefix alone", () => {
+        const src =
+            "let dynamic = 1;\nfn rc_count() -> u32 { 0 }\nstruct Rcx;\nlet refcells = 2;\n";
+        expect(rules("crates/sim/src/step.rs", src)).toEqual([]);
+        expect(rules("crates/lumen/src/bot.rs", src)).toEqual([]);
+    });
+});
+
+describe("render pipeline code and GL types (monorepo.md import rules, REN-1)", () => {
+    const plants = [
+        j("use web_sys::WebGl2", "RenderingContext;\n"),
+        j("use web_sys::{WebGl", "Buffer, WebGl", "Program};\n"),
+        j("pub fn draw(gl: &web_sys::WebGl2", "RenderingContext) {}\n"),
+        j("use glo", "w::HasContext;\n"),
+    ];
+
+    it("rejects GL types in render outside webgl2.rs", () => {
+        for (const path of [
+            "crates/render/src/ink2d.rs",
+            "crates/render/src/toon3d.rs",
+            "crates/render/src/frame.rs",
+        ]) {
+            for (const src of plants) {
+                expect(rules(path, src), `${path}: ${src}`).toContain("import-boundary");
+            }
+        }
+    });
+
+    it("allows GL types in webgl2.rs", () => {
+        for (const src of plants) {
+            expect(rules("crates/render/src/webgl2.rs", src), src).toEqual([]);
+        }
+    });
+});
+
+describe("the renderer never imports brand (monorepo.md import rules)", () => {
+    const plants = [
+        j('const FONT: &[u8] = include_bytes!("../../../packages/', 'brand/fonts/app.woff2");\n'),
+        j('const TOKENS: &str = include_str!("../../../packages/', 'brand/src/tokens.json");\n'),
+    ];
+
+    it("rejects brand assets in render", () => {
+        for (const src of plants) {
+            expect(rules("crates/render/src/glyphs.rs", src), src).toContain("import-boundary");
+        }
+    });
+
+    it("allows the game font set from catalog", () => {
+        const src = 'const FONT: &[u8] = include_bytes!("../../../catalog/fonts/game.woff2");\n';
+        expect(rules("crates/render/src/glyphs.rs", src)).toEqual([]);
+    });
+});
+
 describe("unsafe code and the one exception (D8, A8)", () => {
     const plant = j("pub fn read(p: *const u8) -> u8 {\n    un", "safe { *p }\n}\n");
 
