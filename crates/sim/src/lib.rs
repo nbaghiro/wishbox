@@ -4,6 +4,7 @@
 mod cost;
 mod frame;
 mod math;
+mod modules;
 mod pack;
 mod query;
 mod refs;
@@ -44,6 +45,7 @@ pub use blocks::outcome::Status;
 pub use cost::{BLOCK_BUDGET, Budget, FIRING_CAP};
 pub use math::{Finite, S32, SVec3, Site, Vec3};
 pub use modes::collide::{Modes, Motion, PhysicsMode, overlaps};
+pub use modules::{ACTIONS, GAME_OWNER, Kick, Steer, Surface};
 pub use query::{COUNT, POINT, QueryError, query};
 pub use rig::{Rig, VIEW_HALF_HEIGHT, VIEW_HALF_WIDTH};
 pub use rng::Rng;

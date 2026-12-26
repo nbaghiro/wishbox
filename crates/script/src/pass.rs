@@ -1,48 +1,127 @@
-//! The module pass: `Scripts` runs each loaded module once in the Rules phase through
-//! `sim`'s step hooks, within a fixed fuel per module per step.
+//! The module pass and the handlers: `Scripts` runs each loaded module's handlers at the fixed
+//! points of the step through `sim`'s step hooks (ADR 005 section 5), over its live attached
+//! owners in spawn key order, within a fixed fuel per module per step. A module with no handlers
+//! runs its code from the start once in the Rules phase.
 
 use crate::bytecode::Module;
-use crate::interp::{RunError, run};
+use crate::interp::{Host, RunError, exec, run};
 use crate::needs::BoundNeeds;
-use sim::{Fault, FaultKind, StepCtx, StepHooks};
+use crate::verify::{CONTACT, INPUT, Layout, STEER, STEP, layout};
+use sim::{Fault, FaultKind, GAME_OWNER, StepCtx, StepHooks, Surface};
 
-/// The fuel one module may spend in one step.
-pub const FUEL_PER_STEP: u32 = 10_000;
+/// The fuel one module may spend in one step, `[fuel] module_step` in `budgets.toml`.
+pub const FUEL_PER_STEP: u32 = 20_000;
 
-/// The modules a game runs, with their bound needs and each one's last value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Loaded {
+    module: Module,
+    layout: Layout,
+    bound: Vec<u16>,
+}
+
+/// The modules a game runs, with their bound needs, each one's last value and the fuel each has
+/// spent in the step being run.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Scripts {
-    modules: Vec<(Module, BoundNeeds)>,
+    modules: Vec<Loaded>,
     values: Vec<i64>,
+    spent: Vec<u32>,
+}
+
+fn fault(e: RunError, index: u32) -> Fault {
+    match e {
+        RunError::OutOfFuel { .. } | RunError::Depth { .. } => {
+            Fault::new(FaultKind::ModuleFuel, index, FUEL_PER_STEP)
+        }
+        RunError::Overflow { .. } => Fault::new(FaultKind::ModuleScope, index, 0),
+        RunError::Need { api, .. } => Fault::new(FaultKind::ModuleNeed, index, u32::from(api)),
+        RunError::Malformed { .. } | RunError::Exhausted { .. } => {
+            Fault::new(FaultKind::Internal, index, 0)
+        }
+    }
 }
 
 impl Scripts {
-    /// Loads verified modules with their bound needs.
+    /// Loads verified modules, in rank order, with their bound needs: one `BoundNeeds` per
+    /// module with an index for each need, or with none to leave every need unbound, in which
+    /// case reads through it see nothing and writes do nothing.
     ///
     /// # Errors
     ///
-    /// `Internal` when a module's needs weren't all bound.
+    /// `Internal` when a module's needs are bound in part, or its prologue doesn't read.
     pub fn load(modules: &[Module], needs: &[BoundNeeds]) -> Result<Scripts, Fault> {
         let mut out = Scripts::default();
         for (n, m) in modules.iter().enumerate() {
-            let bound = needs.get(n).cloned().unwrap_or_default();
-            if bound.indices.len() != m.needs.len() {
-                return Err(Fault::new(
-                    FaultKind::Internal,
-                    u32::try_from(n).unwrap_or(0),
-                    0,
-                ));
-            }
-            out.modules.push((m.clone(), bound));
+            let internal = Fault::new(FaultKind::Internal, u32::try_from(n).unwrap_or(0), 0);
+            let layout = layout(m).map_err(|_| internal)?;
+            let total = m.needs.len() + layout.needs.len();
+            let bound = match needs.get(n) {
+                None if total == 0 => Vec::new(),
+                Some(b) if b.indices.is_empty() || b.indices.len() == total => {
+                    b.indices.get(m.needs.len()..).unwrap_or_default().to_vec()
+                }
+                Some(_) | None => return Err(internal),
+            };
+            out.modules.push(Loaded {
+                module: m.clone(),
+                layout,
+                bound,
+            });
             out.values.push(0);
+            out.spent.push(0);
         }
         Ok(out)
     }
 
-    /// The value each module returned in the last step.
+    /// The value each module with no handlers returned in the last step.
     #[must_use]
     pub fn values(&self) -> &[i64] {
         &self.values
+    }
+
+    /// Runs one handler of module `n` for one owner, charging the module's fuel.
+    fn handle(
+        &mut self,
+        n: usize,
+        kind: usize,
+        ctx: StepCtx,
+        surface: &mut Surface<'_>,
+        owner: u32,
+        args: &[i64],
+    ) -> Result<u32, Fault> {
+        let index = u16::try_from(n).unwrap_or(u16::MAX);
+        let loaded = &self.modules[n];
+        let Some(entry) = loaded.layout.handlers[kind] else {
+            return Ok(0);
+        };
+        let left = FUEL_PER_STEP.saturating_sub(self.spent[n]);
+        let words = loaded.layout.words;
+        let block = surface.block(index, owner, words);
+        let mut host = Host {
+            surface: Some(surface),
+            step: ctx.step,
+            module: index,
+            owner,
+            bound: &loaded.bound,
+            block,
+        };
+        let ran = exec(&loaded.module, &loaded.layout, &mut host, entry, args, left);
+        let block = std::mem::take(&mut host.block);
+        let (_, used) = ran.map_err(|e| fault(e, u32::from(index)))?;
+        if words > 0 {
+            surface.set_block(index, owner, &block);
+        }
+        self.spent[n] += used;
+        Ok(used)
+    }
+
+    /// The owners a module handles: each live instance in spawn key order, or the game.
+    fn owners(&self, n: usize, surface: &Surface<'_>) -> Vec<u32> {
+        if self.modules[n].layout.instance {
+            surface.live()
+        } else {
+            vec![GAME_OWNER]
+        }
     }
 }
 
@@ -63,11 +142,16 @@ impl StepHooks for Scripts {
         Ok(0)
     }
 
+    /// The pass with no game: each module with no handlers runs once. Without a game there is
+    /// no per-module fuel ledger, so an overrun is reported against the step's block budget.
     fn module_pass(&mut self, ctx: StepCtx) -> Result<u32, Fault> {
         let mut spent = 0;
-        for (n, (m, _)) in self.modules.iter().enumerate() {
+        for (n, loaded) in self.modules.iter().enumerate() {
+            if loaded.layout.has_handlers() {
+                continue;
+            }
             let index = u32::try_from(n).unwrap_or(u32::MAX);
-            match run(m, FUEL_PER_STEP, ctx.step) {
+            match run(&loaded.module, FUEL_PER_STEP, ctx.step) {
                 Ok((value, used)) => {
                     self.values[n] = value;
                     spent += used;
@@ -75,12 +159,115 @@ impl StepHooks for Scripts {
                 Err(RunError::OutOfFuel { used }) => {
                     return Err(Fault::new(FaultKind::BlockBudget, used, index));
                 }
-                Err(RunError::Malformed { .. }) => {
-                    return Err(Fault::new(FaultKind::Internal, index, 0));
-                }
+                Err(_) => return Err(Fault::new(FaultKind::Internal, index, 0)),
             }
         }
         Ok(spent)
+    }
+
+    fn on_input_in(&mut self, ctx: StepCtx, surface: &mut Surface<'_>) -> Result<u32, Fault> {
+        self.spent.fill(0);
+        let mut fuel = 0;
+        for n in 0..self.modules.len() {
+            let layout = &self.modules[n].layout;
+            if layout.handlers[INPUT].is_none() {
+                continue;
+            }
+            let inputs = layout.inputs.clone();
+            let pressed = |seat: u8| inputs.iter().copied().find(|a| surface.held(seat, *a));
+            let mut calls = Vec::new();
+            if layout.instance {
+                for key in surface.live() {
+                    if let Some(action) = surface.owner(key).and_then(pressed) {
+                        calls.push((key, action));
+                    }
+                }
+            } else if let Some(action) = (0..surface.seats()).find_map(pressed) {
+                calls.push((GAME_OWNER, action));
+            }
+            for (owner, action) in calls {
+                fuel += self.handle(
+                    n,
+                    INPUT,
+                    ctx,
+                    surface,
+                    owner,
+                    &[i64::from(owner), i64::from(action)],
+                )?;
+            }
+        }
+        Ok(fuel)
+    }
+
+    fn on_step_in(&mut self, ctx: StepCtx, surface: &mut Surface<'_>) -> Result<u32, Fault> {
+        let mut fuel = 0;
+        for n in 0..self.modules.len() {
+            for owner in self.owners(n, surface) {
+                fuel += self.handle(n, STEP, ctx, surface, owner, &[i64::from(owner)])?;
+            }
+        }
+        Ok(fuel)
+    }
+
+    fn on_steer_in(
+        &mut self,
+        ctx: StepCtx,
+        surface: &mut Surface<'_>,
+        key: u32,
+    ) -> Result<u32, Fault> {
+        let mut fuel = 0;
+        for n in 0..self.modules.len() {
+            if self.modules[n].layout.instance {
+                fuel += self.handle(n, STEER, ctx, surface, key, &[i64::from(key)])?;
+            }
+        }
+        Ok(fuel)
+    }
+
+    fn on_contact_in(
+        &mut self,
+        ctx: StepCtx,
+        surface: &mut Surface<'_>,
+        a: u32,
+        b: u32,
+    ) -> Result<u32, Fault> {
+        let mut fuel = 0;
+        for n in 0..self.modules.len() {
+            if self.modules[n].layout.instance {
+                for (me, other) in [(a, b), (b, a)] {
+                    let args = [i64::from(me), i64::from(other)];
+                    fuel += self.handle(n, CONTACT, ctx, surface, me, &args)?;
+                }
+            }
+        }
+        Ok(fuel)
+    }
+
+    fn module_pass_in(&mut self, ctx: StepCtx, surface: &mut Surface<'_>) -> Result<u32, Fault> {
+        let mut fuel = 0;
+        for n in 0..self.modules.len() {
+            let loaded = &self.modules[n];
+            if loaded.layout.has_handlers() {
+                continue;
+            }
+            let index = u16::try_from(n).unwrap_or(u16::MAX);
+            let left = FUEL_PER_STEP.saturating_sub(self.spent[n]);
+            let block = surface.block(index, GAME_OWNER, loaded.layout.words);
+            let mut host = Host {
+                surface: Some(&mut *surface),
+                step: ctx.step,
+                module: index,
+                owner: GAME_OWNER,
+                bound: &loaded.bound,
+                block,
+            };
+            let (value, used) = exec(&loaded.module, &loaded.layout, &mut host, 0, &[], left)
+                .map_err(|e| fault(e, u32::from(index)))?;
+            self.values[n] = value;
+            self.spent[n] += used;
+            fuel += used;
+        }
+        Ok(fuel)
     }
 }
 

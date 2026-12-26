@@ -137,20 +137,59 @@ impl<T> core::convert::From<T> for script::NeedsError
 pub fn script::NeedsError::from(T) -> T
 pub enum script::Op
 pub script::Op::Add
+pub script::Op::Attach(u8)
 pub script::Op::Call(u16)
+pub script::Op::Div
+pub script::Op::Dup
+pub script::Op::Enter(u8)
 pub script::Op::Eq
+pub script::Op::Field(u8, u16)
+pub script::Op::Handler(u8, u16)
+pub script::Op::Input(u8)
+pub script::Op::Invoke(u16, u8)
 pub script::Op::Jump(u16)
 pub script::Op::JumpIfZero(u16)
+pub script::Op::Le
+pub script::Op::ListGet(u16)
+pub script::Op::ListLen(u16)
+pub script::Op::ListPush(u16)
+pub script::Op::ListSet(u16)
 pub script::Op::Load(u8)
+pub script::Op::LoadField(u16)
+pub script::Op::LoadParam(u8)
 pub script::Op::Lt
 pub script::Op::Mul
+pub script::Op::Need(u8, u8)
+pub script::Op::Neg
+pub script::Op::Not
+pub script::Op::Num(u64)
+pub script::Op::NumAdd
+pub script::Op::NumDiv
+pub script::Op::NumEq
+pub script::Op::NumLe
+pub script::Op::NumLt
+pub script::Op::NumMul
+pub script::Op::NumNeg
+pub script::Op::NumRem
+pub script::Op::NumSub
+pub script::Op::Param(u64)
 pub script::Op::Pop
 pub script::Op::Push(i32)
+pub script::Op::Random(u32)
+pub script::Op::Rem
 pub script::Op::Return
+pub script::Op::Say(u32)
 pub script::Op::Store(u8)
+pub script::Op::StoreField(u16)
 pub script::Op::Sub
+pub script::Op::Swap
+pub script::Op::TempGet(u8)
+pub script::Op::TempLen
+pub script::Op::ToInt
+pub script::Op::ToNum
 impl script::Op
 pub fn script::Op::code(self) -> u8
+pub fn script::Op::is_declaration(self) -> bool
 impl core::clone::Clone for script::Op
 pub fn script::Op::clone(&self) -> Self
 impl core::cmp::Eq for script::Op
@@ -192,10 +231,19 @@ pub unsafe fn script::Op::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for script::Op
 pub fn script::Op::from(T) -> T
 pub enum script::RunError
+pub script::RunError::Depth
+pub script::RunError::Depth::at: usize
+pub script::RunError::Exhausted
+pub script::RunError::Exhausted::at: usize
 pub script::RunError::Malformed
 pub script::RunError::Malformed::at: usize
+pub script::RunError::Need
+pub script::RunError::Need::api: u16
+pub script::RunError::Need::at: usize
 pub script::RunError::OutOfFuel
 pub script::RunError::OutOfFuel::used: u32
+pub script::RunError::Overflow
+pub script::RunError::Overflow::at: usize
 impl core::clone::Clone for script::RunError
 pub fn script::RunError::clone(&self) -> Self
 impl core::cmp::Eq for script::RunError
@@ -240,6 +288,12 @@ pub enum script::VerifyError
 pub script::VerifyError::ApiMajor
 pub script::VerifyError::ApiMajor::host: u16
 pub script::VerifyError::ApiMajor::module: u16
+pub script::VerifyError::BadConstant
+pub script::VerifyError::BadConstant::at: usize
+pub script::VerifyError::BadDeclaration
+pub script::VerifyError::BadDeclaration::at: usize
+pub script::VerifyError::BadField
+pub script::VerifyError::BadField::at: usize
 pub script::VerifyError::BadLocal
 pub script::VerifyError::BadLocal::at: usize
 pub script::VerifyError::BadTarget
@@ -248,8 +302,12 @@ pub script::VerifyError::Decode(script::DecodeError)
 pub script::VerifyError::Depth
 pub script::VerifyError::Depth::at: usize
 pub script::VerifyError::FallsOff
+pub script::VerifyError::RandomReward
+pub script::VerifyError::RandomReward::at: usize
 pub script::VerifyError::ReturnDepth
 pub script::VerifyError::ReturnDepth::at: usize
+pub script::VerifyError::SteerWrites
+pub script::VerifyError::SteerWrites::at: usize
 pub script::VerifyError::Underflow
 pub script::VerifyError::Underflow::at: usize
 pub script::VerifyError::UnknownApi
@@ -529,10 +587,15 @@ pub fn script::Scripts::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::
 impl core::marker::StructuralPartialEq for script::Scripts
 impl sim::step::StepHooks for script::Scripts
 pub fn script::Scripts::module_pass(&mut self, sim::step::StepCtx) -> core::result::Result<u32, sim::step::Fault>
+pub fn script::Scripts::module_pass_in(&mut self, sim::step::StepCtx, &mut sim::modules::Surface<'_>) -> core::result::Result<u32, sim::step::Fault>
 pub fn script::Scripts::on_contact(&mut self, sim::step::StepCtx, u32, u32) -> core::result::Result<u32, sim::step::Fault>
+pub fn script::Scripts::on_contact_in(&mut self, sim::step::StepCtx, &mut sim::modules::Surface<'_>, u32, u32) -> core::result::Result<u32, sim::step::Fault>
 pub fn script::Scripts::on_input(&mut self, sim::step::StepCtx) -> core::result::Result<u32, sim::step::Fault>
+pub fn script::Scripts::on_input_in(&mut self, sim::step::StepCtx, &mut sim::modules::Surface<'_>) -> core::result::Result<u32, sim::step::Fault>
 pub fn script::Scripts::on_steer(&mut self, sim::step::StepCtx, u32) -> core::result::Result<u32, sim::step::Fault>
+pub fn script::Scripts::on_steer_in(&mut self, sim::step::StepCtx, &mut sim::modules::Surface<'_>, u32) -> core::result::Result<u32, sim::step::Fault>
 pub fn script::Scripts::on_step(&mut self, sim::step::StepCtx) -> core::result::Result<u32, sim::step::Fault>
+pub fn script::Scripts::on_step_in(&mut self, sim::step::StepCtx, &mut sim::modules::Surface<'_>) -> core::result::Result<u32, sim::step::Fault>
 impl core::marker::Forget for script::Scripts
 impl core::marker::Freeze for script::Scripts
 impl core::marker::Move for script::Scripts

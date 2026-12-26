@@ -6,8 +6,9 @@ use crate::blocks::outcome::{Outcome, Side, Status};
 use crate::blocks::schedules::{Cursor, Cursors};
 use crate::blocks::{behaviours, controls, graphs, rules, slots, spawners, states, stats, view};
 use crate::cost::Budget;
-use crate::math::{Finite, S32, SVec3, Site};
+use crate::math::{Finite, S32, SVec3, Site, Vec3};
 use crate::modes::collide::{Modes, Motion};
+use crate::modules::{ModuleState, Steer, Surface};
 use crate::rig::{self, Rig};
 use crate::rng::Rng;
 use crate::seats::{Pad, SeatError, SeatState, Seats};
@@ -17,15 +18,18 @@ use crate::world::{Instance, World};
 use schema::{BinaryError, BinaryRecipe, FLAG_ENDED, FLAG_NON_FINITE, FLAG_TRUNCATED};
 use schema::{FrameLayout, ModeId, OwnerKind, SectionId};
 
-/// What stopped the simulation (abi-v1.md 5.2).
+/// What stopped the simulation, numbered as abi-v1.md 5.4 numbers it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FaultKind {
-    Internal = 1,
-    NonFinite = 2,
-    EntityCap = 3,
-    BlockBudget = 4,
-    FiringCap = 5,
-    WaveDepth = 6,
+    BlockBudget = 1,
+    FiringCap = 2,
+    WaveDepth = 3,
+    ModuleFuel = 4,
+    ModuleScope = 5,
+    ModuleNeed = 6,
+    NonFinite = 7,
+    EntityCap = 8,
+    Internal = 12,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -121,6 +125,58 @@ pub trait StepHooks {
     ///
     /// A fault stops the step.
     fn module_pass(&mut self, ctx: StepCtx) -> Result<u32, Fault>;
+    /// [`StepHooks::on_input`] with the module surface, which is what the step calls.
+    ///
+    /// # Errors
+    ///
+    /// A fault stops the step.
+    fn on_input_in(&mut self, ctx: StepCtx, _surface: &mut Surface<'_>) -> Result<u32, Fault> {
+        self.on_input(ctx)
+    }
+    /// [`StepHooks::on_step`] with the module surface.
+    ///
+    /// # Errors
+    ///
+    /// A fault stops the step.
+    fn on_step_in(&mut self, ctx: StepCtx, _surface: &mut Surface<'_>) -> Result<u32, Fault> {
+        self.on_step(ctx)
+    }
+    /// [`StepHooks::on_steer`] with the module surface, where a module may set the body's
+    /// steering.
+    ///
+    /// # Errors
+    ///
+    /// A fault stops the step.
+    fn on_steer_in(
+        &mut self,
+        ctx: StepCtx,
+        _surface: &mut Surface<'_>,
+        key: u32,
+    ) -> Result<u32, Fault> {
+        self.on_steer(ctx, key)
+    }
+    /// [`StepHooks::on_contact`] with the module surface.
+    ///
+    /// # Errors
+    ///
+    /// A fault stops the step.
+    fn on_contact_in(
+        &mut self,
+        ctx: StepCtx,
+        _surface: &mut Surface<'_>,
+        a: u32,
+        b: u32,
+    ) -> Result<u32, Fault> {
+        self.on_contact(ctx, a, b)
+    }
+    /// [`StepHooks::module_pass`] with the module surface.
+    ///
+    /// # Errors
+    ///
+    /// A fault stops the step.
+    fn module_pass_in(&mut self, ctx: StepCtx, _surface: &mut Surface<'_>) -> Result<u32, Fault> {
+        self.module_pass(ctx)
+    }
 }
 
 /// The hooks of a game with no mechanic modules.
@@ -198,6 +254,7 @@ pub struct Game {
     frame_seq: u32,
     work_units: u64,
     fuel: u64,
+    modules: ModuleState,
 }
 
 impl Game {
@@ -242,6 +299,7 @@ impl Game {
             frame_seq: 0,
             work_units: 0,
             fuel: 0,
+            modules: ModuleState::default(),
             seed,
             step: 0,
             phase: Phase::Loaded,
@@ -404,6 +462,19 @@ impl Game {
         }
     }
 
+    /// The module surface over this game's parts.
+    fn surface(&mut self) -> Surface<'_> {
+        Surface {
+            world: &self.world,
+            seats: &self.seats.seats,
+            stats: &mut self.stats,
+            modules: &mut self.modules,
+            finite: &mut self.finite,
+            seed: self.seed,
+            step: self.step,
+        }
+    }
+
     fn one<H: StepHooks>(&mut self, hooks: &mut H) -> Result<bool, Fault> {
         self.budget.reset();
         let pads: Vec<Pad> = self
@@ -414,27 +485,36 @@ impl Game {
             .map(|c| Pad(*c))
             .collect();
         self.seats.latch(&pads, self.step, self.accepted);
-        let mut fuel = u64::from(hooks.on_input(self.ctx())?);
-        let raised = self.stats.tick(&mut self.finite);
-        fuel += u64::from(hooks.on_step(self.ctx())?);
         let ctx = self.ctx();
-        for (n, inst) in self.world.slots.iter_mut().enumerate() {
+        let mut fuel = u64::from(hooks.on_input_in(ctx, &mut self.surface())?);
+        let raised = self.stats.tick(&mut self.finite);
+        let ctx = self.ctx();
+        fuel += u64::from(hooks.on_step_in(ctx, &mut self.surface())?);
+        let ctx = self.ctx();
+        for n in 0..self.world.slots.len() {
+            let inst = self.world.slots[n];
             if !inst.alive || inst.mode == ModeId::None {
                 continue;
             }
             self.budget.charge(1)?;
-            fuel += u64::from(hooks.on_steer(ctx, inst.key)?);
+            fuel += u64::from(hooks.on_steer_in(ctx, &mut self.surface(), inst.key)?);
             let speed = self
                 .recipe
                 .templates
                 .get(usize::from(inst.template))
                 .map_or(0.0, |t| S32::from_bits(t.speed).load());
+            let intent = match self.modules.steer_of(inst.key) {
+                None | Some(Steer::None) => behaviours::steer(inst.owner, &self.seats.seats),
+                Some(Steer::Hold) => Vec3::ZERO,
+                Some(Steer::Towards(p)) => unit(p - inst.pos.load()),
+                Some(Steer::Away(p)) => unit(inst.pos.load() - p),
+            };
             let m = self.modes.advance(
                 inst.mode,
                 Motion {
                     pos: inst.pos.load(),
                     vel: inst.vel.load(),
-                    intent: behaviours::steer(inst.owner, &self.seats.seats),
+                    intent,
                     speed,
                 },
             )?;
@@ -442,15 +522,19 @@ impl Game {
                 section: 3,
                 index: u32::try_from(n).unwrap_or(u32::MAX),
             };
-            inst.prev = inst.pos;
-            inst.pos = SVec3::store(m.pos, site, &mut self.finite);
-            inst.vel = SVec3::store(m.vel, Site { section: 4, ..site }, &mut self.finite);
+            let body = &mut self.world.slots[n];
+            body.prev = body.pos;
+            body.pos = SVec3::store(m.pos, site, &mut self.finite);
+            body.vel = SVec3::store(m.vel, Site { section: 4, ..site }, &mut self.finite);
         }
+        self.modules.apply(&mut self.world, &mut self.finite);
         let fired = rules::cascade(&self.recipe.rules, &raised, &mut self.budget)?;
         for (a, b) in self.contacts() {
-            fuel += u64::from(hooks.on_contact(self.ctx(), a, b)?);
+            let ctx = self.ctx();
+            fuel += u64::from(hooks.on_contact_in(ctx, &mut self.surface(), a, b)?);
         }
-        fuel += u64::from(hooks.module_pass(self.ctx())?);
+        let ctx = self.ctx();
+        fuel += u64::from(hooks.module_pass_in(ctx, &mut self.surface())?);
         self.fuel += fuel;
         self.outcome.resolve(&fired, self.step);
         self.step += 1;
@@ -629,6 +713,7 @@ impl Game {
         for c in self.rng.counters() {
             s.u32(*c);
         }
+        self.modules.write(&mut s);
         s.finish()
     }
 
@@ -716,6 +801,7 @@ impl Game {
 
     fn read_state(&mut self, body: &[u8]) -> Result<(), RestoreError> {
         let sections = state_hash::sections(body).ok_or(RestoreError::Corrupt)?;
+        self.modules = ModuleState::default();
         for section in sections {
             let mut r = Reader {
                 b: section.body,
@@ -794,6 +880,9 @@ impl Game {
                     self.rng.set_counters(counters);
                 }
                 10 => self.read_cursors(&mut r)?,
+                crate::modules::SECTION => {
+                    self.modules = ModuleState::read(section.body).ok_or(RestoreError::Corrupt)?;
+                }
                 _ => {}
             }
         }
@@ -856,6 +945,16 @@ impl Game {
     /// Draws the next value of the review stream, for players that choose at random.
     pub fn draw(&mut self) -> Option<u64> {
         self.rng.draw(0)
+    }
+}
+
+/// A direction of length 1 in the x-y plane, or zero for a zero vector.
+fn unit(v: Vec3) -> Vec3 {
+    let len = (v.x * v.x + v.y * v.y).sqrt();
+    if len > 0.0 {
+        Vec3::new(v.x / len, v.y / len, 0.0)
+    } else {
+        Vec3::ZERO
     }
 }
 

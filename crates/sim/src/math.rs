@@ -196,6 +196,78 @@ pub fn sign(x: f64) -> f64 {
     }
 }
 
+const PIO2_HI: f64 = 1.570_796_326_734_125_6;
+const PIO2_LO: f64 = 6.077_100_506_506_192e-11;
+
+/// `x` reduced to `[-pi/4, pi/4]` and the quadrant it came from, by Cody-Waite with a two-part
+/// pi/2. Every operation is a correctly rounded `+`, `-` or `*`, so the result is the same on
+/// every target.
+fn reduce(x: f64) -> (f64, u8) {
+    let turns = (x * std::f64::consts::FRAC_2_PI).round_ties_even();
+    let rest = (x - turns * PIO2_HI) - turns * PIO2_LO;
+    let m = turns - 4.0 * (turns * 0.25).floor();
+    let quadrant = if m < 0.5 {
+        0
+    } else if m < 1.5 {
+        1
+    } else if m < 2.5 {
+        2
+    } else {
+        3
+    };
+    (rest, quadrant)
+}
+
+fn sin_kernel(x: f64) -> f64 {
+    let z = x * x;
+    let p = -1.666_666_666_666_663_2e-1
+        + z * (8.333_333_333_322_49e-3
+            + z * (-1.984_126_982_985_795e-4
+                + z * (2.755_731_370_707_007e-6
+                    + z * (-2.505_076_025_340_686_3e-8 + z * 1.589_690_995_211_55e-10))));
+    x + x * z * p
+}
+
+fn cos_kernel(x: f64) -> f64 {
+    let z = x * x;
+    let p = 4.166_666_666_666_66e-2
+        + z * (-1.388_888_888_887_411e-3
+            + z * (2.480_158_728_947_673e-5
+                + z * (-2.755_731_435_139_066_3e-7
+                    + z * (2.087_572_321_298_175e-9 + z * -1.135_964_755_778_819_5e-11))));
+    1.0 - 0.5 * z + z * z * p
+}
+
+/// The sine, pinned: the same bits on every target, 0 for a non-finite input.
+#[must_use]
+pub fn sin(x: f64) -> f64 {
+    if !x.is_finite() {
+        return 0.0;
+    }
+    let (r, q) = reduce(x);
+    match q {
+        0 => sin_kernel(r),
+        1 => cos_kernel(r),
+        2 => -sin_kernel(r),
+        _ => -cos_kernel(r),
+    }
+}
+
+/// The cosine, pinned like [`sin`].
+#[must_use]
+pub fn cos(x: f64) -> f64 {
+    if !x.is_finite() {
+        return 0.0;
+    }
+    let (r, q) = reduce(x);
+    match q {
+        0 => cos_kernel(r),
+        1 => -sin_kernel(r),
+        2 => -cos_kernel(r),
+        _ => sin_kernel(r),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

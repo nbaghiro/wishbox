@@ -1,11 +1,14 @@
 pub mod sim
 pub enum sim::FaultKind
-pub sim::FaultKind::BlockBudget = 4
-pub sim::FaultKind::EntityCap = 3
-pub sim::FaultKind::FiringCap = 5
-pub sim::FaultKind::Internal = 1
-pub sim::FaultKind::NonFinite = 2
-pub sim::FaultKind::WaveDepth = 6
+pub sim::FaultKind::BlockBudget = 1
+pub sim::FaultKind::EntityCap = 8
+pub sim::FaultKind::FiringCap = 2
+pub sim::FaultKind::Internal = 12
+pub sim::FaultKind::ModuleFuel = 4
+pub sim::FaultKind::ModuleNeed = 6
+pub sim::FaultKind::ModuleScope = 5
+pub sim::FaultKind::NonFinite = 7
+pub sim::FaultKind::WaveDepth = 3
 impl core::clone::Clone for sim::FaultKind
 pub fn sim::FaultKind::clone(&self) -> Self
 impl core::cmp::Eq for sim::FaultKind
@@ -46,6 +49,49 @@ impl<T> core::clone::CloneToUninit for sim::FaultKind where T: core::clone::Clon
 pub unsafe fn sim::FaultKind::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for sim::FaultKind
 pub fn sim::FaultKind::from(T) -> T
+pub enum sim::Kick
+pub sim::Kick::Impulse(sim::Vec3)
+pub sim::Kick::Override(sim::Vec3)
+pub sim::Kick::Teleport(sim::Vec3)
+impl core::clone::Clone for sim::Kick
+pub fn sim::Kick::clone(&self) -> Self
+impl core::cmp::PartialEq for sim::Kick
+pub fn sim::Kick::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::Kick
+pub fn sim::Kick::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::Kick
+impl core::marker::StructuralPartialEq for sim::Kick
+impl core::marker::Forget for sim::Kick
+impl core::marker::Freeze for sim::Kick
+impl core::marker::Move for sim::Kick
+impl core::marker::Send for sim::Kick
+impl core::marker::Sync for sim::Kick
+impl core::marker::Unpin for sim::Kick
+impl core::marker::UnsafeUnpin for sim::Kick
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Kick
+impl core::panic::unwind_safe::UnwindSafe for sim::Kick
+impl<T, U> core::convert::Into<U> for sim::Kick where U: core::convert::From<T>
+pub fn sim::Kick::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Kick where U: core::convert::Into<T>
+pub type sim::Kick::Error = never
+pub fn sim::Kick::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Kick where U: core::convert::TryFrom<T>
+pub type sim::Kick::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Kick::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Kick where T: core::clone::Clone
+pub type sim::Kick::Owned = T
+pub fn sim::Kick::clone_into(&self, &mut T)
+pub fn sim::Kick::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Kick where T: 'static + ?core::marker::Sized
+pub fn sim::Kick::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Kick where T: ?core::marker::Sized
+pub fn sim::Kick::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Kick where T: ?core::marker::Sized
+pub fn sim::Kick::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Kick where T: core::clone::Clone
+pub unsafe fn sim::Kick::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Kick
+pub fn sim::Kick::from(T) -> T
 pub enum sim::LoadError
 pub sim::LoadError::Fault(sim::Fault)
 pub sim::LoadError::Recipe(schema::binary::BinaryError)
@@ -363,6 +409,50 @@ impl<T> core::clone::CloneToUninit for sim::Status where T: core::clone::Clone
 pub unsafe fn sim::Status::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for sim::Status
 pub fn sim::Status::from(T) -> T
+pub enum sim::Steer
+pub sim::Steer::Away(sim::Vec3)
+pub sim::Steer::Hold
+pub sim::Steer::None
+pub sim::Steer::Towards(sim::Vec3)
+impl core::clone::Clone for sim::Steer
+pub fn sim::Steer::clone(&self) -> Self
+impl core::cmp::PartialEq for sim::Steer
+pub fn sim::Steer::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::Steer
+pub fn sim::Steer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::Steer
+impl core::marker::StructuralPartialEq for sim::Steer
+impl core::marker::Forget for sim::Steer
+impl core::marker::Freeze for sim::Steer
+impl core::marker::Move for sim::Steer
+impl core::marker::Send for sim::Steer
+impl core::marker::Sync for sim::Steer
+impl core::marker::Unpin for sim::Steer
+impl core::marker::UnsafeUnpin for sim::Steer
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Steer
+impl core::panic::unwind_safe::UnwindSafe for sim::Steer
+impl<T, U> core::convert::Into<U> for sim::Steer where U: core::convert::From<T>
+pub fn sim::Steer::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Steer where U: core::convert::Into<T>
+pub type sim::Steer::Error = never
+pub fn sim::Steer::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Steer where U: core::convert::TryFrom<T>
+pub type sim::Steer::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Steer::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Steer where T: core::clone::Clone
+pub type sim::Steer::Owned = T
+pub fn sim::Steer::clone_into(&self, &mut T)
+pub fn sim::Steer::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Steer where T: 'static + ?core::marker::Sized
+pub fn sim::Steer::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Steer where T: ?core::marker::Sized
+pub fn sim::Steer::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Steer where T: ?core::marker::Sized
+pub fn sim::Steer::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Steer where T: core::clone::Clone
+pub unsafe fn sim::Steer::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Steer
+pub fn sim::Steer::from(T) -> T
 pub enum sim::Stop
 pub sim::Stop::Completed = 0
 pub sim::Stop::Ended = 2
@@ -764,10 +854,15 @@ impl core::marker::Copy for sim::NoModules
 impl core::marker::StructuralPartialEq for sim::NoModules
 impl sim::StepHooks for sim::NoModules
 pub fn sim::NoModules::module_pass(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::module_pass_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>) -> core::result::Result<u32, sim::Fault>
 pub fn sim::NoModules::on_contact(&mut self, sim::StepCtx, u32, u32) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_contact_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>, u32, u32) -> core::result::Result<u32, sim::Fault>
 pub fn sim::NoModules::on_input(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_input_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>) -> core::result::Result<u32, sim::Fault>
 pub fn sim::NoModules::on_steer(&mut self, sim::StepCtx, u32) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_steer_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>, u32) -> core::result::Result<u32, sim::Fault>
 pub fn sim::NoModules::on_step(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_step_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>) -> core::result::Result<u32, sim::Fault>
 impl core::marker::Forget for sim::NoModules
 impl core::marker::Freeze for sim::NoModules
 impl core::marker::Move for sim::NoModules
@@ -1260,6 +1355,56 @@ impl<T> core::clone::CloneToUninit for sim::Stream where T: core::clone::Clone
 pub unsafe fn sim::Stream::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for sim::Stream
 pub fn sim::Stream::from(T) -> T
+pub struct sim::Surface<'a>
+impl sim::Surface<'_>
+pub fn sim::Surface<'_>::block(&self, u16, u32, usize) -> alloc::vec::Vec<u32>
+pub fn sim::Surface<'_>::busy(&self, u32) -> bool
+pub fn sim::Surface<'_>::contacts(&self, u32) -> alloc::vec::Vec<u32>
+pub fn sim::Surface<'_>::cos(f64) -> f64
+pub fn sim::Surface<'_>::draw(&mut self, u16, u32) -> core::option::Option<u64>
+pub fn sim::Surface<'_>::dt(&self) -> f64
+pub fn sim::Surface<'_>::exists(&self, u32) -> bool
+pub fn sim::Surface<'_>::glide(&mut self, u32, sim::Vec3, u32)
+pub fn sim::Surface<'_>::held(&self, u8, u8) -> bool
+pub fn sim::Surface<'_>::kick(&mut self, u32, sim::Kick)
+pub fn sim::Surface<'_>::live(&self) -> alloc::vec::Vec<u32>
+pub fn sim::Surface<'_>::open(&self, i32, i32) -> bool
+pub fn sim::Surface<'_>::owner(&self, u32) -> core::option::Option<u8>
+pub fn sim::Surface<'_>::pos(&self, u32) -> core::option::Option<sim::Vec3>
+pub fn sim::Surface<'_>::seats(&self) -> u8
+pub fn sim::Surface<'_>::set_block(&mut self, u16, u32, &[u32])
+pub fn sim::Surface<'_>::set_stat(&mut self, u16, u32, f64)
+pub fn sim::Surface<'_>::sin(f64) -> f64
+pub fn sim::Surface<'_>::stat(&self, u16, u32) -> core::option::Option<f64>
+pub fn sim::Surface<'_>::steer(&mut self, u32, sim::Steer)
+pub fn sim::Surface<'_>::step(&self) -> u32
+impl<'a> core::fmt::Debug for sim::Surface<'a>
+pub fn sim::Surface<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Forget for sim::Surface<'a>
+impl<'a> core::marker::Freeze for sim::Surface<'a>
+impl<'a> core::marker::Move for sim::Surface<'a>
+impl<'a> core::marker::Send for sim::Surface<'a>
+impl<'a> core::marker::Sync for sim::Surface<'a>
+impl<'a> core::marker::Unpin for sim::Surface<'a>
+impl<'a> core::marker::UnsafeUnpin for sim::Surface<'a>
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for sim::Surface<'a>
+impl<'a> !core::panic::unwind_safe::UnwindSafe for sim::Surface<'a>
+impl<T, U> core::convert::Into<U> for sim::Surface<'a> where U: core::convert::From<T>
+pub fn sim::Surface<'a>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Surface<'a> where U: core::convert::Into<T>
+pub type sim::Surface<'a>::Error = never
+pub fn sim::Surface<'a>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Surface<'a> where U: core::convert::TryFrom<T>
+pub type sim::Surface<'a>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Surface<'a>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for sim::Surface<'a> where T: 'static + ?core::marker::Sized
+pub fn sim::Surface<'a>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Surface<'a> where T: ?core::marker::Sized
+pub fn sim::Surface<'a>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Surface<'a> where T: ?core::marker::Sized
+pub fn sim::Surface<'a>::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for sim::Surface<'a>
+pub fn sim::Surface<'a>::from(T) -> T
 pub struct sim::Tape
 pub sim::Tape::seed: u64
 pub sim::Tape::sim_hash: [u8; 32]
@@ -1452,6 +1597,7 @@ pub unsafe fn sim::Vec3::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for sim::Vec3
 pub fn sim::Vec3::from(T) -> T
 pub const sim::ABI_VERSION: u32
+pub const sim::ACTIONS: [&str; 6]
 pub const sim::BLOCK_BUDGET: u32
 pub const sim::BUILD_ID: [u8; 16]
 pub const sim::CHARACTER_LAYOUT: u8
@@ -1459,6 +1605,7 @@ pub const sim::CHOICE: u32
 pub const sim::CHOICES_PER_STEP: usize
 pub const sim::COUNT: u32
 pub const sim::FIRING_CAP: u32
+pub const sim::GAME_OWNER: u32
 pub const sim::JOIN: u32
 pub const sim::LEAVE: u32
 pub const sim::POINT: u32
@@ -1475,16 +1622,26 @@ pub trait sim::PhysicsMode
 pub fn sim::PhysicsMode::advance(&self, sim::Motion) -> sim::Motion
 pub trait sim::StepHooks
 pub fn sim::StepHooks::module_pass(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::StepHooks::module_pass_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>) -> core::result::Result<u32, sim::Fault>
 pub fn sim::StepHooks::on_contact(&mut self, sim::StepCtx, u32, u32) -> core::result::Result<u32, sim::Fault>
+pub fn sim::StepHooks::on_contact_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>, u32, u32) -> core::result::Result<u32, sim::Fault>
 pub fn sim::StepHooks::on_input(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::StepHooks::on_input_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>) -> core::result::Result<u32, sim::Fault>
 pub fn sim::StepHooks::on_steer(&mut self, sim::StepCtx, u32) -> core::result::Result<u32, sim::Fault>
+pub fn sim::StepHooks::on_steer_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>, u32) -> core::result::Result<u32, sim::Fault>
 pub fn sim::StepHooks::on_step(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::StepHooks::on_step_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>) -> core::result::Result<u32, sim::Fault>
 impl sim::StepHooks for sim::NoModules
 pub fn sim::NoModules::module_pass(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::module_pass_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>) -> core::result::Result<u32, sim::Fault>
 pub fn sim::NoModules::on_contact(&mut self, sim::StepCtx, u32, u32) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_contact_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>, u32, u32) -> core::result::Result<u32, sim::Fault>
 pub fn sim::NoModules::on_input(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_input_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>) -> core::result::Result<u32, sim::Fault>
 pub fn sim::NoModules::on_steer(&mut self, sim::StepCtx, u32) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_steer_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>, u32) -> core::result::Result<u32, sim::Fault>
 pub fn sim::NoModules::on_step(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_step_in(&mut self, sim::StepCtx, &mut sim::Surface<'_>) -> core::result::Result<u32, sim::Fault>
 pub fn sim::group_hashes(&[u8]) -> alloc::vec::Vec<(u16, u16, u64)>
 pub fn sim::hash256(&[u8]) -> [u8; 32]
 pub fn sim::hash64(&[u8]) -> u64
