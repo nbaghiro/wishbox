@@ -1,0 +1,623 @@
+//! The recipe document: a JSON tree read with its key order kept, and validation of the whole
+//! document after ops apply (build-plan.md 3.1).
+
+use crate::blocks::{behaviours, controls, graphs, rules, schedules, slots, spawners, states};
+use crate::blocks::{stats, things, view};
+use crate::ids;
+use crate::index::RecipeIndex;
+use crate::ops::{Path, Segment};
+
+/// A JSON value. Objects keep their key order; numbers are finite f64.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Value {
+    Null,
+    Bool(bool),
+    Number(f64),
+    String(String),
+    Array(Vec<Value>),
+    Object(Vec<(String, Value)>),
+}
+
+impl Value {
+    #[must_use]
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        match self {
+            Value::Object(fields) => fields.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Value::String(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            Value::Number(n) => Some(*n),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn as_array(&self) -> Option<&[Value]> {
+        match self {
+            Value::Array(items) => Some(items),
+            _ => None,
+        }
+    }
+
+    /// The `id` field of a keyed element.
+    #[must_use]
+    pub fn id(&self) -> Option<&str> {
+        self.get("id").and_then(Value::as_str)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JsonErrorKind {
+    UnexpectedEnd,
+    UnexpectedChar,
+    BadEscape,
+    BadNumber,
+    DuplicateKey,
+    TrailingInput,
+    TooDeep,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JsonError {
+    pub at: usize,
+    pub kind: JsonErrorKind,
+}
+
+const MAX_DEPTH: usize = 128;
+
+/// Parses JSON text.
+///
+/// # Errors
+///
+/// A [`JsonError`] with the byte offset of the first problem.
+pub fn parse_json(text: &str) -> Result<Value, JsonError> {
+    let mut reader = Reader {
+        bytes: text.as_bytes(),
+        at: 0,
+    };
+    let value = reader.value(0)?;
+    reader.space();
+    if reader.at == reader.bytes.len() {
+        Ok(value)
+    } else {
+        Err(reader.error(JsonErrorKind::TrailingInput))
+    }
+}
+
+struct Reader<'a> {
+    bytes: &'a [u8],
+    at: usize,
+}
+
+impl Reader<'_> {
+    fn error(&self, kind: JsonErrorKind) -> JsonError {
+        JsonError { at: self.at, kind }
+    }
+
+    fn space(&mut self) {
+        while let Some(b' ' | b'\t' | b'\n' | b'\r') = self.bytes.get(self.at) {
+            self.at += 1;
+        }
+    }
+
+    fn peek(&self) -> Option<u8> {
+        self.bytes.get(self.at).copied()
+    }
+
+    fn expect(&mut self, byte: u8) -> Result<(), JsonError> {
+        match self.peek() {
+            Some(b) if b == byte => {
+                self.at += 1;
+                Ok(())
+            }
+            Some(_) => Err(self.error(JsonErrorKind::UnexpectedChar)),
+            None => Err(self.error(JsonErrorKind::UnexpectedEnd)),
+        }
+    }
+
+    fn literal(&mut self, word: &str, value: Value) -> Result<Value, JsonError> {
+        if self.bytes[self.at..].starts_with(word.as_bytes()) {
+            self.at += word.len();
+            Ok(value)
+        } else {
+            Err(self.error(JsonErrorKind::UnexpectedChar))
+        }
+    }
+
+    fn value(&mut self, depth: usize) -> Result<Value, JsonError> {
+        if depth > MAX_DEPTH {
+            return Err(self.error(JsonErrorKind::TooDeep));
+        }
+        self.space();
+        match self.peek() {
+            None => Err(self.error(JsonErrorKind::UnexpectedEnd)),
+            Some(b'n') => self.literal("null", Value::Null),
+            Some(b't') => self.literal("true", Value::Bool(true)),
+            Some(b'f') => self.literal("false", Value::Bool(false)),
+            Some(b'"') => self.string().map(Value::String),
+            Some(b'[') => self.array(depth),
+            Some(b'{') => self.object(depth),
+            Some(b'-' | b'0'..=b'9') => self.number(),
+            Some(_) => Err(self.error(JsonErrorKind::UnexpectedChar)),
+        }
+    }
+
+    fn array(&mut self, depth: usize) -> Result<Value, JsonError> {
+        self.at += 1;
+        let mut items = Vec::new();
+        self.space();
+        if self.peek() == Some(b']') {
+            self.at += 1;
+            return Ok(Value::Array(items));
+        }
+        loop {
+            items.push(self.value(depth + 1)?);
+            self.space();
+            match self.peek() {
+                Some(b',') => self.at += 1,
+                Some(b']') => {
+                    self.at += 1;
+                    return Ok(Value::Array(items));
+                }
+                Some(_) => return Err(self.error(JsonErrorKind::UnexpectedChar)),
+                None => return Err(self.error(JsonErrorKind::UnexpectedEnd)),
+            }
+        }
+    }
+
+    fn object(&mut self, depth: usize) -> Result<Value, JsonError> {
+        self.at += 1;
+        let mut fields: Vec<(String, Value)> = Vec::new();
+        self.space();
+        if self.peek() == Some(b'}') {
+            self.at += 1;
+            return Ok(Value::Object(fields));
+        }
+        loop {
+            self.space();
+            if self.peek() != Some(b'"') {
+                return Err(self.error(JsonErrorKind::UnexpectedChar));
+            }
+            let start = self.at;
+            let key = self.string()?;
+            if fields.iter().any(|(k, _)| *k == key) {
+                return Err(JsonError {
+                    at: start,
+                    kind: JsonErrorKind::DuplicateKey,
+                });
+            }
+            self.space();
+            self.expect(b':')?;
+            let value = self.value(depth + 1)?;
+            fields.push((key, value));
+            self.space();
+            match self.peek() {
+                Some(b',') => self.at += 1,
+                Some(b'}') => {
+                    self.at += 1;
+                    return Ok(Value::Object(fields));
+                }
+                Some(_) => return Err(self.error(JsonErrorKind::UnexpectedChar)),
+                None => return Err(self.error(JsonErrorKind::UnexpectedEnd)),
+            }
+        }
+    }
+
+    fn hex4(&mut self) -> Result<u32, JsonError> {
+        let digits = self
+            .bytes
+            .get(self.at..self.at + 4)
+            .ok_or(self.error(JsonErrorKind::UnexpectedEnd))?;
+        let mut code = 0;
+        for &d in digits {
+            let v = char::from(d)
+                .to_digit(16)
+                .ok_or(self.error(JsonErrorKind::BadEscape))?;
+            code = code * 16 + v;
+        }
+        self.at += 4;
+        Ok(code)
+    }
+
+    fn string(&mut self) -> Result<String, JsonError> {
+        self.at += 1;
+        let mut out = String::new();
+        loop {
+            let start = self.at;
+            while let Some(b) = self.peek() {
+                if b == b'"' || b == b'\\' || b < 0x20 {
+                    break;
+                }
+                self.at += 1;
+            }
+            let run = std::str::from_utf8(&self.bytes[start..self.at])
+                .map_err(|_| self.error(JsonErrorKind::UnexpectedChar))?;
+            out.push_str(run);
+            match self.peek() {
+                None => return Err(self.error(JsonErrorKind::UnexpectedEnd)),
+                Some(b'"') => {
+                    self.at += 1;
+                    return Ok(out);
+                }
+                Some(b'\\') => {
+                    self.at += 1;
+                    let escape = self.peek().ok_or(self.error(JsonErrorKind::UnexpectedEnd))?;
+                    self.at += 1;
+                    match escape {
+                        b'"' => out.push('"'),
+                        b'\\' => out.push('\\'),
+                        b'/' => out.push('/'),
+                        b'b' => out.push('\u{8}'),
+                        b'f' => out.push('\u{c}'),
+                        b'n' => out.push('\n'),
+                        b'r' => out.push('\r'),
+                        b't' => out.push('\t'),
+                        b'u' => out.push(self.unicode()?),
+                        _ => return Err(self.error(JsonErrorKind::BadEscape)),
+                    }
+                }
+                Some(_) => return Err(self.error(JsonErrorKind::UnexpectedChar)),
+            }
+        }
+    }
+
+    fn unicode(&mut self) -> Result<char, JsonError> {
+        let high = self.hex4()?;
+        let code = if (0xD800..0xDC00).contains(&high) {
+            if !self.bytes[self.at..].starts_with(b"\\u") {
+                return Err(self.error(JsonErrorKind::BadEscape));
+            }
+            self.at += 2;
+            let low = self.hex4()?;
+            if !(0xDC00..0xE000).contains(&low) {
+                return Err(self.error(JsonErrorKind::BadEscape));
+            }
+            0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00)
+        } else {
+            high
+        };
+        char::from_u32(code).ok_or(self.error(JsonErrorKind::BadEscape))
+    }
+
+    fn number(&mut self) -> Result<Value, JsonError> {
+        let start = self.at;
+        if self.peek() == Some(b'-') {
+            self.at += 1;
+        }
+        let digits = |r: &mut Self| {
+            let from = r.at;
+            while let Some(b'0'..=b'9') = r.peek() {
+                r.at += 1;
+            }
+            r.at - from
+        };
+        let int_start = self.at;
+        let int_len = digits(self);
+        if int_len == 0 || (int_len > 1 && self.bytes[int_start] == b'0') {
+            return Err(self.error(JsonErrorKind::BadNumber));
+        }
+        if self.peek() == Some(b'.') {
+            self.at += 1;
+            if digits(self) == 0 {
+                return Err(self.error(JsonErrorKind::BadNumber));
+            }
+        }
+        if let Some(b'e' | b'E') = self.peek() {
+            self.at += 1;
+            if let Some(b'+' | b'-') = self.peek() {
+                self.at += 1;
+            }
+            if digits(self) == 0 {
+                return Err(self.error(JsonErrorKind::BadNumber));
+            }
+        }
+        let text = std::str::from_utf8(&self.bytes[start..self.at])
+            .map_err(|_| self.error(JsonErrorKind::BadNumber))?;
+        let n: f64 = text
+            .parse()
+            .map_err(|_| self.error(JsonErrorKind::BadNumber))?;
+        if n.is_finite() {
+            Ok(Value::Number(n))
+        } else {
+            Err(JsonError {
+                at: start,
+                kind: JsonErrorKind::BadNumber,
+            })
+        }
+    }
+}
+
+/// A recipe: the document of build-plan.md 3.1.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Recipe {
+    doc: Value,
+}
+
+impl Recipe {
+    #[must_use]
+    pub fn from_value(doc: Value) -> Recipe {
+        Recipe { doc }
+    }
+
+    /// Parses recipe JSON. The document isn't validated; [`validate`] does that.
+    ///
+    /// # Errors
+    ///
+    /// A [`JsonError`] when the text isn't JSON.
+    pub fn from_json(text: &str) -> Result<Recipe, JsonError> {
+        parse_json(text).map(Recipe::from_value)
+    }
+
+    #[must_use]
+    pub fn document(&self) -> &Value {
+        &self.doc
+    }
+
+    #[must_use]
+    pub fn into_document(self) -> Value {
+        self.doc
+    }
+
+    /// The canonical JSON text of the recipe (RFC 8785).
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        crate::hash::canonical_json(&self.doc)
+    }
+
+    #[must_use]
+    pub fn section(&self, name: &str) -> &[Value] {
+        self.doc.get(name).and_then(Value::as_array).unwrap_or(&[])
+    }
+}
+
+/// What validation found, each code stable once assigned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ValidationCode {
+    NotAnObject = 1,
+    UnknownFormat = 2,
+    UnsupportedPin = 3,
+    MissingField = 4,
+    WrongType = 5,
+    BadId = 6,
+    DuplicateId = 7,
+    DuplicateRank = 8,
+    DanglingRef = 9,
+    OutOfDomain = 10,
+    SeatCap = 11,
+    NotReadyYet = 12,
+    GoalMismatch = 13,
+    UnknownEvent = 14,
+    UnknownAction = 15,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidationError {
+    pub path: Path,
+    pub code: ValidationCode,
+}
+
+/// Collects validation errors with the path they were found at.
+#[derive(Debug, Default)]
+pub struct Findings {
+    errors: Vec<ValidationError>,
+}
+
+impl Findings {
+    pub fn add(&mut self, path: &[Segment], code: ValidationCode) {
+        self.errors.push(ValidationError {
+            path: Path(path.to_vec()),
+            code,
+        });
+    }
+
+    #[must_use]
+    pub fn into_errors(self) -> Vec<ValidationError> {
+        self.errors
+    }
+}
+
+pub const SEATS_MAX: usize = 4;
+
+/// The keyed sections whose ids are checked here and whose blocks check their own fields.
+const SECTIONS: [&str; 11] = [
+    "spaces", "things", "stats", "rules", "states", "schedules", "spawners", "slots", "graphs",
+    "controls", "text",
+];
+
+/// Validates the whole document (build-plan.md 3.1, "Validation").
+///
+/// # Errors
+///
+/// Every [`ValidationError`] found, in document order.
+pub fn validate(recipe: &Recipe) -> Result<(), Vec<ValidationError>> {
+    let mut found = Findings::default();
+    let doc = recipe.document();
+    if !matches!(doc, Value::Object(_)) {
+        found.add(&[], ValidationCode::NotAnObject);
+        return Err(found.into_errors());
+    }
+    if doc.get("format").and_then(Value::as_str) != Some("wishbox/1") {
+        found.add(&[field("format")], ValidationCode::UnknownFormat);
+    }
+    check_pins(doc, &mut found);
+    for name in SECTIONS {
+        check_keyed(doc, name, &mut found);
+    }
+    let index = RecipeIndex::build(recipe);
+    check_seats(doc, &mut found);
+    things::validate(recipe, &index, &mut found);
+    stats::validate(recipe, &mut found);
+    rules::validate(recipe, &index, &mut found);
+    behaviours::validate(recipe, &mut found);
+    states::validate(recipe, &mut found);
+    schedules::validate(recipe, &mut found);
+    spawners::validate(recipe, &mut found);
+    slots::validate(recipe, &mut found);
+    graphs::validate(recipe, &mut found);
+    controls::validate(recipe, &mut found);
+    view::validate(recipe, &mut found);
+    crate::analysis::check_goal(recipe, &mut found);
+    crate::text::check_refs(recipe, &index, &mut found);
+    let errors = found.into_errors();
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
+}
+
+pub(crate) fn field(name: &str) -> Segment {
+    Segment::Field(name.to_owned())
+}
+
+pub(crate) fn keyed(id: &str) -> Segment {
+    Segment::Id(id.to_owned())
+}
+
+fn check_pins(doc: &Value, found: &mut Findings) {
+    let Some(pins) = doc.get("pins") else {
+        found.add(&[field("pins")], ValidationCode::MissingField);
+        return;
+    };
+    for (name, supported) in [("schema", 1.0), ("engineAbi", 1.0), ("api", 1.0)] {
+        match pins.get(name).and_then(Value::as_f64) {
+            None => found.add(&[field("pins"), field(name)], ValidationCode::MissingField),
+            Some(n) if n.to_bits() != f64::to_bits(supported) => {
+                found.add(&[field("pins"), field(name)], ValidationCode::UnsupportedPin);
+            }
+            Some(_) => {}
+        }
+    }
+}
+
+fn check_keyed(doc: &Value, name: &str, found: &mut Findings) {
+    let Some(section) = doc.get(name) else {
+        found.add(&[field(name)], ValidationCode::MissingField);
+        return;
+    };
+    let Some(items) = section.as_array() else {
+        found.add(&[field(name)], ValidationCode::WrongType);
+        return;
+    };
+    let mut ids = std::collections::BTreeSet::new();
+    let mut ranks = std::collections::BTreeSet::new();
+    for item in items {
+        let Some(id) = item.id() else {
+            found.add(&[field(name)], ValidationCode::MissingField);
+            continue;
+        };
+        if !ids::is_id(id) {
+            found.add(&[field(name), keyed(id)], ValidationCode::BadId);
+        }
+        if !ids.insert(id.to_owned()) {
+            found.add(&[field(name), keyed(id)], ValidationCode::DuplicateId);
+        }
+        if let Some(rank) = item.get("rank").and_then(Value::as_str) {
+            if !ids::is_rank(rank) {
+                found.add(&[field(name), keyed(id), field("rank")], ValidationCode::OutOfDomain);
+            } else if !ranks.insert(rank.to_owned()) {
+                found.add(&[field(name), keyed(id), field("rank")], ValidationCode::DuplicateRank);
+            }
+        }
+    }
+}
+
+fn check_seats(doc: &Value, found: &mut Findings) {
+    let seats = doc
+        .get("players")
+        .and_then(|p| p.get("seats"))
+        .and_then(Value::as_array);
+    match seats {
+        None => found.add(
+            &[field("players"), field("seats")],
+            ValidationCode::MissingField,
+        ),
+        Some(seats) if seats.is_empty() || seats.len() > SEATS_MAX => {
+            found.add(&[field("players"), field("seats")], ValidationCode::SeatCap);
+        }
+        Some(_) => {}
+    }
+}
+
+/// The elements of a keyed section in rank order, ties broken by position.
+#[must_use]
+pub fn ranked(items: &[Value]) -> Vec<&Value> {
+    let mut sorted: Vec<&Value> = items.iter().collect();
+    sorted.sort_by(|a, b| {
+        let ra = a.get("rank").and_then(Value::as_str).unwrap_or("");
+        let rb = b.get("rank").and_then(Value::as_str).unwrap_or("");
+        ra.cmp(rb)
+    });
+    sorted
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_every_json_form() {
+        let v = parse_json(r#" {"a": [1, -2.5e3, true, false, null, "x\né😀"]} "#)
+            .unwrap();
+        let items = v.get("a").and_then(Value::as_array).unwrap();
+        assert_eq!(items[1].as_f64(), Some(-2500.0));
+        assert_eq!(items[5].as_str(), Some("x\n\u{e9}\u{1f600}"));
+    }
+
+    #[test]
+    fn rejects_malformed_json() {
+        for (text, kind) in [
+            ("", JsonErrorKind::UnexpectedEnd),
+            ("[1,]", JsonErrorKind::UnexpectedChar),
+            ("01", JsonErrorKind::BadNumber),
+            ("1.", JsonErrorKind::BadNumber),
+            ("1e", JsonErrorKind::BadNumber),
+            ("1e999", JsonErrorKind::BadNumber),
+            (r#"{"a":1,"a":2}"#, JsonErrorKind::DuplicateKey),
+            (r#""\q""#, JsonErrorKind::BadEscape),
+            (r#""\ud800x""#, JsonErrorKind::BadEscape),
+            (r#""\ud800A""#, JsonErrorKind::BadEscape),
+            ("[1] 2", JsonErrorKind::TrailingInput),
+            ("nul", JsonErrorKind::UnexpectedChar),
+            ("{1:2}", JsonErrorKind::UnexpectedChar),
+            ("[1 2]", JsonErrorKind::UnexpectedChar),
+            ("{\"a\" 1}", JsonErrorKind::UnexpectedChar),
+            ("{\"a\":1 \"b\"}", JsonErrorKind::UnexpectedChar),
+            ("\"\u{1}\"", JsonErrorKind::UnexpectedChar),
+            ("@", JsonErrorKind::UnexpectedChar),
+            ("[", JsonErrorKind::UnexpectedEnd),
+            ("{\"a\":1", JsonErrorKind::UnexpectedEnd),
+            ("\"abc", JsonErrorKind::UnexpectedEnd),
+            ("\"\\u12", JsonErrorKind::UnexpectedEnd),
+        ] {
+            assert_eq!(parse_json(text).map_err(|e| e.kind), Err(kind), "{text}");
+        }
+        let deep = "[".repeat(200);
+        assert_eq!(
+            parse_json(&deep).map_err(|e| e.kind),
+            Err(JsonErrorKind::TooDeep)
+        );
+    }
+
+    #[test]
+    fn ranks_order_a_section() {
+        let v = parse_json(r#"[{"id":"b","rank":"b0"},{"id":"a","rank":"a0"}]"#).unwrap();
+        let order: Vec<_> = ranked(v.as_array().unwrap())
+            .iter()
+            .map(|x| x.id().unwrap())
+            .collect();
+        assert_eq!(order, ["a", "b"]);
+    }
+}
