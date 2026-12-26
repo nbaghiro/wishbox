@@ -14,6 +14,7 @@ interface Parts {
     readonly inputs?: string;
     readonly random?: string;
     readonly says?: string;
+    readonly reads?: string;
     readonly handlers: string;
 }
 
@@ -27,7 +28,7 @@ export default mechanic({
     params: { ${p.params ?? ""} },
     needs: { ${p.needs ?? ""} },
     state: { ${p.state ?? ""} },
-    reads: [{ field: "position", of: "self" }],
+    reads: [${p.reads ?? `{ field: "position", of: "self" }`}],
     inputs: [${p.inputs ?? ""}],
     moves: {},
     random: [${p.random ?? ""}],
@@ -57,6 +58,9 @@ function refuses(text: string, marker?: string): void {
     const out = compile(text, API_MAJOR);
     expect(out.diagnostics.length, text).toBeGreaterThan(0);
     expect(out.bytecode.length).toBe(0);
+    for (const d of out.diagnostics) {
+        expect(d.message.trim().length, text).toBeGreaterThan(0);
+    }
     if (marker !== undefined) {
         expect(
             out.diagnostics.map((d) => d.line),
@@ -401,5 +405,242 @@ describe("the subset refuses", () => {
         refuses(`import { mechanic } from "@wishbox/mechanics";\nexport const x = 1;\n`);
         refuses(`export default 3;\n`);
         refuses(mech({ handlers: "" }).replace("export default mechanic(", "export default ("));
+    });
+});
+
+// build-plan.md 3.5, Kernel reads. crates/script/tests/spike.rs checks that a read the header
+// doesn't list is refused.
+describe("declared reads", () => {
+    it("lets a module with no kernel reads declare none", () => {
+        accepts(
+            step("        self.state.at = ctx.vec.add(ctx.vec.of(1, 0, 0), self.state.at);", {
+                state: STATE,
+                reads: "",
+            }),
+        );
+    });
+});
+
+// Each line that leaves the subset gets its own diagnostic, so a repair can fix them all at once.
+describe("the subset check reports every line that leaves it", () => {
+    const constructs: [string, string][] = [
+        ["any", "{ const a: any = 1; self.state.n = a; }"],
+        ["an as assertion", "{ const a = 1 as number; self.state.n = a; }"],
+        ["an angle-bracket assertion", "{ const a = <number>1; self.state.n = a; }"],
+        ["eval", "{ const f = eval; }"],
+        ["Math", "{ const m = Math; }"],
+        ["arguments", "{ const a = arguments; }"],
+        ["a constructor property", "{ const c = self.state.ring.constructor; }"],
+        ["a prototype property", "{ const c = self.state.ring.prototype; }"],
+        ["an arrow function", "{ const f = (): int => 1; }"],
+        ["a function expression", "{ const f = function (): int { return 1; }; }"],
+        ["a try", "try { self.state.n = 1; } catch { self.state.n = 2; }"],
+        ["a throw", "if (self.state.n > 9) { throw 1; }"],
+        ["a new", "{ const d = new Array<number>(); }"],
+        ["this", "{ const t = this; }"],
+        ["a delete", "{ delete self.state.who; }"],
+        ["a debugger statement", "debugger;"],
+        ["a regular expression", "{ const r = /a/; }"],
+        ["a template string", "{ const s = `a${String(self.state.n)}`; }"],
+        ["a tagged template", "{ const s = String`a`; }"],
+        ["a variable power", "self.state.x = 2 ** self.state.n;"],
+        ["a fractional power", "self.state.x = self.state.x ** 0.5;"],
+        ["a power past 16", "self.state.x = self.state.x ** 17;"],
+        ["an async function", "{ async function g(): Promise<void> { return; } }"],
+        ["a generator", "{ function* g(): Iterator<number> { yield 1; } }"],
+    ];
+    for (const [what, line] of constructs) {
+        it(what, () => {
+            const text = step(`        ${line}\n        self.state.n = 3;\n        ${line}`, {
+                state: STATE,
+            });
+            const first = lineOf(text, line);
+            const out = compile(text, API_MAJOR);
+            expect(out.bytecode.length).toBe(0);
+            const lines = out.diagnostics.map((d) => d.line);
+            expect(lines, text).toContain(first);
+            expect(lines, text).toContain(first + 2);
+            expect(lines, text).not.toContain(first + 1);
+        });
+    }
+
+    it("an import other than the API's own names, on each import line", () => {
+        const text = mech({ handlers: "" }).replace(
+            `import { mechanic, param, state, list, need } from "@wishbox/mechanics";`,
+            `import { mechanic, param, state, list, need } from "@wishbox/mechanics";
+import { readFileSync } from "node:fs";
+import * as all from "@wishbox/mechanics";
+import mech from "@wishbox/mechanics";
+import { mechanic as make } from "other";`,
+        );
+        const lines = compile(text, API_MAJOR).diagnostics.map((d) => d.line);
+        for (const marker of ["node:fs", "* as all", "import mech", `"other"`]) {
+            expect(lines, marker).toContain(lineOf(text, marker));
+        }
+        expect(lines).not.toContain(1);
+    });
+
+    it("a top-level statement other than an import, a function, a type or the mechanic", () => {
+        const text = mech({ handlers: "" }).replace(
+            "export default",
+            "const LIMIT = 3;\nlet count = 0;\nif (count > LIMIT) count = 0;\nexport default",
+        );
+        const lines = compile(text, API_MAJOR).diagnostics.map((d) => d.line);
+        for (const marker of ["const LIMIT", "let count", "if (count"]) {
+            expect(lines, marker).toContain(lineOf(text, marker));
+        }
+    });
+
+    it("but not a top-level function, type or interface", () => {
+        accepts(
+            mech({
+                state: "n: state.int()",
+                handlers: `    onStep(ctx, self) {
+        self.state.n = bump(self.state.n);
+    },`,
+            }).replace(
+                "export default",
+                "type Count = number;\ninterface Box { readonly n: Count }\nfunction bump(n: int): int {\n    return n + 1;\n}\nexport default",
+            ),
+        );
+    });
+});
+
+// A header field that isn't a literal of its shape is refused with a diagnostic that names it.
+describe("the header", () => {
+    const base = mech({
+        params: `speed: param.stops([1, 2], 1, "How fast"), grip: param.range(0, 1, 0.5, "Grip")`,
+        needs: `score: need.stat({ owner: "game", access: ["read"] }), mind: need.machine({ states: ["a", "b"], access: ["read"] }), rang: need.event({ dir: "emit" })`,
+        state: "n: state.int(), ring: list.int(4)",
+        inputs: `"left"`,
+        random: `"luck"`,
+        says: `hi: "Hi"`,
+        handlers: "",
+    });
+
+    it("accepts the base", () => {
+        accepts(base);
+    });
+
+    const cases: [string, string, string][] = [
+        [`name: "subset",`, `name: "sub" + "set",`, "name"],
+        [`about: "One piece of the subset",`, `about: "One" + " piece",`, "about"],
+        [`attach: "instance",`, `attach: "inst" + "ance",`, "attach"],
+        [`attach: "instance",`, `attach: "world",`, "attach"],
+        [`inputs: ["left"],`, `inputs: "left",`, "inputs"],
+        [`inputs: ["left"],`, `inputs: [1],`, "inputs"],
+        [`inputs: ["left"],`, `inputs: ["fly"],`, "fly"],
+        [`random: ["luck"],`, `random: "luck",`, "random"],
+        [`reads: [{ field: "position", of: "self" }],`, `reads: "position",`, "reads"],
+        [`reads: [{ field: "position", of: "self" }],`, `reads: ["position"],`, "read"],
+        [
+            `reads: [{ field: "position", of: "self" }],`,
+            `reads: [{ field: 1, of: "self" }],`,
+            "field",
+        ],
+        [`reads: [{ field: "position", of: "self" }],`, "", "reads"],
+        [`moves: {},`, `moves: [],`, "moves"],
+        [`moves: {},`, `moves: { dash: 1 },`, "move"],
+        [`moves: {},`, "", "moves"],
+        [`says: { hi: "Hi" },`, `says: ["Hi"],`, "says"],
+        [`says: { hi: "Hi" },`, `says: { hi: 1 },`, "say"],
+        [`says: { hi: "Hi" },`, `says: { hi },`, "says"],
+        [`name: "subset",`, "", "name"],
+        [`about: "One piece of the subset",`, "", "about"],
+        [`param.stops([1, 2], 1, "How fast")`, `param.stops(1, 1, "How fast")`, "stops"],
+        [`param.stops([1, 2], 1, "How fast")`, `param.stops([1, "2"], 1, "How fast")`, "stop"],
+        [`param.stops([1, 2], 1, "How fast")`, `param.stops([1, 2], 1, 3)`, "label"],
+        [`param.stops([1, 2], 1, "How fast")`, `param.stops([1, 2], "1", "How fast")`, "value"],
+        [`param.range(0, 1, 0.5, "Grip")`, `param.range("0", 1, 0.5, "Grip")`, "least"],
+        [`param.range(0, 1, 0.5, "Grip")`, `param.range(0, "1", 0.5, "Grip")`, "most"],
+        [`param.range(0, 1, 0.5, "Grip")`, `param.range(0, 1, "0.5", "Grip")`, "value"],
+        [`param.range(0, 1, 0.5, "Grip")`, `param.range(0, 1, 0.5, 4)`, "label"],
+        [`param.range(0, 1, 0.5, "Grip")`, `param.ramp(0, 1, 0.5, "Grip")`, "param"],
+        [`param.range(0, 1, 0.5, "Grip")`, `state.int()`, "param"],
+        [`param.range(0, 1, 0.5, "Grip")`, `3`, "param"],
+        [`n: state.int()`, `n: state.text()`, "state field"],
+        [`n: state.int()`, `n: param.int()`, "state field"],
+        [`n: state.int()`, `n: 1`, "state field"],
+        [`list.int(4)`, `list.int("4")`, "capacity"],
+        [`list.int(4)`, `list.int(1.5)`, "1024"],
+        [`list.int(4)`, `list.int(1025)`, "1024"],
+        [`list.int(4)`, `list.int(-1)`, "1024"],
+        [`access: ["read"] }), mind`, `access: "read" }), mind`, "access"],
+        [`access: ["read"] }), mind`, `access: [] }), mind`, "access"],
+        [`access: ["read"] }), mind`, `access: ["read", "fly"] }), mind`, "change"],
+        [`access: ["read"] }), mind`, `access: ["read"], most: 1 + 1 }), mind`, "option"],
+        [`need.event({ dir: "emit" })`, `need.event({})`, "dir"],
+        [`need.event({ dir: "emit" })`, `need.event({ dir: "sideways" })`, "on, emit"],
+        [
+            `need.machine({ states: ["a", "b"], access: ["read"] })`,
+            `need.machine({ access: ["read"] })`,
+            "states",
+        ],
+        [`need.stat(`, `need.score(`, "need"],
+        [`need.stat(`, `param.stat(`, "need"],
+        [`rang: need.event({ dir: "emit" })`, `rang: 2`, "need"],
+        [`says: { hi: "Hi" },`, `says: { hi: "Hi" },\n    onStep: 3,`, "handlers"],
+    ];
+    for (const [from, to, word] of cases) {
+        it(`refuses ${to === "" ? `no ${word}` : to}`, () => {
+            expect(base).toContain(from);
+            const text = base.replace(from, to);
+            refuses(text);
+            const messages = compile(text, API_MAJOR).diagnostics.map((d) => d.message);
+            expect(
+                messages.some((m) => m.includes(word)),
+                messages.join("\n"),
+            ).toBe(true);
+        });
+    }
+
+    for (const field of ["params", "state", "needs"]) {
+        it(`refuses ${field} that aren't an object literal`, () => {
+            const text = base.replace(new RegExp(`${field}: \\{.*\\},`), `${field}: [],`);
+            expect(text).not.toBe(base);
+            refuses(text);
+            const messages = compile(text, API_MAJOR).diagnostics.map((d) => d.message);
+            expect(
+                messages.some((m) => m.includes(field)),
+                messages.join("\n"),
+            ).toBe(true);
+        });
+    }
+
+    it("accepts lists of one and of 1024 items", () => {
+        accepts(base.replace("list.int(4)", "list.int(1)"));
+        accepts(base.replace("list.int(4)", "list.int(1024)"));
+    });
+
+    it("reads each need's access, with read alone when it names none and an event's dir", () => {
+        const out = compile(
+            mech({
+                needs: `score: need.stat({ owner: "game", access: ["read", "set"] }), spots: need.anchor(), rang: need.event({ dir: "on" }), mind: need.machine({ states: ["a"], access: ["set"] })`,
+                handlers: "",
+            }),
+            API_MAJOR,
+        );
+        expect(out.diagnostics).toEqual([]);
+        expect(out.header.needs).toEqual([
+            { id: "score", kind: "stat", access: ["read", "set"] },
+            { id: "spots", kind: "anchor", access: ["read"] },
+            { id: "rang", kind: "event", access: ["on"] },
+            { id: "mind", kind: "machine", access: ["set"] },
+        ]);
+    });
+
+    it("reads the attachment, inputs and streams of a module on the game", () => {
+        const out = compile(
+            mech({ attach: "game", inputs: `"use", "up"`, random: `"a", "b"`, handlers: "" }),
+            API_MAJOR,
+        );
+        expect(out.header).toEqual({
+            apiMajor: API_MAJOR,
+            name: "subset",
+            attach: "game",
+            inputs: ["use", "up"],
+            random: ["a", "b"],
+            needs: [],
+        });
     });
 });

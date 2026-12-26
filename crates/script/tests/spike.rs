@@ -281,6 +281,70 @@ mod spike {
         ),
     ];
 
+    /// `&&` and `||` on numbers: TypeScript gives the operand that decides, so the compiler
+    /// either keeps that value or refuses the source.
+    const LOGIC: [(&str, &str, f64); 4] = [
+        ("or-kept", "const m = 3; value(m || 5);", 3.0),
+        (
+            "or-falls",
+            "const m = 3; const z = m - m; value(z || 5);",
+            5.0,
+        ),
+        ("and-goes-on", "const m = 3; value(m && 5);", 5.0),
+        (
+            "and-stops",
+            "const m = 3; const z = m - m; value(z && 5);",
+            0.0,
+        ),
+    ];
+
+    const POSITION: &str = r#"{ field: "position", of: "self" }"#;
+    const CONTACTS: &str = r#"{ field: "contacts", of: "self" }"#;
+    const GRID: &str = r#"{ field: "grid", of: "self" }, { field: "position", of: "self" }"#;
+    const AT: &str = "self.state.at = ctx.pos(self);";
+    const TOUCHING: &str = "self.state.n = ctx.contacts.on(self).length;";
+    const OPEN: &str = "self.state.on = ctx.grid.open(ctx.grid.cellOf(self));";
+
+    /// Kernel reads (build-plan.md 3.5): a module whose code reads a kernel field its `reads`
+    /// doesn't list is refused. Each source, its reads, and whether the compiler accepts it.
+    const READS: [(&str, &str, &str, bool); 9] = [
+        ("position-undeclared", AT, CONTACTS, false),
+        ("position-none", AT, "", false),
+        ("position-declared", AT, POSITION, true),
+        ("contacts-undeclared", TOUCHING, POSITION, false),
+        ("contacts-none", TOUCHING, "", false),
+        ("contacts-declared", TOUCHING, CONTACTS, true),
+        ("grid-undeclared", OPEN, POSITION, false),
+        ("grid-none", OPEN, "", false),
+        ("grid-declared", OPEN, GRID, true),
+    ];
+
+    /// A module on each instance whose `onStep` is `body`, with `reads` as its reads.
+    fn reading(name: &str, reads: &str, body: &str) -> String {
+        format!(
+            r#"import {{ mechanic, state }} from "@wishbox/mechanics";
+
+    export default mechanic({{
+        name: "{name}",
+        about: "A module that reads the kernel",
+        attach: "instance",
+        params: {{}},
+        needs: {{}},
+        state: {{ n: state.int(), on: state.bool(), at: state.vec() }},
+        reads: [{reads}],
+        inputs: [],
+        moves: {{}},
+        random: [],
+        says: {{}},
+
+        onStep(ctx, self) {{
+            {body}
+        }},
+    }});
+    "#
+        )
+    }
+
     /// Every source the tests use, by name.
     fn sources() -> Vec<(String, String)> {
         let mut out: Vec<(String, String)> = PORTED
@@ -306,6 +370,71 @@ mod spike {
                 .iter()
                 .map(|(name, body, _)| (format!("probe/{name}"), probe(name, body))),
         );
+        out.extend(
+            LOGIC
+                .iter()
+                .map(|(name, body, _)| (format!("logic/{name}"), probe(name, body))),
+        );
+        out.extend(
+            READS.iter().map(|(name, body, reads, _)| {
+                (format!("reads/{name}"), reading(name, reads, body))
+            }),
+        );
+        let ice = corpus("ice-slide.mech");
+        let bare: Vec<&str> = ice
+            .lines()
+            .map(|l| {
+                if l.trim_start().starts_with("reads:") {
+                    "    reads: [],"
+                } else {
+                    l
+                }
+            })
+            .collect();
+        out.push(("reads/ice-slide-bare".to_owned(), bare.join("\n")));
+        out.push((
+            "action-names".to_owned(),
+            r#"import { mechanic, state } from "@wishbox/mechanics";
+
+    export default mechanic({
+        name: "action-names",
+        about: "Compares the action with pad action names",
+        attach: "instance",
+        params: {},
+        needs: {},
+        state: { n: state.int() },
+        reads: [],
+        inputs: ["left", "right", "jump"],
+        moves: {},
+        random: [],
+        says: {},
+
+        onInput(ctx, self, action) {
+            if (action === "left") self.state.n = 1;
+            if ("right" === action) self.state.n = 2;
+            if (action !== "jump") self.state.n = self.state.n + 10;
+        },
+    });
+    "#
+            .to_owned(),
+        ));
+        out.push((
+            "api-types".to_owned(),
+            probe(
+                "api-types",
+                "function sum(e: Entity, v: Vec3): number {
+                return (e === self ? 1000 : 0) + v.x * 100 + v.y * 10 + v.z;
+            }
+            function me(): Entity {
+                return self;
+            }
+            value(sum(me(), ctx.vec.of(1, 2, 3)));",
+            )
+            .replace(
+                "import { mechanic,",
+                "import { type Entity, type Vec3, mechanic,",
+            ),
+        ));
         out
     }
 
@@ -798,6 +927,62 @@ mod spike {
                 .replace("\"min\": 0", "\"min\": -1000000000");
             let recipe = schema::Recipe::from_json(&json).unwrap();
             let mut g = Game::load(&schema::to_binary(&recipe).unwrap(), 1).unwrap();
+            g.seat_event(0, sim::JOIN, 0).unwrap();
+            let run = g.step_with(1, &mut s);
+            assert_eq!(run.stop, Stop::Completed, "{name}: {:?}", g.fault());
+            let got = g.stat_value(0, 0).unwrap();
+            if (got - expected).abs() > 1e-9 {
+                writeln!(wrong, "{name}: {got}, not {expected}").unwrap();
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong}");
+    }
+
+    #[test]
+    fn a_kernel_read_the_header_does_not_declare_is_refused() {
+        let mut wrong = String::new();
+        for (name, _, _, accepted) in READS {
+            let got = compiled().get(&format!("reads/{name}")).unwrap().is_some();
+            if got != accepted {
+                writeln!(wrong, "{name}: compiled is {got}, should be {accepted}").unwrap();
+            }
+        }
+        assert!(bytes("ice-slide").len() > 4);
+        if compiled().get("reads/ice-slide-bare").unwrap().is_some() {
+            writeln!(wrong, "the ice slide with reads: [] compiled").unwrap();
+        }
+        assert!(wrong.is_empty(), "{wrong}");
+    }
+
+    #[test]
+    fn an_action_compares_with_a_pad_action_name() {
+        let m = module("action-names");
+        assert_eq!(m.api_major, 1);
+    }
+
+    #[test]
+    fn a_local_function_takes_and_returns_the_apis_entity_and_vec3() {
+        let m = module("api-types");
+        let bound = script::BoundNeeds { indices: vec![0] };
+        let mut s = Scripts::load(&[m], &[bound]).unwrap();
+        let mut g = game(1);
+        g.seat_event(0, sim::JOIN, 0).unwrap();
+        let run = g.step_with(1, &mut s);
+        assert_eq!(run.stop, Stop::Completed, "{:?}", g.fault());
+        assert_eq!(g.stat_value(0, 0), Some(1123.0));
+    }
+
+    #[test]
+    fn and_and_or_on_numbers_keep_the_deciding_value_or_are_refused() {
+        let mut wrong = String::new();
+        for (name, _, expected) in LOGIC {
+            let Some(bytes) = compiled().get(&format!("logic/{name}")).unwrap() else {
+                continue;
+            };
+            let m = verify(bytes, 1).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+            let bound = script::BoundNeeds { indices: vec![0] };
+            let mut s = Scripts::load(&[m], &[bound]).unwrap();
+            let mut g = game(1);
             g.seat_event(0, sim::JOIN, 0).unwrap();
             let run = g.step_with(1, &mut s);
             assert_eq!(run.stop, Stop::Completed, "{name}: {:?}", g.fault());
