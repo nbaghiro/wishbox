@@ -1,0 +1,752 @@
+{
+    "gates": "(a) per-step hashes and (b) fuel, P0-4",
+    "steps": 10000,
+    "seeds": [1, 2, 3],
+    "game": "harness/corpus/recipes/skeleton.json with the clock stopped, seat 0 joined as pad, a seeded pad tape (layout 1, random buttons and axis0)",
+    "build": "a throwaway cdylib over crates/sim, crates/script and crates/schema at this commit, release, wasm32-unknown-unknown with -Cpanic=immediate-abort and build-std; native is the same code on aarch64-apple-darwin",
+    "machine": "Apple Silicon, macOS, 2026-12-26",
+    "targets": {
+        "native": "aarch64-apple-darwin",
+        "node": "v24.22.3",
+        "chromium": "159.0.8154.6",
+        "firefox": "159.0",
+        "webkit": "27.2",
+        "workerd": "2026-12-23 (v8 16.1.169.4)"
+    },
+    "record": "per step: hash64 u64 LE, then the fuel that step spent u64 LE; a fault appends u64::MAX and the step",
+    "equal": true,
+    "results": {
+        "native": {
+            "ice-slide.1": {
+                "records": 10000,
+                "sha256": "29d2a819d38408e2bbba144c8c155cd923ee6503d6a8e129af90e787ceaceb6d",
+                "fuel": "149049"
+            },
+            "ice-slide.2": {
+                "records": 10000,
+                "sha256": "956a57142d2e7dc06e47148d732f74a00391acd90e6b46da36b3a948a82c3b29",
+                "fuel": "94687"
+            },
+            "ice-slide.3": {
+                "records": 10000,
+                "sha256": "00c09262a5b75a8dccee31aac892cb355b99c6df444d196c832046dbab71ebb2",
+                "fuel": "167707"
+            },
+            "owl-sleep-chase-bored.1": {
+                "records": 10000,
+                "sha256": "ed4e5eacbbcbd2d58486a4116e7276b41786a430ce3bec0f69eb10d93c45efec",
+                "fuel": "370000"
+            },
+            "owl-sleep-chase-bored.2": {
+                "records": 10000,
+                "sha256": "5501cb71fdbc3d8a6f69b1ee60f9d1e456c5b61315043a2fb5066482e40a5f6a",
+                "fuel": "370000"
+            },
+            "owl-sleep-chase-bored.3": {
+                "records": 10000,
+                "sha256": "129f6d4009d5415da9d91abc2a055f51f9735e6d17310771a4439d8a2ce802ec",
+                "fuel": "370000"
+            },
+            "tower-support.1": {
+                "records": 10000,
+                "sha256": "609a6512b3678d72c662d819e81ddc4163d5da5ed9b446175de113ed859bab97",
+                "fuel": "50922"
+            },
+            "tower-support.2": {
+                "records": 10000,
+                "sha256": "bed7cb13c7997326e7f5b794423fcd62df63a5344f88128b7cf3e2c341540f72",
+                "fuel": "50922"
+            },
+            "tower-support.3": {
+                "records": 10000,
+                "sha256": "5e605d1719950cd8d1d3f40a3b737af9cc4db21d09268f7920bc8d438e21a566",
+                "fuel": "50922"
+            },
+            "conveyor.1": {
+                "records": 10000,
+                "sha256": "dc32de13c09ced51f6bc0943de74d410e9fafbdc83730f57836d082c5a3691ed",
+                "fuel": "360000"
+            },
+            "conveyor.2": {
+                "records": 10000,
+                "sha256": "0f68f674241037082504a2c9356434d773efb70be7fa857f238db54262e9328d",
+                "fuel": "360000"
+            },
+            "conveyor.3": {
+                "records": 10000,
+                "sha256": "105d1db36d0d0a2a4255cde798a413283a846c772ad2b607eaa4987f3e2b6f24",
+                "fuel": "360000"
+            },
+            "magnet.1": {
+                "records": 10000,
+                "sha256": "56309c84f9dc8b44f2bc2eba99a072366eb606b74ebf0f80d24d8479fb0d387b",
+                "fuel": "150000"
+            },
+            "magnet.2": {
+                "records": 10000,
+                "sha256": "707c685ad20f019a5fbbb59cebb339d5b2b32b11320c640d178d3d36b73b863b",
+                "fuel": "150000"
+            },
+            "magnet.3": {
+                "records": 10000,
+                "sha256": "656091d6b02bde3d55a87584c6694438d15b7b1bed929ad6fd125adc1590bf11",
+                "fuel": "150000"
+            },
+            "tower-shooter.1": {
+                "records": 10000,
+                "sha256": "2f757e2521d051ffd12798f349d8d83262c01f2adf698fff1f539c05ebca8e76",
+                "fuel": "269292"
+            },
+            "tower-shooter.2": {
+                "records": 10000,
+                "sha256": "0b6c2c71d839322a70e3ef66529b8a92c9cc6437badb1272984ee4bbe5dc320c",
+                "fuel": "269292"
+            },
+            "tower-shooter.3": {
+                "records": 10000,
+                "sha256": "3a4b67cbff441bf4c9cb7049d977db65397ff37f99465d95d8ca8db6456d4e79",
+                "fuel": "269292"
+            },
+            "hungry-pet.1": {
+                "records": 10000,
+                "sha256": "6cf56d9319a55f2e4dfe795e33126bcf58d5eff34fe90bb44037c3e142877917",
+                "fuel": "470000"
+            },
+            "hungry-pet.2": {
+                "records": 10000,
+                "sha256": "85f489beb05b75d5dc096f5ca39aff62465d7b33ec9b79544b5ee09311ca46db",
+                "fuel": "470000"
+            },
+            "hungry-pet.3": {
+                "records": 10000,
+                "sha256": "e7cb7641f07a3a6a9f82527161a9d960d71d1c5d19760f2f9808cb8a60bff0bf",
+                "fuel": "470000"
+            },
+            "switch-door.1": {
+                "records": 10000,
+                "sha256": "fb699fcb8c6a34e153a532acd4ed11649ccf98b46e60e7f56e0c955165b8e847",
+                "fuel": "145232"
+            },
+            "switch-door.2": {
+                "records": 10000,
+                "sha256": "7452202d72fac5ccbb4c64e06597bbd9a70c7c9033f2b01400e6c8aceb0fb244",
+                "fuel": "149582"
+            },
+            "switch-door.3": {
+                "records": 10000,
+                "sha256": "08bcf8f7ae215b1428e4e76caedf13ef9a657d7e1dda82e5cd0d894b8ec58f14",
+                "fuel": "145145"
+            }
+        },
+        "node": {
+            "ice-slide.1": {
+                "records": 10000,
+                "sha256": "29d2a819d38408e2bbba144c8c155cd923ee6503d6a8e129af90e787ceaceb6d",
+                "fuel": "149049"
+            },
+            "ice-slide.2": {
+                "records": 10000,
+                "sha256": "956a57142d2e7dc06e47148d732f74a00391acd90e6b46da36b3a948a82c3b29",
+                "fuel": "94687"
+            },
+            "ice-slide.3": {
+                "records": 10000,
+                "sha256": "00c09262a5b75a8dccee31aac892cb355b99c6df444d196c832046dbab71ebb2",
+                "fuel": "167707"
+            },
+            "owl-sleep-chase-bored.1": {
+                "records": 10000,
+                "sha256": "ed4e5eacbbcbd2d58486a4116e7276b41786a430ce3bec0f69eb10d93c45efec",
+                "fuel": "370000"
+            },
+            "owl-sleep-chase-bored.2": {
+                "records": 10000,
+                "sha256": "5501cb71fdbc3d8a6f69b1ee60f9d1e456c5b61315043a2fb5066482e40a5f6a",
+                "fuel": "370000"
+            },
+            "owl-sleep-chase-bored.3": {
+                "records": 10000,
+                "sha256": "129f6d4009d5415da9d91abc2a055f51f9735e6d17310771a4439d8a2ce802ec",
+                "fuel": "370000"
+            },
+            "tower-support.1": {
+                "records": 10000,
+                "sha256": "609a6512b3678d72c662d819e81ddc4163d5da5ed9b446175de113ed859bab97",
+                "fuel": "50922"
+            },
+            "tower-support.2": {
+                "records": 10000,
+                "sha256": "bed7cb13c7997326e7f5b794423fcd62df63a5344f88128b7cf3e2c341540f72",
+                "fuel": "50922"
+            },
+            "tower-support.3": {
+                "records": 10000,
+                "sha256": "5e605d1719950cd8d1d3f40a3b737af9cc4db21d09268f7920bc8d438e21a566",
+                "fuel": "50922"
+            },
+            "conveyor.1": {
+                "records": 10000,
+                "sha256": "dc32de13c09ced51f6bc0943de74d410e9fafbdc83730f57836d082c5a3691ed",
+                "fuel": "360000"
+            },
+            "conveyor.2": {
+                "records": 10000,
+                "sha256": "0f68f674241037082504a2c9356434d773efb70be7fa857f238db54262e9328d",
+                "fuel": "360000"
+            },
+            "conveyor.3": {
+                "records": 10000,
+                "sha256": "105d1db36d0d0a2a4255cde798a413283a846c772ad2b607eaa4987f3e2b6f24",
+                "fuel": "360000"
+            },
+            "magnet.1": {
+                "records": 10000,
+                "sha256": "56309c84f9dc8b44f2bc2eba99a072366eb606b74ebf0f80d24d8479fb0d387b",
+                "fuel": "150000"
+            },
+            "magnet.2": {
+                "records": 10000,
+                "sha256": "707c685ad20f019a5fbbb59cebb339d5b2b32b11320c640d178d3d36b73b863b",
+                "fuel": "150000"
+            },
+            "magnet.3": {
+                "records": 10000,
+                "sha256": "656091d6b02bde3d55a87584c6694438d15b7b1bed929ad6fd125adc1590bf11",
+                "fuel": "150000"
+            },
+            "tower-shooter.1": {
+                "records": 10000,
+                "sha256": "2f757e2521d051ffd12798f349d8d83262c01f2adf698fff1f539c05ebca8e76",
+                "fuel": "269292"
+            },
+            "tower-shooter.2": {
+                "records": 10000,
+                "sha256": "0b6c2c71d839322a70e3ef66529b8a92c9cc6437badb1272984ee4bbe5dc320c",
+                "fuel": "269292"
+            },
+            "tower-shooter.3": {
+                "records": 10000,
+                "sha256": "3a4b67cbff441bf4c9cb7049d977db65397ff37f99465d95d8ca8db6456d4e79",
+                "fuel": "269292"
+            },
+            "hungry-pet.1": {
+                "records": 10000,
+                "sha256": "6cf56d9319a55f2e4dfe795e33126bcf58d5eff34fe90bb44037c3e142877917",
+                "fuel": "470000"
+            },
+            "hungry-pet.2": {
+                "records": 10000,
+                "sha256": "85f489beb05b75d5dc096f5ca39aff62465d7b33ec9b79544b5ee09311ca46db",
+                "fuel": "470000"
+            },
+            "hungry-pet.3": {
+                "records": 10000,
+                "sha256": "e7cb7641f07a3a6a9f82527161a9d960d71d1c5d19760f2f9808cb8a60bff0bf",
+                "fuel": "470000"
+            },
+            "switch-door.1": {
+                "records": 10000,
+                "sha256": "fb699fcb8c6a34e153a532acd4ed11649ccf98b46e60e7f56e0c955165b8e847",
+                "fuel": "145232"
+            },
+            "switch-door.2": {
+                "records": 10000,
+                "sha256": "7452202d72fac5ccbb4c64e06597bbd9a70c7c9033f2b01400e6c8aceb0fb244",
+                "fuel": "149582"
+            },
+            "switch-door.3": {
+                "records": 10000,
+                "sha256": "08bcf8f7ae215b1428e4e76caedf13ef9a657d7e1dda82e5cd0d894b8ec58f14",
+                "fuel": "145145"
+            }
+        },
+        "chromium": {
+            "ice-slide.1": {
+                "records": 10000,
+                "sha256": "29d2a819d38408e2bbba144c8c155cd923ee6503d6a8e129af90e787ceaceb6d",
+                "fuel": "149049"
+            },
+            "ice-slide.2": {
+                "records": 10000,
+                "sha256": "956a57142d2e7dc06e47148d732f74a00391acd90e6b46da36b3a948a82c3b29",
+                "fuel": "94687"
+            },
+            "ice-slide.3": {
+                "records": 10000,
+                "sha256": "00c09262a5b75a8dccee31aac892cb355b99c6df444d196c832046dbab71ebb2",
+                "fuel": "167707"
+            },
+            "owl-sleep-chase-bored.1": {
+                "records": 10000,
+                "sha256": "ed4e5eacbbcbd2d58486a4116e7276b41786a430ce3bec0f69eb10d93c45efec",
+                "fuel": "370000"
+            },
+            "owl-sleep-chase-bored.2": {
+                "records": 10000,
+                "sha256": "5501cb71fdbc3d8a6f69b1ee60f9d1e456c5b61315043a2fb5066482e40a5f6a",
+                "fuel": "370000"
+            },
+            "owl-sleep-chase-bored.3": {
+                "records": 10000,
+                "sha256": "129f6d4009d5415da9d91abc2a055f51f9735e6d17310771a4439d8a2ce802ec",
+                "fuel": "370000"
+            },
+            "tower-support.1": {
+                "records": 10000,
+                "sha256": "609a6512b3678d72c662d819e81ddc4163d5da5ed9b446175de113ed859bab97",
+                "fuel": "50922"
+            },
+            "tower-support.2": {
+                "records": 10000,
+                "sha256": "bed7cb13c7997326e7f5b794423fcd62df63a5344f88128b7cf3e2c341540f72",
+                "fuel": "50922"
+            },
+            "tower-support.3": {
+                "records": 10000,
+                "sha256": "5e605d1719950cd8d1d3f40a3b737af9cc4db21d09268f7920bc8d438e21a566",
+                "fuel": "50922"
+            },
+            "conveyor.1": {
+                "records": 10000,
+                "sha256": "dc32de13c09ced51f6bc0943de74d410e9fafbdc83730f57836d082c5a3691ed",
+                "fuel": "360000"
+            },
+            "conveyor.2": {
+                "records": 10000,
+                "sha256": "0f68f674241037082504a2c9356434d773efb70be7fa857f238db54262e9328d",
+                "fuel": "360000"
+            },
+            "conveyor.3": {
+                "records": 10000,
+                "sha256": "105d1db36d0d0a2a4255cde798a413283a846c772ad2b607eaa4987f3e2b6f24",
+                "fuel": "360000"
+            },
+            "magnet.1": {
+                "records": 10000,
+                "sha256": "56309c84f9dc8b44f2bc2eba99a072366eb606b74ebf0f80d24d8479fb0d387b",
+                "fuel": "150000"
+            },
+            "magnet.2": {
+                "records": 10000,
+                "sha256": "707c685ad20f019a5fbbb59cebb339d5b2b32b11320c640d178d3d36b73b863b",
+                "fuel": "150000"
+            },
+            "magnet.3": {
+                "records": 10000,
+                "sha256": "656091d6b02bde3d55a87584c6694438d15b7b1bed929ad6fd125adc1590bf11",
+                "fuel": "150000"
+            },
+            "tower-shooter.1": {
+                "records": 10000,
+                "sha256": "2f757e2521d051ffd12798f349d8d83262c01f2adf698fff1f539c05ebca8e76",
+                "fuel": "269292"
+            },
+            "tower-shooter.2": {
+                "records": 10000,
+                "sha256": "0b6c2c71d839322a70e3ef66529b8a92c9cc6437badb1272984ee4bbe5dc320c",
+                "fuel": "269292"
+            },
+            "tower-shooter.3": {
+                "records": 10000,
+                "sha256": "3a4b67cbff441bf4c9cb7049d977db65397ff37f99465d95d8ca8db6456d4e79",
+                "fuel": "269292"
+            },
+            "hungry-pet.1": {
+                "records": 10000,
+                "sha256": "6cf56d9319a55f2e4dfe795e33126bcf58d5eff34fe90bb44037c3e142877917",
+                "fuel": "470000"
+            },
+            "hungry-pet.2": {
+                "records": 10000,
+                "sha256": "85f489beb05b75d5dc096f5ca39aff62465d7b33ec9b79544b5ee09311ca46db",
+                "fuel": "470000"
+            },
+            "hungry-pet.3": {
+                "records": 10000,
+                "sha256": "e7cb7641f07a3a6a9f82527161a9d960d71d1c5d19760f2f9808cb8a60bff0bf",
+                "fuel": "470000"
+            },
+            "switch-door.1": {
+                "records": 10000,
+                "sha256": "fb699fcb8c6a34e153a532acd4ed11649ccf98b46e60e7f56e0c955165b8e847",
+                "fuel": "145232"
+            },
+            "switch-door.2": {
+                "records": 10000,
+                "sha256": "7452202d72fac5ccbb4c64e06597bbd9a70c7c9033f2b01400e6c8aceb0fb244",
+                "fuel": "149582"
+            },
+            "switch-door.3": {
+                "records": 10000,
+                "sha256": "08bcf8f7ae215b1428e4e76caedf13ef9a657d7e1dda82e5cd0d894b8ec58f14",
+                "fuel": "145145"
+            }
+        },
+        "firefox": {
+            "ice-slide.1": {
+                "records": 10000,
+                "sha256": "29d2a819d38408e2bbba144c8c155cd923ee6503d6a8e129af90e787ceaceb6d",
+                "fuel": "149049"
+            },
+            "ice-slide.2": {
+                "records": 10000,
+                "sha256": "956a57142d2e7dc06e47148d732f74a00391acd90e6b46da36b3a948a82c3b29",
+                "fuel": "94687"
+            },
+            "ice-slide.3": {
+                "records": 10000,
+                "sha256": "00c09262a5b75a8dccee31aac892cb355b99c6df444d196c832046dbab71ebb2",
+                "fuel": "167707"
+            },
+            "owl-sleep-chase-bored.1": {
+                "records": 10000,
+                "sha256": "ed4e5eacbbcbd2d58486a4116e7276b41786a430ce3bec0f69eb10d93c45efec",
+                "fuel": "370000"
+            },
+            "owl-sleep-chase-bored.2": {
+                "records": 10000,
+                "sha256": "5501cb71fdbc3d8a6f69b1ee60f9d1e456c5b61315043a2fb5066482e40a5f6a",
+                "fuel": "370000"
+            },
+            "owl-sleep-chase-bored.3": {
+                "records": 10000,
+                "sha256": "129f6d4009d5415da9d91abc2a055f51f9735e6d17310771a4439d8a2ce802ec",
+                "fuel": "370000"
+            },
+            "tower-support.1": {
+                "records": 10000,
+                "sha256": "609a6512b3678d72c662d819e81ddc4163d5da5ed9b446175de113ed859bab97",
+                "fuel": "50922"
+            },
+            "tower-support.2": {
+                "records": 10000,
+                "sha256": "bed7cb13c7997326e7f5b794423fcd62df63a5344f88128b7cf3e2c341540f72",
+                "fuel": "50922"
+            },
+            "tower-support.3": {
+                "records": 10000,
+                "sha256": "5e605d1719950cd8d1d3f40a3b737af9cc4db21d09268f7920bc8d438e21a566",
+                "fuel": "50922"
+            },
+            "conveyor.1": {
+                "records": 10000,
+                "sha256": "dc32de13c09ced51f6bc0943de74d410e9fafbdc83730f57836d082c5a3691ed",
+                "fuel": "360000"
+            },
+            "conveyor.2": {
+                "records": 10000,
+                "sha256": "0f68f674241037082504a2c9356434d773efb70be7fa857f238db54262e9328d",
+                "fuel": "360000"
+            },
+            "conveyor.3": {
+                "records": 10000,
+                "sha256": "105d1db36d0d0a2a4255cde798a413283a846c772ad2b607eaa4987f3e2b6f24",
+                "fuel": "360000"
+            },
+            "magnet.1": {
+                "records": 10000,
+                "sha256": "56309c84f9dc8b44f2bc2eba99a072366eb606b74ebf0f80d24d8479fb0d387b",
+                "fuel": "150000"
+            },
+            "magnet.2": {
+                "records": 10000,
+                "sha256": "707c685ad20f019a5fbbb59cebb339d5b2b32b11320c640d178d3d36b73b863b",
+                "fuel": "150000"
+            },
+            "magnet.3": {
+                "records": 10000,
+                "sha256": "656091d6b02bde3d55a87584c6694438d15b7b1bed929ad6fd125adc1590bf11",
+                "fuel": "150000"
+            },
+            "tower-shooter.1": {
+                "records": 10000,
+                "sha256": "2f757e2521d051ffd12798f349d8d83262c01f2adf698fff1f539c05ebca8e76",
+                "fuel": "269292"
+            },
+            "tower-shooter.2": {
+                "records": 10000,
+                "sha256": "0b6c2c71d839322a70e3ef66529b8a92c9cc6437badb1272984ee4bbe5dc320c",
+                "fuel": "269292"
+            },
+            "tower-shooter.3": {
+                "records": 10000,
+                "sha256": "3a4b67cbff441bf4c9cb7049d977db65397ff37f99465d95d8ca8db6456d4e79",
+                "fuel": "269292"
+            },
+            "hungry-pet.1": {
+                "records": 10000,
+                "sha256": "6cf56d9319a55f2e4dfe795e33126bcf58d5eff34fe90bb44037c3e142877917",
+                "fuel": "470000"
+            },
+            "hungry-pet.2": {
+                "records": 10000,
+                "sha256": "85f489beb05b75d5dc096f5ca39aff62465d7b33ec9b79544b5ee09311ca46db",
+                "fuel": "470000"
+            },
+            "hungry-pet.3": {
+                "records": 10000,
+                "sha256": "e7cb7641f07a3a6a9f82527161a9d960d71d1c5d19760f2f9808cb8a60bff0bf",
+                "fuel": "470000"
+            },
+            "switch-door.1": {
+                "records": 10000,
+                "sha256": "fb699fcb8c6a34e153a532acd4ed11649ccf98b46e60e7f56e0c955165b8e847",
+                "fuel": "145232"
+            },
+            "switch-door.2": {
+                "records": 10000,
+                "sha256": "7452202d72fac5ccbb4c64e06597bbd9a70c7c9033f2b01400e6c8aceb0fb244",
+                "fuel": "149582"
+            },
+            "switch-door.3": {
+                "records": 10000,
+                "sha256": "08bcf8f7ae215b1428e4e76caedf13ef9a657d7e1dda82e5cd0d894b8ec58f14",
+                "fuel": "145145"
+            }
+        },
+        "webkit": {
+            "ice-slide.1": {
+                "records": 10000,
+                "sha256": "29d2a819d38408e2bbba144c8c155cd923ee6503d6a8e129af90e787ceaceb6d",
+                "fuel": "149049"
+            },
+            "ice-slide.2": {
+                "records": 10000,
+                "sha256": "956a57142d2e7dc06e47148d732f74a00391acd90e6b46da36b3a948a82c3b29",
+                "fuel": "94687"
+            },
+            "ice-slide.3": {
+                "records": 10000,
+                "sha256": "00c09262a5b75a8dccee31aac892cb355b99c6df444d196c832046dbab71ebb2",
+                "fuel": "167707"
+            },
+            "owl-sleep-chase-bored.1": {
+                "records": 10000,
+                "sha256": "ed4e5eacbbcbd2d58486a4116e7276b41786a430ce3bec0f69eb10d93c45efec",
+                "fuel": "370000"
+            },
+            "owl-sleep-chase-bored.2": {
+                "records": 10000,
+                "sha256": "5501cb71fdbc3d8a6f69b1ee60f9d1e456c5b61315043a2fb5066482e40a5f6a",
+                "fuel": "370000"
+            },
+            "owl-sleep-chase-bored.3": {
+                "records": 10000,
+                "sha256": "129f6d4009d5415da9d91abc2a055f51f9735e6d17310771a4439d8a2ce802ec",
+                "fuel": "370000"
+            },
+            "tower-support.1": {
+                "records": 10000,
+                "sha256": "609a6512b3678d72c662d819e81ddc4163d5da5ed9b446175de113ed859bab97",
+                "fuel": "50922"
+            },
+            "tower-support.2": {
+                "records": 10000,
+                "sha256": "bed7cb13c7997326e7f5b794423fcd62df63a5344f88128b7cf3e2c341540f72",
+                "fuel": "50922"
+            },
+            "tower-support.3": {
+                "records": 10000,
+                "sha256": "5e605d1719950cd8d1d3f40a3b737af9cc4db21d09268f7920bc8d438e21a566",
+                "fuel": "50922"
+            },
+            "conveyor.1": {
+                "records": 10000,
+                "sha256": "dc32de13c09ced51f6bc0943de74d410e9fafbdc83730f57836d082c5a3691ed",
+                "fuel": "360000"
+            },
+            "conveyor.2": {
+                "records": 10000,
+                "sha256": "0f68f674241037082504a2c9356434d773efb70be7fa857f238db54262e9328d",
+                "fuel": "360000"
+            },
+            "conveyor.3": {
+                "records": 10000,
+                "sha256": "105d1db36d0d0a2a4255cde798a413283a846c772ad2b607eaa4987f3e2b6f24",
+                "fuel": "360000"
+            },
+            "magnet.1": {
+                "records": 10000,
+                "sha256": "56309c84f9dc8b44f2bc2eba99a072366eb606b74ebf0f80d24d8479fb0d387b",
+                "fuel": "150000"
+            },
+            "magnet.2": {
+                "records": 10000,
+                "sha256": "707c685ad20f019a5fbbb59cebb339d5b2b32b11320c640d178d3d36b73b863b",
+                "fuel": "150000"
+            },
+            "magnet.3": {
+                "records": 10000,
+                "sha256": "656091d6b02bde3d55a87584c6694438d15b7b1bed929ad6fd125adc1590bf11",
+                "fuel": "150000"
+            },
+            "tower-shooter.1": {
+                "records": 10000,
+                "sha256": "2f757e2521d051ffd12798f349d8d83262c01f2adf698fff1f539c05ebca8e76",
+                "fuel": "269292"
+            },
+            "tower-shooter.2": {
+                "records": 10000,
+                "sha256": "0b6c2c71d839322a70e3ef66529b8a92c9cc6437badb1272984ee4bbe5dc320c",
+                "fuel": "269292"
+            },
+            "tower-shooter.3": {
+                "records": 10000,
+                "sha256": "3a4b67cbff441bf4c9cb7049d977db65397ff37f99465d95d8ca8db6456d4e79",
+                "fuel": "269292"
+            },
+            "hungry-pet.1": {
+                "records": 10000,
+                "sha256": "6cf56d9319a55f2e4dfe795e33126bcf58d5eff34fe90bb44037c3e142877917",
+                "fuel": "470000"
+            },
+            "hungry-pet.2": {
+                "records": 10000,
+                "sha256": "85f489beb05b75d5dc096f5ca39aff62465d7b33ec9b79544b5ee09311ca46db",
+                "fuel": "470000"
+            },
+            "hungry-pet.3": {
+                "records": 10000,
+                "sha256": "e7cb7641f07a3a6a9f82527161a9d960d71d1c5d19760f2f9808cb8a60bff0bf",
+                "fuel": "470000"
+            },
+            "switch-door.1": {
+                "records": 10000,
+                "sha256": "fb699fcb8c6a34e153a532acd4ed11649ccf98b46e60e7f56e0c955165b8e847",
+                "fuel": "145232"
+            },
+            "switch-door.2": {
+                "records": 10000,
+                "sha256": "7452202d72fac5ccbb4c64e06597bbd9a70c7c9033f2b01400e6c8aceb0fb244",
+                "fuel": "149582"
+            },
+            "switch-door.3": {
+                "records": 10000,
+                "sha256": "08bcf8f7ae215b1428e4e76caedf13ef9a657d7e1dda82e5cd0d894b8ec58f14",
+                "fuel": "145145"
+            }
+        },
+        "workerd": {
+            "ice-slide.1": {
+                "records": 10000,
+                "sha256": "29d2a819d38408e2bbba144c8c155cd923ee6503d6a8e129af90e787ceaceb6d",
+                "fuel": "149049"
+            },
+            "ice-slide.2": {
+                "records": 10000,
+                "sha256": "956a57142d2e7dc06e47148d732f74a00391acd90e6b46da36b3a948a82c3b29",
+                "fuel": "94687"
+            },
+            "ice-slide.3": {
+                "records": 10000,
+                "sha256": "00c09262a5b75a8dccee31aac892cb355b99c6df444d196c832046dbab71ebb2",
+                "fuel": "167707"
+            },
+            "owl-sleep-chase-bored.1": {
+                "records": 10000,
+                "sha256": "ed4e5eacbbcbd2d58486a4116e7276b41786a430ce3bec0f69eb10d93c45efec",
+                "fuel": "370000"
+            },
+            "owl-sleep-chase-bored.2": {
+                "records": 10000,
+                "sha256": "5501cb71fdbc3d8a6f69b1ee60f9d1e456c5b61315043a2fb5066482e40a5f6a",
+                "fuel": "370000"
+            },
+            "owl-sleep-chase-bored.3": {
+                "records": 10000,
+                "sha256": "129f6d4009d5415da9d91abc2a055f51f9735e6d17310771a4439d8a2ce802ec",
+                "fuel": "370000"
+            },
+            "tower-support.1": {
+                "records": 10000,
+                "sha256": "609a6512b3678d72c662d819e81ddc4163d5da5ed9b446175de113ed859bab97",
+                "fuel": "50922"
+            },
+            "tower-support.2": {
+                "records": 10000,
+                "sha256": "bed7cb13c7997326e7f5b794423fcd62df63a5344f88128b7cf3e2c341540f72",
+                "fuel": "50922"
+            },
+            "tower-support.3": {
+                "records": 10000,
+                "sha256": "5e605d1719950cd8d1d3f40a3b737af9cc4db21d09268f7920bc8d438e21a566",
+                "fuel": "50922"
+            },
+            "conveyor.1": {
+                "records": 10000,
+                "sha256": "dc32de13c09ced51f6bc0943de74d410e9fafbdc83730f57836d082c5a3691ed",
+                "fuel": "360000"
+            },
+            "conveyor.2": {
+                "records": 10000,
+                "sha256": "0f68f674241037082504a2c9356434d773efb70be7fa857f238db54262e9328d",
+                "fuel": "360000"
+            },
+            "conveyor.3": {
+                "records": 10000,
+                "sha256": "105d1db36d0d0a2a4255cde798a413283a846c772ad2b607eaa4987f3e2b6f24",
+                "fuel": "360000"
+            },
+            "magnet.1": {
+                "records": 10000,
+                "sha256": "56309c84f9dc8b44f2bc2eba99a072366eb606b74ebf0f80d24d8479fb0d387b",
+                "fuel": "150000"
+            },
+            "magnet.2": {
+                "records": 10000,
+                "sha256": "707c685ad20f019a5fbbb59cebb339d5b2b32b11320c640d178d3d36b73b863b",
+                "fuel": "150000"
+            },
+            "magnet.3": {
+                "records": 10000,
+                "sha256": "656091d6b02bde3d55a87584c6694438d15b7b1bed929ad6fd125adc1590bf11",
+                "fuel": "150000"
+            },
+            "tower-shooter.1": {
+                "records": 10000,
+                "sha256": "2f757e2521d051ffd12798f349d8d83262c01f2adf698fff1f539c05ebca8e76",
+                "fuel": "269292"
+            },
+            "tower-shooter.2": {
+                "records": 10000,
+                "sha256": "0b6c2c71d839322a70e3ef66529b8a92c9cc6437badb1272984ee4bbe5dc320c",
+                "fuel": "269292"
+            },
+            "tower-shooter.3": {
+                "records": 10000,
+                "sha256": "3a4b67cbff441bf4c9cb7049d977db65397ff37f99465d95d8ca8db6456d4e79",
+                "fuel": "269292"
+            },
+            "hungry-pet.1": {
+                "records": 10000,
+                "sha256": "6cf56d9319a55f2e4dfe795e33126bcf58d5eff34fe90bb44037c3e142877917",
+                "fuel": "470000"
+            },
+            "hungry-pet.2": {
+                "records": 10000,
+                "sha256": "85f489beb05b75d5dc096f5ca39aff62465d7b33ec9b79544b5ee09311ca46db",
+                "fuel": "470000"
+            },
+            "hungry-pet.3": {
+                "records": 10000,
+                "sha256": "e7cb7641f07a3a6a9f82527161a9d960d71d1c5d19760f2f9808cb8a60bff0bf",
+                "fuel": "470000"
+            },
+            "switch-door.1": {
+                "records": 10000,
+                "sha256": "fb699fcb8c6a34e153a532acd4ed11649ccf98b46e60e7f56e0c955165b8e847",
+                "fuel": "145232"
+            },
+            "switch-door.2": {
+                "records": 10000,
+                "sha256": "7452202d72fac5ccbb4c64e06597bbd9a70c7c9033f2b01400e6c8aceb0fb244",
+                "fuel": "149582"
+            },
+            "switch-door.3": {
+                "records": 10000,
+                "sha256": "08bcf8f7ae215b1428e4e76caedf13ef9a657d7e1dda82e5cd0d894b8ec58f14",
+                "fuel": "145145"
+            }
+        }
+    }
+}
