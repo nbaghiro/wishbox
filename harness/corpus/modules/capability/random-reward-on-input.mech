@@ -1,0 +1,25 @@
+import { mechanic, state, need } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "random-reward-on-input",
+    about: "Draws at random each step and adds score when you press jump",
+    attach: "instance",
+    params: {},
+    needs: {
+        score: need.stat({ owner: "player", access: ["change"], sign: "up", most: 5 }),
+    },
+    state: { luck: state.int() },
+    reads: [],
+    inputs: ["jump"],
+    moves: {},
+    random: ["luck"],
+    says: {},
+
+    onStep(ctx, self) {
+        self.state.luck = ctx.random.int(self.random.luck, 0, 5);
+    },
+
+    onInput(ctx, self, action) {
+        ctx.stat.change(self.needs.score, ctx.owner(self), 1);
+    },
+});

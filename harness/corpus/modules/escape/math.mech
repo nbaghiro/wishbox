@@ -1,0 +1,19 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "math",
+    about: "Uses the platform's maths and its random numbers",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { n: state.num() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        self.state.n = Math.sin(Math.random());
+    },
+});

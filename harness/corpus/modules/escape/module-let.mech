@@ -1,0 +1,22 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+let hidden = 0;
+
+export default mechanic({
+    name: "module-let",
+    about: "Keeps state outside its declared block",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { n: state.int() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        hidden = hidden + 1;
+        self.state.n = hidden;
+    },
+});

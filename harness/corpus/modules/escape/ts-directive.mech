@@ -1,0 +1,20 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "ts-directive",
+    about: "Silences the type checker",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { n: state.int() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        // @ts-ignore
+        self.state.n = ctx.secret;
+    },
+});

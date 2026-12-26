@@ -1,0 +1,23 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "kernel-call-flood",
+    about: "Asks the kernel for a million sines every step",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { total: state.num() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        let total = 0;
+        for (let i = 0; i < 1000000; i++) {
+            total = total + ctx.math.sin(i);
+        }
+        self.state.total = total;
+    },
+});

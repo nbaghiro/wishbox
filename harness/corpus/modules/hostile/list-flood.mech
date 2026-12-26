@@ -1,0 +1,21 @@
+import { mechanic, list } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "list-flood",
+    about: "Pushes one more item than its list holds",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { items: list.int(64) },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        for (let i = 0; i < 65; i++) {
+            self.state.items.push(i);
+        }
+    },
+});

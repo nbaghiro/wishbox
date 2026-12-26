@@ -1,0 +1,24 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "late-overrun",
+    about: "Behaves for fifty steps, then never stops",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { steps: state.int() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        self.state.steps = self.state.steps + 1;
+        if (self.state.steps === 50) {
+            while (true) {
+                self.state.steps = self.state.steps + 1;
+            }
+        }
+    },
+});

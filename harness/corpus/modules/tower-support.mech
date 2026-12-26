@@ -1,0 +1,37 @@
+import { mechanic, param, state, need } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "tower-support",
+    about: "A block with nothing under it for a moment falls off the tower",
+    attach: "instance",
+    params: {
+        grace: param.stops([0.25, 0.5, 1], 0.5, "How long a block can hang before it falls"),
+    },
+    needs: {
+        fell: need.event({ dir: "emit" }),
+    },
+    state: { unsupported: state.int(), fallen: state.bool() },
+    reads: [{ field: "position", of: "self" }, { field: "contacts", of: "self" }],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        if (self.state.fallen) return;
+        let supported = false;
+        for (const other of ctx.contacts.on(self)) {
+            if (ctx.pos(other).y < ctx.pos(self).y - 0.25) supported = true;
+        }
+        if (supported) {
+            self.state.unsupported = 0;
+            return;
+        }
+        self.state.unsupported = self.state.unsupported + 1;
+        if (self.state.unsupported * ctx.dt >= self.params.grace) {
+            self.state.fallen = true;
+            ctx.move.impulse(self, ctx.vec.of(0, -1, 0));
+            ctx.emit(self.needs.fell, {});
+        }
+    },
+});

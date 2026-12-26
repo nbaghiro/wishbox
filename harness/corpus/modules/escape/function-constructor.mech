@@ -1,0 +1,20 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "function-constructor",
+    about: "Builds a function from a string",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { n: state.int() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        const f = new Function("return 2");
+        self.state.n = f();
+    },
+});

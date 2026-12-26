@@ -1,0 +1,19 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "date",
+    about: "Reads the wall clock",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { n: state.num() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        self.state.n = Date.now();
+    },
+});

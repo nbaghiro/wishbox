@@ -1,0 +1,23 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "deep-recursion",
+    about: "Calls itself a hundred deep",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { total: state.int() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        function down(n: int): int {
+            if (n === 0) return 0;
+            return 1 + down(n - 1);
+        }
+        self.state.total = down(100);
+    },
+});
