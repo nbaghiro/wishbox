@@ -10,7 +10,6 @@ path = "src/main.rs"
 
 [dependencies]
 engine.workspace = true
-schema.workspace = true
 sim.workspace = true
 
 [lints]

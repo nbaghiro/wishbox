@@ -11,13 +11,13 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
-schema = { path = "crates/schema" }
-sim = { path = "crates/sim" }
-script = { path = "crates/script" }
-lumen = { path = "crates/lumen" }
-art = { path = "crates/art" }
-render = { path = "crates/render" }
-engine = { path = "crates/engine" }
+schema = { path = "crates/schema", version = "0.0.0" }
+sim = { path = "crates/sim", version = "0.0.0" }
+script = { path = "crates/script", version = "0.0.0" }
+lumen = { path = "crates/lumen", version = "0.0.0" }
+art = { path = "crates/art", version = "0.0.0" }
+render = { path = "crates/render", version = "0.0.0" }
+engine = { path = "crates/engine", version = "0.0.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

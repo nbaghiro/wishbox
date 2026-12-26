@@ -2,6 +2,7 @@
 //! buffers. Pointers arrive here already turned into a buffer and an offset by `abi.rs`.
 
 use schema::BinaryError;
+use script::Scripts;
 use sim::{Game, LoadError, Phase, RestoreError, SeatError, Stop};
 
 /// Status codes (abi-v1.md 5.1).
@@ -64,6 +65,7 @@ pub struct SimHost {
     pub(crate) review_bytes: u32,
     snapshot_window: bool,
     pub(crate) game: Option<Game>,
+    scripts: Scripts,
 }
 
 impl Default for SimHost {
@@ -126,6 +128,7 @@ impl SimHost {
             review_bytes: 0,
             snapshot_window: false,
             game: None,
+            scripts: Scripts::default(),
         }
     }
 
@@ -285,7 +288,9 @@ impl SimHost {
     /// `step`: the packed `StepResult`.
     pub fn step(&mut self, n: u32) -> u32 {
         let refused = (Stop::Refused as u32) << 16;
+        let mut scripts = std::mem::take(&mut self.scripts);
         let Ok(g) = self.mutable() else {
+            self.scripts = scripts;
             let code = match self.state {
                 FAULTED => status::FAULTED,
                 ENDED => status::ROUND_OVER,
@@ -294,8 +299,9 @@ impl SimHost {
             self.set(code);
             return refused;
         };
-        let out = g.step(n);
+        let out = g.step_with(n, &mut scripts);
         let phase = g.phase();
+        self.scripts = scripts;
         self.state = match phase {
             Phase::Loaded => LOADED,
             Phase::Ended => ENDED,

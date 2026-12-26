@@ -238,6 +238,11 @@ mod render_exports {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn render_overlay_tokens(finish: u32) -> u32 {
+        with(|h| h.overlay_tokens(finish))
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn render_out_ptr() -> u32 {
         with(|h| u32::try_from(h.output().as_ptr().addr()).unwrap_or(0))
     }

@@ -4,7 +4,8 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "start": "node src/main.ts"
+        "start": "node src/main.ts",
+        "test": "vitest run"
     },
     "dependencies": {
         "@wishbox/engine": "workspace:*",
@@ -12,6 +13,8 @@
         "@wishbox/spec": "workspace:*"
     },
     "devDependencies": {
-        "@types/node": "26.6.12"
+        "@types/node": "26.6.12",
+        "@vitest/coverage-v8": "5.1.2",
+        "vitest": "5.1.2"
     }
 }

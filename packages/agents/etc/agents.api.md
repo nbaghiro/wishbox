@@ -7,6 +7,11 @@
 import type { Turn } from '@wishbox/protocol';
 import type { TurnEvent } from '@wishbox/protocol';
 
+// Warning: (ae-missing-release-tag) "cassetteModel" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
+export function cassetteModel(replies: Readonly<Record<string, string>>): ModelClient;
+
 // Warning: (ae-missing-release-tag) "ModelClient" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
 //
 // @public (undocumented)

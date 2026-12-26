@@ -6,6 +6,20 @@ export interface ModelClient {
     complete(prompt: string): Promise<string>;
 }
 
+// A model client that replays recorded replies by prompt, for tests and offline runs.
+export function cassetteModel(replies: Readonly<Record<string, string>>): ModelClient {
+    return {
+        complete(prompt) {
+            const reply = replies[prompt];
+            return reply === undefined
+                ? Promise.reject(
+                      new Error(`the cassette has no reply for ${JSON.stringify(prompt)}`),
+                  )
+                : Promise.resolve(reply);
+        },
+    };
+}
+
 export interface TurnContext {
     readonly familyId: string;
 }

@@ -191,6 +191,7 @@ pub fn engine::RenderHost::frame(&mut self, u32) -> u32
 pub fn engine::RenderHost::input(&mut self, u32) -> &mut [u8]
 pub fn engine::RenderHost::new(u32) -> engine::RenderHost
 pub fn engine::RenderHost::output(&self) -> &[u8]
+pub fn engine::RenderHost::overlay_tokens(&mut self, u32) -> u32
 pub fn engine::RenderHost::pick(&self, i32, i32, u32, u32) -> u32
 pub fn engine::RenderHost::still(&mut self, u32, u32) -> u32
 impl core::clone::Clone for engine::RenderHost

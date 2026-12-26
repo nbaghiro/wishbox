@@ -1,13 +1,14 @@
 // The HTTP handler: POST /api/review through the engine pool, and the web app's static files.
 
 import { readFile } from "node:fs/promises";
-import type { IncomingMessage, ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { extname, join, normalize } from "node:path";
-import type { EnginePool } from "@wishbox/engine";
+import { EnginePool } from "@wishbox/engine";
 import { isReviewRequest, type ApiError, type ReviewResponse } from "@wishbox/protocol";
 import type { Recipe } from "@wishbox/spec";
 
-export interface AppDeps {
+interface AppDeps {
     readonly pool: EnginePool;
     readonly web: string;
 }
@@ -126,7 +127,7 @@ async function serveFile(res: ServerResponse, web: string, url: string): Promise
     }
 }
 
-export function handler(deps: AppDeps): (req: IncomingMessage, res: ServerResponse) => void {
+function handler(deps: AppDeps): (req: IncomingMessage, res: ServerResponse) => void {
     return (req, res) => {
         const url = req.url ?? "/";
         const work =
@@ -136,5 +137,24 @@ export function handler(deps: AppDeps): (req: IncomingMessage, res: ServerRespon
         work.catch((error: unknown) => {
             fail(res, 500, "internal", String(error));
         });
+    };
+}
+
+export interface Running {
+    readonly port: number;
+    close(): Promise<void>;
+}
+
+// Starts the server with its own engine pool; port 0 picks a free one.
+export async function serve(port: number, web: string, workers: number): Promise<Running> {
+    const pool = new EnginePool(workers);
+    const server: Server = createServer(handler({ pool, web }));
+    await new Promise<void>((done) => server.listen(port, "127.0.0.1", done));
+    return {
+        port: (server.address() as AddressInfo).port,
+        async close() {
+            await new Promise((done) => server.close(done));
+            await pool.close();
+        },
     };
 }

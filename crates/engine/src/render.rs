@@ -1,6 +1,7 @@
 //! The `render.wasm` instance: one renderer, an input buffer the host writes a frame into, and
 //! an output buffer for stills. Its exports take and return plain numbers.
 
+use art::{Finish, WorldLook, overlay_tokens};
 use render::{Backend, Renderer, Tier};
 
 pub const BACKEND_CPU: u32 = 1;
@@ -32,6 +33,23 @@ impl RenderHost {
             input: Vec::new(),
             output: Vec::new(),
         }
+    }
+
+    /// Writes the overlay tokens for a finish (1 ink, 2 toon) into the output: panel RGB, text
+    /// RGB, then the outline width as a u32. Gives the output length.
+    pub fn overlay_tokens(&mut self, finish: u32) -> u32 {
+        let finish = if finish == 2 {
+            Finish::Toon
+        } else {
+            Finish::Ink
+        };
+        let t = overlay_tokens(&WorldLook::for_finish(finish), finish);
+        let mut out = vec![
+            t.panel.0, t.panel.1, t.panel.2, t.text.0, t.text.1, t.text.2, 0, 0,
+        ];
+        out.extend_from_slice(&t.outline.to_le_bytes());
+        self.output = out;
+        12
     }
 
     /// Makes room for `len` input bytes and gives the buffer to write them into.
@@ -78,6 +96,15 @@ impl RenderHost {
 mod tests {
     use super::*;
     use crate::sim::tests::loaded;
+
+    #[test]
+    fn gives_overlay_tokens() {
+        let mut r = RenderHost::default();
+        assert_eq!(r.overlay_tokens(1), 12);
+        let ink = r.output().to_vec();
+        assert_eq!(r.overlay_tokens(2), 12);
+        assert_ne!(r.output(), &ink[..]);
+    }
 
     #[test]
     fn draws_a_still_from_a_frame() {
