@@ -1,7 +1,8 @@
 // The spike's entry. `node src/main.ts offline` runs every measurement that needs no model call
 // over the twenty hand-written demos; `node src/main.ts live` runs the two pipelines over the
 // prompt set on the signed-in subscriptions, under the spend cap; `node src/main.ts tools <dir>`
-// is the version 2 loop's MCP server, which the live run starts. Results go to results/.
+// is the version 2 loop's MCP server, which the live run starts; `node src/main.ts resummarize`
+// recomputes the earlier passes' summaries from their run records. Results go to results/.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { cpus, totalmem } from "node:os";
@@ -10,7 +11,15 @@ import type { Recipe } from "./blocks.ts";
 import { DEMOS } from "./demos.ts";
 import { PROTOTYPE_FILES } from "./cores.ts";
 import { botPolicy, nullPolicy, run } from "./interpret.ts";
-import { presetFit, runLive, serveBuildTools, wordFallback } from "./pipelines.ts";
+import {
+    QUANTILE_METHOD,
+    presetFit,
+    quantile,
+    resummarize,
+    runLive,
+    serveBuildTools,
+    wordFallback,
+} from "./pipelines.ts";
 import { staticPass } from "./static-pass.ts";
 import { errorClasses, validate } from "./validate.ts";
 
@@ -29,12 +38,6 @@ function machine(): Record<string, string | number> {
 function save(name: string, data: unknown): void {
     mkdirSync(RESULTS, { recursive: true });
     writeFileSync(new URL(name, RESULTS), `${JSON.stringify(data, null, 4)}\n`);
-}
-
-function median(xs: number[]): number {
-    const s = [...xs].sort((a, b) => a - b);
-    const m = Math.floor(s.length / 2);
-    return s.length % 2 === 1 ? (s[m] ?? 0) : ((s[m - 1] ?? 0) + (s[m] ?? 0)) / 2;
 }
 
 // Each demo is run on seeds 1 to 3: 60 s with the scripted bot for the fault check, then up to
@@ -80,8 +83,8 @@ function offline(): void {
             seeds,
             static: {
                 ...report,
-                medianMs: median(times),
-                p95Ms: [...times].sort((a, b) => a - b)[Math.floor(times.length * 0.95)] ?? 0,
+                medianMs: quantile(times, 0.5),
+                p95Ms: quantile(times, 0.95),
             },
         };
     });
@@ -90,6 +93,7 @@ function offline(): void {
         machine: machine(),
         prototype: PROTOTYPE_FILES,
         when: new Date().toISOString(),
+        percentiles: QUANTILE_METHOD,
         demos,
         fallback,
         presetFit: presetFit(),
@@ -158,9 +162,11 @@ if (mode === "offline") {
 } else if (mode === "live") {
     const out = await runLive(machine());
     save("live.json", out);
+} else if (mode === "resummarize") {
+    resummarize();
 } else if (mode === "tools" && process.argv[3] !== undefined) {
     await serveBuildTools(process.argv[3]);
 } else {
-    process.stderr.write("usage: node src/main.ts offline | live | tools <dir>\n");
+    process.stderr.write("usage: node src/main.ts offline | live | resummarize | tools <dir>\n");
     process.exitCode = 2;
 }

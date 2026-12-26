@@ -33,8 +33,71 @@
             "v2": 210,
             "prompts": 70
         },
+        "halves": {
+            "note": "open prompts split by splitHalves; the targets on open prompts read the held-out half",
+            "tuning": [
+                "o-01",
+                "o-03",
+                "o-05",
+                "o-07",
+                "o-09",
+                "o-11",
+                "o-13",
+                "o-15",
+                "o-17",
+                "o-19",
+                "o-21",
+                "o-23",
+                "o-25",
+                "o-27",
+                "o-29",
+                "o-31",
+                "o-33",
+                "o-35",
+                "o-36",
+                "o-38",
+                "o-40",
+                "o-42",
+                "o-45",
+                "o-47",
+                "o-49"
+            ],
+            "heldOut": [
+                "o-02",
+                "o-04",
+                "o-06",
+                "o-08",
+                "o-10",
+                "o-12",
+                "o-14",
+                "o-16",
+                "o-18",
+                "o-20",
+                "o-22",
+                "o-24",
+                "o-26",
+                "o-28",
+                "o-30",
+                "o-32",
+                "o-34",
+                "o-37",
+                "o-39",
+                "o-41",
+                "o-43",
+                "o-44",
+                "o-46",
+                "o-48",
+                "o-50"
+            ]
+        },
         "validity": {
             "v1FirstTry": 1,
+            "v1FirstTryByGroup": {
+                "demo": 1,
+                "tuning": 1,
+                "heldOut": 1,
+                "demoAndHeldOut": 1
+            },
             "v1FirstTryWithinDeadline": 0.014285714285714285,
             "v1ByRun": 0.9904761904761905,
             "v1PresetsUsed": 0.3904761904761905,
@@ -89,7 +152,9 @@
             },
             "v2WithinTwo": {
                 "demo": 1,
-                "open": 1
+                "open": 1,
+                "tuning": 1,
+                "heldOut": 1
             },
             "v2NeverSubmitted": 0,
             "v1Classes": {
@@ -116,8 +181,24 @@
                 "module": 5,
                 "not-yet": 9
             },
-            "openPromptsNeedingModule": 0.02,
-            "openPromptsNotYet": 0.06
+            "openPromptsNeedingModule": {
+                "all": 0.02,
+                "tuning": 0.04,
+                "heldOut": 0,
+                "prompts": {
+                    "tuning": ["o-47"],
+                    "heldOut": []
+                }
+            },
+            "openPromptsNotYet": {
+                "all": 0.06,
+                "tuning": 0.04,
+                "heldOut": 0.08,
+                "prompts": {
+                    "tuning": ["o-45"],
+                    "heldOut": ["o-44", "o-46"]
+                }
+            }
         },
         "tokens": {
             "v1": {
@@ -189,48 +270,49 @@
         },
         "latencyMs": {
             "note": "measured through the claude and codex CLIs, so not representative (D27); wall includes process start-up, api is the CLI's own model time",
+            "percentiles": "linear interpolation between closest ranks at rank q * (n - 1) from 0 (Hyndman and Fan type 7)",
             "perCall": {
                 "v1": {
-                    "wallP50": 5489.537542000413,
-                    "wallP95": 7152.650292000035,
-                    "apiP50": 4895,
-                    "apiP95": 6709
+                    "wallP50": 5475.380687500117,
+                    "wallP95": 7145.936160600037,
+                    "apiP50": 4888.5,
+                    "apiP95": 6658.149999999998
                 },
                 "plan": {
-                    "wallP50": 3501.2190420000115,
-                    "wallP95": 7403.811541999923,
-                    "apiP50": 2911,
-                    "apiP95": 6902
+                    "wallP50": 3500.1190004998934,
+                    "wallP95": 7385.964298099962,
+                    "apiP50": 2910.5,
+                    "apiP95": 6901.55
                 },
                 "build": {
-                    "wallP50": 7660.396875000093,
-                    "wallP95": 21900.369417000096,
-                    "apiP50": 7153,
-                    "apiP95": 21399
+                    "wallP50": 7652.09950000004,
+                    "wallP95": 21615.98994780004,
+                    "apiP50": 7135.5,
+                    "apiP95": 21127.19999999999
                 },
                 "review": {
-                    "wallP50": 2345.8950840001926,
-                    "wallP95": 3148.945667000022,
-                    "apiP50": 1793,
-                    "apiP95": 2563
+                    "wallP50": 2340.062937500188,
+                    "wallP95": 3112.152785450009,
+                    "apiP50": 1791.5,
+                    "apiP95": 2547.2499999999995
                 },
                 "judge": {
-                    "wallP50": 4182.192707999609,
-                    "wallP95": 5356.346750000492,
+                    "wallP50": 4181.6140414997935,
+                    "wallP95": 5351.306093900232,
                     "apiP50": 0,
                     "apiP95": 0
                 },
                 "count": {
                     "wallP50": 1262.0213339999318,
-                    "wallP95": 1489.9669589996338,
+                    "wallP95": 1478.9460004998255,
                     "apiP50": 692,
-                    "apiP95": 834
+                    "apiP95": 832.5
                 }
             },
-            "v1CallApiP95": 6709,
+            "v1CallApiP95": 6658.149999999998,
             "v1OverDeadline": 203,
-            "v2RunP50": 11603.600583000109,
-            "v2RunP95": 28654.90274999995,
+            "v2RunP50": 11590.444833499962,
+            "v2RunP95": 27742.74945015001,
             "v2ToolCallsP50": 2,
             "retriedCalls": 0,
             "timedOutCalls": 0

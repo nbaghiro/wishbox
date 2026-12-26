@@ -62,11 +62,14 @@ const K = 3;
 // The most each call may spend (`--max-budget-usd`), reserved against the cap before it is sent.
 const RESERVE = { v1: 0.1, plan: 0.5, build: 3, review: 0.3, count: 0.2 };
 
+type Half = "tuning" | "held-out";
+
 interface Prompt {
     id: string;
     text: string;
     demo?: string;
     kind?: string;
+    half?: Half;
 }
 
 // An edit follows the open prompt `of` and changes that prompt's first accepted game.
@@ -114,10 +117,26 @@ function loadPrompts(): Prompt[] {
             throw new Error(`prompts.json and demos.ts disagree on ${d.demo}`);
         }
     }
+    const halves = splitHalves(file.open);
     return [
         ...file.demo.map((d) => ({ id: d.id, text: d.text, demo: d.demo })),
-        ...file.open.map((o) => ({ id: o.id, text: o.text, kind: o.kind })),
+        ...file.open.map((o) => ({
+            id: o.id,
+            text: o.text,
+            kind: o.kind,
+            half: halves.get(o.id) ?? "held-out",
+        })),
     ];
+}
+
+// The open prompts in a tuning half and a held-out half, fixed from their ids and drafted kinds
+// alone, before any change after the third pass: sorted by kind and then id, alternate prompts go
+// to each half. Changes may be judged on the tuning half only; the held-out half is the measurement.
+function splitHalves(open: { id: string; kind: string }[]): Map<string, Half> {
+    const sorted = [...open].sort((a, b) =>
+        a.kind === b.kind ? a.id.localeCompare(b.id) : a.kind.localeCompare(b.kind),
+    );
+    return new Map(sorted.map((o, i) => [o.id, i % 2 === 0 ? "tuning" : "held-out"]));
 }
 
 // ---------- building a version from a base, presets and ops ----------
@@ -1115,15 +1134,16 @@ const PLAN_SCHEMA = {
     required: ["needs"],
 };
 
-// The ladder of engine-flexibility.md section 7.2, as the plan step reads it.
+// The ladder of engine-flexibility.md section 7.2, as the plan step reads it. Its examples share
+// no prompt or close paraphrase with prompts.json (demos, open prompts and edits), as F11 requires.
 const LADDER = `Rungs, cheapest first:
-- parameter: a number or setting ("faster", "more beetles", "make it night").
-- preset: a preset's blocks copied in.
-- combination: blocks combined in a new way ("the owl falls asleep if you're quiet": a states block and a noise stat).
-- module: code, only for behaviour no block can express ("the goose copies your last three moves").
-- art: a look the library doesn't have ("a castle made of jelly").
-- reinterpretation: the nearest game the blocks make that keeps the child's picture and feeling, said plainly ("my dog eats the moon" becomes collecting moon pieces with a big final bite).
-- not-yet: only when no rung above gives the child something they would recognise as their idea (live voice chat, the child's own photos).
+- parameter: a number or setting ("jump higher", "a longer timer", "a purple sky").
+- preset: a preset's blocks copied in ("give me three lives").
+- combination: blocks combined in a new way ("the scarecrow turns round whenever the bell rings": a states block and an event).
+- module: code, only for behaviour no block can express ("the weathervane always points at the heaviest crate").
+- art: a look the library doesn't have ("a lighthouse knitted from wool").
+- reinterpretation: the nearest game the blocks make that keeps the child's picture and feeling, said plainly ("my socks go on holiday" becomes guiding two socks across the laundry room to find each other).
+- not-yet: only when no rung above gives the child something they would recognise as their idea (printing a real certificate, switching on the bedroom lights).
 Before marking a need not-yet, check the bases: flying, swimming, driving, rolling, stacking, throwing, walking in 3D, two players and playing to a beat already have bases or body modes, so a need like that is a combination or a reinterpretation.
 Body modes: none, path, grid, plat2d, free2d, char3d, vehicle, forces (rolling), rigid (stacking), rope, ballistic (throwing, bouncing balls).`;
 
@@ -1312,12 +1332,20 @@ function share(xs: boolean[]): number | null {
     return xs.length === 0 ? null : xs.filter(Boolean).length / xs.length;
 }
 
-function quantile(xs: number[], q: number): number | null {
+// Every p50 and p95 the spike reports: linear interpolation between closest ranks, at rank
+// q * (n - 1) of the sorted values counted from 0 (Hyndman and Fan type 7, numpy's default).
+export const QUANTILE_METHOD =
+    "linear interpolation between closest ranks at rank q * (n - 1) from 0 (Hyndman and Fan type 7)";
+
+export function quantile(xs: number[], q: number): number | null {
     if (xs.length === 0) {
         return null;
     }
     const s = [...xs].sort((a, b) => a - b);
-    return s[Math.min(s.length - 1, Math.floor(q * s.length))] ?? null;
+    const at = q * (s.length - 1);
+    const lo = s[Math.floor(at)] ?? 0;
+    const hi = s[Math.ceil(at)] ?? lo;
+    return lo + (hi - lo) * (at - Math.floor(at));
 }
 
 function tally(keys: string[]): Record<string, number> {
@@ -1377,7 +1405,7 @@ type LiveRecord = RunRecord | JudgeRecord | EditRecord;
 const CHECKPOINT = new URL("../results/live-runs.jsonl", import.meta.url);
 
 // Earlier full passes, kept beside the current one; their spend counts against the same cap.
-const EARLIER_PASSES = ["live-pass1.jsonl", "live-pass2.jsonl"].map(
+const EARLIER_PASSES = ["live-pass1.jsonl", "live-pass2.jsonl", "live-pass3.jsonl"].map(
     (f) => new URL(`../results/${f}`, import.meta.url),
 );
 
@@ -1432,18 +1460,28 @@ function summarize(prompts: Prompt[], records: LiveRecord[]): Record<string, unk
     );
     const open = (p: string): boolean => !isDemo.has(p);
     const demo = (p: string): boolean => isDemo.has(p);
+    const halfOf = new Map(prompts.map((p) => [p.id, p.half]));
+    const inHalf =
+        (h: Half) =>
+        (p: string): boolean =>
+            halfOf.get(p) === h;
+    const heldOut = inHalf("held-out");
+    const tuning = inHalf("tuning");
     const needs = v2.flatMap((r) =>
         (r.plan?.needs ?? []).map((n) => ({ prompt: r.prompt, rung: n.rung })),
     );
-    const openWith = (rung: string): number | null =>
-        promptShare(
-            perPrompt(
-                v2,
-                (r) => r.prompt,
-                (r) => (r.plan?.needs ?? []).some((n) => n.rung === rung),
-            ),
-            open,
+    const promptsWith = (rung: string): string[] =>
+        perPrompt(
+            v2,
+            (r) => r.prompt,
+            (r) => (r.plan?.needs ?? []).some((n) => n.rung === rung),
         );
+    const openWith = (rung: string, set: (p: string) => boolean): number | null =>
+        promptShare(promptsWith(rung), set);
+    const byHalf = (ids: string[]): Record<string, string[]> => ({
+        tuning: ids.filter(tuning),
+        heldOut: ids.filter(heldOut),
+    });
     const tokens = (cs: Call[]): Record<string, number> => ({
         calls: cs.length,
         input: cs.reduce((a, c) => a + c.usage.input, 0),
@@ -1505,16 +1543,29 @@ function summarize(prompts: Prompt[], records: LiveRecord[]): Record<string, unk
     const validV1 = v1.filter((r) => r.valid);
     const validV2 = v2.filter((r) => r.check !== undefined);
     const v1First = promptShare(v1Valid, () => true);
+    const v1Measured = promptShare(v1Valid, (p) => demo(p) || heldOut(p));
     const v2Demo = promptShare(v2Valid2, demo);
     const v2Open = promptShare(v2Valid2, open);
-    const moduleOpen = openWith("module");
-    const notYetOpen = openWith("not-yet");
+    const v2HeldOut = promptShare(v2Valid2, heldOut);
+    const moduleHeldOut = openWith("module", heldOut);
+    const notYetHeldOut = openWith("not-yet", heldOut);
     const met = (x: number | null, ok: (v: number) => boolean): string =>
         x === null ? "not run" : ok(x) ? "met" : "missed";
     return {
         runs: { v1: v1.length, v2: v2.length, prompts: ran.size },
+        halves: {
+            note: "open prompts split by splitHalves; the targets on open prompts read the held-out half",
+            tuning: prompts.filter((p) => tuning(p.id)).map((p) => p.id),
+            heldOut: prompts.filter((p) => heldOut(p.id)).map((p) => p.id),
+        },
         validity: {
             v1FirstTry: v1First,
+            v1FirstTryByGroup: {
+                demo: promptShare(v1Valid, demo),
+                tuning: promptShare(v1Valid, tuning),
+                heldOut: promptShare(v1Valid, heldOut),
+                demoAndHeldOut: v1Measured,
+            },
             // As section 3.1 scores it, where a call past the deadline falls back to the word match.
             v1FirstTryWithinDeadline: promptShare(
                 perPrompt(
@@ -1545,7 +1596,12 @@ function summarize(prompts: Prompt[], records: LiveRecord[]): Record<string, unk
                     0.5,
                 ),
             },
-            v2WithinTwo: { demo: v2Demo, open: v2Open },
+            v2WithinTwo: {
+                demo: v2Demo,
+                open: v2Open,
+                tuning: promptShare(v2Valid2, tuning),
+                heldOut: v2HeldOut,
+            },
             v2NeverSubmitted: v2.filter((r) => r.submits.length === 0).length,
             v1Classes: sumClasses(v1.map((r) => r.classes)),
             v2FirstDraftClasses: sumClasses(
@@ -1554,12 +1610,23 @@ function summarize(prompts: Prompt[], records: LiveRecord[]): Record<string, unk
         },
         rungs: {
             needs: tally(needs.map((n) => n.rung)),
-            openPromptsNeedingModule: moduleOpen,
-            openPromptsNotYet: notYetOpen,
+            openPromptsNeedingModule: {
+                all: openWith("module", open),
+                tuning: openWith("module", tuning),
+                heldOut: moduleHeldOut,
+                prompts: byHalf(promptsWith("module")),
+            },
+            openPromptsNotYet: {
+                all: openWith("not-yet", open),
+                tuning: openWith("not-yet", tuning),
+                heldOut: notYetHeldOut,
+                prompts: byHalf(promptsWith("not-yet")),
+            },
         },
         tokens: Object.fromEntries(roles.map((r) => [r, tokens(byRole(r))])),
         latencyMs: {
             note: "measured through the claude and codex CLIs, so not representative (D27); wall includes process start-up, api is the CLI's own model time",
+            percentiles: QUANTILE_METHOD,
             perCall: Object.fromEntries(roles.map((r) => [r, latency(byRole(r))])),
             v1CallApiP95: v1CallP95,
             v1OverDeadline: v1.filter((r) => r.overDeadline).length,
@@ -1623,16 +1690,30 @@ function summarize(prompts: Prompt[], records: LiveRecord[]): Record<string, unk
             ),
             usd: edits.flatMap((e) => e.calls).reduce((a, c) => a + c.usd, 0),
         },
+        // The open-prompt targets read the held-out half, and version 1's reads the demos with it.
         targets: {
-            v1FirstTry95: met(v1First, (v) => v >= 0.95),
+            v1FirstTry95: met(v1Measured, (v) => v >= 0.95),
             v2Demo85: met(v2Demo, (v) => v >= 0.85),
-            v2Open70: met(v2Open, (v) => v >= 0.7),
-            modules20: met(moduleOpen, (v) => v <= 0.2),
-            notYet15: met(notYetOpen, (v) => v <= 0.15),
+            v2Open70: met(v2HeldOut, (v) => v >= 0.7),
+            modules20: met(moduleHeldOut, (v) => v <= 0.2),
+            notYet15: met(notYetHeldOut, (v) => v <= 0.15),
             v1CallP95Under2800ms: met(v1CallP95, (v) => v <= 2800),
             v2RunP50Under30s: met(v2RunP50, (v) => v < 30000),
         },
     };
+}
+
+// Recomputes the saved summaries of the second and third passes from their run records, so every
+// pass's figures come from the same code, the percentile method included.
+export function resummarize(): void {
+    const prompts = loadPrompts();
+    for (const pass of ["live-pass2", "live-pass3"]) {
+        const file = new URL(`../results/${pass}.json`, import.meta.url);
+        const saved = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+        const records = loadRecords(new URL(`../results/${pass}.jsonl`, import.meta.url));
+        const out = { ...saved, summary: summarize(prompts, records) };
+        writeFileSync(file, `${JSON.stringify(out, null, 4)}\n`);
+    }
 }
 
 const pause = (ms: number): Promise<void> =>
