@@ -299,11 +299,15 @@ function subset(file: ts.SourceFile, text: string): Diagnostic[] {
         if (ts.isImportDeclaration(s)) {
             const from = ts.isStringLiteral(s.moduleSpecifier) ? s.moduleSpecifier.text : "";
             const named = s.importClause?.namedBindings;
+            // A type such as `type Entity` may be imported beside the values.
             const names =
                 named !== undefined && ts.isNamedImports(named)
-                    ? named.elements.map((e) => (e.propertyName ?? e.name).text)
+                    ? named.elements
+                          .filter((e) => !e.isTypeOnly)
+                          .map((e) => (e.propertyName ?? e.name).text)
                     : [];
             const plain =
+                s.importClause?.phaseModifier === undefined &&
                 s.importClause?.name === undefined &&
                 named !== undefined &&
                 ts.isNamedImports(named);
@@ -1237,12 +1241,11 @@ class Lowering {
         }
         if (ts.isBinaryExpression(node)) {
             const op = node.operatorToken.kind;
-            if (
-                COMPARE.has(op) ||
-                op === ts.SyntaxKind.AmpersandAmpersandToken ||
-                op === ts.SyntaxKind.BarBarToken
-            ) {
+            if (COMPARE.has(op)) {
                 return "bool";
+            }
+            if (op === ts.SyntaxKind.AmpersandAmpersandToken || op === ts.SyntaxKind.BarBarToken) {
+                return this.logicKind(node);
             }
             const arith = ARITH.get(op);
             if (arith !== undefined) {
@@ -1260,6 +1263,23 @@ class Lowering {
             return this.callKind(node);
         }
         return this.refuse(node, `${ts.SyntaxKind[node.kind]} is outside the subset`);
+    }
+
+    // The kind `a && b` or `a || b` gives: either operand can be the result.
+    logicKind(node: ts.BinaryExpression): Value {
+        const a = this.kindOf(node.left);
+        const b = this.kindOf(node.right);
+        const scalar = (k: Value) => k === "num" || INT_LIKE.has(k);
+        if (!scalar(a) || !scalar(b) || a === "steer" || b === "steer") {
+            return this.refuse(node, "&& and || take numbers, booleans and entities");
+        }
+        if (a === b || b === "null") {
+            return a;
+        }
+        if (a === "null") {
+            return b;
+        }
+        return a === "num" || b === "num" ? "num" : "int";
     }
 
     propertyKind(node: ts.PropertyAccessExpression): Value {
@@ -1799,7 +1819,11 @@ class Lowering {
 
     // Pushes 0 for false and anything else for true.
     condition(node: ts.Expression): void {
-        const kind = this.expr(node);
+        this.test(this.expr(node), node);
+    }
+
+    // With a value of `kind` pushed, replaces it with 0 for false and anything else for true.
+    test(kind: Value, node: ts.Expression): void {
         if (kind === "num") {
             this.emit(OP.Num, 0);
             this.emit(OP.NumEq);
@@ -1819,6 +1843,26 @@ class Lowering {
             const short = this.label();
             const end = this.label();
             const and = op === ts.SyntaxKind.AmpersandAmpersandToken;
+            const kind = this.logicKind(node);
+            if (kind !== "bool") {
+                // As in TypeScript, the result is the operand that decided.
+                const slot = this.alloc(1, node);
+                this.value(node.left, kind);
+                this.emit(OP.Store, slot);
+                this.emit(OP.Load, slot);
+                this.test(kind, node.left);
+                if (!and) {
+                    this.emit(OP.Not);
+                }
+                this.jump(OP.JumpIfZero, short);
+                this.value(node.right, kind);
+                this.jump(OP.Jump, end);
+                this.place(short);
+                this.emit(OP.Load, slot);
+                this.place(end);
+                this.resolve([short, end]);
+                return kind;
+            }
             this.truth(node.left);
             if (!and) {
                 this.emit(OP.Not);
@@ -1900,11 +1944,21 @@ class Lowering {
     }
 
     compare(op: "lt" | "le" | "gt" | "ge" | "eq" | "ne", node: ts.BinaryExpression): void {
-        const lk = this.kindOf(node.left);
-        const rk = this.kindOf(node.right);
+        const action = ts.isStringLiteral(node.right)
+            ? node.right
+            : ts.isStringLiteral(node.left)
+              ? node.left
+              : null;
+        if (action !== null) {
+            const other = action === node.right ? node.left : node.right;
+            if ((op !== "eq" && op !== "ne") || this.kindOf(other) !== "action") {
+                this.refuse(action, "a string is compared only with === or !== to the action");
+            }
+        }
+        const lk = action === node.left ? "action" : this.kindOf(node.left);
+        const rk = action === node.right ? "action" : this.kindOf(node.right);
         if (op === "eq" || op === "ne") {
-            const action = lk === "action" ? node.right : rk === "action" ? node.left : null;
-            if (action !== null && ts.isStringLiteral(action)) {
+            if (action !== null) {
                 this.expr(action === node.right ? node.left : node.right);
                 const id = ACTIONS.indexOf(action.text) + 1;
                 if (id === 0) {
