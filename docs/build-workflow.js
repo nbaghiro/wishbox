@@ -367,9 +367,14 @@ const FULL_SCHEMA = {
 };
 
 const CONTEXT = `You are working in the Wishbox monorepo at ${REPO}.
-Live model calls take the API key from ANTHROPIC_API_KEY; if it isn't set, run
-\`set -a; . "$HOME/.config/wishbox/anthropic.env"; set +a\` in the same shell first. Never print,
-log, copy or commit the key, and keep each run inside its budgets.toml [cost_usd] cap.
+Live model calls use the founder's signed-in subscriptions, never an API key (build-plan.md D27).
+Claude: \`claude -p --model <id> --system-prompt <text> --json-schema <schema> --tools "" --strict-mcp-config
+--setting-sources "" --no-session-persistence --output-format json\`, adding \`--mcp-config\` with a local
+MCP server for the unit's own tools in a multi-turn loop; meter cost from \`total_cost_usd\`. OpenAI:
+\`codex exec --ephemeral --skip-git-repo-check -s read-only --json --output-schema <file>\`, metered from
+its token counts at list price, only where a judge must not be Claude. Keep each run inside its
+budgets.toml [cost_usd] cap, pace runs so the build agents keep enough of the shared usage
+limits, and mark latency measured through the CLIs as not representative.
 The plan of record is docs/build-plan.md; the layout and rules are docs/monorepo.md and
 CLAUDE.md. The live specs are in docs/spec/; docs/design/ is the archive of older design docs.
 Read the plan's row for your unit in section 5.2, the resolutions it cites in
