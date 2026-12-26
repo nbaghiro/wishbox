@@ -284,6 +284,7 @@ interface Call {
     usd: number;
     toolResultChars: number;
     timedOut: boolean;
+    retries: number;
 }
 
 function price(model: string): { input: number; output: number; read: number; write: number } {
@@ -338,6 +339,16 @@ class Meter {
     }
 }
 
+const RETRY_STATUS = new Set([429, 500, 502, 503, 529]);
+const RETRIES = 3;
+
+const wait = (ms: number): Promise<void> =>
+    new Promise((done) => {
+        setTimeout(done, ms);
+    });
+
+// One metered call. An overloaded or rate-limited reply is retried up to three times after the
+// server's retry-after or a doubling pause; the time recorded is the attempt that answered.
 async function call(
     meter: Meter,
     key: string,
@@ -349,52 +360,65 @@ async function call(
     if (!meter.admit(model, body)) {
         return undefined;
     }
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => {
-        ctrl.abort();
-    }, deadlineMs);
-    const t0 = performance.now();
-    try {
-        const res = await fetch("https://api.anthropic.com/v1/messages", {
-            method: "POST",
-            headers: {
-                "content-type": "application/json",
-                "x-api-key": key,
-                "anthropic-version": "2023-06-01",
-            },
-            body: JSON.stringify(body),
-            signal: ctrl.signal,
-        });
-        if (!res.ok) {
-            throw new Error(`HTTP ${String(res.status)}: ${await res.text()}`);
-        }
-        const reply = (await res.json()) as Reply;
-        const usd = meter.cost(model, reply.usage);
-        meter.spent += usd;
-        meter.calls.push({
-            model,
-            ms: performance.now() - t0,
-            usage: reply.usage,
-            usd,
-            toolResultChars,
-            timedOut: false,
-        });
-        return reply;
-    } catch (e) {
-        if (ctrl.signal.aborted) {
+    for (let attempt = 0; ; attempt++) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => {
+            ctrl.abort();
+        }, deadlineMs);
+        const t0 = performance.now();
+        try {
+            const res = await fetch("https://api.anthropic.com/v1/messages", {
+                method: "POST",
+                headers: {
+                    "content-type": "application/json",
+                    "x-api-key": key,
+                    "anthropic-version": "2023-06-01",
+                },
+                body: JSON.stringify(body),
+                signal: ctrl.signal,
+            });
+            if (RETRY_STATUS.has(res.status) && attempt < RETRIES) {
+                const after = Number(res.headers.get("retry-after") ?? "");
+                await res.text();
+                clearTimeout(timer);
+                await wait(
+                    Number.isFinite(after) && after > 0 ? after * 1000 : 2000 * 2 ** attempt,
+                );
+                continue;
+            }
+            if (!res.ok) {
+                throw new Error(`HTTP ${String(res.status)}: ${await res.text()}`);
+            }
+            const reply = (await res.json()) as Reply;
+            const usd = meter.cost(model, reply.usage);
+            meter.spent += usd;
             meter.calls.push({
                 model,
                 ms: performance.now() - t0,
-                usage: { input_tokens: 0, output_tokens: 0 },
-                usd: 0,
+                usage: reply.usage,
+                usd,
                 toolResultChars,
-                timedOut: true,
+                timedOut: false,
+                retries: attempt,
             });
-            return undefined;
+            return reply;
+        } catch (e) {
+            if (ctrl.signal.aborted) {
+                meter.calls.push({
+                    model,
+                    ms: performance.now() - t0,
+                    usage: { input_tokens: 0, output_tokens: 0 },
+                    usd: 0,
+                    toolResultChars,
+                    timedOut: true,
+                    retries: attempt,
+                });
+                return undefined;
+            }
+            throw e;
+        } finally {
+            clearTimeout(timer);
         }
-        throw e;
-    } finally {
-        clearTimeout(timer);
     }
 }
 
@@ -728,7 +752,7 @@ interface V2Run {
     prompt: string;
     k: number;
     plan: { needs: { need: string; rung: string; mustHave?: string }[] } | undefined;
-    submits: { valid: boolean; classes: Record<string, number> }[];
+    submits: { valid: boolean; classes: Record<string, number>; missingAtoms: string[] }[];
     validFirst: boolean;
     validAfter1: boolean;
     validAfter2: boolean;
@@ -851,7 +875,13 @@ ${presetIndex()}`;
             if (u.name === "submit") {
                 const applied = applyOps(v1, (u.input["ops"] ?? []) as Op[], "v2");
                 const valid = applied.findings.length === 0;
-                result.submits.push({ valid, classes: errorClasses(applied.findings) });
+                result.submits.push({
+                    valid,
+                    classes: errorClasses(applied.findings),
+                    missingAtoms: applied.findings
+                        .filter((f) => f.cls === "missing-atom")
+                        .map((f) => f.message),
+                });
                 if (valid || repairs >= V2_REPAIRS) {
                     result.recipe = valid ? applied.recipe : undefined;
                     done = true;
@@ -931,10 +961,195 @@ async function review(
     return out?.score;
 }
 
+function share(xs: boolean[]): number | null {
+    return xs.length === 0 ? null : xs.filter(Boolean).length / xs.length;
+}
+
+function quantile(xs: number[], q: number): number | null {
+    if (xs.length === 0) {
+        return null;
+    }
+    const s = [...xs].sort((a, b) => a - b);
+    return s[Math.min(s.length - 1, Math.floor(q * s.length))] ?? null;
+}
+
+function tally(keys: string[]): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const k of keys) {
+        out[k] = (out[k] ?? 0) + 1;
+    }
+    return out;
+}
+
+function sumClasses(list: Record<string, number>[]): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const c of list) {
+        for (const [k, n] of Object.entries(c)) {
+            out[k] = (out[k] ?? 0) + n;
+        }
+    }
+    return out;
+}
+
+// Measurements 1 to 7 of releases-and-turns.md section 7.2 over the runs that finished, and the
+// four targets of section 7.3. A prompt counts as valid when its runs are valid on a majority of k.
+function summarize(
+    prompts: Prompt[],
+    v1: V1Run[],
+    v2: V2Run[],
+    reviews: { prompt: string; k: number; score: number | undefined }[],
+    calls: Call[],
+): Record<string, unknown> {
+    const isDemo = new Set(prompts.filter((p) => p.demo !== undefined).map((p) => p.id));
+    const perPrompt = <T>(runs: T[], id: (r: T) => string, ok: (r: T) => boolean): string[] => {
+        const by = new Map<string, boolean[]>();
+        for (const r of runs) {
+            by.set(id(r), [...(by.get(id(r)) ?? []), ok(r)]);
+        }
+        return [...by]
+            .filter(([, xs]) => xs.filter(Boolean).length * 2 > xs.length)
+            .map(([p]) => p);
+    };
+    const promptShare = (ids: string[], set: (p: string) => boolean): number | null => {
+        const all = prompts.filter((p) => set(p.id)).length;
+        return all === 0 ? null : ids.filter(set).length / all;
+    };
+    const v1Valid = perPrompt(
+        v1,
+        (r) => r.prompt,
+        (r) => r.valid,
+    );
+    const v2Valid2 = perPrompt(
+        v2,
+        (r) => r.prompt,
+        (r) => r.validAfter2,
+    );
+    const open = (p: string): boolean => !isDemo.has(p);
+    const demo = (p: string): boolean => isDemo.has(p);
+    const needs = v2.flatMap((r) =>
+        (r.plan?.needs ?? []).map((n) => ({ prompt: r.prompt, rung: n.rung })),
+    );
+    const openWith = (rung: string): number | null =>
+        promptShare(
+            perPrompt(
+                v2,
+                (r) => r.prompt,
+                (r) => (r.plan?.needs ?? []).some((n) => n.rung === rung),
+            ),
+            open,
+        );
+    const byModel = (model: string): Call[] => calls.filter((c) => c.model === model);
+    const tokens = (model: string): Record<string, number> => {
+        const cs = byModel(model);
+        return {
+            calls: cs.length,
+            input: cs.reduce((a, c) => a + c.usage.input_tokens, 0),
+            cacheRead: cs.reduce((a, c) => a + (c.usage.cache_read_input_tokens ?? 0), 0),
+            cacheWrite: cs.reduce((a, c) => a + (c.usage.cache_creation_input_tokens ?? 0), 0),
+            output: cs.reduce((a, c) => a + c.usage.output_tokens, 0),
+            toolResultChars: cs.reduce((a, c) => a + c.toolResultChars, 0),
+        };
+    };
+    const latency = (model: string): Record<string, number | null> => {
+        const ms = byModel(model)
+            .filter((c) => !c.timedOut)
+            .map((c) => c.ms);
+        return { p50: quantile(ms, 0.5), p95: quantile(ms, 0.95) };
+    };
+    const v1CallP95 = quantile(
+        v1.filter((r) => !r.timedOut).map((r) => r.ms),
+        0.95,
+    );
+    const v2RunP50 = quantile(
+        v2.map((r) => r.ms),
+        0.5,
+    );
+    const validV2 = v2.filter((r) => r.validAfter2);
+    const missing = Object.entries(
+        tally(
+            [
+                ...new Set(
+                    v2.flatMap((r) =>
+                        r.submits.flatMap((s) => s.missingAtoms.map((m) => `${r.prompt}|${m}`)),
+                    ),
+                ),
+            ].map((k) => k.slice(k.indexOf("|") + 1)),
+        ),
+    ).sort((a, b) => b[1] - a[1]);
+    const scores = reviews.flatMap((r) => (r.score === undefined ? [] : [r.score]));
+    const v1First = promptShare(v1Valid, () => true);
+    const v2Demo = promptShare(v2Valid2, demo);
+    const v2Open = promptShare(v2Valid2, open);
+    const moduleOpen = openWith("module");
+    const notYetOpen = openWith("not-yet");
+    const met = (x: number | null, ok: (v: number) => boolean): string =>
+        x === null ? "not run" : ok(x) ? "met" : "missed";
+    return {
+        runs: { v1: v1.length, v2: v2.length },
+        validity: {
+            v1FirstTry: v1First,
+            v2ByRun: {
+                first: share(v2.map((r) => r.validFirst)),
+                afterOne: share(v2.map((r) => r.validAfter1)),
+                afterTwo: share(v2.map((r) => r.validAfter2)),
+            },
+            v2WithinTwo: { demo: v2Demo, open: v2Open },
+            v1Classes: sumClasses(v1.map((r) => r.classes)),
+            v2FirstDraftClasses: sumClasses(
+                v2.flatMap((r) => (r.submits[0] === undefined ? [] : [r.submits[0].classes])),
+            ),
+        },
+        rungs: {
+            needs: tally(needs.map((n) => n.rung)),
+            openPromptsNeedingModule: moduleOpen,
+            openPromptsNotYet: notYetOpen,
+        },
+        tokens: { [HAIKU]: tokens(HAIKU), [SONNET]: tokens(SONNET) },
+        latencyMs: {
+            perCall: { [HAIKU]: latency(HAIKU), [SONNET]: latency(SONNET) },
+            v1CallP95,
+            v2RunP50,
+            v2RunP95: quantile(
+                v2.map((r) => r.ms),
+                0.95,
+            ),
+            retriedCalls: calls.filter((c) => c.retries > 0).length,
+            timedOutCalls: calls.filter((c) => c.timedOut).length,
+        },
+        running: {
+            validRuns: validV2.length,
+            runs60WithoutFault: share(validV2.map((r) => r.runs60 === true)),
+            idleWins: share(validV2.map((r) => r.idleWins === true)),
+        },
+        intent: {
+            reviewed: scores.length,
+            meanScore:
+                scores.length === 0 ? null : scores.reduce((a, b) => a + b, 0) / scores.length,
+            calibration: "not run: needs Naib's labels on a sample of 30",
+        },
+        missingAtoms: Object.fromEntries(missing),
+        targets: {
+            v1FirstTry95: met(v1First, (v) => v >= 0.95),
+            v2Demo85: met(v2Demo, (v) => v >= 0.85),
+            v2Open70: met(v2Open, (v) => v >= 0.7),
+            modules20: met(moduleOpen, (v) => v <= 0.2),
+            notYet15: met(notYetOpen, (v) => v <= 0.15),
+            v1CallP95Under2800ms: met(v1CallP95, (v) => v <= 2800),
+            v2RunP50Under30s: met(v2RunP50, (v) => v < 30000),
+        },
+    };
+}
+
+// The network is named by whoever starts the run, as `SPIKE_NETWORK`, since latency figures
+// mean nothing without it.
 export async function runLive(machine: Record<string, string | number>): Promise<unknown> {
     const key = process.env["ANTHROPIC_API_KEY"];
     if (key === undefined || key === "") {
         return { machine, ran: false, reason: "not run: no ANTHROPIC_API_KEY in the environment" };
+    }
+    const network = process.env["SPIKE_NETWORK"];
+    if (network === undefined || network === "") {
+        return { machine, ran: false, reason: "not run: no SPIKE_NETWORK naming the network" };
     }
     const meter = new Meter(CAP_USD);
     const prompts = loadPrompts();
@@ -965,9 +1180,13 @@ export async function runLive(machine: Record<string, string | number>): Promise
     }
     return {
         machine,
+        network,
+        when: new Date().toISOString(),
         ran: true,
         stopped: stopped ?? null,
+        capUsd: CAP_USD,
         spentUsd: meter.spent,
+        summary: summarize(prompts, v1, v2, reviews, meter.calls),
         calls: meter.calls,
         v1,
         v2,

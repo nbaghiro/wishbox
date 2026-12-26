@@ -1,8 +1,9 @@
 // The throwaway block interpreter. It runs a validated recipe at 60 Hz in the step order of
 // rules.md section 4.1: input, clocks, states, behaviours, movement, contacts, the rule cascade
-// in waves, the `becomes` wave and outcome resolution. Physics is a planar kinematic stand-in
-// for every mode (gravity only for plat2d), which is enough to show that recipes run, not that
-// they feel right. It is evidence that recipes run, not Lumen's finishability.
+// in waves, the `becomes` wave and outcome resolution. Movement runs on the prototype cores in
+// cores.ts: platformer and planar bodies on the 2D core in pixels, converted at 48 px per unit
+// (kernel-contracts.md 1.6), and characters, vehicles, forces, rigid boxes, ropes and thrown
+// things on the 3D core in units. It is evidence that recipes run, not Lumen's finishability.
 
 import type {
     Action,
@@ -17,10 +18,11 @@ import type {
     Thing,
 } from "./blocks.ts";
 import { parseCond, parseNum, parseSelector } from "./conditions.ts";
+import { DT, PX_PER_UNIT, physStep, planarStep, stepPhysics } from "./cores.ts";
+import type { Body3d, Ent3d, Vec3, World3d } from "./cores.ts";
 import { resolveSpace, rng } from "./layout.ts";
 import type { Box, Resolved } from "./layout.ts";
 
-const DT = 1 / 60;
 const CASCADE_CAP = 8;
 
 interface Inst {
@@ -42,6 +44,16 @@ interface Inst {
     boostUntil: number;
     onGround: boolean;
     hidden: boolean;
+}
+
+// An instance's body on the 3D core, with the plane position and velocity last written back, so
+// a change the rules make (a respawn, a move, a launch) is seen and handed to the core.
+interface Core3d {
+    ent: Ent3d;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
 }
 
 type Party = { kind: "inst"; inst: Inst } | { kind: "player"; seat: string } | { kind: "game" };
@@ -111,6 +123,8 @@ class World {
     private readonly timers = new Map<string, number>();
     private readonly flows = new Map<string, number[]>();
     private claims: { kind: "win" | "lose" | "end"; side: string }[] = [];
+    private readonly cores = new Map<number, Core3d>();
+    private world3d: World3d | undefined;
     t = 0;
     tick = 0;
     events = 0;
@@ -1743,38 +1757,240 @@ class World {
     }
 
     private movement(): void {
-        const g = this.space.gravity;
+        const side = this.space.gravity > 0;
+        const on3d: Inst[] = [];
         for (const i of this.live()) {
             const mode = i.thing.body.mode;
-            if (mode === "none" && i.vx === 0 && i.vy === 0) {
+            if (mode === "none") {
+                i.x += i.vx * DT;
+                i.y += i.vy * DT;
+            } else if (side && (mode === "plat2d" || mode === "char3d")) {
+                this.platformStep(i);
+            } else if (
+                mode === "rigid" ||
+                mode === "rope" ||
+                mode === "ballistic" ||
+                (!side && (mode === "char3d" || mode === "vehicle" || mode === "forces"))
+            ) {
+                on3d.push(i);
+            } else {
+                this.planar(i);
+            }
+        }
+        if (on3d.length > 0) {
+            this.step3d(on3d);
+        }
+    }
+
+    // The 2D core's platformer step in pixels. The instance's y is its middle, the core's its feet.
+    private platformStep(i: Inst): void {
+        const k = PX_PER_UNIT;
+        const r = i.thing.body.r ?? 0.4;
+        const b = {
+            x: i.x * k,
+            y: (i.y + r) * k,
+            vx: 0,
+            vy: i.vy * k,
+            onGround: i.onGround,
+            plat: null,
+        };
+        const plats = this.space.solids.map((s) => ({ x: s.x * k, y: s.y * k, w: s.w * k }));
+        const spec = {
+            hero: { speed: Math.abs(i.vx) * k, jump: 0 },
+            world: { gravity: this.space.gravity * k, width: this.space.w * k },
+        };
+        physStep(b, Math.sign(i.vx), false, spec, plats, r * k);
+        i.x = b.x / k;
+        i.y = Math.min(b.y / k - r, this.space.h - r);
+        i.vx = b.vx / k;
+        i.vy = b.vy / k;
+        i.onGround = b.onGround;
+    }
+
+    // The 2D core's planar move in pixels, then the spike's own push out of solids, since the
+    // prototype's top-down game has no walls.
+    private planar(i: Inst): void {
+        const k = PX_PER_UNIT;
+        const r = i.thing.body.r ?? 0.4;
+        const b = { x: i.x * k, y: i.y * k };
+        planarStep(b, i.vx * k, i.vy * k, this.space.w * k, this.space.h * k, r * k);
+        i.x = b.x / k;
+        i.y = b.y / k;
+        i.onGround = false;
+        for (const s of this.space.solids) {
+            this.pushOut(i, s, r);
+        }
+        i.x = Math.max(r, Math.min(this.space.w - r, i.x));
+        i.y = Math.max(r, Math.min(this.space.h - r, i.y));
+    }
+
+    // A side space is the core's x and up plane, with y measured down from the space's top; any
+    // other space is the core's ground plane, x and z.
+    private toCore(x: number, y: number, up: number): Vec3 {
+        return this.space.gravity > 0 ? [x, this.space.h - y, 0] : [x, up, y];
+    }
+
+    private velToCore(vx: number, vy: number, up: number): Vec3 {
+        return this.space.gravity > 0 ? [vx, -vy, 0] : [vx, up, vy];
+    }
+
+    private coreWorld(): World3d {
+        if (this.world3d !== undefined) {
+            return this.world3d;
+        }
+        const side = this.space.gravity > 0;
+        const solids = this.space.solids.map((s): { p: Vec3; h: Vec3 } =>
+            side
+                ? { p: this.toCore(s.x + s.w / 2, s.y + s.h / 2, 0), h: [s.w / 2, s.h / 2, 1] }
+                : { p: [s.x + s.w / 2, 1, s.y + s.h / 2], h: [s.w / 2, 1, s.h / 2] },
+        );
+        const walls2d = this.space.solids.flatMap((s): [number, number, number, number][] => [
+            [s.x, s.y, s.x + s.w, s.y],
+            [s.x + s.w, s.y, s.x + s.w, s.y + s.h],
+            [s.x + s.w, s.y + s.h, s.x, s.y + s.h],
+            [s.x, s.y + s.h, s.x, s.y],
+        ]);
+        this.world3d = {
+            gravity: { dir: [0, -1, 0], g: this.space.gravity, floor: 0 },
+            solids,
+            walls: side ? [] : this.space.solids.map((s) => [s.x, s.y, s.w, s.h]),
+            walls2d: side ? [] : walls2d,
+        };
+        return this.world3d;
+    }
+
+    private newBody(i: Inst): Body3d {
+        const body = i.thing.body;
+        const r = body.r ?? 0.4;
+        const v = this.velToCore(i.vx, i.vy, 0);
+        switch (body.mode) {
+            case "char3d":
+                return {
+                    mode: "character3d",
+                    v,
+                    r,
+                    speed: 0,
+                    accel: 30,
+                    jumpV: body.jump ?? 11,
+                    ground: true,
+                    fwd: [0, 0, 1],
+                    ctrl: { dir: undefined, jump: false },
+                };
+            case "vehicle":
+                return {
+                    mode: "vehicle",
+                    v,
+                    r,
+                    speed: 0,
+                    maxSpeed: body.speed ?? 6,
+                    accel: 14,
+                    brake: 24,
+                    steer: 0,
+                    steerMax: 0.7,
+                    yaw: Math.atan2(i.vx, i.vy),
+                    wheelbase: 1.1,
+                    grip: 10,
+                    ctrl: { throttle: 0, steer: 0 },
+                };
+            case "forces":
+                return { mode: "roll", v, r, g: 30, damp: 3, bounce: 0.3, tilt: [0, 0] };
+            case "rigid":
+                return {
+                    mode: "rigid",
+                    v,
+                    h: [r, r, r],
+                    damp: 0.05,
+                    friction: 8,
+                    ground: false,
+                    on: null,
+                };
+            case "rope":
+                return { mode: "rope", v, anchor: this.toCore(i.x, i.y, r), len: 1.5, damp: 0.2 };
+            default:
+                return { mode: "ballistic", v, r, drag: 0, bounce: 0.3, rest: false };
+        }
+    }
+
+    // Hand a steered body its control for this step from the velocity the behaviours asked for.
+    private control(b: Body3d, vx: number, vy: number): void {
+        const sp = Math.hypot(vx, vy);
+        if (b.mode === "character3d") {
+            b.speed = sp;
+            b.ctrl.dir = sp > 1e-6 ? [vx / sp, 0, vy / sp] : undefined;
+        } else if (b.mode === "vehicle") {
+            b.maxSpeed = Math.max(b.maxSpeed, sp);
+            if (sp < 1e-6) {
+                b.ctrl = { throttle: 0, steer: 0 };
+            } else {
+                const want = Math.atan2(vx, vy);
+                const diff = Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw));
+                b.ctrl = {
+                    throttle: (sp / b.maxSpeed) * (Math.cos(diff) > -0.3 ? 1 : 0.3),
+                    steer: Math.max(-1, Math.min(1, -diff * 2)),
+                };
+            }
+        } else if (b.mode === "roll") {
+            const tilt = (u: number): number =>
+                Math.asin(Math.max(-1, Math.min(1, (u * b.damp) / b.g)));
+            b.tilt = [tilt(vx), tilt(vy)];
+        }
+    }
+
+    private step3d(list: Inst[]): void {
+        const w = this.coreWorld();
+        const side = this.space.gravity > 0;
+        const ents: Ent3d[] = [];
+        for (const i of list) {
+            const r = i.thing.body.r ?? 0.4;
+            let c = this.cores.get(i.key);
+            if (c === undefined) {
+                c = {
+                    ent: { p: this.toCore(i.x, i.y, r), body: this.newBody(i) },
+                    x: i.x,
+                    y: i.y,
+                    vx: i.vx,
+                    vy: i.vy,
+                };
+                this.cores.set(i.key, c);
+            }
+            const b = c.ent.body;
+            if (c.x !== i.x || c.y !== i.y) {
+                c.ent.p = this.toCore(i.x, i.y, c.ent.p[1]);
+            }
+            if (b.mode === "character3d" || b.mode === "vehicle" || b.mode === "roll") {
+                this.control(b, i.vx, i.vy);
+            } else if (c.vx !== i.vx || c.vy !== i.vy) {
+                b.v = this.velToCore(i.vx, i.vy, b.v[1]);
+                if (b.mode === "ballistic") {
+                    b.rest = false;
+                }
+            }
+            ents.push(c.ent);
+        }
+        stepPhysics(w, ents, DT);
+        for (const i of list) {
+            const c = this.cores.get(i.key);
+            if (c === undefined) {
                 continue;
             }
-            if (g > 0 && (mode === "plat2d" || mode === "char3d")) {
-                i.vy += g * DT;
-            }
-            i.x += i.vx * DT;
-            i.y += i.vy * DT;
+            const p = c.ent.p;
+            const v = c.ent.body.v;
+            i.x = p[0];
+            i.y = side ? this.space.h - p[1] : p[2];
+            i.vx = v[0];
+            i.vy = side ? -v[1] : v[2];
             i.onGround = false;
-            if (
-                mode === "plat2d" ||
-                mode === "char3d" ||
-                mode === "free2d" ||
-                mode === "grid" ||
-                mode === "vehicle" ||
-                mode === "forces"
-            ) {
-                const r = i.thing.body.r ?? 0.4;
-                for (const s of this.space.solids) {
-                    this.pushOut(i, s, r);
-                }
-                i.x = Math.max(r, Math.min(this.space.w - r, i.x));
-                i.y = Math.max(r, Math.min(this.space.h - r, i.y));
-            } else if (
-                mode === "ballistic" &&
-                (i.x < -2 || i.y < -2 || i.x > this.space.w + 2 || i.y > this.space.h + 2)
-            ) {
+            const out = i.x < -2 || i.y < -2 || i.x > this.space.w + 2 || i.y > this.space.h + 2;
+            if (out && i.thing.body.mode === "ballistic") {
                 i.alive = false;
+            } else if (out) {
+                i.x = Math.max(0, Math.min(this.space.w, i.x));
+                i.y = Math.max(0, Math.min(this.space.h, i.y));
             }
+            c.x = i.x;
+            c.y = i.y;
+            c.vx = i.vx;
+            c.vy = i.vy;
         }
     }
 
