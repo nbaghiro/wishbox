@@ -1,0 +1,348 @@
+{
+    "machine": {
+        "cpu": "Apple M3 Pro",
+        "cores": 12,
+        "memoryGb": 18,
+        "node": "v24.22.3",
+        "platform": "darwin arm64"
+    },
+    "prototype": [
+        {
+            "file": "engine.js",
+            "sha256": "15fe7a12d9cac8c41c89295b75ddd9900ca15cfb70d862ce2126bd6bbe17d3bf"
+        },
+        {
+            "file": "options/d3-spike/core.js",
+            "sha256": "7f41b567a13065025d092c594b981d05f64ab78f82e0bc72bca3d830d744a3d5"
+        }
+    ],
+    "network": null,
+    "networkNote": "pending: SPIKE_NETWORK not named by Naib; latency is not representative in any case (D27)",
+    "transport": "claude -p and codex exec on the signed-in subscriptions (build-plan.md D27)",
+    "concurrency": 1,
+    "when": "2026-12-26T19:36:36.312Z",
+    "ran": true,
+    "complete": true,
+    "stopped": null,
+    "capUsd": 150,
+    "spentUsd": 20.2245053199998,
+    "spentAllPassesUsd": 60.95828031999982,
+    "summary": {
+        "runs": {
+            "v1": 210,
+            "v2": 210,
+            "prompts": 70
+        },
+        "validity": {
+            "v1FirstTry": 1,
+            "v1FirstTryWithinDeadline": 0.014285714285714285,
+            "v1ByRun": 0.9904761904761905,
+            "v1PresetsUsed": 0.3904761904761905,
+            "v1ByRunWithPresets": 1,
+            "v1ByRunWithoutPresets": 0.984375,
+            "v1Errors": {
+                "no base ": 2
+            },
+            "v2FirstDraftErrors": {
+                "condition-parse: unexpected … at n": 13,
+                "condition-parse: unexpected character … at n": 2,
+                "reference: no element … on the path view.hud.n.outOf": 21,
+                "shape: the draft could not be read: TypeError: Cannot read properties of undefined (reading 'among')": 3,
+                "shape: id … does not match ^[a-z][a-zn-n-]{n,n}$": 2,
+                "domain: n is outside n to n": 15,
+                "cardinality: item must select at most one; use nearest(..., from: self)": 1,
+                "shape: no collection view.hud": 4,
+                "condition-parse: expected …, found … at n": 1,
+                "missing-atom: no behaviour …": 2,
+                "stat-ref: the HUD has no self, so ammo names its owner": 3,
+                "reference: the path spaces.main doesn't name a field": 1,
+                "reference: no anchor …; nearest is …": 1,
+                "reference: no anchor …": 6,
+                "shape: a … thing needs a start anchor": 1,
+                "cardinality: target must select at most one; use nearest(..., from: self)": 5,
+                "shape: move-stat needs by": 1,
+                "reference: the path rules.gust doesn't name a field": 1,
+                "reference: no thing …": 5,
+                "goal: no rule claims win or lose; add a goal or set meta.goal to none": 2,
+                "reference: no thing …; nearest is …": 2,
+                "stat-ref: correct is a player stat and self here has no owner; write correct of owner(...) or of a player": 1,
+                "stat-ref: hearts is a player stat and self here has no owner; write hearts of owner(...) or of a player": 1,
+                "missing-atom: no numeric query named … at n": 1,
+                "reference: no event …; nearest is …": 1,
+                "cardinality: from must select at most one; use nearest(..., from: self)": 2,
+                "shape: a choose control needs at least two options": 1,
+                "stat-ref: the HUD has no self, so got names its owner": 1,
+                "shape: no collection players.seats": 1,
+                "reference: no seat pn": 4,
+                "reference: no element … on the path players.seats.n.controller": 1,
+                "stat-ref: matches is a player stat and self here has no owner; write matches of owner(...) or of a player": 3,
+                "domain: viewer is allowed only in the view": 3,
+                "missing-atom: no action …": 1
+            },
+            "v2ByRun": {
+                "first": 0.638095238095238,
+                "afterOne": 0.9666666666666667,
+                "afterTwo": 0.9904761904761905,
+                "firstSubmit": 0.9952380952380953,
+                "accepted": 1,
+                "draftsP50": 2
+            },
+            "v2WithinTwo": {
+                "demo": 1,
+                "open": 1
+            },
+            "v2NeverSubmitted": 0,
+            "v1Classes": {
+                "reference": 2
+            },
+            "v2FirstDraftClasses": {
+                "condition-parse": 26,
+                "reference": 43,
+                "shape": 13,
+                "domain": 18,
+                "cardinality": 8,
+                "missing-atom": 4,
+                "stat-ref": 9,
+                "goal": 2
+            }
+        },
+        "rungs": {
+            "needs": {
+                "parameter": 285,
+                "combination": 303,
+                "preset": 89,
+                "reinterpretation": 66,
+                "art": 42,
+                "module": 5,
+                "not-yet": 9
+            },
+            "openPromptsNeedingModule": 0.02,
+            "openPromptsNotYet": 0.06
+        },
+        "tokens": {
+            "v1": {
+                "calls": 210,
+                "input": 428,
+                "cacheRead": 1315702,
+                "cacheWrite": 228045,
+                "output": 210572,
+                "toolResultChars": 0,
+                "toolResultTokens": 0,
+                "stills": 0,
+                "usd": 0.16409482
+            },
+            "plan": {
+                "calls": 210,
+                "input": 420,
+                "cacheRead": 1237495,
+                "cacheWrite": 503828,
+                "output": 84472,
+                "toolResultChars": 0,
+                "toolResultTokens": 0,
+                "stills": 0,
+                "usd": 2.9846214999999994
+            },
+            "build": {
+                "calls": 210,
+                "input": 1504,
+                "cacheRead": 7006539,
+                "cacheWrite": 1077540,
+                "output": 306146,
+                "toolResultChars": 386908,
+                "toolResultTokens": 155910,
+                "stills": 0,
+                "usd": 8.075281899999997
+            },
+            "review": {
+                "calls": 210,
+                "input": 420,
+                "cacheRead": 108737,
+                "cacheWrite": 423977,
+                "output": 37591,
+                "toolResultChars": 0,
+                "toolResultTokens": 0,
+                "stills": 0,
+                "usd": 2.0835317000000018
+            },
+            "judge": {
+                "calls": 70,
+                "input": 592238,
+                "cacheRead": 347264,
+                "cacheWrite": 0,
+                "output": 3277,
+                "toolResultChars": 0,
+                "toolResultTokens": 0,
+                "stills": 0,
+                "usd": 5.0078895999999995
+            },
+            "count": {
+                "calls": 211,
+                "input": 422,
+                "cacheRead": 37331,
+                "cacheWrite": 257628,
+                "output": 844,
+                "toolResultChars": 0,
+                "toolResultTokens": 0,
+                "stills": 0,
+                "usd": 1.0435290999999982
+            }
+        },
+        "latencyMs": {
+            "note": "measured through the claude and codex CLIs, so not representative (D27); wall includes process start-up, api is the CLI's own model time",
+            "perCall": {
+                "v1": {
+                    "wallP50": 5489.537542000413,
+                    "wallP95": 7152.650292000035,
+                    "apiP50": 4895,
+                    "apiP95": 6709
+                },
+                "plan": {
+                    "wallP50": 3501.2190420000115,
+                    "wallP95": 7403.811541999923,
+                    "apiP50": 2911,
+                    "apiP95": 6902
+                },
+                "build": {
+                    "wallP50": 7660.396875000093,
+                    "wallP95": 21900.369417000096,
+                    "apiP50": 7153,
+                    "apiP95": 21399
+                },
+                "review": {
+                    "wallP50": 2345.8950840001926,
+                    "wallP95": 3148.945667000022,
+                    "apiP50": 1793,
+                    "apiP95": 2563
+                },
+                "judge": {
+                    "wallP50": 4182.192707999609,
+                    "wallP95": 5356.346750000492,
+                    "apiP50": 0,
+                    "apiP95": 0
+                },
+                "count": {
+                    "wallP50": 1262.0213339999318,
+                    "wallP95": 1489.9669589996338,
+                    "apiP50": 692,
+                    "apiP95": 834
+                }
+            },
+            "v1CallApiP95": 6709,
+            "v1OverDeadline": 203,
+            "v2RunP50": 11603.600583000109,
+            "v2RunP95": 28654.90274999995,
+            "v2ToolCallsP50": 2,
+            "retriedCalls": 0,
+            "timedOutCalls": 0
+        },
+        "running": {
+            "v1": {
+                "validRuns": 208,
+                "runs60WithoutFault": 1,
+                "idleWins": 0
+            },
+            "v2": {
+                "validRuns": 210,
+                "runs60WithoutFault": 1,
+                "idleWins": 0.04285714285714286
+            }
+        },
+        "intent": {
+            "reviewed": 210,
+            "meanScore": 3.242857142857143,
+            "scores": {
+                "1": 11,
+                "2": 28,
+                "3": 71,
+                "4": 99,
+                "5": 1
+            },
+            "secondJudge": {
+                "model": "gpt-6.3-astra",
+                "pairs": 70,
+                "exact": 0.6,
+                "withinOne": 1,
+                "meanGap": 0.4
+            },
+            "calibration": "pending: needs Naib's labels on a sample of 30 games"
+        },
+        "missingAtoms": {
+            "no behaviour \"undefined\"": 2,
+            "no numeric query named \"stat\" at 0": 1,
+            "no action \"set\"": 1
+        },
+        "edits": {
+            "runs": 21,
+            "validWithinTwo": 1,
+            "validFirst": 0.42857142857142855,
+            "byEdit": {
+                "e-9.1": {
+                    "validWithinTwo": 3,
+                    "of": 3,
+                    "rungs": {
+                        "parameter": 3
+                    }
+                },
+                "e-9.2": {
+                    "validWithinTwo": 3,
+                    "of": 3,
+                    "rungs": {
+                        "combination": 6
+                    }
+                },
+                "e-9.3": {
+                    "validWithinTwo": 3,
+                    "of": 3,
+                    "rungs": {
+                        "combination": 8,
+                        "parameter": 1
+                    }
+                },
+                "e-9.4": {
+                    "validWithinTwo": 3,
+                    "of": 3,
+                    "rungs": {
+                        "module": 3,
+                        "reinterpretation": 1,
+                        "combination": 1
+                    }
+                },
+                "e-9.5": {
+                    "validWithinTwo": 3,
+                    "of": 3,
+                    "rungs": {
+                        "art": 3,
+                        "reinterpretation": 1
+                    }
+                },
+                "e-9.6a": {
+                    "validWithinTwo": 3,
+                    "of": 3,
+                    "rungs": {
+                        "parameter": 1,
+                        "combination": 2
+                    }
+                },
+                "e-9.6b": {
+                    "validWithinTwo": 3,
+                    "of": 3,
+                    "rungs": {
+                        "parameter": 3,
+                        "combination": 3,
+                        "reinterpretation": 1
+                    }
+                }
+            },
+            "usd": 0.8655567000000001
+        },
+        "targets": {
+            "v1FirstTry95": "met",
+            "v2Demo85": "met",
+            "v2Open70": "met",
+            "modules20": "met",
+            "notYet15": "met",
+            "v1CallP95Under2800ms": "missed",
+            "v2RunP50Under30s": "met"
+        }
+    }
+}
