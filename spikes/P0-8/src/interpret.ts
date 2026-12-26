@@ -20,7 +20,7 @@ import { parseCond, parseNum, parseSelector } from "./conditions.ts";
 import { resolveSpace, rng } from "./layout.ts";
 import type { Box, Resolved } from "./layout.ts";
 
-export const DT = 1 / 60;
+const DT = 1 / 60;
 const CASCADE_CAP = 8;
 
 interface Inst {
@@ -59,13 +59,13 @@ interface Ctx {
     ev: Record<string, string | number>;
 }
 
-export interface SeatInput {
+interface SeatInput {
     dx: number;
     dy: number;
     jump: boolean;
 }
 
-export interface Choice {
+interface Choice {
     seat: string;
     control: string;
     verb: "select" | "confirm" | "place";
@@ -86,7 +86,7 @@ export interface RunResult {
 
 class Fault extends Error {}
 
-export class World {
+class World {
     readonly recipe: Recipe;
     private readonly rules: Rule[];
     private readonly every: { id: string; every: number; on: SelectorInput }[];

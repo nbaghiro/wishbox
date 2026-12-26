@@ -66,7 +66,7 @@ function spikeCap(): number {
     return cap;
 }
 
-export function loadPrompts(): Prompt[] {
+function loadPrompts(): Prompt[] {
     const file = JSON.parse(
         readFileSync(new URL("../prompts.json", import.meta.url), "utf8"),
     ) as PromptFile;
@@ -86,7 +86,7 @@ export function loadPrompts(): Prompt[] {
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
-export interface ApplyResult {
+interface ApplyResult {
     recipe: Recipe;
     findings: Finding[];
 }
@@ -129,7 +129,7 @@ function setPath(r: Recipe, path: string, to: unknown): string | undefined {
     return undefined;
 }
 
-export function applyOps(base: Recipe, ops: Op[], scope: "v1" | "v2"): ApplyResult {
+function applyOps(base: Recipe, ops: Op[], scope: "v1" | "v2"): ApplyResult {
     const r = clone(base);
     const findings: Finding[] = [];
     if (ops.length > 200) {
@@ -185,7 +185,7 @@ export function applyOps(base: Recipe, ops: Op[], scope: "v1" | "v2"): ApplyResu
     return { recipe: r, findings: [...findings, ...validate(r)] };
 }
 
-export function insertPresets(base: Recipe, ids: string[]): { recipe: Recipe; unknown: string[] } {
+function insertPresets(base: Recipe, ids: string[]): { recipe: Recipe; unknown: string[] } {
     const r = clone(base);
     const unknown: string[] = [];
     for (const id of ids.slice(0, 2)) {
@@ -220,7 +220,7 @@ function bases(exclude: string | undefined): Demo[] {
 }
 
 // The timeout path of section 3.1: match the scrubbed words against the base index's facets.
-export function pickByWords(text: string, exclude: string | undefined): Demo {
+function pickByWords(text: string, exclude: string | undefined): Demo {
     const words = new Set(text.toLowerCase().split(/[^a-z0-9]+/));
     let best: Demo | undefined;
     let score = 0;
@@ -453,7 +453,7 @@ ${presetIndex()}
 Registry:
 ${registryIndex()}`;
 
-export interface V1Run {
+interface V1Run {
     prompt: string;
     k: number;
     base: string | undefined;
@@ -724,7 +724,7 @@ const RUNGS = [
     "not-yet",
 ];
 
-export interface V2Run {
+interface V2Run {
     prompt: string;
     k: number;
     plan: { needs: { need: string; rung: string; mustHave?: string }[] } | undefined;

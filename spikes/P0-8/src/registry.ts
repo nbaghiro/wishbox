@@ -3,7 +3,7 @@
 // declares. `origin: "spec"` atoms are named in engine-flexibility.md section 5.4 or the specs;
 // `origin: "spike"` atoms were added here because a demo needed one the specs don't list.
 
-export type Origin = "spec" | "spike";
+type Origin = "spec" | "spike";
 
 export type Domain =
     | { kind: "selector" }
@@ -22,7 +22,7 @@ export interface ParamSpec {
     one?: boolean;
 }
 
-export interface ActionEffects {
+interface ActionEffects {
     stats?: { param: string; access: "change" | "set" | "move" }[];
     removes?: string;
     spawns?: string;

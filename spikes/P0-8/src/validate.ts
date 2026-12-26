@@ -30,7 +30,7 @@ import {
 } from "./registry.ts";
 import type { AtomSpec, ParamSpec } from "./registry.ts";
 
-export type ErrorClass =
+type ErrorClass =
     | "shape"
     | "reference"
     | "domain"

@@ -17,7 +17,7 @@ interface Edge {
     rule: string;
 }
 
-export interface GoalReport {
+interface GoalReport {
     rule: string;
     claim: "win" | "lose" | "end";
     shape: "threshold" | "contact" | "node" | "state" | "time" | "opaque";
@@ -119,7 +119,7 @@ function deadline(r: Recipe): number | undefined {
     return undefined;
 }
 
-export function buildEdges(r: Recipe): Edge[] {
+function buildEdges(r: Recipe): Edge[] {
     const edges: Edge[] = [];
     const round = deadline(r);
     for (const rule of r.rules) {

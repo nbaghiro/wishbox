@@ -1,0 +1,11 @@
+{
+    "machine": {
+        "cpu": "Apple M3 Pro",
+        "cores": 12,
+        "memoryGb": 18,
+        "node": "v24.22.3",
+        "platform": "darwin arm64"
+    },
+    "ran": false,
+    "reason": "not run: no ANTHROPIC_API_KEY in the environment"
+}
