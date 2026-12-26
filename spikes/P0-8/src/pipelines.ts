@@ -493,6 +493,7 @@ interface V1Run {
 
 async function versionOne(meter: Meter, key: string, p: Prompt, k: number): Promise<V1Run> {
     const exclude = p.demo;
+    const before = meter.calls.length;
     const reply = await call(
         meter,
         key,
@@ -509,7 +510,7 @@ async function versionOne(meter: Meter, key: string, p: Prompt, k: number): Prom
         V1_DEADLINE_MS,
         0,
     );
-    const ms = meter.calls[meter.calls.length - 1]?.ms ?? 0;
+    const ms = meter.calls.length > before ? (meter.calls[before]?.ms ?? 0) : 0;
     const out =
         reply === undefined
             ? undefined
@@ -542,7 +543,18 @@ async function versionOne(meter: Meter, key: string, p: Prompt, k: number): Prom
     }
     const inserted = insertPresets(base.recipe, out?.presets ?? []);
     const applied = applyOps(inserted.recipe, out?.ops ?? [], "v1");
-    const findings = [
+    // A reply that timed out or held no JSON falls back to the word match so version 2 still
+    // has a base, but it is not a valid version 1.
+    const findings: Finding[] = [
+        ...(out === undefined
+            ? [
+                  {
+                      cls: "shape" as const,
+                      path: "",
+                      message: reply === undefined ? "no reply" : "reply holds no JSON",
+                  },
+              ]
+            : []),
         ...inserted.unknown.map((u) => ({
             cls: "reference" as const,
             path: "presets",
@@ -1010,8 +1022,10 @@ function summarize(
             .filter(([, xs]) => xs.filter(Boolean).length * 2 > xs.length)
             .map(([p]) => p);
     };
+    // Only prompts with finished runs count, so a run the cap stopped is not scored as a miss.
+    const ran = new Set(v1.map((r) => r.prompt));
     const promptShare = (ids: string[], set: (p: string) => boolean): number | null => {
-        const all = prompts.filter((p) => set(p.id)).length;
+        const all = prompts.filter((p) => ran.has(p.id) && set(p.id)).length;
         return all === 0 ? null : ids.filter(set).length / all;
     };
     const v1Valid = perPrompt(
@@ -1159,11 +1173,20 @@ export async function runLive(machine: Record<string, string | number>): Promise
     let stopped: string | undefined;
     for (const p of prompts) {
         for (let k = 1; k <= K && stopped === undefined; k++) {
-            const one = await versionOne(meter, key, p, k);
-            const base = one.recipe ?? pickByWords(p.text, p.demo).recipe;
-            const two = await versionTwo(meter, key, p, k, base);
-            const score =
-                two.recipe === undefined ? undefined : await review(meter, key, p, two.recipe);
+            // A request the API rejects outright stops the run, keeping the runs and spend so far.
+            let one: V1Run;
+            let two: V2Run;
+            let score: number | undefined;
+            try {
+                one = await versionOne(meter, key, p, k);
+                const base = one.recipe ?? pickByWords(p.text, p.demo).recipe;
+                two = await versionTwo(meter, key, p, k, base);
+                score =
+                    two.recipe === undefined ? undefined : await review(meter, key, p, two.recipe);
+            } catch (e) {
+                stopped = `${p.id} run ${String(k)} failed: ${e instanceof Error ? e.message : String(e)}`;
+                break;
+            }
             // A run the cap cut short is left out, so no partial run counts as a miss.
             if (meter.capped) {
                 stopped = `spend cap of US$${String(CAP_USD)} reached at ${p.id} run ${String(k)}`;
