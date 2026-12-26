@@ -1,10 +1,10 @@
 [size]                      # gzipped bytes, set at P0-6 to measurement plus 10%
-sim_wasm = 0
-review_wasm = 0
-render_wasm = 0
-schema_wasm = 0
-first_load_tier3 = 0
-live_worker_bundle = 0      # live-play.md 6.2: every carried sim.wasm build plus the Worker
+sim_wasm = 45065
+review_wasm = 52905
+render_wasm = 13780
+schema_wasm = 90359
+first_load_tier3 = 400866
+live_worker_bundle = 90130      # live-play.md 6.2: every carried sim.wasm build plus the Worker
 
 [latency_ms]                # p50, p95 targets; each stays a target until the slice and the
                             # nightly live run measure it per step (releases-and-turns.md 5.7)
