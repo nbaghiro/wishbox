@@ -80,3 +80,10 @@ clippy.toml                             @nbaghiro
 rustfmt.toml                            @nbaghiro
 .rustfmt.toml                           @nbaghiro
 **/.cargo/                              @nbaghiro
+mutants.toml                            @nbaghiro
+
+# Files that run on install or before a build, or decide what git tracks and the guard sees.
+.pnpmfile.cjs                           @nbaghiro
+build.rs                                @nbaghiro
+.gitattributes                          @nbaghiro
+.gitignore                              @nbaghiro

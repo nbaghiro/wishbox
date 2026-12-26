@@ -62,16 +62,55 @@ const floatFunctions = [
 const rustRules: { rule: string; pattern: RegExp; message: string }[] = [
     {
         rule: "suppression",
-        pattern: new RegExp(w("#\\s*!?\\s*\\[\\s*(r#)?(al", "low|exp", "ect)\\s*\\("), "g"),
+        pattern: new RegExp(
+            w("#\\s*!?\\s*\\[\\s*(r#)?(al", "low|exp", "ect|wa", "rn)\\s*\\("),
+            "g",
+        ),
         message: "lint attributes are not allowed; fix the code or change the lint table",
     },
     {
         rule: "suppression",
         pattern: new RegExp(
-            w("#\\s*!?\\s*\\[\\s*cfg_attr\\s*\\([^\\]]*\\b(al", "low|exp", "ect)\\s*\\("),
+            w("#\\s*!?\\s*\\[\\s*cfg_attr\\s*\\([^\\]]*\\b(al", "low|exp", "ect|wa", "rn)\\s*\\("),
             "g",
         ),
         message: "lint attributes are not allowed, conditional ones included",
+    },
+    {
+        rule: "suppression",
+        pattern: new RegExp(
+            w(
+                "(?<!(#\\s*!?\\s*\\[\\s*(r#)?|cfg_attr\\s*\\([^\\]]*))\\b(al",
+                "low|exp",
+                "ect|wa",
+                "rn)\\s*\\(\\s*(clippy\\s*::|rustdoc\\s*::|warnings\\b|unused\\w*|dead_code\\b|unsafe_code\\b|missing_\\w+)",
+            ),
+            "g",
+        ),
+        message: "a lint level is never lowered, through a macro argument included",
+    },
+    {
+        rule: "suppression",
+        pattern: /#\s*!?\s*\[\s*\$/g,
+        message: "an attribute is never built from a macro argument",
+    },
+    {
+        rule: "suppression",
+        pattern: new RegExp(
+            w("#\\s*!?\\s*\\[\\s*(cfg_attr\\s*\\([^\\]]*)?\\bclip", "py\\s*::"),
+            "g",
+        ),
+        message: "clippy's tool attributes, msrv included, change what its lints check",
+    },
+    {
+        rule: "suppression",
+        pattern: new RegExp(w("\\bcfg_(sel", "ect|mat", "ch)\\s*!"), "g"),
+        message: "cfg_select! compiles one arm, so clippy never sees the others",
+    },
+    {
+        rule: "suppression",
+        pattern: new RegExp(w("#\\s*\\[\\s*(cfg_attr\\s*\\([^\\]]*)?\\big", "nore\\b"), "g"),
+        message: "an ignored test reports green without running",
     },
     {
         rule: "suppression",
@@ -93,12 +132,12 @@ const rustRules: { rule: string; pattern: RegExp; message: string }[] = [
     },
     {
         rule: "disallowed-type",
-        pattern: new RegExp(w("Hash", "(Map|Set)\\b"), "g"),
-        message: "hash maps and sets are banned; use BTreeMap or BTreeSet",
+        pattern: new RegExp(w("(Hash", "(Map|Set)|\\bRandom", "State)\\b"), "g"),
+        message: "hash maps, sets and RandomState are banned; use BTreeMap or BTreeSet",
     },
     {
         rule: "mocking",
-        pattern: new RegExp(w("\\bmock", "all\\b"), "g"),
+        pattern: new RegExp(w("\\bmock", "(all|ito)\\b"), "g"),
         message: "mocking libraries are not used (build-plan.md 6.1)",
     },
     {
@@ -129,6 +168,44 @@ const toolCfgFlag = new RegExp(
     "g",
 );
 const toolCheckCfg = new RegExp(w("\\bcfg\\s*\\(\\s*(clip", "py|cover", "age\\w*)\\s*\\)"), "g");
+const pathAttribute = /#\s*!?\s*\[\s*(cfg_attr\s*\([^\]]*,\s*)?path\s*=\s*"/g;
+
+// The items of a list, split at the commas outside brackets.
+export function topLevel(list: string): string[] {
+    const parts: string[] = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < list.length; i += 1) {
+        const c = list[i];
+        depth += c === "(" || c === "[" ? 1 : c === ")" || c === "]" ? -1 : 0;
+        if (c === "," && depth === 0) {
+            parts.push(list.slice(start, i));
+            start = i + 1;
+        }
+    }
+    parts.push(list.slice(start));
+    return parts.map((part) => part.trim()).filter((part) => part.length > 0);
+}
+
+// A cfg predicate's value whatever the options it names are set to, or null where it depends on
+// them: any() is never true and all() always is.
+export function cfgValue(predicate: string): boolean | null {
+    const call = /^(any|all|not)\s*\(([\s\S]*)\)$/.exec(predicate.trim());
+    if (call === null) {
+        return null;
+    }
+    const values = topLevel(call[2] ?? "").map(cfgValue);
+    if (call[1] === "not") {
+        const value = values.length === 1 ? values[0] : null;
+        return value === null || value === undefined ? null : !value;
+    }
+    const decided = call[1] === "any";
+    if (values.includes(decided)) {
+        return decided;
+    }
+    return values.every((value) => value === !decided) ? !decided : null;
+}
+
 const compilerKey = /^\s*(build\s*\.\s*)?(rustc|rustdoc)\s*=/gm;
 const includeCall = /\binclude\s*!\s*\(/g;
 const mathFile = "crates/sim/src/math.rs";
@@ -146,8 +223,8 @@ const tsSuppressions: { pattern: RegExp; message: string }[] = [
         message: "ESLint directives are not allowed",
     },
     {
-        pattern: new RegExp(w("@t", "s-(ignore|expect-error|nocheck)\\b"), "g"),
-        message: "TypeScript directives are not allowed",
+        pattern: new RegExp(w("@t", "s-(ignore|expect-error|nocheck)\\b"), "gi"),
+        message: "TypeScript directives are not allowed, in any case",
     },
     {
         pattern: new RegExp(
@@ -162,7 +239,24 @@ const tsSuppressions: { pattern: RegExp; message: string }[] = [
         ),
         message: "coverage and mutation directives are not allowed; test the code instead",
     },
+    {
+        pattern: new RegExp(w("(/\\*\\*|^\\s*\\*)[^\\n]*@(pub", "lic|inter", "nal)\\b"), "gm"),
+        message: "knip reads @public and @internal as an exemption from its unused-export check",
+    },
 ];
+
+// A skipped, conditional or focused test reports green without running (6.1 principle 2).
+const testSkip = new RegExp(
+    w(
+        "\\b(it|test|describe|suite|bench)(\\s*\\.\\s*\\w+)*\\s*\\.\\s*(sk",
+        "ip|sk",
+        "ipIf|ru",
+        "nIf|on",
+        "ly|to",
+        "do)\\b",
+    ),
+    "g",
+);
 
 const prettierSkip = new RegExp(w("(#|<!--|/\\*|//)\\s*pretti", "er-ignore\\b"), "g");
 
@@ -175,13 +269,28 @@ const anyPatterns: RegExp[] = [
         ),
         "g",
     ),
-    new RegExp(w("\\bas\\s+unknown\\s+", "as\\b"), "g"),
+    new RegExp(w("\\bas\\s+(unknown|ne", "ver)\\s+", "as\\b"), "g"),
 ];
 
 // Module mocks, stubbed globals, canned returns on spies, node:test's mock and undici's mock agent.
 const tsMocking: RegExp[] = [
-    new RegExp(w("\\b(vi|jest)\\s*\\.\\s*(do", "M|m)ock\\s*\\("), "g"),
-    new RegExp(w("\\b(vi|jest)\\s*\\.\\s*st", "ub[A-Z]\\w*"), "g"),
+    new RegExp(w("\\b(vi|vitest|jest)\\s*\\.\\s*(do", "M|m|importM|requireM)ock\\s*\\("), "g"),
+    new RegExp(w("\\b(vi|vitest|jest)\\s*\\.\\s*st", "ub[A-Z]\\w*"), "g"),
+    new RegExp(w("\\b(vi|vitest|jest)\\s*\\["), "g"),
+    new RegExp(w("\\b(vi|vitest|jest)\\s*\\.\\s*fn\\s*\\(\\s*[^)\\s]"), "g"),
+    new RegExp(
+        w(
+            "\\b(vi|vitest|jest)\\s*\\.\\s*(useFa",
+            "ke\\w*|setSystem",
+            "Time|advance",
+            "Timers\\w*|run\\w*Timers)\\b",
+        ),
+        "g",
+    ),
+    new RegExp(
+        w("\\b(globalThis|global|window)\\s*(\\.\\s*[\\w$]+|\\[[^\\]]*\\])\\s*=(?![=>])"),
+        "g",
+    ),
     new RegExp(w("\\.\\s*mo", "ck[A-Z]\\w*\\s*\\("), "g"),
     new RegExp(w("\\bmo", "ck\\s*\\.\\s*(fn|method|getter|setter|module|timers|property)\\b"), "g"),
     new RegExp(w("\\bMo", "ck(Agent|Pool|Client)\\b"), "g"),
@@ -196,10 +305,18 @@ const mockLibraries = new Set([
     "jest-mock",
     "testdouble",
     w("no", "ck"),
+    w("@sinonjs/fake-", "timers"),
+    w("fetch-", "mock"),
+    w("vitest-fetch-", "mock"),
+    w("jest-fetch-", "mock"),
+    w("vitest-mock-", "extended"),
+    w("mock-", "fs"),
 ]);
 
+// The loaders by name, and WebAssembly reached any other way than a named property, since
+// destructuring, indexing or an alias can reach the same loaders.
 const wasmLoading =
-    /\bWebAssembly\s*\.\s*(instantiate|instantiateStreaming|compile|compileStreaming|Module|Instance)\b/g;
+    /\bWebAssembly\s*(\.\s*(instantiate|instantiateStreaming|compile|compileStreaming|Module|Instance)\b|(?!\s*\.\s*[A-Za-z_$]))/g;
 
 const tsExtensions = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 
@@ -323,8 +440,8 @@ function regexAllowed(out: string): boolean {
     if (last === undefined || regexPrecedes.includes(last)) {
         return true;
     }
-    const word = /[A-Za-z_$]+$/.exec(trimmed);
-    return word !== null && regexKeywords.has(word[0]);
+    const word = /(\.\s*)?([A-Za-z_$]+)$/.exec(trimmed);
+    return word !== null && word[1] === undefined && regexKeywords.has(word[2] ?? "");
 }
 
 // Returns the code with comments and the contents of strings, templates and regular expressions
@@ -429,7 +546,7 @@ export function lexRust(text: string): string {
     while (i < text.length) {
         const c = text[i] ?? "";
         const next = text[i + 1] ?? "";
-        const raw = /^b?r(#*)"/.exec(text.slice(i, i + 260));
+        const raw = /^[bc]?r(#*)"/.exec(text.slice(i, i + 260));
         const prev = text[i - 1] ?? "";
         if (c === "/" && next === "/") {
             const end = text.indexOf("\n", i);
@@ -494,6 +611,25 @@ function matches(pattern: RegExp, text: string): number[] {
     return [...text.matchAll(pattern)].map((m) => m.index);
 }
 
+// An import or require whose specifier is not a literal can name any package; a template that
+// starts with ./ or ../ can only name a file beside it. Tests load configs by path.
+const dynamicLoad = /(?<![.\w$])(import|require)\s*\(\s*/g;
+const testFile = /(^|\/)tests\/|\.(test|spec)\.[cm]?[jt]sx?$/;
+
+function computedSpecifiers(path: string, text: string, source: Source): number[] {
+    if (testFile.test(path)) {
+        return [];
+    }
+    return [...source.code.matchAll(dynamicLoad)]
+        .map((m) => m.index + m[0].length)
+        .filter(
+            (at) =>
+                !source.strings.has(at) &&
+                source.code[at] !== ")" &&
+                !/^`\.\.?\//.test(text.slice(at)),
+        );
+}
+
 function importSpecifiers(source: Source): { index: number; spec: string }[] {
     const found: { index: number; spec: string }[] = [];
     const patterns = [
@@ -536,8 +672,19 @@ function scanRust(
             depth += code[end] === "(" ? 1 : code[end] === ")" ? -1 : 0;
             end += 1;
         } while (depth > 0 && end < code.length);
-        if (toolCfg.test(code.slice(m.index + m[0].length, end))) {
+        const inner = code.slice(m.index + m[0].length, end - 1);
+        if (toolCfg.test(inner)) {
             add(m.index, "suppression", "no code is compiled only for clippy or outside coverage");
+        }
+        if (cfgValue(topLevel(inner)[0] ?? "") === false) {
+            add(m.index, "suppression", "a cfg that is never true compiles its code out");
+        }
+    }
+    for (const m of code.matchAll(pathAttribute)) {
+        const start = m.index + m[0].length;
+        const file = text.slice(start, text.indexOf('"', start));
+        if (!file.endsWith(".rs")) {
+            add(m.index, "suppression", "a module is loaded only from a .rs file the guard scans");
         }
     }
     for (const index of matches(toolCfgFlag, text)) {
@@ -632,6 +779,12 @@ function scanScript(
         for (const index of matches(wasmLoading, source.code)) {
             add(index, "import-boundary", "only packages/engine loads wasm");
         }
+    }
+    for (const index of computedSpecifiers(path, text, source)) {
+        add(index, "import-boundary", "an import or require names its module with a literal");
+    }
+    for (const index of matches(testSkip, source.code)) {
+        add(index, "suppression", "every test runs: no skip, condition or focus");
     }
     for (const { index, spec } of importSpecifiers(source)) {
         if (mockLibraries.has(bareName(spec))) {
@@ -828,6 +981,13 @@ function scanParsedLints(
     if (off) {
         add(0, "suppression", "cargo test runs every test target a crate has");
     }
+    if ("path" in lib && lib["path"] !== "src/lib.rs") {
+        add(at("path"), "suppression", "a crate's library is its frozen src/lib.rs");
+    }
+    const metadata = [table(pkg["metadata"]), table(workspace["metadata"])];
+    if (metadata.some((m) => "cargo-machete" in m)) {
+        add(at("cargo-machete"), "suppression", "cargo machete checks every dependency");
+    }
 }
 
 // A config deeper in the tree replaces or relaxes the shared one for the files beside it, so each
@@ -835,7 +995,7 @@ function scanParsedLints(
 // replay a package's tests, a nested package.yaml or package.json5 is read as the manifest, and a
 // rust-toolchain file wins over rust-toolchain.toml.
 const configNames =
-    /^(eslint\.config\.[cm]?[jt]s|\.prettierrc.*|prettier\.config\.[cm]?[jt]s|\.editorconfig|\.?(clippy|rustfmt)\.toml|vite(st)?\.config\.[cm]?[jt]s|vitest\.workspace\.([cm]?[jt]s|json)|turbo\.jsonc?|package\.(ya?ml|json5)|rust-toolchain(\.toml)?)$/;
+    /^(eslint\.config\.[cm]?[jt]s|\.prettierrc.*|prettier\.config\.[cm]?[jt]s|\.editorconfig|\.?(clippy|rustfmt)\.toml|vite(st)?\.config\.[cm]?[jt]s|vitest\.workspace\.([cm]?[jt]s|json)|turbo\.jsonc?|package\.(ya?ml|json5)|rust-toolchain(\.toml)?|mutants\.toml)$/;
 const configPlaces = new Set([
     "eslint.config.js",
     "packages/config/eslint.config.js",
@@ -898,8 +1058,18 @@ function scanPlacement(
         add(0, "suppression", "Prettier settings live only in packages/config");
     }
     if (name === "pnpm-workspace.yaml" || name === ".npmrc") {
-        for (const index of matches(/^\s*(nodeOptions|node-options)\s*[:=]/gm, text)) {
-            add(index, "suppression", "no Node preload runs before every pnpm script");
+        for (const index of matches(pnpmSettings, text)) {
+            add(index, "suppression", "no Node preload or replacement shell runs pnpm's scripts");
+        }
+    }
+    if (buildOutput.test(path)) {
+        add(0, "suppression", "tsc, ESLint and Prettier skip build output; track nothing there");
+    }
+    if (/^packages\/[^/]+\/package\.json$/.test(path) && path !== "packages/config/package.json") {
+        for (const target of exportTargets(text)) {
+            if (!/^\.\/src\/index\.tsx?$/.test(target)) {
+                add(0, "suppression", "a package exports only its frozen src/index.ts");
+            }
         }
     }
     if (name === "api-extractor.json") {
@@ -911,6 +1081,27 @@ function scanPlacement(
         ) {
             add(0, "suppression", "the API report stays on, in the package's etc/ folder");
         }
+    }
+}
+
+const pnpmSettings =
+    /^\s*["']?(nodeOptions|node-options|scriptShell|script-shell|shellEmulator|shell-emulator)["']?\s*[:=]/gm;
+
+// Folders the checks skip as build output: dist/ and any folder whose name ends in coverage.
+const buildOutput = /(^|\/)(dist|[^/]*coverage)\//;
+
+// Every file a package.json's exports name, through nested conditions.
+function exportTargets(text: string): string[] {
+    const leaves = (value: unknown): string[] =>
+        typeof value === "string"
+            ? [value]
+            : typeof value === "object" && value !== null
+              ? Object.values(value).flatMap(leaves)
+              : [];
+    try {
+        return leaves(table(JSON.parse(text))["exports"]);
+    } catch {
+        return [];
     }
 }
 
@@ -941,7 +1132,8 @@ const swallowed = [
 const eslintWarnings = /\beslint\b[^\n;&|]*--max-warnings(\s*=\s*|\s+)(?!0(?![\w.-]))/g;
 
 // Variables that swap the compiler, wrap it, add rustflags behind RUSTFLAGS, point clippy at
-// another clippy.toml, swap the pinned toolchain or preload code into Node.
+// another clippy.toml, swap the pinned toolchain or preload code into Node, and those that replace
+// the test binaries, a cargo subcommand or pnpm's script shell, or cut the proptest cases.
 const bannedVariables = new RegExp(
     [
         "\\b(CARGO_BUILD_)?RUSTC(_WORKSPACE)?_WRAPPER\\b",
@@ -952,6 +1144,10 @@ const bannedVariables = new RegExp(
         "\\bRUSTUP_TOOLCHAIN\\b",
         "\\bNODE_OPTIONS\\b",
         "\\brustc(-workspace)?-wrapper\\b",
+        "\\bCARGO_(TARGET_\\w+|BUILD)_RUNNER\\b",
+        "\\bCARGO_ALIAS_\\w+",
+        "\\b(p?npm|P?NPM)_(config|CONFIG)_(script_shell|SCRIPT_SHELL|shell_emulator|SHELL_EMULATOR)\\b",
+        "\\bPROPTEST_\\w+",
     ].join("|"),
     "g",
 );
@@ -1061,54 +1257,247 @@ const maskingPipe = /^(cat|tee|head|tail|less|more|true|:)(\s|$)/;
 const flag = (names: string): RegExp => new RegExp(`(?<!\\S)(${names})(?=[\\s=]|$)`);
 
 const vitestNarrowing = flag(
-    "--passWithNoTests|--exclude|-t|--testNamePattern|--coverage\\.exclude",
+    "--passWithNoTests|--exclude|-t|--testNamePattern|--coverage\\.exclude|--shard|-c|--config|--setupFiles|--changed|--related|--project|--dir|-r|--root|--allowOnly|--retry|--bail",
 );
 const eslintNarrowing = flag(
-    "--quiet|--rule|--no-config-lookup|-c|--config|--ignore-pattern|--no-eslintrc|--rulesdir",
+    "--quiet|--rule|--no-config-lookup|-c|--config|--ignore-pattern|--no-eslintrc|--rulesdir|--print-config|--fix|--fix-dry-run|--fix-type|--no-error-on-unmatched-pattern",
 );
 const eslintStrict = /(?<!\S)--max-warnings(\s+|=)0(?![\w.-])/;
 const tscNarrowing =
-    /(?<!\S)(--noCheck\b|--\w+(\s+|=)false\b|--allowUnreachableCode\b|--allowUnusedLabels\b)/;
+    /(?<!\S)(--noCheck\b|--\w+(\s+|=)false\b|--allowUnreachableCode\b|--allowUnusedLabels\b|--showConfig\b|--listFilesOnly\b)/;
 const tscProject = /(?<!\S)(-p|--project)(\s+|=)(\S+)/;
-const prettierNarrowing = flag("--no-config|--config|--no-editorconfig");
+const prettierNarrowing = flag("--no-config|--config|--no-editorconfig|--require-pragma");
 const prettierWrite = flag("--write|-w");
-const turboNarrowing = flag("--dry|--dry-run");
+const prettierCheck = flag("--check|-c|--list-different|-l");
+const turboNarrowing = flag("--dry|--dry-run|--affected|--only");
 const cargoTargets = flag(
     "--lib|--bins?|--tests?|--doc|--examples?|--bench(es)?|--exclude|--skip|--no-run|--ignored|--exact|--ignore-filename-regex",
 );
+const cargoMembers = flag("-p|--package");
+const cargoWhole = flag("--workspace|--all|--manifest-path");
 const mutantsNarrowing = flag(
-    "--check|--list|--list-files|--exclude|--exclude-re|--re|--file|-e|-E|-F|-f",
+    "--check|--list|--list-files|--exclude|--exclude-re|--re|--file|-e|-E|-F|-f|--shard",
 );
-const strykerNarrowing = flag("--dryRunOnly|--mutate|-m|--ignorePatterns|--thresholds\\.\\w+");
+const denyNarrowing = flag("--exclude|--exclude-dev|--exclude-unpublished");
+const knipNarrowing = flag(
+    "--no-exit-code|--max-issues|--include|--exclude|--production|--tags|--workspace|-W|--directory",
+);
+const apiNarrowing = flag("--local|-l");
+const nodePreload = flag(
+    "--import|--require|-r|--loader|--experimental-loader|--env-file|--env-file-if-exists|--conditions|-C",
+);
+const strykerNarrowing = flag(
+    "--dryRunOnly|--mutate|-m|--ignorePatterns|--thresholds\\.\\w+|--ignoreStatic",
+);
 const strykerConfig = /(^|\/)packages\/config\/stryker(-cli)?\.config\.js$/;
-const tool = /(?:^|[\s"'(={])(vitest|eslint|tsc|prettier|turbo|stryker|cargo)(?=\s|$)/g;
+const tool =
+    /(?:^|[\s"'(={])(vitest|eslint|tsc|prettier|turbo|stryker|cargo|knip|api-extractor|node)(?=\s|$)/g;
+
+// The flags that take the next word as their value, so it is not read as a file or test filter.
+const valued = new Set([
+    "-p",
+    "--package",
+    "--project",
+    "--manifest-path",
+    "--target",
+    "--features",
+    "-F",
+    "--profile",
+    "-j",
+    "--jobs",
+    "--output-path",
+    "--message-format",
+    "--color",
+    "-Z",
+    "--in-diff",
+    "--max-warnings",
+    "-f",
+    "--format",
+    "-o",
+    "--output-file",
+    "--cache-location",
+    "--ignore-path",
+    "--log-level",
+    "--reporter",
+    "--outputFile",
+    "--pool",
+    "--environment",
+    "--filter",
+    "--output-logs",
+    "--tier",
+    "--config",
+]);
+
+// The words of a command up to a redirection, unquoted, split at `--` into its own arguments
+// and those it passes on.
+function argumentsOf(args: string): { own: string[]; passed: string[] } {
+    const words: string[] = [];
+    for (const word of args.trim().split(/\s+/)) {
+        if (word.length === 0 || /^\d?[<>]/.test(word)) {
+            break;
+        }
+        words.push(word.replace(/^["']|["']$/g, ""));
+    }
+    const split = words.indexOf("--");
+    return split === -1
+        ? { own: words, passed: [] }
+        : { own: words.slice(0, split), passed: words.slice(split + 1) };
+}
+
+// The words that are neither a flag nor a flag's value: files, folders and test filters.
+function positionals(words: string[]): string[] {
+    const found: string[] = [];
+    for (let n = 0; n < words.length; n += 1) {
+        const word = words[n] ?? "";
+        if (word.startsWith("-")) {
+            if (!word.includes("=") && valued.has(word)) {
+                n += 1;
+            }
+        } else {
+            found.push(word);
+        }
+    }
+    return found;
+}
+
+// A turbo filter may pick the packages a git range touched, and nothing else.
+function turboFilters(words: string[]): string[] {
+    const found: string[] = [];
+    for (let n = 0; n < words.length; n += 1) {
+        const word = words[n] ?? "";
+        const m = /^(--filter|-F)(=(.*))?$/.exec(word);
+        if (m !== null) {
+            found.push((m[3] ?? words[n + 1] ?? "").replace(/^["']|["']$/g, ""));
+        }
+    }
+    return found;
+}
+
+// The packages a cargo command names with -p or --package.
+function packagesOf(words: string[]): string[] {
+    const found: string[] = [];
+    for (let n = 0; n < words.length; n += 1) {
+        const m = /^(-p|--package)(=(.*))?$/.exec(words[n] ?? "");
+        if (m !== null) {
+            found.push(m[3] ?? words[n + 1] ?? "");
+        }
+    }
+    return found;
+}
+
+const cargoPassed = /^(--test-threads(=\d+)?|\d+|--nocapture|--show-output|--color(=\w+)?)$/;
+
+function cargoWeakened(args: string): string | null {
+    const { own, passed } = argumentsOf(args);
+    const sub = own[0] ?? "";
+    const rest = own.slice(1);
+    const loose = positionals(rest);
+    if (sub.startsWith("+")) {
+        return "cargo uses the toolchain rust-toolchain.toml pins";
+    }
+    if (flag("--config").test(args)) {
+        return "cargo takes its settings from the root .cargo/config.toml";
+    }
+    if (["test", "llvm-cov", "nextest"].includes(sub)) {
+        if (cargoTargets.test(args)) {
+            return "cargo runs every test target";
+        }
+        if (
+            cargoMembers.test(own.join(" ")) ||
+            !cargoWhole.test(own.join(" ")) ||
+            loose.length > 0 ||
+            passed.some((word) => !cargoPassed.test(word))
+        ) {
+            return "cargo runs every test in the workspace";
+        }
+    }
+    if (sub === "fmt") {
+        if (!/(?<!\S)--check\b/.test(args)) {
+            return "cargo fmt runs with --check in a check";
+        }
+        if (passed.length > 0 || cargoMembers.test(own.join(" ")) || !flag("--all").test(args)) {
+            return "cargo fmt checks every crate with rustfmt.toml";
+        }
+    }
+    if (sub === "clippy") {
+        if (flag("--exclude").test(args) || !/(?<!\S)--all-targets\b/.test(args)) {
+            return "clippy runs on every member with --all-targets";
+        }
+        const members = packagesOf(own);
+        const plants = members.length > 0 && members.every((member) => member === "plants");
+        if (
+            (members.length > 0 && !plants) ||
+            (!plants && !cargoWhole.test(own.join(" "))) ||
+            loose.length > 0
+        ) {
+            return "clippy runs on the whole workspace, or the plants crate alone in plant.sh";
+        }
+    }
+    if (sub === "mutants" && (mutantsNarrowing.test(args) || cargoMembers.test(args))) {
+        return "cargo mutants tests every mutant";
+    }
+    if (sub === "deny") {
+        const checks = loose.slice(loose.indexOf("check") + 1);
+        if (denyNarrowing.test(args) || !loose.includes("check") || checks.length > 0) {
+            return "cargo deny runs every check on every dependency";
+        }
+    }
+    if (sub === "vet" && loose.some((word) => word !== "check")) {
+        return "cargo vet only checks; it never rewrites the audits";
+    }
+    return null;
+}
 
 // The flags each check runs with; any of these narrows, skips or replaces it (6.9, 6.10, D8).
 function weakened(name: string, args: string, writeAllowed: boolean): string | null {
     const words = args.trim().split(/\s+/);
-    if (name === "vitest" && vitestNarrowing.test(args)) {
-        return "vitest runs every test with the shared config";
+    const { own, passed } = argumentsOf(args);
+    if (name === "vitest") {
+        const loose = positionals(own).filter(
+            (word, n) => n > 0 || !/^(run|watch|bench)$/.test(word),
+        );
+        if (vitestNarrowing.test(args) || loose.length > 0) {
+            return "vitest runs every test with the shared config";
+        }
     }
-    if (name === "eslint" && (eslintNarrowing.test(args) || !eslintStrict.test(args))) {
-        return "ESLint runs with the shared config, every rule and --max-warnings 0";
+    if (name === "eslint") {
+        const loose = positionals(own).filter((word) => word !== ".");
+        if (eslintNarrowing.test(args) || !eslintStrict.test(args) || loose.length > 0) {
+            return "ESLint runs on the whole tree with the shared config, every rule and --max-warnings 0";
+        }
     }
     if (name === "tsc") {
         const project = tscProject.exec(args)?.[3];
         if (
             tscNarrowing.test(args) ||
-            (project !== undefined && !project.endsWith("packages/config/tsconfig.json"))
+            (project !== undefined && !project.endsWith("packages/config/tsconfig.json")) ||
+            positionals(own).length > 0
         ) {
             return "tsc checks with packages/config/tsconfig.json and every strict option";
         }
     }
-    if (
-        name === "prettier" &&
-        (prettierNarrowing.test(args) || (prettierWrite.test(args) && !writeAllowed))
-    ) {
-        return "Prettier checks with the shared config; only format:write writes";
+    if (name === "prettier") {
+        const ignore = own[own.indexOf("--ignore-path") + 1];
+        const writes = prettierWrite.test(args);
+        if (
+            prettierNarrowing.test(args) ||
+            (writes && !writeAllowed) ||
+            (!writes && !prettierCheck.test(args)) ||
+            (own.includes("--ignore-path") && ignore !== "packages/config/prettierignore") ||
+            positionals(own).some((word) => word !== ".")
+        ) {
+            return "Prettier checks the whole tree with the shared config; only format:write writes";
+        }
     }
-    if (name === "turbo" && (turboNarrowing.test(args) || vitestNarrowing.test(args))) {
-        return "turbo runs each task for real";
+    if (name === "turbo") {
+        const filters = turboFilters(own);
+        if (
+            turboNarrowing.test(args) ||
+            vitestNarrowing.test(passed.join(" ")) ||
+            filters.some((filter) => !/^(\.\.\.)?\[[^\]]+\](\.\.\.)?$/.test(filter))
+        ) {
+            return "turbo runs each task for real, on every package";
+        }
     }
     if (name === "stryker") {
         const config = words.slice(1).find((word) => !word.startsWith("-"));
@@ -1116,28 +1505,25 @@ function weakened(name: string, args: string, writeAllowed: boolean): string | n
             return "Stryker runs with a packages/config Stryker config and every mutant";
         }
     }
-    if (name === "cargo") {
-        const sub = words[0] ?? "";
-        if (sub.startsWith("+")) {
-            return "cargo uses the toolchain rust-toolchain.toml pins";
-        }
-        if (["test", "llvm-cov", "nextest"].includes(sub) && cargoTargets.test(args)) {
-            return "cargo runs every test target";
-        }
-        if (sub === "fmt" && !/(?<!\S)--check\b/.test(args)) {
-            return "cargo fmt runs with --check in a check";
-        }
+    if (name === "knip") {
+        const config = own[own.indexOf("--config") + 1];
         if (
-            sub === "clippy" &&
-            (flag("--exclude").test(args) || !/(?<!\S)--all-targets\b/.test(args))
+            knipNarrowing.test(args) ||
+            (own.includes("--config") && config !== "packages/config/knip.json")
         ) {
-            return "clippy runs on every member with --all-targets";
-        }
-        if (sub === "mutants" && mutantsNarrowing.test(args)) {
-            return "cargo mutants tests every mutant";
+            return "knip runs with packages/config/knip.json and fails on what it finds";
         }
     }
-    return null;
+    if (name === "api-extractor" && apiNarrowing.test(args)) {
+        return "api-extractor fails on a changed API report rather than rewriting it";
+    }
+    if (name === "node") {
+        const script = own.findIndex((word) => !word.startsWith("-"));
+        if (nodePreload.test((script === -1 ? own : own.slice(0, script)).join(" "))) {
+            return "node runs the script with nothing preloaded";
+        }
+    }
+    return name === "cargo" ? cargoWeakened(args) : null;
 }
 
 function scanSegments(
@@ -1162,7 +1548,8 @@ function scanSegments(
         if (segment.before === "&") {
             swallow(segment.index);
         }
-        if ([";", "\n", "&"].includes(segment.before) && /^(exit\s+0|true|:)$/.test(raw)) {
+        const bare = raw.replace(/^exec\s+/, "");
+        if (["", ";", "\n", "&"].includes(segment.before) && /^(exit(\s+0+)?|true|:)$/.test(bare)) {
             swallow(segment.index);
         }
         const condition = /^(if|elif|while|until|!)\s+(.*)$/.exec(run);
@@ -1187,6 +1574,7 @@ interface Command {
     index: number;
     text: string;
     writeAllowed: boolean;
+    listed?: boolean;
 }
 
 // Each workflow step's run command, single-line or block scalar, at its offset.
@@ -1243,7 +1631,12 @@ function commands(path: string, text: string, code: string): Command[] {
                         : undefined,
                 )
                 .filter((command) => typeof command === "string")
-                .map((command, n) => ({ index: keys[n] ?? 0, text: command, writeAllowed: false }));
+                .map((command, n) => ({
+                    index: keys[n] ?? 0,
+                    text: command,
+                    writeAllowed: false,
+                    listed: true,
+                }));
         }
         if (posix.basename(path) === "package.json") {
             const scripts: unknown = (JSON.parse(text) as Record<string, unknown>)["scripts"];
@@ -1253,6 +1646,7 @@ function commands(path: string, text: string, code: string): Command[] {
                     index: Math.max(0, text.indexOf(JSON.stringify(name))),
                     text: command,
                     writeAllowed: path === "package.json" && name === "format:write",
+                    listed: true,
                 }));
         }
     } catch {
@@ -1292,11 +1686,25 @@ function scanCommandLines(
     }
 }
 
-// A job or step switched off by a constant, or a trigger that skips paths.
-const workflowSwitches = [
-    /^\s*(-\s+)?if\s*:\s*(false|0|\$\{\{\s*(false|0)\s*\}\})\s*$/gm,
-    /^\s*paths(-ignore)?\s*:/gm,
-];
+// A trigger that filters paths, branches, tags or event types, and a matrix entry left out.
+const workflowSwitches = [/^\s*(paths|branches|tags|types)(-ignore)?\s*:/gm, /^\s*exclude\s*:/gm];
+
+// A job or step runs unless it is the upload after a failure or a matrix leg's own switch, and a
+// step's shell is bash, which GitHub runs with -e and pipefail.
+function workflowSettings(code: string): number[] {
+    const found: number[] = [];
+    for (const m of code.matchAll(/^(\s*(?:-\s+)?)(if|shell)\s*:\s*(.*)$/gm)) {
+        const value = (m[3] ?? "")
+            .trim()
+            .replace(/^(["'])(.*)\1$/, "$2")
+            .replace(/^\$\{\{\s*(.*?)\s*\}\}$/, "$1");
+        const allowed = m[2] === "if" ? /^(always\(\)|matrix\.\w+)$/ : /^bash$/;
+        if (!allowed.test(value)) {
+            found.push(m.index + (m[1] ?? "").length);
+        }
+    }
+    return found;
+}
 
 function scanCommands(
     path: string,
@@ -1309,12 +1717,17 @@ function scanCommands(
         add(index, "suppression", "no variable swaps the compiler, its flags, clippy.toml or Node");
     }
     if (inside(path, ".github")) {
-        for (const index of workflowSwitches.flatMap((pattern) => matches(pattern, code))) {
-            add(index, "suppression", "every job runs on every push and pull request");
+        const switches = workflowSwitches.flatMap((pattern) => matches(pattern, code));
+        for (const index of [...switches, ...workflowSettings(code)]) {
+            add(index, "suppression", "every job and step runs on every push and pull request");
         }
     }
     for (const command of commands(path, text, code)) {
         scanSegments(command.text, command.index, command.writeAllowed, add);
+        const first = program(shellSegments(command.text)[0]?.text ?? "");
+        if (command.listed && /^(true|:|exit|echo|printf)(\s|$)/.test(first)) {
+            add(command.index, "suppression", "a suite or script runs its check, not a stand-in");
+        }
     }
 }
 
@@ -1341,6 +1754,58 @@ function scanSpawnedCommands(
     }
 }
 
+function stringsIn(value: unknown): string[] {
+    if (typeof value === "string") {
+        return [value];
+    }
+    return typeof value === "object" && value !== null
+        ? Object.values(value).flatMap(stringsIn)
+        : [];
+}
+
+// A Cargo config as Cargo parses it, escapes and quoted keys included. A runner replaces the test
+// binary, an alias can shadow a cargo subcommand such as clippy, and [env] reaches the tests, so
+// only the wasm build alias is set.
+function scanCargoConfig(
+    text: string,
+    add: (index: number, rule: string, message: string) => void,
+): void {
+    let config: Record<string, unknown>;
+    try {
+        config = parse(text);
+    } catch {
+        return;
+    }
+    const flag = (message: string): void => {
+        add(0, "suppression", message);
+    };
+    for (const value of stringsIn(config)) {
+        if (matches(lintFlags, value).length > 0 || matches(bannedVariables, value).length > 0) {
+            flag("rustflags never lower a lint level and nothing wraps rustc");
+        }
+    }
+    if (Object.keys(table(config["build"])).some((key) => compilerKeys.has(key))) {
+        flag("Cargo's config never swaps or wraps rustc or rustdoc");
+    }
+    if (Object.values(table(config["target"])).some((target) => "runner" in table(target))) {
+        flag("no runner replaces the test binaries");
+    }
+    const alias = table(config["alias"]);
+    const wasm = alias["wasm"];
+    const words = Array.isArray(wasm) ? wasm : typeof wasm === "string" ? wasm.split(/\s+/) : [];
+    if (
+        Object.keys(alias).some((key) => key !== "wasm") ||
+        (wasm !== undefined && words[0] !== "build")
+    ) {
+        flag("the only alias is wasm, a build");
+    }
+    if ("env" in config) {
+        flag("[env] reaches the tests and the build; set nothing there");
+    }
+}
+
+const compilerKeys = new Set(["rustc", "rustdoc", "rustc-wrapper", "rustc-workspace-wrapper"]);
+
 function scanManifest(
     path: string,
     text: string,
@@ -1360,6 +1825,7 @@ function scanManifest(
         for (const index of [...matches(bannedVariables, code), ...matches(compilerKey, code)]) {
             add(index, "suppression", "Cargo's config never wraps rustc or swaps clippy.toml");
         }
+        scanCargoConfig(text, add);
     }
     if (commandFile(path, text)) {
         scanCommands(path, text, add);
@@ -1375,10 +1841,10 @@ function scanManifest(
         if (crateManifest.test(path) && !inheritsLints(text) && !ownTable) {
             add(0, "suppression", "a crate takes its lint levels from the workspace's table");
         }
-        const library = w("mock", "all");
+        const library = w("mock", "(all|ito)");
         const pattern = new RegExp(`^\\s*(\\[[^\\]\\n]*\\.)?["']?${library}["']?\\s*[=.\\]]`, "gm");
         for (const index of matches(pattern, text)) {
-            add(index, "mocking", `${library} is a mocking library and is not a dependency`);
+            add(index, "mocking", "mocking crates are not dependencies (build-plan.md 6.1)");
         }
     } else if (name === "package.json") {
         for (const library of mockLibraries) {

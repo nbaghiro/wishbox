@@ -34,6 +34,7 @@ multiple-versions = "warn"
 wildcards = "deny"
 deny = [
     { name = "mockall", reason = "mocking libraries are not used (build-plan.md 6.1)" },
+    { name = "mockito", reason = "mocking libraries are not used (build-plan.md 6.1)" },
     { name = "rapier2d", reason = "deferred (kernel-contracts.md 3.4)" },
     { name = "rapier3d", reason = "deferred (kernel-contracts.md 3.4)" },
 ]

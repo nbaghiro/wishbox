@@ -51,7 +51,8 @@ function istanbulLines(entry: Record<string, unknown>, into: Map<number, boolean
     }
 }
 
-// Line counts per repo file from cargo llvm-cov --json and V8 coverage-final.json reports.
+// Line counts per repo file from cargo llvm-cov --json and V8 coverage-final.json reports. Each
+// language counts only from its own tool (6.10): Rust from llvm-cov, TypeScript from V8.
 export function readCoverage(root: string, reports: string[]): Map<string, Counts> {
     const lines = new Map<string, Map<number, boolean>>();
     const counts = new Map<string, Counts>();
@@ -62,9 +63,13 @@ export function readCoverage(root: string, reports: string[]): Map<string, Count
             for (const run of data.filter(isRecord)) {
                 const files = Array.isArray(run["files"]) ? run["files"] : [];
                 for (const file of files.filter(isRecord)) {
+                    const path = relativePath(root, String(file["filename"]));
                     const summary = isRecord(file["summary"]) ? file["summary"] : {};
                     const found = isRecord(summary["lines"]) ? summary["lines"] : {};
-                    counts.set(relativePath(root, String(file["filename"])), {
+                    if (!path.endsWith(".rs")) {
+                        continue;
+                    }
+                    counts.set(path, {
                         total: Number(found["count"]),
                         covered: Number(found["covered"]),
                     });
@@ -72,8 +77,8 @@ export function readCoverage(root: string, reports: string[]): Map<string, Count
             }
         } else if (isRecord(parsed)) {
             for (const [file, entry] of Object.entries(parsed)) {
-                if (isRecord(entry)) {
-                    const path = relativePath(root, file);
+                const path = relativePath(root, file);
+                if (isRecord(entry) && !path.endsWith(".rs")) {
                     const into = lines.get(path) ?? new Map<number, boolean>();
                     istanbulLines(entry, into);
                     lines.set(path, into);
