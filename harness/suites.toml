@@ -209,6 +209,12 @@ needs = ["crates"]
 command = 'since=$(git rev-list -n 1 --before="24 hours ago" HEAD) && mkdir -p target && git diff "$since" HEAD -- crates > target/changed.diff && cargo mutants --workspace --in-diff target/changed.diff'
 
 [[suite]]
+name = "evals on cassettes"
+tiers = ["commit"]
+needs = ["evals/package.json"]
+command = "pnpm turbo run evals:replay"
+
+[[suite]]
 name = "evals, nightly"
 tiers = ["nightly"]
 needs = ["evals/package.json"]

@@ -1070,11 +1070,13 @@ playable game".**
 | HAR-2 | Model plumbing: cassette recorder and strict replayer, live client with budget, fault-injection stand-in | DAT-2 | 4 | Cassette miss fails with a re-record message; stand-in limited to the fault tier by an import rule |
 | HAR-6 | Determinism runners at full tiers (6.7) | SIM-9 | 3 | Nightly matrix green on seven targets, with the workerd canary |
 | HAR-10 (new) | The validation loop (section 6.10): `pnpm validate --tier <quick|pre-commit|commit|nightly|weekly|release>` (with `--changed` to limit `quick` to the suites of what a branch touched), one entry point that runs every suite registered in `harness/suites.toml` for that tier against the real stack from `infra/compose.yaml`; the e2e framework in `harness/flows` (Playwright, no route interception, fixtures that start the stack and seed data) and its first flows at engine level (a recipe from the corpus is loaded, played with a recorded tape to a win in `sim.wasm` and the native host, and reviewed, through `@wishbox/engine` exactly as the app will call it); the CI jobs and the pre-commit hook call this command and nothing else | P0 | 4 | `pnpm validate --tier commit` runs locally and in CI with the same result; a planted failure in any registered suite fails it; adding a suite is one entry in `suites.toml`; the engine-level flows pass on the P0-3 skeleton |
+| HAR-11 (new) | Agent tracing (section 6.11): the trace and span schema in `@wishbox/protocol`; spans from the model transport's three backends (D27) and from every tool call; storage in Postgres and object storage under the turn's retention and deletion rules; prompt templates in `packages/agents/prompts/` with a content hash on every span; `wbx trace <turn>` printing the tree, writing a static HTML view and converting a trace to a cassette | HAR-2 | 4 | A turn on cassettes yields a complete trace; that trace converted to a cassette replays to the same recipe hash; the deletion oracle covers traces |
+| HAR-12 (new) | Eval runner core (section 6.11): suites replayed on cassettes in the commit tier and a stratified live sample nightly under `eval_run_cap`; scoring from traces as well as outputs; Claude and Codex judges with calibration against the founder's labels; comparison with the last approved baseline and a dated report; seed suites of about 50 drafted, founder-approved items each for routing and `new-game` version 1 | HAR-11 | 4 | A planted routing regression fails the commit tier; the report names models, prompt hashes, backend and `review_config_hash`, and gives judge agreement and κ |
 | OPS-1 | Local stack: Postgres 18, object storage, Mailpit, fault proxy, `wrangler dev` for `apps/live` | P0 | 2 | `pnpm dev` brings it up on the O16 ports |
 | OPS-7 (new) | Guard hardening: the findings in `docs/guard-gaps.md`, highest first, each with a planted test, and the guard's mutation score rerun on its final code | P0-2 | 3 | Every High and Medium item in guard-gaps.md has a planted test that the guard rejects; the Low items are fixed or recorded as accepted; Stryker on `tools/guard/src` meets `mutation_changed` |
 | CON-1 | Catalogue v1: registry entries for the allowlist with stops and quantity tags, presets as block bundles, the golden bases for `new-game` version 1 (the slice's two first, with Lantern Peaks written as a block recipe from the prototype's level data converted at 48 px per unit and rounded to the catalogue's stops (kernel-contracts.md 1.4), independently of SIM-8), knob catalogue entries, as data in `catalog/` at the repo root | SCH-9 | 5 | Every stop valid, tagged and inside its tag's plausible range (kernel-contracts.md 1.6 item 4, SCH-9's check); periods on the grid (D7); every preset copies into an empty recipe with fresh ids and ranks and validates; no preset name appears in schema or Lumen code |
 | CON-5 | Corpus: the slice bases, one case per verdict row and per finding, broken recipes, the four prototype defects, the cases of lumen-composed.md section 11.2 | SIM-6 | 4 | Expected verdicts reviewed by the founder |
-| TRN-11 (new) | The thin slice (releases-and-turns.md section 8): a typed sentence in `apps/web`, `POST /turns` with the turn row and SSE, the scrubber's pattern lists, safety and the router on Haiku, the `new-game` version 1 path over two golden bases (the goose's top-down collect game and Lantern Peaks), play with a recorded tape, one `content` or `knob` edit with tape replay after commit, and step 5 of the slice: each base is served only on the seeds where a recorded winning tape replays to a win, and on each of them a null tape must not win. Those are harness checks over SIM-6, not Lumen claims, since every LUM unit is in M2; the stage shows "still checking" for everything else (D14). It builds the first parts of TRN-1, TRN-2, TRN-3 and TRN-8, which extend this code rather than replace it. The server and web parts start once SCH-2 and DAT-3 land; only the last part, about 5 days (estimate), waits for SIM-6 and SIM-9. The workflow runs the two parts as TRN-11a (the server and web parts, 13 days) and TRN-11b (the last part, 5 days: running the bases in `sim.wasm`, the tapes, the served seeds and the null-tape check), and later units that depend on TRN-11 depend on TRN-11b. The slice plays CON-1's Lantern Peaks base, not SIM-8's checked one: it tests the turn path, and the oracle check doesn't change that path. If SIM-8 changes the base, the slice's cassettes are re-recorded. Making the slice wait for SIM-8 instead would lengthen M1's critical path from 55 to 59 days (section 5.3.4) | SCH-2, DAT-3, CON-1; SIM-6 and SIM-9 for the last part | 18 | The slice's e2e test passes on cassettes per commit and live nightly; each step in releases-and-turns.md 5.1 and 5.3 has a first measured p50 and p95 on a named device and workload, in the G1 report; the served seeds of each base and its null-tape result are in the G1 report |
+| TRN-11 (new) | The thin slice (releases-and-turns.md section 8): a typed sentence in `apps/web`, `POST /turns` with the turn row and SSE, the scrubber's pattern lists, safety and the router on Haiku, the `new-game` version 1 path over two golden bases (the goose's top-down collect game and Lantern Peaks), play with a recorded tape, one `content` or `knob` edit with tape replay after commit, and step 5 of the slice: each base is served only on the seeds where a recorded winning tape replays to a win, and on each of them a null tape must not win. Those are harness checks over SIM-6, not Lumen claims, since every LUM unit is in M2; the stage shows "still checking" for everything else (D14). It builds the first parts of TRN-1, TRN-2, TRN-3 and TRN-8, which extend this code rather than replace it. The server and web parts start once SCH-2 and DAT-3 land; only the last part, about 5 days (estimate), waits for SIM-6 and SIM-9. The workflow runs the two parts as TRN-11a (the server and web parts, 13 days) and TRN-11b (the last part, 5 days: running the bases in `sim.wasm`, the tapes, the served seeds and the null-tape check), and later units that depend on TRN-11 depend on TRN-11b. The slice plays CON-1's Lantern Peaks base, not SIM-8's checked one: it tests the turn path, and the oracle check doesn't change that path. If SIM-8 changes the base, the slice's cassettes are re-recorded. Making the slice wait for SIM-8 instead would lengthen M1's critical path from 55 to 59 days (section 5.3.4) | SCH-2, DAT-3, CON-1, HAR-11; SIM-6, SIM-9 and HAR-12 for the last part | 18 | The slice's e2e test passes on cassettes per commit and live nightly; each step in releases-and-turns.md 5.1 and 5.3 has a first measured p50 and p95 on a named device and workload, in the G1 report; the served seeds of each base and its null-tape result are in the G1 report |
 
 **M2: Mechanics, Lumen, render, modes, services. Gate G2 "Lumen and mechanics on real
 games".**
@@ -1171,9 +1173,10 @@ game".** G3 covers the wave 1 families (O24).
 | REN-8 | Game covers: every version gets key art from its own recipe, rendered on the server by the CPU backend at 1200x900 and 800x800, cached by look hash, with cover OCR (art-pipeline.md section 6) | REN-6, REN-2 | 4 | Every corpus game gets a cover; covers stay readable as 240 px tiles; same look hash gives the same pixels |
 | DAT-9 | Bundles, ECDSA signing through KMS, player verification, engine manifest with SRI | DAT-4, LUM-8 | 4 | Tampered bundle refused; expired signature re-issued |
 | HAR-5 | The product flows in 6.3 on HAR-10's framework | APP-3, TRN-1, HAR-10 | 6 | All flows green per commit on cassettes |
-| HAR-9 | Eval runner: suites, held-out split, judge calibration, cost report, the open-ended eval with ladder metrics (engine-flexibility.md 7.5) | TRN-4, CON-6 | 4 | F11 stand-in configurations fail; module share and "not yet" share reported per run |
+| HAR-9 | Eval runner at full size, growing HAR-12's core: suites, held-out split, judge calibration, cost report, the open-ended eval with ladder metrics (engine-flexibility.md 7.5) | TRN-4, CON-6, HAR-12 | 4 | F11 stand-in configurations fail; module share and "not yet" share reported per run |
+| HAR-13 (new) | Trace-to-eval loop and home monitoring (section 6.11): a failing turn, a founder report or a harness finding becomes a candidate eval item drafted from its trace, for founder approval; a nightly Codex-judged sample of the day's real turns with a drift report in `harness/reports/` | HAR-12, TRN-11b | 3 | A planted failing home turn appears as a candidate item and in the nightly report |
 | OPS-2 | Deploy: environments, IaC, secrets, KMS, CDN with surrogate-key purge, preview deploys per PR | DAT-8 | 8 | Staging deploy from a clean account |
-| OPS-3 | Observability: OpenTelemetry, client event buffering, SLO computation, alerts to one on-call | OPS-2 | 5 | Each objective in eng 11.4 computed in staging |
+| OPS-3 | Observability: OpenTelemetry (exporting HAR-11's agent traces to Tempo), client event buffering, SLO computation, alerts to one on-call | OPS-2 | 5 | Each objective in eng 11.4 computed in staging |
 | CON-4 | Text tables and controlled vocabulary per band; the vetted question bank per band that the `bank` answer source and the fix search's swap draw on (rules.md 10.3), started for the wave 1 families with quiz and story games | SCH-8 | 5 (3 before the question bank, estimate) | Lines suite out-of-vocabulary rate under its bar; every bank item has a band, a topic and an answer Naib approved |
 | CON-6 | Eval datasets: 400 items per suite × 5 suites, red-team sets, 100 judge labels (founder), the open-ended prompt set started in P0-8 | HAR-2 | 15 (founder time over M1 to M3) | Founder-approved; held-out split sealed |
 | CON-7 (new) | Acceptance scripts for the wave 1 families (ui-and-brand.md section 4) in `docs/acceptance/<family>.md`, with Playwright flows and cassettes, and one golden base per family | APP-4, CON-5 | 6 | Each script passes; a family joins the allowlist only after its script and its providers pass |
@@ -1595,8 +1598,9 @@ Crashes become corpus entries.
 stratified by band, surface and taxonomy facet (the coverage grid is generated from the
 schema). Items carry executable expectations measured through engine queries. Held-out split
 sealed from agents. First ship: absolute bars from `budgets.toml`. Later changes: k = 3 paired
-runs with McNemar at α = 0.05. Judge: Opus through the Batch API, used only at Cohen's κ ≥ 0.6
-against the founder's 100 labels. Each run reports cost per class, latency per step, loop depth
+runs with McNemar at α = 0.05. Judge: Opus through `claude -p` until the R1 switch (D27), then the Batch API, with Codex as an
+independent second judge; each is used only at Cohen's κ ≥ 0.6 against the founder's 100 labels,
+and their agreement is reported. HAR-12 builds the runner in M1 (section 6.11). Each run reports cost per class, latency per step, loop depth
 and the pinned `review_config_hash`.
 
 **The open-ended eval** (engine-flexibility.md section 7.5, HAR-9) runs the prompt set P0-8
@@ -1821,6 +1825,49 @@ emulator WebView in the determinism matrix (6.7) unless a device cloud is added
 Coverage is measured, not chased: `cargo-llvm-cov` for Rust and V8 coverage merged across unit,
 L3, harness and e2e runs for TypeScript, against the `[coverage]` lines. UI apps have no line
 gate; their gate is the e2e flows.
+
+### 6.11 Agent tracing and evaluation
+
+Decided 2026-12-26. The agents are what the children talk to, so every turn is traced from the
+first model call, and evals start with the thin slice in M1 rather than waiting for the full
+suites in M3.
+
+**Tracing (HAR-11).** Every turn writes one trace: a tree of spans from the turn through the
+router, context assembly, each model call, each tool call, validation, Lumen and the commit, with
+W3C trace ids that OPS-3 later exports to Tempo (O2).
+
+- A model-call span records the role and turn class, the backend (Claude CLI, Codex CLI or API,
+  D27), the model id, the prompt template id and content hash, the hashes of the system prompt and
+  tool list, input, output and cache tokens, the cost in API dollars, time to first token and in
+  total, the stop reason, retries, and the request and response bodies after the scrubber.
+- A tool-call span records the tool, its input, the size and outcome of its result, its duration
+  and any error. The turn's spans also carry the recipe hashes before and after, the ops, Lumen's
+  verdict with `review_config_hash`, every fallback taken and the budget left.
+- Traces live in the family's own Postgres and object storage under the same retention and
+  deletion rules as turns; the deletion oracle in section 6.2 already covers them. Bodies hold
+  scrubbed text only once TRN-2 lands; before that, only test and founder data exist.
+- `wbx trace <turn>` prints the tree with costs, writes a static HTML view, and converts a trace
+  to a cassette, so any session at home replays offline. APP-7 shows the same view.
+- Every prompt and system prompt lives in `packages/agents/prompts/` and its hash is on every
+  span, so a result always names exactly what ran.
+
+**Evaluation (HAR-12, then HAR-9 and HAR-13).**
+
+- The runner scores from traces as well as outputs: tool-call validity, loop depth, repairs,
+  fallbacks, and cost and latency per step, so a turn that reaches the right recipe the wrong way
+  shows up.
+- Judges follow D27: Claude through `claude -p` as the primary judge and Codex as an independent
+  second judge, both calibrated against the founder's labels, with their agreement reported.
+- The commit tier replays the suites on cassettes with no model calls and fails on a regression
+  against the last approved baseline. Nightly runs a stratified live sample under
+  `eval_run_cap`; weekly runs everything live (section 6.9).
+- Any failing turn at home, founder report or harness finding becomes a candidate item drafted
+  from its trace. The founder approves it (O14), and an approved item is never removed.
+- A nightly job samples the day's real turns, judges them with Codex and writes a dated report
+  (`harness/reports/agents-<date>.md`, later APP-7): validity, intent, safety flags, cost per
+  class, loop depth, and p50 and p95 latency, marked not representative while on the CLIs.
+- Every report names the models, prompt hashes, backend and `review_config_hash`, and compares
+  with the last approved baseline.
 
 ---
 
