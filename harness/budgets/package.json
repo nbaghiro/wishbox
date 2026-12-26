@@ -4,7 +4,8 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "budgets": "vitest run"
+        "budgets": "vitest run",
+        "measure": "node measure.ts"
     },
     "dependencies": {
         "@wishbox/engine": "workspace:*"
