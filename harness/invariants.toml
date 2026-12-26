@@ -742,3 +742,94 @@ statement = "The API registry holds the block-needs slice of modules-and-blocks.
 source = "build-plan.md 4.1 P0-4, 3.5, modules-and-blocks.md 3.1"
 test = "crates/script/tests/spike.rs"
 name = "the_api_registry_holds_the_block_needs_slice"
+
+[[invariant]]
+id = "3.5.compiler-table-matches-registry"
+statement = "Every call in the compiler's API table has the registry's id, name, argument values and results"
+source = "build-plan.md 3.5 (the registry feeds the compiler's API table)"
+test = "crates/script/tests/spike.rs"
+name = "the_compilers_call_table_agrees_with_the_api_registry"
+
+[[invariant]]
+id = "3.5.compiled-semantics"
+statement = "Compiled control flow, state, lists and totalised arithmetic compute in the game what the subset says"
+source = "build-plan.md 3.5 Types, State, Control flow and Arithmetic, C4"
+test = "crates/script/tests/spike.rs"
+name = "compiled_code_computes_what_the_subset_says"
+
+[[invariant]]
+id = "C8.reward-reached-through-calls-and-branches"
+statement = "A reward call reached from onInput through a function call or a branch fails at load in a module with random"
+source = "build-plan.md C8, 3.5 Randomness"
+test = "crates/script/tests/bytecode.rs"
+name = "a_reward_reached_from_on_input_through_a_call_is_refused_with_random"
+
+[[invariant]]
+id = "4.3.steer-writes-through-calls"
+statement = "A write reached from onSteer through a function call fails at load"
+source = "modules-and-blocks.md 4.3, build-plan.md 3.5 Handlers"
+test = "crates/script/tests/bytecode.rs"
+name = "a_write_reached_from_on_steer_through_a_function_call_is_refused"
+
+[[invariant]]
+id = "4.3.steer-writes-on-either-branch"
+statement = "A write on either side of a branch in onSteer fails at load"
+source = "modules-and-blocks.md 4.3, build-plan.md 3.5 Handlers"
+test = "crates/script/tests/bytecode.rs"
+name = "a_write_on_either_side_of_a_branch_in_on_steer_is_refused"
+
+[[invariant]]
+id = "C4.totalised-num"
+statement = "Num arithmetic is totalised: x / 0 = 0, results clamp to plus or minus 1e9 and -0 reads as +0"
+source = "build-plan.md C4, 3.5 Arithmetic"
+test = "crates/script/tests/bytecode.rs"
+name = "num_arithmetic_is_totalised"
+
+[[invariant]]
+id = "3.5.int-saturates"
+statement = "Int arithmetic saturates at i32"
+source = "build-plan.md 3.5 Types"
+test = "crates/script/tests/bytecode.rs"
+name = "int_arithmetic_saturates_at_i32"
+
+[[invariant]]
+id = "3.5.recursion-depth"
+statement = "Calls nest sixteen deep and the seventeenth faults"
+source = "build-plan.md 3.5 Control flow"
+test = "crates/script/tests/bytecode.rs"
+name = "calls_nest_sixteen_deep_and_no_deeper"
+
+[[invariant]]
+id = "3.5.state-overflow-faults"
+statement = "A list read or write past its capacity, or a returned list read past its end, faults rather than reading or writing"
+source = "build-plan.md 3.5 State"
+test = "crates/script/tests/bytecode.rs"
+name = "reading_a_returned_list_past_its_end_faults"
+
+[[invariant]]
+id = "C3.fuel-per-op-and-call"
+statement = "Fuel is one per op plus each call's registry cost, and a run with one unit less runs out"
+source = "build-plan.md C3, 3.5 Fuel"
+test = "crates/script/tests/bytecode.rs"
+name = "fuel_is_one_per_op_plus_each_calls_cost"
+
+[[invariant]]
+id = "abi-5.4.module-need-api-id"
+statement = "A call outside a declared need, stream or say faults ModuleNeed with the module index and the API call id"
+source = "abi-v1.md 5.4, build-plan.md 3.5 Needs and bindings"
+test = "crates/script/tests/surface.rs"
+name = "a_call_outside_a_declared_need_faults_with_its_api_id"
+
+[[invariant]]
+id = "4.1.handlers-per-instance"
+statement = "onContact runs once for each side of a touching pair, and onInput only for a declared action a seat holds"
+source = "modules-and-blocks.md 4.1, build-plan.md 3.5 Handlers"
+test = "crates/script/tests/surface.rs"
+name = "on_contact_runs_once_for_each_side_of_a_touching_pair"
+
+[[invariant]]
+id = "3.5.subset-constructs-compile"
+statement = "Each construct of the subset compiles with no diagnostics, and each one outside it gets a diagnostic on its line"
+source = "build-plan.md 3.5 Types, State, Control flow and Not in the subset"
+test = "packages/mechanics/tests/subset.test.ts"
+name = "if, for, while, break, continue and return"

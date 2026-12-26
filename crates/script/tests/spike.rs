@@ -166,6 +166,121 @@ mod spike {
         out
     }
 
+    /// A module on each instance that sets the game's `time` stat to `value(...)` each step, so
+    /// the test reads back what the compiled code computed.
+    fn probe(name: &str, body: &str) -> String {
+        format!(
+            r#"import {{ mechanic, state, list, need }} from "@wishbox/mechanics";
+
+    export default mechanic({{
+        name: "{name}",
+        about: "A test probe",
+        attach: "instance",
+        params: {{}},
+        needs: {{ out: need.stat({{ owner: "game", access: ["set"] }}) }},
+        state: {{ n: state.int(), at: state.vec(), ring: list.int(4), on: state.bool() }},
+        reads: [{{ field: "position", of: "self" }}],
+        inputs: [],
+        moves: {{}},
+        random: [],
+        says: {{}},
+
+        onStep(ctx, self) {{
+            function value(v: number): void {{
+                ctx.stat.set(self.needs.out, ctx.owner(self), v);
+            }}
+            {body}
+        }},
+    }});
+    "#
+        )
+    }
+
+    /// Source the compiler takes, and what plan 3.5's subset and C4 say it computes.
+    const PROBES: [(&str, &str, f64); 14] = [
+        (
+            "loop",
+            "let n = 0;
+            for (let i = 0; i < 10; i++) {
+                if (i === 3) continue;
+                if (i > 6) break;
+                n += i;
+            }
+            value(n);",
+            18.0,
+        ),
+        (
+            "while",
+            "let k = 4;
+            let n = 0;
+            while (k > 0) {
+                n = n + k;
+                k--;
+            }
+            value(n);",
+            10.0,
+        ),
+        (
+            "recursion",
+            "function down(n: int): int {
+                if (n <= 0) return 0;
+                return down(n - 1) + 2;
+            }
+            value(down(5));",
+            10.0,
+        ),
+        ("ternary", "const a = 3; value(a > 2 ? 7 : 9);", 7.0),
+        (
+            "logic",
+            "const a = 3; value(a > 2 && a < 3 ? 1 : a === 3 || a < 0 ? 2 : 3);",
+            2.0,
+        ),
+        (
+            "not",
+            "self.state.on = !self.state.on; value(self.state.on ? 1 : 0);",
+            1.0,
+        ),
+        ("power", "const e = 3; value(e ** 2 + 2 ** 3);", 17.0),
+        ("remainder", "const a = -7; value(a % 3);", -1.0),
+        (
+            "divide-by-zero",
+            "const a = 5; const z = a - a; value(a / z);",
+            0.0,
+        ),
+        ("clamp", "const a = 1e8; value(a * 100 + 5);", 1e9),
+        (
+            "list",
+            "self.state.ring.push(1);
+            self.state.ring.push(2);
+            self.state.ring[3] = 4;
+            let total = 0;
+            for (const v of self.state.ring) total += v;
+            value(total * 10 + self.state.ring.length);",
+            74.0,
+        ),
+        (
+            "vec",
+            "self.state.at = ctx.vec.add(ctx.vec.of(1, 2, 3), ctx.vec.of(0.5, 0.5, 0.5));
+            value(self.state.at.y * 10 + self.state.at.z);",
+            28.5,
+        ),
+        (
+            "compound",
+            "let a = 6;
+            a *= 3;
+            a -= 2;
+            a /= 4;
+            value(a);",
+            4.0,
+        ),
+        (
+            "counter",
+            "self.state.n = self.state.n + 1;
+            value(self.state.n);",
+            1.0,
+        ),
+    ];
+
     /// Every source the tests use, by name.
     fn sources() -> Vec<(String, String)> {
         let mut out: Vec<(String, String)> = PORTED
@@ -186,6 +301,11 @@ mod spike {
             }
         }
         out.extend(generated());
+        out.extend(
+            PROBES
+                .iter()
+                .map(|(name, body, _)| (format!("probe/{name}"), probe(name, body))),
+        );
         out
     }
 
@@ -652,6 +772,124 @@ mod spike {
             "-0 becomes +0"
         );
         assert_ne!(hash_after("one"), hash_after("zero"));
+    }
+
+    /// The stack values one argument or result of a kind takes (packages/mechanics api.ts).
+    fn width(kind: &str) -> u8 {
+        match kind {
+            "void" => 0,
+            "vec" => 3,
+            "vars" => 4,
+            "payload" => 5,
+            _ => 1,
+        }
+    }
+
+    #[test]
+    fn compiled_code_computes_what_the_subset_says() {
+        let mut wrong = String::new();
+        for (name, _, expected) in PROBES {
+            let m = module(&format!("probe/{name}"));
+            let bound = script::BoundNeeds { indices: vec![0] };
+            let mut s = Scripts::load(&[m], &[bound]).unwrap();
+            let json = std::fs::read_to_string(root().join("harness/corpus/recipes/skeleton.json"))
+                .unwrap()
+                .replace("\"perSecond\": -60", "\"perSecond\": 0")
+                .replace("\"min\": 0", "\"min\": -1000000000");
+            let recipe = schema::Recipe::from_json(&json).unwrap();
+            let mut g = Game::load(&schema::to_binary(&recipe).unwrap(), 1).unwrap();
+            g.seat_event(0, sim::JOIN, 0).unwrap();
+            let run = g.step_with(1, &mut s);
+            assert_eq!(run.stop, Stop::Completed, "{name}: {:?}", g.fault());
+            let got = g.stat_value(0, 0).unwrap();
+            if (got - expected).abs() > 1e-9 {
+                writeln!(wrong, "{name}: {got}, not {expected}").unwrap();
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong}");
+    }
+
+    /// How many values the verifier lets code pop after a call: the call's results.
+    fn returns(id: u16, args: u8) -> Option<u8> {
+        (0..=5).find(|&pops| {
+            let mut code = vec![script::Op::Push(0); usize::from(args)];
+            code.push(script::Op::Call(id));
+            code.extend(vec![script::Op::Pop; usize::from(pops)]);
+            code.extend([script::Op::Push(0), script::Op::Return]);
+            let m = Module {
+                api_major: 1,
+                locals: 0,
+                needs: vec![],
+                code,
+            };
+            let fits = verify(&encode(&m), 1).is_ok();
+            let mut more = m.clone();
+            more.code.insert(more.code.len() - 2, script::Op::Pop);
+            fits && verify(&encode(&more), 1).is_err()
+        })
+    }
+
+    #[test]
+    fn the_compilers_call_table_agrees_with_the_api_registry() {
+        let api = std::fs::canonicalize(root().join("packages/mechanics/src/api.ts")).unwrap();
+        let script = format!(
+            r#"const {{ CALLS, API_MAJOR }} = await import("file://{}");
+    process.stdout.write(`major ${{API_MAJOR}}\n`);
+    for (const [name, c] of Object.entries(CALLS)) {{
+        process.stdout.write(`${{name}} ${{c.id}} ${{c.ret}} ${{c.args.join(",")}}\n`);
+    }}"#,
+            api.display()
+        );
+        let out = Command::new("node")
+            .args(["--input-type=module", "-e", &script])
+            .current_dir(root())
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let text = String::from_utf8(out.stdout).unwrap();
+        let mut lines = text.lines();
+        let registry = api_registry();
+        assert_eq!(
+            lines.next(),
+            Some(format!("major {}", registry.major).as_str())
+        );
+        let mut seen = 0;
+        let mut wrong = String::new();
+        for line in lines {
+            let parts: Vec<&str> = line.split(' ').collect();
+            let [name, id, ret, args] = parts[..] else {
+                panic!("{line}");
+            };
+            seen += 1;
+            let Some(entry) = registry.get(id.parse().unwrap()) else {
+                writeln!(wrong, "{name}: id {id} isn't in the registry").unwrap();
+                continue;
+            };
+            let taken: u8 = args.split(',').filter(|a| !a.is_empty()).map(width).sum();
+            if entry.name != name || entry.args != taken {
+                writeln!(
+                    wrong,
+                    "{name} {id}: the compiler passes {taken}, the registry names {} with {}",
+                    entry.name, entry.args
+                )
+                .unwrap();
+            }
+            if returns(entry.id, entry.args) != Some(width(ret)) {
+                writeln!(
+                    wrong,
+                    "{name} {id}: the compiler takes back {}, the verifier {:?}",
+                    width(ret),
+                    returns(entry.id, entry.args)
+                )
+                .unwrap();
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong}");
+        assert!(seen > 50, "only {seen} calls");
     }
 
     #[test]
