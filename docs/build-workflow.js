@@ -413,7 +413,8 @@ section 6.9: run the pre-commit and per-commit tiers for what you touched). You 
 the tests, budgets.toml, corpus expectations, cassettes, known-failures.toml or
 tools/guard/exceptions.toml. If the unit can't be done without changing a frozen interface,
 stop, commit what you have, and report interfaceChangeNeeded with the change you need. Commit
-with single-line imperative messages. Before you finish, run git checkout --detach.`;
+with single-line imperative messages. If the branch has a work-in-progress commit from a stopped
+run, keep what is sound in it and finish from there. Before you finish, run git checkout --detach.`;
 }
 
 function spikePrompt(u) {
@@ -422,7 +423,7 @@ function spikePrompt(u) {
 ${unitBrief(u)}
 
 This unit is a throwaway spike (the plan's section 4.1 row for ${u.id}, and the spec it names).
-Create branch unit/${u.id} from main. Put all code under spikes/${u.id}/; nothing outside that
+Create branch unit/${u.id} from main, or if it already exists, check it out and continue from the work in progress a stopped run left on it. Put all code under spikes/${u.id}/; nothing outside that
 folder may import it. Build what the row lists, run every measurement its exit criteria name,
 and write the results to docs/reports/${u.id}.md, naming the machine, the network and the
 workload for every number. Stay inside the live spend cap the row or its spec sets. Say which
