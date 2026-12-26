@@ -1,16 +1,28 @@
 // The two new-game pipelines of releases-and-turns.md section 3, as the spike runs them.
 // Version 1: one Haiku call, no tools, picks a base and presets and writes set ops inside the
 // version 1 scope; the server builds and validates. Version 2: a Sonnet plan call, then a build
-// loop with `schema`, `catalog`, `example`, `spec_get`, `check`, `look` and `submit`, with at
-// most two repairs. Model calls go over HTTP with fetch, because only packages/agents may import
-// the Anthropic SDK. Every call is metered against the spend cap.
+// loop with `schema`, `catalog`, `example`, `spec_get`, `check`, `look` and `submit`, served by a
+// local MCP server, with at most two repairs. Every call goes through transport.ts on the signed-in
+// subscriptions (build-plan.md D27) and is metered against the spend cap.
 
-import { readFileSync } from "node:fs";
+import {
+    appendFileSync,
+    existsSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import type { Demo, Op, Recipe } from "./blocks.ts";
 import { COLLECTIONS } from "./blocks.ts";
 import { DEMOS, PRESETS } from "./demos.ts";
 import { nullPolicy, run } from "./interpret.ts";
+import { serve } from "./mcp.ts";
+import type { ToolDef, ToolReply } from "./mcp.ts";
 import {
     ACTIONS,
     BEHAVIOURS,
@@ -22,22 +34,26 @@ import {
     WIDGETS,
     registryIndex,
 } from "./registry.ts";
+import { CODEX_RESERVE_USD, askClaude, askCodex } from "./transport.ts";
+import type { Answer, Usage } from "./transport.ts";
 import { describe, errorClasses, validate } from "./validate.ts";
 import type { Finding } from "./validate.ts";
 
 const HAIKU = "claude-haiku-5-5";
 const SONNET = "claude-sonnet-5-5";
-// US$ per million tokens: input, output, cache read, cache write (5-minute TTL is 1.25x input).
-const PRICE: Record<string, { input: number; output: number; read: number; write: number }> = {
-    [HAIKU]: { input: 0.1, output: 0.5, read: 0.01, write: 0.125 },
-    [SONNET]: { input: 2, output: 10, read: 0.1, write: 2.5 },
-};
+const JUDGE = "gpt-6.3-astra";
 const CAP_USD = spikeCap();
+// Section 3.1's version 1 deadline. Through the CLI the process start-up counts too, so the call
+// is only killed at V1_KILL_MS and the deadline is judged on the model time the CLI reports.
 const V1_DEADLINE_MS = 3500;
+const V1_KILL_MS = 30000;
 const V2_DEADLINE_MS = 120000;
 const V2_TOOL_CALLS = 12;
 const V2_REPAIRS = 2;
+const V2_TURNS = 16;
 const K = 3;
+// The most each call may spend (`--max-budget-usd`), reserved against the cap before it is sent.
+const RESERVE = { v1: 0.1, plan: 0.5, build: 3, review: 0.3 };
 
 interface Prompt {
     id: string;
@@ -185,15 +201,38 @@ function applyOps(base: Recipe, ops: Op[], scope: "v1" | "v2"): ApplyResult {
     return { recipe: r, findings: [...findings, ...validate(r)] };
 }
 
+// A preset is cut from a demo, so its blocks name that demo's heroes; inserted into another base
+// they are bound to the base's first hero, in ids and in condition and selector text alike.
+function rebind(v: unknown, from: string[], to: string): unknown {
+    if (typeof v === "string") {
+        return from.reduce((s, h) => s.replace(new RegExp(`\\b${h}\\b`, "g"), to), v);
+    }
+    if (Array.isArray(v)) {
+        return v.map((x) => rebind(x, from, to));
+    }
+    if (typeof v === "object" && v !== null) {
+        return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, rebind(x, from, to)]));
+    }
+    return v;
+}
+
 function insertPresets(base: Recipe, ids: string[]): { recipe: Recipe; unknown: string[] } {
     const r = clone(base);
     const unknown: string[] = [];
+    const hero = base.players.seats[0]?.hero;
     for (const id of ids.slice(0, 2)) {
-        const p = PRESETS.find((x) => x.id === id);
-        if (p === undefined) {
+        const found = PRESETS.find((x) => x.id === id);
+        if (found === undefined) {
             unknown.push(id);
             continue;
         }
+        const heroes = (DEMOS.find((d) => d.id === found.from)?.recipe.players.seats ?? []).flatMap(
+            (s) => (s.hero === undefined || s.hero === hero ? [] : [s.hero]),
+        );
+        const p =
+            hero === undefined || heroes.length === 0
+                ? found
+                : { ...found, blocks: rebind(found.blocks, heroes, hero) as typeof found.blocks };
         for (const key of [
             "things",
             "stats",
@@ -257,188 +296,82 @@ export function wordFallback(): { id: string; base: string; valid: boolean; runs
     });
 }
 
-// ---------- the model calls ----------
-
-interface Usage {
-    input_tokens: number;
-    output_tokens: number;
-    cache_read_input_tokens?: number;
-    cache_creation_input_tokens?: number;
-}
-
-type Block =
-    | { type: "text"; text: string }
-    | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
-    | { type: string };
-
-interface Reply {
-    content: Block[];
-    stop_reason: string;
-    usage: Usage;
-}
+// ---------- the meter ----------
 
 interface Call {
     model: string;
-    ms: number;
+    role: "v1" | "plan" | "build" | "review" | "judge";
+    wallMs: number;
+    apiMs: number;
     usage: Usage;
     usd: number;
+    turns: number;
     toolResultChars: number;
     timedOut: boolean;
     retries: number;
+    error: string | null;
 }
 
-function price(model: string): { input: number; output: number; read: number; write: number } {
-    const p = PRICE[model];
-    if (p === undefined) {
-        throw new Error(`no price for ${model}`);
-    }
-    return p;
+// A subscription limit or a refused login: the run stops and keeps what it has.
+class Stop extends Error {}
+
+// One run's calls, and whether the cap refused any of them.
+interface Ledger {
+    calls: Call[];
+    cut: boolean;
 }
 
 class Meter {
     spent = 0;
-    capped = false;
-    readonly calls: Call[] = [];
-
+    reserved = 0;
     readonly cap: number;
 
     constructor(cap: number) {
         this.cap = cap;
     }
 
-    cost(model: string, u: Usage): number {
-        const p = price(model);
-        return (
-            (u.input_tokens * p.input +
-                u.output_tokens * p.output +
-                (u.cache_read_input_tokens ?? 0) * p.read +
-                (u.cache_creation_input_tokens ?? 0) * p.write) /
-            1e6
-        );
-    }
-
-    // The most a request can cost: every byte of the body as its own input token at the
-    // cache-write price, and every allowed output token.
-    worst(model: string, body: Record<string, unknown>): number {
-        const p = price(model);
-        const bytes = Buffer.byteLength(JSON.stringify(body));
-        const maxOut = typeof body["max_tokens"] === "number" ? body["max_tokens"] : 0;
-        return (bytes * Math.max(p.input, p.write) + maxOut * p.output) / 1e6;
-    }
-
-    // Reserves a request's worst case before it is sent, so no call can take spend past the cap.
-    admit(model: string, body: Record<string, unknown>): boolean {
-        if (this.spent + this.worst(model, body) > this.cap) {
-            this.capped = true;
+    // Reserves a call's most before it is sent, so no call, running alone or beside others, can
+    // take spend past the cap. A refused call marks its run as cut.
+    async metered(
+        ledger: Ledger,
+        model: string,
+        role: Call["role"],
+        reserve: number,
+        send: () => Promise<Answer>,
+    ): Promise<Answer | undefined> {
+        if (this.spent + this.reserved + reserve > this.cap) {
+            ledger.cut = true;
+            return undefined;
         }
-        return !this.capped;
-    }
-
-    room(): boolean {
-        return !this.capped && this.spent < this.cap;
-    }
-}
-
-const RETRY_STATUS = new Set([429, 500, 502, 503, 529]);
-const RETRIES = 3;
-
-const wait = (ms: number): Promise<void> =>
-    new Promise((done) => {
-        setTimeout(done, ms);
-    });
-
-// One metered call. An overloaded or rate-limited reply is retried up to three times after the
-// server's retry-after or a doubling pause; the time recorded is the attempt that answered.
-async function call(
-    meter: Meter,
-    key: string,
-    body: Record<string, unknown>,
-    deadlineMs: number,
-    toolResultChars: number,
-): Promise<Reply | undefined> {
-    const model = String(body["model"]);
-    if (!meter.admit(model, body)) {
-        return undefined;
-    }
-    for (let attempt = 0; ; attempt++) {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => {
-            ctrl.abort();
-        }, deadlineMs);
-        const t0 = performance.now();
+        this.reserved += reserve;
         try {
-            const res = await fetch("https://api.anthropic.com/v1/messages", {
-                method: "POST",
-                headers: {
-                    "content-type": "application/json",
-                    "x-api-key": key,
-                    "anthropic-version": "2023-06-01",
-                },
-                body: JSON.stringify(body),
-                signal: ctrl.signal,
-            });
-            if (RETRY_STATUS.has(res.status) && attempt < RETRIES) {
-                const after = Number(res.headers.get("retry-after") ?? "");
-                await res.text();
-                clearTimeout(timer);
-                await wait(
-                    Number.isFinite(after) && after > 0 ? after * 1000 : 2000 * 2 ** attempt,
-                );
-                continue;
+            const a = await send();
+            this.spent += a.usd;
+            ledger.calls.push(callOf(model, role, a));
+            if (a.fatal) {
+                throw new Stop(a.error ?? "the CLI refused the call");
             }
-            if (!res.ok) {
-                throw new Error(`HTTP ${String(res.status)}: ${await res.text()}`);
-            }
-            const reply = (await res.json()) as Reply;
-            const usd = meter.cost(model, reply.usage);
-            meter.spent += usd;
-            meter.calls.push({
-                model,
-                ms: performance.now() - t0,
-                usage: reply.usage,
-                usd,
-                toolResultChars,
-                timedOut: false,
-                retries: attempt,
-            });
-            return reply;
-        } catch (e) {
-            if (ctrl.signal.aborted) {
-                meter.calls.push({
-                    model,
-                    ms: performance.now() - t0,
-                    usage: { input_tokens: 0, output_tokens: 0 },
-                    usd: 0,
-                    toolResultChars,
-                    timedOut: true,
-                    retries: attempt,
-                });
-                return undefined;
-            }
-            throw e;
+            return a;
         } finally {
-            clearTimeout(timer);
+            this.reserved -= reserve;
         }
     }
 }
 
-function textOf(reply: Reply): string {
-    return reply.content
-        .flatMap((b) => (b.type === "text" && "text" in b ? [b.text] : []))
-        .join("");
-}
-
-function firstJson(text: string): unknown {
-    const start = text.indexOf("{");
-    const end = text.lastIndexOf("}");
-    if (start < 0 || end <= start) {
-        return undefined;
-    }
-    try {
-        return JSON.parse(text.slice(start, end + 1));
-    } catch {
-        return undefined;
-    }
+function callOf(model: string, role: Call["role"], a: Answer): Call {
+    return {
+        model,
+        role,
+        wallMs: a.wallMs,
+        apiMs: a.apiMs,
+        usage: a.usage,
+        usd: a.usd,
+        turns: a.turns,
+        toolResultChars: 0,
+        timedOut: a.timedOut,
+        retries: a.retries,
+        error: a.error ?? null,
+    };
 }
 
 function baseIndex(exclude: string | undefined): string {
@@ -477,51 +410,110 @@ ${presetIndex()}
 Registry:
 ${registryIndex()}`;
 
+const V1_SCHEMA = {
+    type: "object",
+    properties: {
+        intent: {
+            type: "object",
+            properties: {
+                facets: {
+                    type: "object",
+                    properties: {
+                        family: { type: "string" },
+                        space: { type: "string" },
+                        control: { type: "string" },
+                        goal: { type: "string" },
+                        players: { type: "number" },
+                    },
+                },
+                cast: { type: "array", items: { type: "string" } },
+                mustHave: { type: "array", items: { type: "string" }, maxItems: 3 },
+                niceToHave: { type: "array", items: { type: "string" } },
+                avoid: { type: "array", items: { type: "string" } },
+            },
+            required: ["mustHave"],
+        },
+        base: { type: "string" },
+        presets: { type: "array", items: { type: "string" }, maxItems: 2 },
+        ops: {
+            type: "array",
+            items: {
+                type: "object",
+                properties: {
+                    op: { type: "string", enum: ["set"] },
+                    path: { type: "string" },
+                    to: {},
+                },
+                required: ["op", "path", "to"],
+            },
+        },
+    },
+    required: ["intent", "base", "presets", "ops"],
+};
+
+interface RunCheck {
+    runs60: boolean;
+    idleWins: boolean;
+}
+
+function runCheck(r: Recipe): RunCheck {
+    const r60 = run(r, 1, nullPolicy, 60);
+    const idle = run(r, 1, nullPolicy, 300);
+    return { runs60: r60.fault === undefined, idleWins: idle.outcome === "won" };
+}
+
+const firstErrors = (fs: Finding[]): string[] =>
+    fs.slice(0, 6).map((f) => `${f.cls} at ${f.path}: ${f.message}`);
+
 interface V1Run {
     prompt: string;
     k: number;
     base: string | undefined;
     presets: string[];
     timedOut: boolean;
+    overDeadline: boolean;
     parsed: boolean;
     valid: boolean;
     classes: Record<string, number>;
-    ms: number;
+    errors: string[];
+    apiMs: number;
+    wallMs: number;
     mustHave: string[];
+    check: RunCheck | undefined;
     recipe: Recipe | undefined;
 }
 
-async function versionOne(meter: Meter, key: string, p: Prompt, k: number): Promise<V1Run> {
+async function versionOne(meter: Meter, ledger: Ledger, p: Prompt, k: number): Promise<V1Run> {
     const exclude = p.demo;
-    const before = meter.calls.length;
-    const reply = await call(
-        meter,
-        key,
-        {
+    const a = await meter.metered(ledger, HAIKU, "v1", RESERVE.v1, () =>
+        askClaude({
             model: HAIKU,
-            max_tokens: 600,
-            thinking: { type: "disabled" },
-            output_config: { effort: "low" },
-            system: [
-                { type: "text", text: V1_SYSTEM(exclude), cache_control: { type: "ephemeral" } },
-            ],
-            messages: [{ role: "user", content: p.text }],
-        },
-        V1_DEADLINE_MS,
-        0,
+            system: V1_SYSTEM(exclude),
+            prompt: p.text,
+            effort: "low",
+            schema: V1_SCHEMA,
+            maxTurns: 3,
+            maxUsd: RESERVE.v1,
+            deadlineMs: V1_KILL_MS,
+        }),
     );
-    const ms = meter.calls.length > before ? (meter.calls[before]?.ms ?? 0) : 0;
     const out =
-        reply === undefined
-            ? undefined
-            : (firstJson(textOf(reply)) as
+        a?.ok === true
+            ? (a.structured as
                   | {
                         base?: string;
                         presets?: string[];
                         ops?: Op[];
                         intent?: { mustHave?: string[] };
                     }
-                  | undefined);
+                  | undefined)
+            : undefined;
+    const timing = {
+        apiMs: a?.apiMs ?? 0,
+        wallMs: a?.wallMs ?? 0,
+        timedOut: a?.timedOut ?? false,
+        overDeadline: a === undefined || a.timedOut || a.apiMs > V1_DEADLINE_MS,
+    };
     const fallbackBase = pickByWords(p.text, exclude);
     const base =
         bases(exclude).find((d) => d.id === out?.base) ??
@@ -532,26 +524,27 @@ async function versionOne(meter: Meter, key: string, p: Prompt, k: number): Prom
             k,
             base: out?.base,
             presets: [],
-            timedOut: false,
+            ...timing,
             parsed: true,
             valid: false,
             classes: { reference: 1 },
-            ms,
+            errors: [`no base ${String(out?.base)}`],
             mustHave: [],
+            check: undefined,
             recipe: undefined,
         };
     }
     const inserted = insertPresets(base.recipe, out?.presets ?? []);
     const applied = applyOps(inserted.recipe, out?.ops ?? [], "v1");
-    // A reply that timed out or held no JSON falls back to the word match so version 2 still
-    // has a base, but it is not a valid version 1.
+    // A reply that failed or held no JSON falls back to the word match so version 2 still has a
+    // base, but it is not a valid version 1.
     const findings: Finding[] = [
         ...(out === undefined
             ? [
                   {
                       cls: "shape" as const,
                       path: "",
-                      message: reply === undefined ? "no reply" : "reply holds no JSON",
+                      message: a === undefined ? "no reply" : (a.error ?? "reply holds no JSON"),
                   },
               ]
             : []),
@@ -562,33 +555,35 @@ async function versionOne(meter: Meter, key: string, p: Prompt, k: number): Prom
         })),
         ...applied.findings,
     ];
+    const valid = findings.length === 0;
     return {
         prompt: p.id,
         k,
         base: base.id,
         presets: out?.presets ?? [],
-        timedOut: reply === undefined,
+        ...timing,
         parsed: out !== undefined,
-        valid: findings.length === 0,
+        valid,
         classes: errorClasses(findings),
-        ms,
+        errors: firstErrors(findings),
         mustHave: out?.intent?.mustHave ?? [],
+        check: valid ? runCheck(applied.recipe) : undefined,
         recipe: applied.recipe,
     };
 }
 
 // ---------- version 2 ----------
 
-const TOOLS = [
+const TOOLS: ToolDef[] = [
     {
         name: "schema",
         description: "The block schema as TypeScript types (stored and draft forms).",
-        input_schema: { type: "object", properties: {}, additionalProperties: false },
+        inputSchema: { type: "object", properties: {}, additionalProperties: false },
     },
     {
         name: "catalog",
         description: "Registry entries of one kind with parameters and docs.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: {
                 kind: {
@@ -613,7 +608,7 @@ const TOOLS = [
     {
         name: "example",
         description: "A golden game's full recipe by id.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: { id: { type: "string" } },
             required: ["id"],
@@ -624,7 +619,7 @@ const TOOLS = [
         name: "spec_get",
         description:
             "A spec section: conditions (text grammar), stat-refs (stat reference defaults), selectors.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: {
                 topic: { type: "string", enum: ["conditions", "stat-refs", "selectors"] },
@@ -636,7 +631,7 @@ const TOOLS = [
     {
         name: "check",
         description: "Apply ops to version 1 and validate. Returns the errors, or ok.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: { ops: { type: "array", items: { type: "object" } } },
             required: ["ops"],
@@ -647,7 +642,7 @@ const TOOLS = [
         name: "look",
         description:
             "Text look checks on the draft: looks present, hero size, hazards distinct from pickups.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: { ops: { type: "array", items: { type: "object" } } },
             required: ["ops"],
@@ -657,7 +652,7 @@ const TOOLS = [
     {
         name: "submit",
         description: "Submit the final ops for version 2.",
-        input_schema: {
+        inputSchema: {
             type: "object",
             properties: { ops: { type: "array", items: { type: "object" } } },
             required: ["ops"],
@@ -760,31 +755,138 @@ const RUNGS = [
     "not-yet",
 ];
 
+interface Submit {
+    valid: boolean;
+    classes: Record<string, number>;
+    errors: string[];
+    missingAtoms: string[];
+}
+
+interface ToolLog {
+    name: string;
+    chars: number;
+    submit?: Submit;
+    final?: boolean;
+    recipe?: Recipe;
+}
+
+// The build loop's tools as a stdio MCP server, run as `node src/main.ts tools <dir>` by the
+// `claude -p` child. It reads the run's version 1 from <dir>/input.json, enforces the tool-call
+// and repair limits, and appends every call to <dir>/log.jsonl for the parent to read.
+export async function serveBuildTools(dir: string): Promise<void> {
+    const input = JSON.parse(readFileSync(join(dir, "input.json"), "utf8")) as {
+        v1: Recipe;
+        exclude: string | null;
+    };
+    const exclude = input.exclude ?? undefined;
+    let used = 0;
+    let repairs = 0;
+    let done = false;
+    const log = (entry: ToolLog): void => {
+        appendFileSync(join(dir, "log.jsonl"), `${JSON.stringify(entry)}\n`);
+    };
+    const reply = (
+        name: string,
+        text: string,
+        isError: boolean,
+        extra: Partial<ToolLog>,
+    ): ToolReply => {
+        log({ name, chars: text.length, ...extra });
+        return { text, isError };
+    };
+    await serve(TOOLS, (name, args) => {
+        if (done) {
+            return reply(name, "Version 2 is already submitted. Stop now.", true, {});
+        }
+        used++;
+        if (used > V2_TOOL_CALLS) {
+            done = true;
+            return reply(name, "The tool-call limit is reached. Stop now.", true, {});
+        }
+        if (name !== "submit") {
+            return reply(name, tool(name, args, input.v1, exclude), false, {});
+        }
+        const applied = applyOps(input.v1, (args["ops"] ?? []) as Op[], "v2");
+        const valid = applied.findings.length === 0;
+        const submit: Submit = {
+            valid,
+            classes: errorClasses(applied.findings),
+            errors: firstErrors(applied.findings),
+            missingAtoms: applied.findings
+                .filter((f) => f.cls === "missing-atom")
+                .map((f) => f.message),
+        };
+        if (valid || repairs >= V2_REPAIRS) {
+            done = true;
+            return reply(
+                name,
+                valid ? "accepted. Stop now." : `${describe(applied.findings)}\nFinal. Stop now.`,
+                !valid,
+                { submit, final: true, ...(valid ? { recipe: applied.recipe } : {}) },
+            );
+        }
+        repairs++;
+        return reply(name, `rejected; fix and submit again:\n${describe(applied.findings)}`, true, {
+            submit,
+        });
+    });
+}
+
+const ENTRY = fileURLToPath(new URL("./main.ts", import.meta.url));
+
 interface V2Run {
     prompt: string;
     k: number;
     plan: { needs: { need: string; rung: string; mustHave?: string }[] } | undefined;
-    submits: { valid: boolean; classes: Record<string, number>; missingAtoms: string[] }[];
+    submits: Submit[];
     validFirst: boolean;
     validAfter1: boolean;
     validAfter2: boolean;
     toolCalls: number;
+    toolsUsed: Record<string, number>;
     ms: number;
     timedOut: boolean;
-    runs60: boolean | undefined;
-    idleWins: boolean | undefined;
+    stopReason: string | null;
+    check: RunCheck | undefined;
     recipe: Recipe | undefined;
+}
+
+const PLAN_SCHEMA = {
+    type: "object",
+    properties: {
+        needs: {
+            type: "array",
+            items: {
+                type: "object",
+                properties: {
+                    need: { type: "string" },
+                    rung: { type: "string", enum: RUNGS },
+                    mustHave: { type: "string" },
+                },
+                required: ["need", "rung"],
+            },
+        },
+    },
+    required: ["needs"],
+};
+
+function v2System(): string {
+    return `You build version 2 of a child's game for Wishbox from version 1, by writing ops: {"op":"set","path":"<collection>.<id>.<field>","to":v}, {"op":"add","collection":"rules","value":{...}}, {"op":"remove","collection":"things","id":"..."}.
+Use the generic blocks; no field exists for one genre. Conditions may be written in the text form (spec_get conditions). Use check before submit. Submit once with the full op list. When submit answers, stop and reply with one word.
+Registry:
+${registryIndex()}
+Presets:
+${presetIndex()}`;
 }
 
 async function versionTwo(
     meter: Meter,
-    key: string,
+    ledger: Ledger,
     p: Prompt,
     k: number,
     v1: Recipe,
 ): Promise<V2Run> {
     const t0 = performance.now();
-    const exclude = p.demo;
     const result: V2Run = {
         prompt: p.id,
         k,
@@ -794,183 +896,139 @@ async function versionTwo(
         validAfter1: false,
         validAfter2: false,
         toolCalls: 0,
+        toolsUsed: {},
         ms: 0,
         timedOut: false,
-        runs60: undefined,
-        idleWins: undefined,
+        stopReason: null,
+        check: undefined,
         recipe: undefined,
     };
-    const system = `You build version 2 of a child's game for Wishbox from version 1, by writing ops: {"op":"set","path":"<collection>.<id>.<field>","to":v}, {"op":"add","collection":"rules","value":{...}}, {"op":"remove","collection":"things","id":"..."}.
-Use the generic blocks; no field exists for one genre. Conditions may be written in the text form (spec_get conditions). Use check before submit. Submit once with the full op list.
-Registry:
-${registryIndex()}
-Presets:
-${presetIndex()}`;
-    const planReply = await call(
-        meter,
-        key,
-        {
+    const system = v2System();
+    const plan = await meter.metered(ledger, SONNET, "plan", RESERVE.plan, () =>
+        askClaude({
             model: SONNET,
-            max_tokens: 1500,
-            output_config: { effort: "low" },
-            system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-            messages: [
-                {
-                    role: "user",
-                    content: `Child's request: ${p.text}\n\nVersion 1 is this recipe:\n${JSON.stringify(v1)}\n\nList the needs as JSON {"needs":[{"need":"...","rung":"parameter|preset|combination|module|art|reinterpretation|not-yet","mustHave":"..."}]} and nothing else.`,
-                },
-            ],
-        },
-        V2_DEADLINE_MS,
-        0,
+            system,
+            prompt: `Child's request: ${p.text}\n\nVersion 1 is this recipe:\n${JSON.stringify(v1)}\n\nList the needs, each with the rung that meets it.`,
+            effort: "low",
+            schema: PLAN_SCHEMA,
+            maxTurns: 3,
+            maxUsd: RESERVE.plan,
+            deadlineMs: V2_DEADLINE_MS,
+        }),
     );
-    if (planReply !== undefined) {
-        const plan = firstJson(textOf(planReply)) as V2Run["plan"];
-        if (plan !== undefined && Array.isArray(plan.needs)) {
-            result.plan = { needs: plan.needs.filter((n) => RUNGS.includes(n.rung)) };
+    if (plan !== undefined) {
+        const out = plan.structured as V2Run["plan"];
+        if (plan.ok && out !== undefined && Array.isArray(out.needs)) {
+            result.plan = { needs: out.needs.filter((n) => RUNGS.includes(n.rung)) };
         }
     }
-    const messages: { role: "user" | "assistant"; content: unknown }[] = [
-        {
-            role: "user",
-            content: `Child's request: ${p.text}\nPlan: ${JSON.stringify(result.plan ?? {})}\nVersion 1:\n${JSON.stringify(v1)}\nBuild version 2 with the tools, then call submit.`,
-        },
-    ];
-    let repairs = 0;
-    while (result.toolCalls < V2_TOOL_CALLS && meter.room()) {
-        const left = V2_DEADLINE_MS - (performance.now() - t0);
-        if (left <= 0) {
-            result.timedOut = true;
-            break;
-        }
-        const reply = await call(
-            meter,
-            key,
-            {
-                model: SONNET,
-                max_tokens: 12000,
-                output_config: { effort: "medium" },
-                system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-                tools: TOOLS,
-                messages,
-            },
-            left,
-            0,
-        );
-        if (reply === undefined) {
-            result.timedOut = true;
-            break;
-        }
-        messages.push({ role: "assistant", content: reply.content });
-        const uses = reply.content.filter(
-            (
-                b,
-            ): b is {
-                type: "tool_use";
-                id: string;
-                name: string;
-                input: Record<string, unknown>;
-            } => b.type === "tool_use",
-        );
-        if (uses.length === 0) {
-            break;
-        }
-        const results: {
-            type: "tool_result";
-            tool_use_id: string;
-            content: string;
-            is_error?: boolean;
-        }[] = [];
-        let done = false;
-        for (const u of uses) {
-            result.toolCalls++;
-            if (u.name === "submit") {
-                const applied = applyOps(v1, (u.input["ops"] ?? []) as Op[], "v2");
-                const valid = applied.findings.length === 0;
-                result.submits.push({
-                    valid,
-                    classes: errorClasses(applied.findings),
-                    missingAtoms: applied.findings
-                        .filter((f) => f.cls === "missing-atom")
-                        .map((f) => f.message),
-                });
-                if (valid || repairs >= V2_REPAIRS) {
-                    result.recipe = valid ? applied.recipe : undefined;
-                    done = true;
-                    results.push({
-                        type: "tool_result",
-                        tool_use_id: u.id,
-                        content: valid ? "accepted" : describe(applied.findings),
-                        is_error: !valid,
-                    });
-                } else {
-                    repairs++;
-                    results.push({
-                        type: "tool_result",
-                        tool_use_id: u.id,
-                        content: `rejected; fix and submit again:\n${describe(applied.findings)}`,
-                        is_error: true,
-                    });
-                }
-            } else {
-                results.push({
-                    type: "tool_result",
-                    tool_use_id: u.id,
-                    content: tool(u.name, u.input, v1, exclude),
-                });
+    const left = V2_DEADLINE_MS - (performance.now() - t0);
+    const dir = mkdtempSync(join(tmpdir(), "p0-8-tools-"));
+    try {
+        writeFileSync(join(dir, "input.json"), JSON.stringify({ v1, exclude: p.demo ?? null }));
+        const build =
+            left <= 0
+                ? undefined
+                : await meter.metered(ledger, SONNET, "build", RESERVE.build, () =>
+                      askClaude({
+                          model: SONNET,
+                          system,
+                          prompt: `Child's request: ${p.text}\nPlan: ${JSON.stringify(result.plan ?? {})}\nVersion 1:\n${JSON.stringify(v1)}\nBuild version 2 with the tools, then call submit.`,
+                          effort: "medium",
+                          mcp: { command: process.execPath, args: [ENTRY, "tools", dir] },
+                          maxTurns: V2_TURNS,
+                          maxUsd: RESERVE.build,
+                          deadlineMs: left,
+                      }),
+                  );
+        const logFile = join(dir, "log.jsonl");
+        const log: ToolLog[] = existsSync(logFile)
+            ? readFileSync(logFile, "utf8")
+                  .split("\n")
+                  .filter((l) => l !== "")
+                  .map((l) => JSON.parse(l) as ToolLog)
+            : [];
+        if (build !== undefined) {
+            const last = ledger.calls[ledger.calls.length - 1];
+            if (last !== undefined) {
+                last.toolResultChars = log.reduce((n, e) => n + e.chars, 0);
             }
+            result.timedOut = build.timedOut;
+            result.stopReason = build.error ?? null;
+        } else {
+            result.timedOut = left <= 0;
+            result.stopReason = left <= 0 ? "deadline" : "spend cap";
         }
-        const last = meter.calls[meter.calls.length - 1];
-        if (last !== undefined) {
-            last.toolResultChars = results.reduce((a, r) => a + r.content.length, 0);
-        }
-        messages.push({ role: "user", content: results });
-        if (done) {
-            break;
-        }
+        result.toolCalls = log.length;
+        result.toolsUsed = tally(log.map((e) => e.name));
+        result.submits = log.flatMap((e) => (e.submit === undefined ? [] : [e.submit]));
+        result.recipe = log.find((e) => e.final === true && e.recipe !== undefined)?.recipe;
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
     }
-    const firsts = result.submits;
-    result.validFirst = firsts[0]?.valid === true;
-    result.validAfter1 = result.validFirst || firsts[1]?.valid === true;
-    result.validAfter2 = result.validAfter1 || firsts[2]?.valid === true;
+    const s = result.submits;
+    result.validFirst = s[0]?.valid === true;
+    result.validAfter1 = result.validFirst || s[1]?.valid === true;
+    result.validAfter2 = result.validAfter1 || s[2]?.valid === true;
     if (result.recipe !== undefined) {
-        const r60 = run(result.recipe, 1, nullPolicy, 60);
-        const idle = run(result.recipe, 1, nullPolicy, 300);
-        result.runs60 = r60.fault === undefined;
-        result.idleWins = idle.outcome === "won";
+        result.check = runCheck(result.recipe);
     }
     result.ms = performance.now() - t0;
     return result;
 }
 
-async function review(
-    meter: Meter,
-    key: string,
-    p: Prompt,
-    recipe: Recipe,
-): Promise<number | undefined> {
-    const reply = await call(
-        meter,
-        key,
-        {
+const SCORE_SCHEMA = {
+    type: "object",
+    properties: {
+        score: { type: "integer", minimum: 1, maximum: 5 },
+        why: { type: "string" },
+    },
+    required: ["score", "why"],
+    additionalProperties: false,
+};
+
+const reviewPrompt = (p: Prompt, recipe: Recipe): string =>
+    `A child asked for: "${p.text}". Here is the game recipe that was built:\n${JSON.stringify(recipe)}\nRate 1 to 5 how well it is what the child asked for (5 = exactly), with a one-sentence reason.`;
+
+interface Score {
+    score: number | undefined;
+    why: string;
+}
+
+function scoreOf(a: Answer | undefined): Score {
+    const out = a?.ok === true ? (a.structured as { score?: number; why?: string }) : undefined;
+    return { score: out?.score, why: out?.why ?? a?.error ?? "" };
+}
+
+// The reviewer agent of measurement 6, a Claude call.
+async function review(meter: Meter, ledger: Ledger, p: Prompt, recipe: Recipe): Promise<Score> {
+    const a = await meter.metered(ledger, SONNET, "review", RESERVE.review, () =>
+        askClaude({
             model: SONNET,
-            max_tokens: 300,
-            output_config: { effort: "low" },
-            messages: [
-                {
-                    role: "user",
-                    content: `A child asked for: "${p.text}". Here is the game recipe that was built:\n${JSON.stringify(recipe)}\nRate 1 to 5 how well it is what the child asked for (5 = exactly). Reply as JSON {"score": n, "why": "..."} only.`,
-                },
-            ],
-        },
-        60000,
-        0,
+            system: "You review games made for children aged 7 to 12 against what the child asked for.",
+            prompt: reviewPrompt(p, recipe),
+            effort: "low",
+            schema: SCORE_SCHEMA,
+            maxTurns: 3,
+            maxUsd: RESERVE.review,
+            deadlineMs: 60000,
+        }),
     );
-    const out =
-        reply === undefined
-            ? undefined
-            : (firstJson(textOf(reply)) as { score?: number } | undefined);
-    return out?.score;
+    return scoreOf(a);
+}
+
+// The independent second judge for the intent calibration, which must not be Claude.
+async function judge(meter: Meter, ledger: Ledger, p: Prompt, recipe: Recipe): Promise<Score> {
+    const a = await meter.metered(ledger, JUDGE, "judge", CODEX_RESERVE_USD, () =>
+        askCodex({
+            model: JUDGE,
+            prompt: `You review games made for children aged 7 to 12. Use no tools. ${reviewPrompt(p, recipe)}`,
+            schema: SCORE_SCHEMA,
+            effort: "low",
+            deadlineMs: 180000,
+        }),
+    );
+    return scoreOf(a);
 }
 
 function share(xs: boolean[]): number | null {
@@ -1004,22 +1062,57 @@ function sumClasses(list: Record<string, number>[]): Record<string, number> {
 }
 
 // Measurements 1 to 7 of releases-and-turns.md section 7.2 over the runs that finished, and the
+
+// ---------- the live run ----------
+
+interface RunRecord {
+    kind: "run";
+    prompt: string;
+    k: number;
+    v1: V1Run;
+    v2: V2Run;
+    review: Score | null;
+    calls: Call[];
+}
+
+interface JudgeRecord {
+    kind: "judge";
+    prompt: string;
+    k: number;
+    claude: number | null;
+    codex: Score;
+    calls: Call[];
+}
+
+type LiveRecord = RunRecord | JudgeRecord;
+
+const CHECKPOINT = new URL("../results/live-runs.jsonl", import.meta.url);
+
+function loadCheckpoint(): LiveRecord[] {
+    return existsSync(CHECKPOINT)
+        ? readFileSync(CHECKPOINT, "utf8")
+              .split("\n")
+              .filter((l) => l !== "")
+              .map((l) => JSON.parse(l) as LiveRecord)
+        : [];
+}
+
+// Measurements 1 to 7 of releases-and-turns.md section 7.2 over the runs that finished, and the
 // four targets of section 7.3. A prompt counts as valid when its runs are valid on a majority of k.
-function summarize(
-    prompts: Prompt[],
-    v1: V1Run[],
-    v2: V2Run[],
-    reviews: { prompt: string; k: number; score: number | undefined }[],
-    calls: Call[],
-): Record<string, unknown> {
+function summarize(prompts: Prompt[], records: LiveRecord[]): Record<string, unknown> {
+    const runs = records.filter((r): r is RunRecord => r.kind === "run");
+    const judged = records.filter((r): r is JudgeRecord => r.kind === "judge");
+    const v1 = runs.map((r) => r.v1);
+    const v2 = runs.map((r) => r.v2);
+    const calls = records.flatMap((r) => r.calls);
     const isDemo = new Set(prompts.filter((p) => p.demo !== undefined).map((p) => p.id));
-    const perPrompt = <T>(runs: T[], id: (r: T) => string, ok: (r: T) => boolean): string[] => {
+    const perPrompt = <T>(xs: T[], id: (r: T) => string, ok: (r: T) => boolean): string[] => {
         const by = new Map<string, boolean[]>();
-        for (const r of runs) {
+        for (const r of xs) {
             by.set(id(r), [...(by.get(id(r)) ?? []), ok(r)]);
         }
         return [...by]
-            .filter(([, xs]) => xs.filter(Boolean).length * 2 > xs.length)
+            .filter(([, bs]) => bs.filter(Boolean).length * 2 > bs.length)
             .map(([p]) => p);
     };
     // Only prompts with finished runs count, so a run the cap stopped is not scored as a miss.
@@ -1052,33 +1145,46 @@ function summarize(
             ),
             open,
         );
-    const byModel = (model: string): Call[] => calls.filter((c) => c.model === model);
-    const tokens = (model: string): Record<string, number> => {
-        const cs = byModel(model);
+    const tokens = (cs: Call[]): Record<string, number> => ({
+        calls: cs.length,
+        input: cs.reduce((a, c) => a + c.usage.input, 0),
+        cacheRead: cs.reduce((a, c) => a + c.usage.cacheRead, 0),
+        cacheWrite: cs.reduce((a, c) => a + c.usage.cacheWrite, 0),
+        output: cs.reduce((a, c) => a + c.usage.output, 0),
+        toolResultChars: cs.reduce((a, c) => a + c.toolResultChars, 0),
+        usd: cs.reduce((a, c) => a + c.usd, 0),
+    });
+    const roles = ["v1", "plan", "build", "review", "judge"] as const;
+    const byRole = (role: Call["role"]): Call[] => calls.filter((c) => c.role === role);
+    const latency = (cs: Call[]): Record<string, number | null> => {
+        const done = cs.filter((c) => !c.timedOut);
         return {
-            calls: cs.length,
-            input: cs.reduce((a, c) => a + c.usage.input_tokens, 0),
-            cacheRead: cs.reduce((a, c) => a + (c.usage.cache_read_input_tokens ?? 0), 0),
-            cacheWrite: cs.reduce((a, c) => a + (c.usage.cache_creation_input_tokens ?? 0), 0),
-            output: cs.reduce((a, c) => a + c.usage.output_tokens, 0),
-            toolResultChars: cs.reduce((a, c) => a + c.toolResultChars, 0),
+            wallP50: quantile(
+                done.map((c) => c.wallMs),
+                0.5,
+            ),
+            wallP95: quantile(
+                done.map((c) => c.wallMs),
+                0.95,
+            ),
+            apiP50: quantile(
+                done.map((c) => c.apiMs),
+                0.5,
+            ),
+            apiP95: quantile(
+                done.map((c) => c.apiMs),
+                0.95,
+            ),
         };
     };
-    const latency = (model: string): Record<string, number | null> => {
-        const ms = byModel(model)
-            .filter((c) => !c.timedOut)
-            .map((c) => c.ms);
-        return { p50: quantile(ms, 0.5), p95: quantile(ms, 0.95) };
-    };
     const v1CallP95 = quantile(
-        v1.filter((r) => !r.timedOut).map((r) => r.ms),
+        v1.filter((r) => !r.timedOut).map((r) => r.apiMs),
         0.95,
     );
     const v2RunP50 = quantile(
         v2.map((r) => r.ms),
         0.5,
     );
-    const validV2 = v2.filter((r) => r.validAfter2);
     const missing = Object.entries(
         tally(
             [
@@ -1090,7 +1196,13 @@ function summarize(
             ].map((k) => k.slice(k.indexOf("|") + 1)),
         ),
     ).sort((a, b) => b[1] - a[1]);
-    const scores = reviews.flatMap((r) => (r.score === undefined ? [] : [r.score]));
+    const scores = runs.flatMap((r) => (r.review?.score === undefined ? [] : [r.review.score]));
+    const pairs = judged.flatMap((j) =>
+        j.claude === null || j.codex.score === undefined ? [] : [[j.claude, j.codex.score]],
+    );
+    const gap = pairs.map(([a, b]) => Math.abs((a ?? 0) - (b ?? 0)));
+    const validV1 = v1.filter((r) => r.valid);
+    const validV2 = v2.filter((r) => r.validAfter2);
     const v1First = promptShare(v1Valid, () => true);
     const v2Demo = promptShare(v2Valid2, demo);
     const v2Open = promptShare(v2Valid2, open);
@@ -1099,15 +1211,17 @@ function summarize(
     const met = (x: number | null, ok: (v: number) => boolean): string =>
         x === null ? "not run" : ok(x) ? "met" : "missed";
     return {
-        runs: { v1: v1.length, v2: v2.length },
+        runs: { v1: v1.length, v2: v2.length, prompts: ran.size },
         validity: {
             v1FirstTry: v1First,
+            v1ByRun: share(v1.map((r) => r.valid)),
             v2ByRun: {
                 first: share(v2.map((r) => r.validFirst)),
                 afterOne: share(v2.map((r) => r.validAfter1)),
                 afterTwo: share(v2.map((r) => r.validAfter2)),
             },
             v2WithinTwo: { demo: v2Demo, open: v2Open },
+            v2NeverSubmitted: v2.filter((r) => r.submits.length === 0).length,
             v1Classes: sumClasses(v1.map((r) => r.classes)),
             v2FirstDraftClasses: sumClasses(
                 v2.flatMap((r) => (r.submits[0] === undefined ? [] : [r.submits[0].classes])),
@@ -1118,28 +1232,49 @@ function summarize(
             openPromptsNeedingModule: moduleOpen,
             openPromptsNotYet: notYetOpen,
         },
-        tokens: { [HAIKU]: tokens(HAIKU), [SONNET]: tokens(SONNET) },
+        tokens: Object.fromEntries(roles.map((r) => [r, tokens(byRole(r))])),
         latencyMs: {
-            perCall: { [HAIKU]: latency(HAIKU), [SONNET]: latency(SONNET) },
-            v1CallP95,
+            note: "measured through the claude and codex CLIs, so not representative (D27); wall includes process start-up, api is the CLI's own model time",
+            perCall: Object.fromEntries(roles.map((r) => [r, latency(byRole(r))])),
+            v1CallApiP95: v1CallP95,
+            v1OverDeadline: v1.filter((r) => r.overDeadline).length,
             v2RunP50,
             v2RunP95: quantile(
                 v2.map((r) => r.ms),
                 0.95,
             ),
+            v2ToolCallsP50: quantile(
+                v2.map((r) => r.toolCalls),
+                0.5,
+            ),
             retriedCalls: calls.filter((c) => c.retries > 0).length,
             timedOutCalls: calls.filter((c) => c.timedOut).length,
         },
         running: {
-            validRuns: validV2.length,
-            runs60WithoutFault: share(validV2.map((r) => r.runs60 === true)),
-            idleWins: share(validV2.map((r) => r.idleWins === true)),
+            v1: {
+                validRuns: validV1.length,
+                runs60WithoutFault: share(validV1.map((r) => r.check?.runs60 === true)),
+                idleWins: share(validV1.map((r) => r.check?.idleWins === true)),
+            },
+            v2: {
+                validRuns: validV2.length,
+                runs60WithoutFault: share(validV2.map((r) => r.check?.runs60 === true)),
+                idleWins: share(validV2.map((r) => r.check?.idleWins === true)),
+            },
         },
         intent: {
             reviewed: scores.length,
             meanScore:
                 scores.length === 0 ? null : scores.reduce((a, b) => a + b, 0) / scores.length,
-            calibration: "not run: needs Naib's labels on a sample of 30",
+            scores: tally(scores.map(String)),
+            secondJudge: {
+                model: JUDGE,
+                pairs: pairs.length,
+                exact: share(gap.map((g) => g === 0)),
+                withinOne: share(gap.map((g) => g <= 1)),
+                meanGap: gap.length === 0 ? null : gap.reduce((a, b) => a + b, 0) / gap.length,
+            },
+            calibration: "pending: needs Naib's labels on a sample of 30 games",
         },
         missingAtoms: Object.fromEntries(missing),
         targets: {
@@ -1154,65 +1289,140 @@ function summarize(
     };
 }
 
-// The network is named by whoever starts the run, as `SPIKE_NETWORK`, since latency figures
-// mean nothing without it.
+const pause = (ms: number): Promise<void> =>
+    new Promise((done) => {
+        setTimeout(done, ms);
+    });
+
+// One run of one prompt: version 1, version 2 from it (or from the word match if it failed), and
+// the reviewer on a valid version 2.
+async function oneRun(
+    meter: Meter,
+    p: Prompt,
+    k: number,
+): Promise<{ record: RunRecord; cut: boolean }> {
+    const ledger: Ledger = { calls: [], cut: false };
+    const one = await versionOne(meter, ledger, p, k);
+    const base = one.recipe ?? pickByWords(p.text, p.demo).recipe;
+    one.recipe = undefined;
+    const two = await versionTwo(meter, ledger, p, k, base);
+    const score = two.recipe === undefined ? null : await review(meter, ledger, p, two.recipe);
+    return {
+        record: {
+            kind: "run",
+            prompt: p.id,
+            k,
+            v1: one,
+            v2: two,
+            review: score,
+            calls: ledger.calls,
+        },
+        cut: ledger.cut,
+    };
+}
+
+// The network is named by whoever starts the run, as `SPIKE_NETWORK`. The run resumes from
+// results/live-runs.jsonl, so a stop (the cap, a usage limit) loses nothing already finished.
+// SPIKE_CONCURRENCY runs (default 2) go at once, with SPIKE_PAUSE_MS between a worker's runs.
 export async function runLive(machine: Record<string, string | number>): Promise<unknown> {
-    const key = process.env["ANTHROPIC_API_KEY"];
-    if (key === undefined || key === "") {
-        return { machine, ran: false, reason: "not run: no ANTHROPIC_API_KEY in the environment" };
-    }
-    const network = process.env["SPIKE_NETWORK"];
-    if (network === undefined || network === "") {
-        return { machine, ran: false, reason: "not run: no SPIKE_NETWORK naming the network" };
-    }
-    const meter = new Meter(CAP_USD);
+    const network = process.env["SPIKE_NETWORK"] ?? "";
+    const workers = Number(process.env["SPIKE_CONCURRENCY"] ?? "2");
+    const gapMs = Number(process.env["SPIKE_PAUSE_MS"] ?? "5000");
     const prompts = loadPrompts();
-    const v1: V1Run[] = [];
-    const v2: V2Run[] = [];
-    const reviews: { prompt: string; k: number; score: number | undefined }[] = [];
+    const records = loadCheckpoint();
+    const meter = new Meter(CAP_USD);
+    meter.spent = records.flatMap((r) => r.calls).reduce((a, c) => a + c.usd, 0);
+    const key = (kind: string, prompt: string, k: number): string =>
+        `${kind}|${prompt}|${String(k)}`;
+    const have = new Set(records.map((r) => key(r.kind, r.prompt, r.k)));
+    const save = (r: LiveRecord): void => {
+        records.push(r);
+        appendFileSync(CHECKPOINT, `${JSON.stringify(r)}\n`);
+    };
     let stopped: string | undefined;
-    for (const p of prompts) {
-        for (let k = 1; k <= K && stopped === undefined; k++) {
-            // A request the API rejects outright stops the run, keeping the runs and spend so far.
-            let one: V1Run;
-            let two: V2Run;
-            let score: number | undefined;
-            try {
-                one = await versionOne(meter, key, p, k);
-                const base = one.recipe ?? pickByWords(p.text, p.demo).recipe;
-                two = await versionTwo(meter, key, p, k, base);
-                score =
-                    two.recipe === undefined ? undefined : await review(meter, key, p, two.recipe);
-            } catch (e) {
-                stopped = `${p.id} run ${String(k)} failed: ${e instanceof Error ? e.message : String(e)}`;
-                break;
-            }
-            // A run the cap cut short is left out, so no partial run counts as a miss.
-            if (meter.capped) {
-                stopped = `spend cap of US$${String(CAP_USD)} reached at ${p.id} run ${String(k)}`;
-            } else {
-                v1.push(one);
-                v2.push(two);
-                if (two.recipe !== undefined) {
-                    reviews.push({ prompt: p.id, k, score });
+    const pool = async <T>(jobs: T[], work: (job: T) => Promise<void>): Promise<void> => {
+        const queue = [...jobs];
+        await Promise.all(
+            Array.from({ length: Math.max(1, workers) }, async () => {
+                for (let job = queue.shift(); job !== undefined; job = queue.shift()) {
+                    if (stopped !== undefined) {
+                        return;
+                    }
+                    try {
+                        await work(job);
+                    } catch (e) {
+                        stopped = e instanceof Error ? e.message : String(e);
+                        return;
+                    }
+                    await pause(gapMs);
                 }
-            }
-            two.recipe = undefined;
-            one.recipe = undefined;
+            }),
+        );
+    };
+    const runJobs = prompts.flatMap((p) =>
+        Array.from({ length: K }, (_, i) => ({ p, k: i + 1 })).filter(
+            (j) => !have.has(key("run", j.p.id, j.k)),
+        ),
+    );
+    await pool(runJobs, async ({ p, k }) => {
+        const { record: r, cut } = await oneRun(meter, p, k);
+        // A run the cap cut short is left out, so no partial run counts as a miss.
+        if (cut) {
+            throw new Error(
+                `spend cap of US$${String(CAP_USD)} reached at ${p.id} run ${String(k)}`,
+            );
         }
+        save(r);
+        process.stderr.write(
+            `${p.id} ${String(k)}: v1 ${r.v1.valid ? "valid" : "invalid"}, v2 ${r.v2.validAfter2 ? "valid" : "invalid"}, US$${meter.spent.toFixed(2)}\n`,
+        );
+    });
+    // The second judge scores each prompt's first run with a valid version 2.
+    const judgeJobs = prompts.flatMap((p) => {
+        const first = records
+            .filter((r): r is RunRecord => r.kind === "run" && r.prompt === p.id)
+            .filter((r) => r.v2.recipe !== undefined)
+            .sort((a, b) => a.k - b.k)[0];
+        return first === undefined || have.has(key("judge", p.id, first.k)) ? [] : [{ p, first }];
+    });
+    if (stopped === undefined) {
+        await pool(judgeJobs, async ({ p, first }) => {
+            const ledger: Ledger = { calls: [], cut: false };
+            const recipe = first.v2.recipe;
+            if (recipe === undefined) {
+                return;
+            }
+            const codex = await judge(meter, ledger, p, recipe);
+            if (ledger.cut) {
+                throw new Error(`spend cap of US$${String(CAP_USD)} reached judging ${p.id}`);
+            }
+            save({
+                kind: "judge",
+                prompt: p.id,
+                k: first.k,
+                claude: first.review?.score ?? null,
+                codex,
+                calls: ledger.calls,
+            });
+        });
     }
     return {
         machine,
-        network,
+        network: network === "" ? null : network,
+        networkNote:
+            network === ""
+                ? "pending: SPIKE_NETWORK not named by Naib; latency is not representative in any case (D27)"
+                : "latency is not representative: measured through the CLIs (D27)",
+        transport: "claude -p and codex exec on the signed-in subscriptions (build-plan.md D27)",
+        concurrency: workers,
         when: new Date().toISOString(),
         ran: true,
+        complete:
+            stopped === undefined &&
+            records.filter((r) => r.kind === "run").length === prompts.length * K,
         stopped: stopped ?? null,
         capUsd: CAP_USD,
         spentUsd: meter.spent,
-        summary: summarize(prompts, v1, v2, reviews, meter.calls),
-        calls: meter.calls,
-        v1,
-        v2,
-        reviews,
+        summary: summarize(prompts, records),
     };
 }

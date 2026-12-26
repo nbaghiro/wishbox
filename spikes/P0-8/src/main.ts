@@ -1,6 +1,7 @@
 // The spike's entry. `node src/main.ts offline` runs every measurement that needs no model call
 // over the twenty hand-written demos; `node src/main.ts live` runs the two pipelines over the
-// prompt set when an API key is present, under the spend cap. Results go to results/*.json.
+// prompt set on the signed-in subscriptions, under the spend cap; `node src/main.ts tools <dir>`
+// is the version 2 loop's MCP server, which the live run starts. Results go to results/.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { cpus, totalmem } from "node:os";
@@ -8,7 +9,7 @@ import { performance } from "node:perf_hooks";
 import type { Recipe } from "./blocks.ts";
 import { DEMOS } from "./demos.ts";
 import { botPolicy, nullPolicy, run } from "./interpret.ts";
-import { runLive, wordFallback } from "./pipelines.ts";
+import { runLive, serveBuildTools, wordFallback } from "./pipelines.ts";
 import { staticPass } from "./static-pass.ts";
 import { errorClasses, validate } from "./validate.ts";
 
@@ -154,7 +155,9 @@ if (mode === "offline") {
 } else if (mode === "live") {
     const out = await runLive(machine());
     save("live.json", out);
+} else if (mode === "tools" && process.argv[3] !== undefined) {
+    await serveBuildTools(process.argv[3]);
 } else {
-    process.stderr.write("usage: node src/main.ts offline | live\n");
+    process.stderr.write("usage: node src/main.ts offline | live | tools <dir>\n");
     process.exitCode = 2;
 }
