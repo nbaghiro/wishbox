@@ -382,6 +382,11 @@ mod bytecode {
             Err(VerifyError::BadTarget { at: 1 })
         );
         assert_eq!(
+            check(&[Op::Push(0), Op::Pop, Op::Jump(3)]),
+            Err(VerifyError::BadTarget { at: 2 }),
+            "a jump to just past the end has no target"
+        );
+        assert_eq!(
             check(&[Op::Invoke(9, 0), Op::Return]),
             Err(VerifyError::BadTarget { at: 0 })
         );
