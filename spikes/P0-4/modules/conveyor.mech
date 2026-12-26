@@ -1,0 +1,47 @@
+import { mechanic, param, need } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "conveyor",
+    about: "A belt carries everything touching it along one direction",
+    attach: "game",
+    params: {
+        speed: param.stops([1, 2, 4, 6], 2, "How fast the belt carries things"),
+        heading: param.stops([0, 1, 2, 3], 0, "Which way the belt runs: 0 right, 1 left, 2 forward, 3 back"),
+    },
+    needs: {
+        belt: need.thing({ access: ["read"] }),
+    },
+    state: {},
+    reads: [{ field: "contacts", of: "belt" }],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        let x = 0;
+        let z = 0;
+        if (self.params.heading === 0) x = self.params.speed;
+        else if (self.params.heading === 1) x = -self.params.speed;
+        else if (self.params.heading === 2) z = -self.params.speed;
+        else z = self.params.speed;
+        const carry = ctx.vec.of(x, 0, z);
+
+        const belts = ctx.thing.all(self.needs.belt);
+        for (let i = 0; i < belts.length; i = i + 1) {
+            for (const other of ctx.contacts.on(belts[i])) {
+                // Belt pieces stay put, and an instance on two pieces is carried once.
+                let skip = false;
+                for (const belt of belts) {
+                    if (belt === other) skip = true;
+                }
+                for (let j = 0; j < i; j = j + 1) {
+                    for (const earlier of ctx.contacts.on(belts[j])) {
+                        if (earlier === other) skip = true;
+                    }
+                }
+                if (!skip) ctx.move.channel(other, carry, ctx.dt);
+            }
+        }
+    },
+});

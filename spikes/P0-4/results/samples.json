@@ -1,0 +1,179 @@
+{
+    "models": ["claude-sonnet-5-6"],
+    "transport": "claude -p on the signed-in subscription (D27)",
+    "latency": "measured through the CLI, not representative",
+    "k": 3,
+    "repairs": 2,
+    "capUsd": 0.4,
+    "first": 0.8,
+    "within": 1,
+    "usd": 0.35877699999999996,
+    "samples": [
+        {
+            "mechanic": "conveyor",
+            "sample": 1,
+            "attempts": 2,
+            "passed": true,
+            "usd": 0.061669299999999996,
+            "ms": [11841, 6092],
+            "capped": false,
+            "diagnostics": [
+                [
+                    "1: a module imports only mechanic, param, state, list, need from @wishbox/mechanics"
+                ],
+                []
+            ]
+        },
+        {
+            "mechanic": "conveyor",
+            "sample": 2,
+            "attempts": 2,
+            "passed": true,
+            "usd": 0.0337195,
+            "ms": [9733, 7240],
+            "capped": false,
+            "diagnostics": [
+                [
+                    "1: a module imports only mechanic, param, state, list, need from @wishbox/mechanics"
+                ],
+                []
+            ]
+        },
+        {
+            "mechanic": "conveyor",
+            "sample": 3,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.0166742,
+            "ms": [11034],
+            "capped": false,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "magnet",
+            "sample": 1,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.0136633,
+            "ms": [6778],
+            "capped": false,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "magnet",
+            "sample": 2,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.012454600000000001,
+            "ms": [8076],
+            "capped": false,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "magnet",
+            "sample": 3,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.0117946,
+            "ms": [7791],
+            "capped": false,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "tower-shooter",
+            "sample": 1,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.0167293,
+            "ms": [8420],
+            "capped": false,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "tower-shooter",
+            "sample": 2,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.012355,
+            "ms": [8349],
+            "capped": false,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "tower-shooter",
+            "sample": 3,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.014244999999999999,
+            "ms": [9911],
+            "capped": false,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "hungry-pet",
+            "sample": 1,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.0167633,
+            "ms": [8376],
+            "capped": false,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "hungry-pet",
+            "sample": 2,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.015795600000000003,
+            "ms": [9953],
+            "capped": false,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "hungry-pet",
+            "sample": 3,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.0171356,
+            "ms": [11307],
+            "capped": false,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "switch-door",
+            "sample": 1,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.0241853,
+            "ms": [13823],
+            "capped": false,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "switch-door",
+            "sample": 2,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.0212649,
+            "ms": [14053],
+            "capped": false,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "switch-door",
+            "sample": 3,
+            "attempts": 3,
+            "passed": true,
+            "usd": 0.07032749999999999,
+            "ms": [15468, 8401, 8956],
+            "capped": false,
+            "diagnostics": [
+                [
+                    "1: a module imports only mechanic, param, state, list, need from @wishbox/mechanics"
+                ],
+                ["31: StringLiteral is outside the subset"],
+                []
+            ]
+        }
+    ]
+}

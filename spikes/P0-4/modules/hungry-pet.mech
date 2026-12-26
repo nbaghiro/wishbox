@@ -1,0 +1,44 @@
+import { mechanic, param, need } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "hungry-pet",
+    about: "The pet gets hungrier over time, and the hero feeds it by touching it",
+    attach: "instance",
+    params: {
+        rate: param.stops([0.5, 1, 2], 1, "How fast the pet gets hungry"),
+        limit: param.stops([5, 10, 20], 10, "How much hunger it takes before the pet is hungry"),
+    },
+    needs: {
+        hunger: need.stat({ owner: "instance", access: ["read", "change", "set"], sign: "any" }),
+        mood: need.machine({ states: ["fed", "hungry"], access: ["read", "set"] }),
+        hero: need.selector({ returns: "instance", most: 1 }),
+    },
+    state: {},
+    reads: [{ field: "contacts", of: "self" }],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        const owner = ctx.owner(self);
+        const hunger = self.needs.hunger;
+        const limit = self.params.limit;
+        const now = ctx.stat.get(hunger, owner);
+        if (now < limit) {
+            ctx.stat.change(hunger, owner, ctx.math.min(self.params.rate * ctx.dt, limit - now));
+        }
+        if (ctx.stat.get(hunger, owner) >= limit && ctx.machine.is(self, self.needs.mood, "fed")) {
+            ctx.machine.set(self, self.needs.mood, "hungry");
+        }
+    },
+
+    onContact(ctx, self, other) {
+        const hero = ctx.select(self, self.needs.hero);
+        if (hero === null || other !== hero) return;
+        ctx.stat.set(self.needs.hunger, ctx.owner(self), 0);
+        if (ctx.machine.is(self, self.needs.mood, "hungry")) {
+            ctx.machine.set(self, self.needs.mood, "fed");
+        }
+    },
+});

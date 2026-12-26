@@ -1,0 +1,41 @@
+import { mechanic, param, state, need } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "tower-shooter",
+    about: "A tower that shoots at the nearest foe every so often",
+    attach: "instance",
+    params: {
+        every: param.stops([0.5, 1, 2, 3], 1, "Seconds between shots"),
+        speed: param.stops([4, 8, 12], 8, "How fast a shot flies"),
+    },
+    needs: {
+        foe: need.selector({ returns: "instance", most: 1 }),
+        shot: need.thing({ access: ["spawn"], limit: 16 }),
+    },
+    state: { waited: state.int() },
+    reads: [{ field: "position", of: "self" }, { field: "position", of: "foe" }],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        self.state.waited = self.state.waited + 1;
+        if (self.state.waited * ctx.dt < self.params.every) return;
+
+        // With no foe in reach, the tower stays ready and fires as soon as one shows up.
+        const foe = ctx.select(self, self.needs.foe);
+        if (foe === null) return;
+
+        const here = ctx.pos(self);
+        const aim = ctx.vec.sub(ctx.pos(foe), here);
+        const distance = ctx.vec.length(aim);
+        if (distance <= 0) return;
+
+        const shot = ctx.spawn(self.needs.shot, here);
+        if (shot === null) return;
+
+        ctx.move.impulse(shot, ctx.vec.scale(aim, self.params.speed / distance));
+        self.state.waited = 0;
+    },
+});

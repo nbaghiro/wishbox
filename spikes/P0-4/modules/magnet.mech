@@ -1,0 +1,28 @@
+import { mechanic, param, need } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "magnet",
+    about: "Pulls the nearest thing of one kind towards itself when it is close enough",
+    attach: "instance",
+    params: {
+        radius: param.stops([2, 3, 5, 8], 3, "How far the magnet reaches"),
+        speed: param.stops([2, 4, 6], 4, "How fast the magnet pulls"),
+    },
+    needs: {
+        target: need.selector({ returns: "instance", most: 1, access: ["read", "move"] }),
+    },
+    state: {},
+    reads: [{ field: "position", of: "self" }, { field: "position", of: "target" }],
+    inputs: [],
+    moves: { target: "towards" },
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        const target = ctx.select(self, self.needs.target);
+        if (target === null) return;
+        const here = ctx.pos(self);
+        if (ctx.vec.distance(here, ctx.pos(target)) > self.params.radius) return;
+        ctx.move.towards(target, here, self.params.speed);
+    },
+});
