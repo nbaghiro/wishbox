@@ -465,6 +465,13 @@ function runCheck(r: Recipe): RunCheck {
 const firstErrors = (fs: Finding[]): string[] =>
     fs.slice(0, 6).map((f) => `${f.cls} at ${f.path}: ${f.message}`);
 
+// An error without its path and quoted names, so like errors tally together.
+const errorKind = (e: string): string =>
+    e
+        .replace(/ at [^:]*:/, ":")
+        .replace(/"[^"]*"/g, "…")
+        .replace(/\d+(\.\d+)?/g, "n");
+
 interface V1Run {
     prompt: string;
     k: number;
@@ -734,10 +741,6 @@ function tool(
                 : input["topic"] === "stat-refs"
                   ? specSection("rules.md", "### 1.2")
                   : specSection("rules.md", "### 1.1");
-        case "check": {
-            const f = applyOps(v1, ops, "v2").findings;
-            return f.length === 0 ? "ok" : describe(f);
-        }
         case "look":
             return lookChecks(applyOps(v1, ops, "v2").recipe).join("\n");
         default:
@@ -766,6 +769,7 @@ interface ToolLog {
     name: string;
     chars: number;
     submit?: Submit;
+    draft?: Submit;
     final?: boolean;
     recipe?: Recipe;
 }
@@ -803,12 +807,12 @@ export async function serveBuildTools(dir: string): Promise<void> {
             done = true;
             return reply(name, "The tool-call limit is reached. Stop now.", true, {});
         }
-        if (name !== "submit") {
+        if (name !== "submit" && name !== "check") {
             return reply(name, tool(name, args, input.v1, exclude), false, {});
         }
         const applied = applyOps(input.v1, (args["ops"] ?? []) as Op[], "v2");
         const valid = applied.findings.length === 0;
-        const submit: Submit = {
+        const draft: Submit = {
             valid,
             classes: errorClasses(applied.findings),
             errors: firstErrors(applied.findings),
@@ -816,6 +820,10 @@ export async function serveBuildTools(dir: string): Promise<void> {
                 .filter((f) => f.cls === "missing-atom")
                 .map((f) => f.message),
         };
+        if (name === "check") {
+            return reply(name, valid ? "ok" : describe(applied.findings), false, { draft });
+        }
+        const submit = draft;
         if (valid || repairs >= V2_REPAIRS) {
             done = true;
             return reply(
@@ -839,9 +847,13 @@ interface V2Run {
     k: number;
     plan: { needs: { need: string; rung: string; mustHave?: string }[] } | undefined;
     submits: Submit[];
+    // Every draft the validator saw, `check` and `submit` alike, in order: the first is the
+    // first try, the next two are the repairs measurement 1 counts.
+    drafts: Submit[];
     validFirst: boolean;
     validAfter1: boolean;
     validAfter2: boolean;
+    submitValidFirst: boolean;
     toolCalls: number;
     toolsUsed: Record<string, number>;
     ms: number;
@@ -892,9 +904,11 @@ async function versionTwo(
         k,
         plan: undefined,
         submits: [],
+        drafts: [],
         validFirst: false,
         validAfter1: false,
         validAfter2: false,
+        submitValidFirst: false,
         toolCalls: 0,
         toolsUsed: {},
         ms: 0,
@@ -962,11 +976,16 @@ async function versionTwo(
         result.toolCalls = log.length;
         result.toolsUsed = tally(log.map((e) => e.name));
         result.submits = log.flatMap((e) => (e.submit === undefined ? [] : [e.submit]));
+        result.drafts = log.flatMap((e) => {
+            const d = e.draft ?? e.submit;
+            return d === undefined ? [] : [d];
+        });
         result.recipe = log.find((e) => e.final === true && e.recipe !== undefined)?.recipe;
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
-    const s = result.submits;
+    const s = result.drafts;
+    result.submitValidFirst = result.submits[0]?.valid === true;
     result.validFirst = s[0]?.valid === true;
     result.validAfter1 = result.validFirst || s[1]?.valid === true;
     result.validAfter2 = result.validAfter1 || s[2]?.valid === true;
@@ -1190,7 +1209,7 @@ function summarize(prompts: Prompt[], records: LiveRecord[]): Record<string, unk
             [
                 ...new Set(
                     v2.flatMap((r) =>
-                        r.submits.flatMap((s) => s.missingAtoms.map((m) => `${r.prompt}|${m}`)),
+                        r.drafts.flatMap((s) => s.missingAtoms.map((m) => `${r.prompt}|${m}`)),
                     ),
                 ),
             ].map((k) => k.slice(k.indexOf("|") + 1)),
@@ -1202,7 +1221,7 @@ function summarize(prompts: Prompt[], records: LiveRecord[]): Record<string, unk
     );
     const gap = pairs.map(([a, b]) => Math.abs((a ?? 0) - (b ?? 0)));
     const validV1 = v1.filter((r) => r.valid);
-    const validV2 = v2.filter((r) => r.validAfter2);
+    const validV2 = v2.filter((r) => r.check !== undefined);
     const v1First = promptShare(v1Valid, () => true);
     const v2Demo = promptShare(v2Valid2, demo);
     const v2Open = promptShare(v2Valid2, open);
@@ -1214,17 +1233,41 @@ function summarize(prompts: Prompt[], records: LiveRecord[]): Record<string, unk
         runs: { v1: v1.length, v2: v2.length, prompts: ran.size },
         validity: {
             v1FirstTry: v1First,
+            // As section 3.1 scores it, where a call past the deadline falls back to the word match.
+            v1FirstTryWithinDeadline: promptShare(
+                perPrompt(
+                    v1,
+                    (r) => r.prompt,
+                    (r) => r.valid && !r.overDeadline,
+                ),
+                () => true,
+            ),
             v1ByRun: share(v1.map((r) => r.valid)),
+            v1PresetsUsed: share(v1.map((r) => r.presets.length > 0)),
+            v1ByRunWithPresets: share(v1.filter((r) => r.presets.length > 0).map((r) => r.valid)),
+            v1ByRunWithoutPresets: share(
+                v1.filter((r) => r.presets.length === 0).map((r) => r.valid),
+            ),
+            v1Errors: tally(v1.flatMap((r) => r.errors.map(errorKind))),
+            v2FirstDraftErrors: tally(
+                v2.flatMap((r) => (r.drafts[0]?.errors ?? []).map(errorKind)),
+            ),
             v2ByRun: {
                 first: share(v2.map((r) => r.validFirst)),
                 afterOne: share(v2.map((r) => r.validAfter1)),
                 afterTwo: share(v2.map((r) => r.validAfter2)),
+                firstSubmit: share(v2.map((r) => r.submitValidFirst)),
+                accepted: share(v2.map((r) => r.check !== undefined)),
+                draftsP50: quantile(
+                    v2.map((r) => r.drafts.length),
+                    0.5,
+                ),
             },
             v2WithinTwo: { demo: v2Demo, open: v2Open },
             v2NeverSubmitted: v2.filter((r) => r.submits.length === 0).length,
             v1Classes: sumClasses(v1.map((r) => r.classes)),
             v2FirstDraftClasses: sumClasses(
-                v2.flatMap((r) => (r.submits[0] === undefined ? [] : [r.submits[0].classes])),
+                v2.flatMap((r) => (r.drafts[0] === undefined ? [] : [r.drafts[0].classes])),
             ),
         },
         rungs: {
