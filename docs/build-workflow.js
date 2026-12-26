@@ -18,7 +18,9 @@ export const meta = {
 const REPO = (args && args.repo) || ".";
 const RUST_HOME = (args && args.rustHome) || "";
 const MAX_BATCHES = (args && args.maxBatches) || 40;
-const PER_BATCH = 3;
+// Units running at once. Each unit builds Rust in its own worktree, so memory, not CPU, sets the
+// limit on one machine; raise it with args.parallel on a bigger one.
+const PER_BATCH = (args && args.parallel) || 5;
 
 // Gates in order. "R0" is the R0 checks on Naib's devices after G3 (releases-and-turns.md 1.3);
 // "LIVE" is live play at home (L1) and with friends (L3), built after G4 inside R1 (build-plan.md O27).
@@ -638,7 +640,7 @@ function previousGateApproved(gate) {
     return approved.has(previous) || (!BLOCKING_GATES.has(previous) && reported.has(previous));
 }
 
-function readyUnits(gate) {
+function readyUnits(gate, limit = PER_BATCH) {
     const ready = UNITS.filter(
         (u) => u.m === gate.milestone && !done.has(u.id) && !BY_HAND.has(u.kind)
             && u.deps.every((d) => done.has(d)) && adrsMissing(u).length === 0,
@@ -646,13 +648,13 @@ function readyUnits(gate) {
     const picked = [];
     const lanes = new Set();
     for (const u of ready) {
-        if (picked.length < PER_BATCH && !lanes.has(u.lane)) {
+        if (picked.length < limit && !lanes.has(u.lane)) {
             picked.push(u);
             lanes.add(u.lane);
         }
     }
     for (const u of ready) {
-        if (picked.length < PER_BATCH && !picked.includes(u)) {
+        if (picked.length < limit && !picked.includes(u)) {
             picked.push(u);
         }
     }
@@ -668,7 +670,7 @@ async function runUnit(u) {
     if (u.kind === "spike") {
         const spike = await agent(spikePrompt(u), {
             label: `${u.id} spike`,
-            phase: batchTitle,
+            phase: u.phaseTitle || batchTitle,
             schema: SPIKE_SCHEMA,
             isolation: "worktree",
         });
@@ -678,7 +680,7 @@ async function runUnit(u) {
     } else {
         const tests = await agent(testsPrompt(u), {
             label: `${u.id} tests`,
-            phase: batchTitle,
+            phase: u.phaseTitle || batchTitle,
             schema: TESTS_SCHEMA,
             isolation: "worktree",
         });
@@ -688,7 +690,7 @@ async function runUnit(u) {
         base = tests.testsCommit;
         const built = await agent(buildPrompt(u, tests), {
             label: `${u.id} build`,
-            phase: batchTitle,
+            phase: u.phaseTitle || batchTitle,
             schema: BUILD_SCHEMA,
             isolation: "worktree",
         });
@@ -698,7 +700,7 @@ async function runUnit(u) {
     }
     const verdict = await agent(verifyPrompt(u, base), {
         label: `${u.id} verify`,
-        phase: batchTitle,
+        phase: u.phaseTitle || batchTitle,
         schema: VERIFY_SCHEMA,
         isolation: "worktree",
         effort: "high",
@@ -716,7 +718,7 @@ async function repairUnit(u, verdict, firstBase) {
         log(`${u.id} failed review; repair round ${round} of ${REPAIR_ROUNDS}.`);
         const testsFixed = await agent(testsFixPrompt(u, current.problems), {
             label: `${u.id} tests fix ${round}`,
-            phase: batchTitle,
+            phase: u.phaseTitle || batchTitle,
             schema: TESTS_FIX_SCHEMA,
             isolation: "worktree",
         });
@@ -725,7 +727,7 @@ async function repairUnit(u, verdict, firstBase) {
         }
         const fixed = await agent(fixPrompt(u, current.problems), {
             label: `${u.id} fix ${round}`,
-            phase: batchTitle,
+            phase: u.phaseTitle || batchTitle,
             schema: BUILD_SCHEMA,
             isolation: "worktree",
         });
@@ -734,7 +736,7 @@ async function repairUnit(u, verdict, firstBase) {
         }
         const again = await agent(verifyPrompt(u, base), {
             label: `${u.id} verify ${round + 1}`,
-            phase: batchTitle,
+            phase: u.phaseTitle || batchTitle,
             schema: VERIFY_SCHEMA,
             isolation: "worktree",
             effort: "high",
@@ -812,33 +814,73 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
         return { stopped: "dependencies", open: open.map((u) => u.id), history };
     }
 
-    batchTitle = `Batch ${batch}: ${units.map((u) => u.id).join(", ")}`;
-    phase(batchTitle);
-    const results = await pipeline(units, (_item, unit) => runUnit(unit));
-    const passed = results.filter((r) => r && r.pass).map((r) => r.unit);
-    const failed = results.filter((r) => !r || !r.pass);
-
-    if (passed.length > 0) {
-        const merge = await agent(integratePrompt(passed), {
-            label: "integrate",
-            phase: batchTitle,
-            schema: INTEGRATE_SCHEMA,
-        });
-        if (!merge || !merge.mainGreen) {
-            log("Integration stopped with main at the last green merge.");
-            return { stopped: "integration", merge, history };
+    // Start each unit as soon as its dependencies are merged, up to PER_BATCH at once, and merge
+    // each unit as soon as it passes. Merges run one at a time. A failed unit doesn't stop the
+    // others; only its dependents wait. The milestone's loop ends when nothing is running and
+    // nothing more can start.
+    const running = new Map();
+    const failed = [];
+    const passedIds = [];
+    let mergeQueue = Promise.resolve(true);
+    let integrationProblem = null;
+    const startReady = () => {
+        if (integrationProblem) {
+            return;
         }
-        merge.merged.forEach((id) => done.add(id));
+        const slots = PER_BATCH - running.size;
+        if (slots <= 0) {
+            return;
+        }
+        const candidates = readyUnits(gate, PER_BATCH + running.size).filter((u) => !running.has(u.id) && !failed.some((f) => f.unit.id === u.id));
+        for (const u of candidates.slice(0, slots)) {
+            u.phaseTitle = `${gate.milestone} ${u.id}`;
+            const job = runUnit(u).catch(() => null).then((r) => {
+                if (!r || !r.pass) {
+                    failed.push(r || { unit: u, pass: false, problems: ["unit run failed"] });
+                    return;
+                }
+                mergeQueue = mergeQueue.then(async (ok) => {
+                    if (!ok) {
+                        return false;
+                    }
+                    const merge = await agent(integratePrompt([u]), {
+                        label: `${u.id} integrate`,
+                        phase: u.phaseTitle,
+                        schema: INTEGRATE_SCHEMA,
+                    });
+                    if (!merge || !merge.mainGreen) {
+                        integrationProblem = merge || { problems: ["integration agent failed"] };
+                        return false;
+                    }
+                    done.add(u.id);
+                    passedIds.push(u.id);
+                    return true;
+                });
+                return mergeQueue;
+            });
+            running.set(u.id, job.then(() => u.id));
+        }
+    };
+    startReady();
+    while (running.size > 0) {
+        const finished = await Promise.race(running.values());
+        running.delete(finished);
+        startReady();
     }
 
     history.push({
         batch,
-        passed: passed.map((u) => u.id),
-        failed: failed.map((r) => (r ? { id: r.unit.id, problems: r.problems } : { id: "unknown" })),
+        milestone: gate.milestone,
+        passed: passedIds,
+        failed: failed.map((r) => ({ id: r.unit.id, problems: r.problems })),
     });
 
+    if (integrationProblem) {
+        log("Integration stopped with main at the last green merge.");
+        return { stopped: "integration", merge: integrationProblem, history };
+    }
     if (failed.length > 0) {
-        log(`Stopping: ${failed.length} unit(s) failed review. Fix and run again; passed units are merged.`);
+        log(`Stopping: ${failed.length} unit(s) failed review after their repair rounds; every other ready unit ran and passed units are merged.`);
         return { stopped: "review", history };
     }
 }

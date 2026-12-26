@@ -1953,7 +1953,8 @@ only one pushed (decided by Naib, 2026-12-25). A unit's agents hand work to each
 temporary local branch, `unit/<id>`, in their own worktrees; the integration step merges it into
 `main`, deletes it and pushes `main`. Docs and plan edits are committed to `main` directly.
 
-Each invocation then runs the next units in dependency order, at most three in parallel, and
+Each invocation then starts every unit as soon as its dependencies are merged, up to five at once
+(decided 2026-12-25; `args.parallel` raises it on a bigger machine), merges each one as it passes, and
 stops at the next founder gate, at a founder action (P0-7) not yet recorded, or at a unit that
 still fails verification after two repair rounds (added 2026-12-25). In a repair round the tests
 agent fixes the test side first, then the build agent fixes the code, then a fresh reviewer checks
