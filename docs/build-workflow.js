@@ -427,7 +427,8 @@ targets were met and which were missed, and for a miss, quote the rule the plan 
 Keep claims inside the evidence. Commit, then run git checkout --detach.`;
 }
 
-const REPAIR_ROUNDS = 2;
+const REPAIR_ROUNDS = (args && args.repairRounds) || 2;
+const REVIEW_NOTE = (args && args.reviewNote) || "";
 
 const TESTS_FIX_SCHEMA = {
     type: "object",
@@ -485,7 +486,7 @@ list no test file, harness oracle, budgets.toml, corpus expectation, cassette,
 known-failures.toml or tools/guard/exceptions.toml (tools/guard's --protected mode does this
 check; run it with ${testsCommit} as the base). The tests agent's commits end at ${testsCommit};
 any later change to those files is a fail. Give evidence for each criterion (a command and its
-result, or a file and line). Pass only if every criterion is met. Don't commit anything.`;
+result, or a file and line). Pass only if every criterion is met. Don't commit anything.${REVIEW_NOTE ? `\n\n${REVIEW_NOTE}` : ""}`;
 }
 
 function integratePrompt(passed) {
