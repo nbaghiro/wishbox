@@ -64,6 +64,7 @@ const boundaries = forbidden.map(({ files, names }) => ({
 export default defineConfig(
     {
         ignores: [
+            ".claude/**",
             "**/node_modules/**",
             "**/dist/**",
             "**/.turbo/**",

@@ -4,4 +4,6 @@
 set -eu
 
 cd "$(git rev-parse --show-toplevel)"
+# Git clients that skip the login shell still find rustup's cargo.
+[ -d "$HOME/.cargo/bin" ] && PATH="$HOME/.cargo/bin:$PATH" && export PATH
 exec pnpm validate --tier pre-commit
