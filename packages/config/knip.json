@@ -1,4 +1,10 @@
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
-    "ignore": ["docs/**"]
+    "ignore": ["docs/**"],
+    "workspaces": {
+        ".": {
+            "entry": ["spikes/*/src/main.ts"],
+            "project": ["spikes/**/*.ts"]
+        }
+    }
 }

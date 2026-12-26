@@ -51,6 +51,14 @@
         "../../fuzz/**/*.mjs",
         "../../fuzz/**/*.cjs",
         "../../fuzz/**/*.jsx",
+        "../../spikes/**/*.ts",
+        "../../spikes/**/*.mts",
+        "../../spikes/**/*.cts",
+        "../../spikes/**/*.tsx",
+        "../../spikes/**/*.js",
+        "../../spikes/**/*.mjs",
+        "../../spikes/**/*.cjs",
+        "../../spikes/**/*.jsx",
         "../../eslint.config.js"
     ],
     "exclude": [
