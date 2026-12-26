@@ -1,4 +1,17 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+    chmodSync,
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    readdirSync,
+    realpathSync,
+    rmSync,
+    statSync,
+    writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, matchesGlob, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
@@ -153,6 +166,34 @@ describe("the Rust toolchain (P0-2, D1 as amended)", () => {
             for (const name of allowed) {
                 expect(methods, `${float}::${name}`).not.toContain(`${float}::${name}`);
             }
+        }
+    });
+
+    // The spec, clippy.toml and the guard name one list, so abi-v1.md 2.4 names every float
+    // method clippy.toml bans, sin_cos included.
+    it("names in abi-v1.md 2.4 every float method clippy.toml bans", () => {
+        const spec = text("docs/spec/abi-v1.md");
+        const start = spec.indexOf("### 2.4 Enforcement");
+        const end = spec.indexOf("### 2.5", start);
+        expect(start).toBeGreaterThan(-1);
+        const layer = /\n2\. \*\*Clippy `disallowed_methods`\*\*[\s\S]*?\n3\. /.exec(
+            spec.slice(start, end),
+        );
+        expect(layer).not.toBeNull();
+        const named = new Set([...(layer?.[0] ?? "").matchAll(/`(\w+)`/g)].map((m) => m[1]));
+        const methods = (toml("clippy.toml")["disallowed-methods"] as unknown[]).map((entry) =>
+            typeof entry === "string" ? entry : String((entry as Table)["path"]),
+        );
+        const banned = [
+            ...new Set(
+                methods
+                    .map((path) => /^f(32|64)::(\w+)$/.exec(path)?.[2])
+                    .filter((name) => name !== undefined),
+            ),
+        ];
+        expect(banned).toContain("sin_cos");
+        for (const name of banned) {
+            expect(named.has(name), name).toBe(true);
         }
     });
 
@@ -316,7 +357,7 @@ describe("the founder-owned files (sections 6.8 and 7.2, G1, A8)", () => {
         }
     });
 
-    it("puts the protected files and every file that can switch a check off behind the founder", () => {
+    const codeOwners = (path: string): string[] => {
         const rulesInOrder = text("CODEOWNERS")
             .split("\n")
             .map((line) => line.trim())
@@ -325,7 +366,7 @@ describe("the founder-owned files (sections 6.8 and 7.2, G1, A8)", () => {
                 const [pattern = "", ...owners] = line.split(/\s+/);
                 return { pattern, owners };
             });
-        const matches = (pattern: string, path: string): boolean => {
+        const matches = (pattern: string): boolean => {
             const anchored = pattern.startsWith("/");
             const body = pattern.replace(/^\//, "");
             const source = body.replace(/\*\*|\*|[.+^${}()|[\]\\]/g, (token) =>
@@ -337,15 +378,16 @@ describe("the founder-owned files (sections 6.8 and 7.2, G1, A8)", () => {
             );
             return re.test(path);
         };
-        const owners = (path: string): string[] => {
-            let found: string[] = [];
-            for (const rule of rulesInOrder) {
-                if (matches(rule.pattern, path)) {
-                    found = rule.owners;
-                }
+        let found: string[] = [];
+        for (const rule of rulesInOrder) {
+            if (matches(rule.pattern)) {
+                found = rule.owners;
             }
-            return found;
-        };
+        }
+        return found;
+    };
+
+    it("puts the protected files and every file that can switch a check off behind the founder", () => {
         for (const path of [
             "budgets.toml",
             "tools/guard/exceptions.toml",
@@ -370,8 +412,27 @@ describe("the founder-owned files (sections 6.8 and 7.2, G1, A8)", () => {
             "harness/invariants.toml",
             "crates/sim/src/lib.rs",
             "packages/engine/src/index.ts",
+            "harness/suites.toml",
         ]) {
-            expect(owners(path), path).toContain("@nbaghiro");
+            expect(codeOwners(path), path).toContain("@nbaghiro");
+        }
+    });
+
+    // CLAUDE.md says CODEOWNERS covers every config that can switch a check off; the claim holds
+    // only if each path it names there is behind the founder, harness/suites.toml among them.
+    it("backs every path CLAUDE.md says CODEOWNERS covers, harness/suites.toml included", () => {
+        const claude = text("CLAUDE.md");
+        const start = claude.indexOf("`CODEOWNERS` also covers");
+        expect(start).toBeGreaterThan(-1);
+        const end = claude.indexOf("\n\n", start);
+        const paragraph = claude.slice(start, end === -1 ? claude.length : end);
+        const named = [...paragraph.matchAll(/`([^`\s]+)`/g)]
+            .map((m) => m[1] ?? "")
+            .filter((token) => token !== "CODEOWNERS" && /[./]/.test(token));
+        expect(named).toContain("harness/suites.toml");
+        for (const token of named) {
+            const sample = token.endsWith("/") ? `${token}x` : token;
+            expect(codeOwners(sample), token).toContain("@nbaghiro");
         }
     });
 });
@@ -394,6 +455,15 @@ describe("hooks, agents and the local stack (D19, section 7.4, O16)", () => {
         ]) {
             expect(claude, needle).toContain(needle);
         }
+    });
+
+    it("lists harness/suites.toml among the files the protected-file check fails on", () => {
+        const claude = text("CLAUDE.md");
+        const start = claude.indexOf("## Files agents may not edit");
+        const end = claude.indexOf("`CODEOWNERS` also covers", start);
+        expect(start).toBeGreaterThan(-1);
+        expect(end).toBeGreaterThan(start);
+        expect(claude.slice(start, end)).toContain("`harness/suites.toml`");
     });
 
     it("has a CLAUDE.md that describes the protected-file check without commit trailers (7.1 step 3)", () => {
@@ -433,6 +503,22 @@ describe("hooks, agents and the local stack (D19, section 7.4, O16)", () => {
         });
         expect(storage).toBeDefined();
         expect(all).toContain(8478);
+    });
+
+    // monorepo.md's layout puts a network shaper in infra/compose.yaml beside the fault proxy.
+    it("runs a network shaper beside the fault proxy in the local stack (monorepo.md)", () => {
+        const layout = text("docs/monorepo.md");
+        expect(layout).toMatch(/fault proxy, network\s+shaper/);
+        const compose = parseYaml(text("infra/compose.yaml")) as {
+            services: Record<string, { image?: string }>;
+        };
+        const names = Object.keys(compose.services);
+        const shaper = names.find((name) => /shaper/i.test(name));
+        expect(shaper, names.join(", ")).toBeDefined();
+        const image = compose.services[shaper ?? ""]?.image ?? "";
+        expect(image.length).toBeGreaterThan(0);
+        expect(image).toMatch(/:[\w.-]+$/);
+        expect(image).not.toMatch(/:latest$/);
     });
 });
 
@@ -692,6 +778,93 @@ describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
         expect(commands.length).toBeGreaterThanOrEqual(2);
         expect(new Set(commands).size, commands.join("\n")).toBe(1);
         expect(inTier("commit").some((s) => /\bcodegen\b/.test(s.command))).toBe(true);
+    });
+
+    // The hook's clippy suite runs on a scratch workspace whose cargo records each call and leaves
+    // clippy and rustfmt out; every other cargo call goes to the real cargo.
+    it("runs clippy with -D warnings on every staged workspace member in the hook, tools included", () => {
+        const rust = inTier("pre-commit").filter((s) => /cargo clippy/.test(s.command));
+        expect(rust.length).toBe(1);
+        const command = rust[0]?.command ?? "";
+        const real = spawnSync("sh", ["-c", "command -v cargo"], {
+            encoding: "utf8",
+        }).stdout.trim();
+        expect(real.length, "cargo on PATH").toBeGreaterThan(0);
+        const dir = realpathSync(mkdtempSync(join(tmpdir(), "wishbox-hook-clippy-")));
+        try {
+            const files: Record<string, string> = {
+                "Cargo.toml":
+                    '[workspace]\nresolver = "3"\nmembers = ["crates/sim", "tools/guard/plants"]\ndefault-members = []\n',
+                "crates/sim/Cargo.toml":
+                    '[package]\nname = "sim"\nversion = "0.0.0"\nedition = "2024"\n',
+                "crates/sim/src/lib.rs": "pub fn one() -> u32 {\n    1\n}\n",
+                "tools/guard/plants/Cargo.toml":
+                    '[package]\nname = "plants"\nversion = "0.0.0"\nedition = "2024"\n',
+                "tools/guard/plants/src/lib.rs": "pub fn two() -> u32 {\n    2\n}\n",
+                "packages/client/src/index.ts": "export const a = 1;\n",
+                "bin/cargo": [
+                    "#!/bin/sh",
+                    'printf "%s\\n" "$*" >> "$CARGO_LOG"',
+                    'case " $* " in *" clippy "*|*" fmt "*) exit 0 ;; esac',
+                    'exec "$REAL_CARGO" "$@"',
+                    "",
+                ].join("\n"),
+            };
+            for (const [path, content] of Object.entries(files)) {
+                mkdirSync(dirname(join(dir, path)), { recursive: true });
+                writeFileSync(join(dir, path), content);
+            }
+            chmodSync(join(dir, "bin/cargo"), 0o755);
+            const git = (args: string[]): void => {
+                execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+            };
+            git(["init", "-q", "-b", "scratch"]);
+            git(["add", "-A"]);
+            git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base"]);
+            const log = join(dir, "cargo.log");
+            const run = (staged: string): string[] => {
+                writeFileSync(join(dir, staged), `${readFileSync(join(dir, staged), "utf8")}\n`);
+                git(["add", staged]);
+                writeFileSync(log, "");
+                const r = spawnSync("sh", ["-c", command], {
+                    cwd: dir,
+                    encoding: "utf8",
+                    env: {
+                        ...process.env,
+                        PATH: `${join(dir, "bin")}:${process.env["PATH"] ?? ""}`,
+                        CARGO_LOG: log,
+                        REAL_CARGO: real,
+                    },
+                });
+                git(["reset", "-q", "--hard"]);
+                expect(r.status, `${staged}: ${r.stderr}`).toBe(0);
+                return readFileSync(log, "utf8")
+                    .split("\n")
+                    .filter((line) => /(^|\s)clippy(\s|$)/.test(line));
+            };
+            const covers = (calls: string[], member: string, name: string): boolean =>
+                calls.some(
+                    (call) =>
+                        /(^|\s)-D\s*warnings(\s|$)/.test(call) &&
+                        (/(^|\s)--(workspace|all)(\s|$)/.test(call) ||
+                            new RegExp(`--manifest-path[ =]\\S*${member}/Cargo\\.toml`).test(
+                                call,
+                            ) ||
+                            new RegExp(`(^|\\s)(-p|--package)[ =]${name}(\\s|$)`).test(call)),
+                );
+            for (const [staged, member, name] of [
+                ["tools/guard/plants/src/lib.rs", "tools/guard/plants", "plants"],
+                ["tools/guard/plants/Cargo.toml", "tools/guard/plants", "plants"],
+                ["crates/sim/src/lib.rs", "crates/sim", "sim"],
+                ["Cargo.toml", "tools/guard/plants", "plants"],
+            ] as const) {
+                const calls = run(staged);
+                expect(covers(calls, member, name), `${staged}:\n${calls.join("\n")}`).toBe(true);
+            }
+            expect(run("packages/client/src/index.ts")).toEqual([]);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 
     it("leaves the protected-file check to the reviewer on the branch, with no unit pull requests (7.1 step 3)", () => {

@@ -403,6 +403,359 @@ describe("configs outside their places (A8, D8, monorepo.md Configs)", () => {
     });
 });
 
+// Cargo reads `.cargo/config` before `.cargo/config.toml` in the same folder, so a file under the
+// old name replaces the root config and its rustflags (A8, D8, monorepo.md Configs).
+describe("cargo configs under the old name and lint levels lowered by rustflags (A8, D8)", () => {
+    const a = j("-", "A");
+    const w = j("-", "W");
+    const cap = j("--cap-", "lints");
+    const allow = j("al", "low");
+
+    it("rejects a .cargo/config without the extension anywhere, the root included", () => {
+        for (const path of [
+            ".cargo/config",
+            "crates/sim/.cargo/config",
+            "tools/guard/plants/.cargo/config",
+            "packages/engine/.cargo/config",
+        ]) {
+            for (const src of [
+                "[build]\njobs = 1\n",
+                `[build]\nrustflags = ["${cap}", "${allow}"]\n`,
+            ]) {
+                expect(rules(path, src), `${path}: ${src}`).toContain("suppression");
+            }
+        }
+    });
+
+    it("rejects a nested .cargo/config.toml whatever it holds", () => {
+        for (const path of ["crates/engine/.cargo/config.toml", "tools/guard/.cargo/config.toml"]) {
+            expect(rules(path, '[build]\ntarget-dir = "out"\n'), path).toContain("suppression");
+            expect(rules(path, `[build]\nrustflags = ["${cap}", "${allow}"]\n`), path).toContain(
+                "suppression",
+            );
+        }
+    });
+
+    it("rejects rustflags and rustdocflags that turn a denied lint down to a warning", () => {
+        const plants = [
+            `[build]\nrustflags = ["${w}", "clippy::unwrap_used"]\n`,
+            `[build]\nrustflags = ["${w}clippy::unwrap_used"]\n`,
+            `[build]\nrustflags = ["${j("--wa", "rn")}", "clippy::panic"]\n`,
+            `[build]\nrustflags = ["${j("--wa", "rn")}=clippy::panic"]\n`,
+            `[build]\nrustflags = ["${j("--force-", "warn")}", "clippy::todo"]\n`,
+            `[target.x86_64-unknown-linux-gnu]\nrustflags = ["${w}", "unsafe_code"]\n`,
+            `[build]\nrustdocflags = ["${a}", "rustdoc::broken_intra_doc_links"]\n`,
+            `[build]\nrustdocflags = ["${cap}", "${allow}"]\n`,
+            `[env]\nRUSTDOCFLAGS = "${a} missing_docs"\n`,
+            `[env]\nCARGO_ENCODED_RUSTFLAGS = "-Dwarnings\\u001f${cap}\\u001f${allow}"\n`,
+            `[env]\nCARGO_ENCODED_RUSTFLAGS = { value = "${a}\\u001fclippy::unwrap_used", force = true }\n`,
+        ];
+        for (const src of plants) {
+            expect(rules(".cargo/config.toml", src), src).toContain("suppression");
+        }
+    });
+
+    it("still accepts flags that raise lints or set codegen", () => {
+        const src = [
+            "[target.wasm32-unknown-unknown]",
+            'rustflags = ["-Zunstable-options", "-Cpanic=immediate-abort", "-Dwarnings"]',
+            "",
+            "[build]",
+            'rustdocflags = ["-D", "warnings"]',
+            "",
+        ].join("\n");
+        expect(rules(".cargo/config.toml", src)).toEqual([]);
+    });
+});
+
+// harness/suites.toml is the one list of what CI and the hook run (section 6.10), so a suite, a
+// package script, a workflow or the hook that lowers a lint or swallows a failure switches a check
+// off for every tier at once (D8, A8).
+describe("the commands that run the checks lower no lint and swallow no failure (6.10, D8)", () => {
+    const a = j("-", "A");
+    const w = j("-", "W");
+    const cap = j("--cap-", "lints");
+    const allow = j("al", "low");
+    const suite = (command: string): string =>
+        `[[suite]]\nname = "rust"\ntiers = ["quick"]\ncommand = ${JSON.stringify(command)}\n`;
+    const literalSuite = (command: string): string =>
+        `[[suite]]\nname = "rust"\ntiers = ["quick"]\ncommand = '${command}'\n`;
+    const scripts = (body: Record<string, string>): string =>
+        `${JSON.stringify({ name: "x", scripts: body }, null, 4)}\n`;
+    const workflow = (step: string, extra = ""): string =>
+        [
+            "on: [push, pull_request]",
+            "jobs:",
+            "    quick:",
+            "        runs-on: ubuntu-24.04",
+            extra,
+            "        steps:",
+            `            - run: ${step}`,
+            "",
+        ]
+            .filter((line, n, all) => line.length > 0 || n === all.length - 1)
+            .join("\n");
+    const hook = (line: string): string => `#!/bin/sh\nset -eu\n${line}\n`;
+
+    it("rejects RUSTFLAGS, CARGO_ENCODED_RUSTFLAGS or RUSTDOCFLAGS that lower a lint", () => {
+        const plants: [string, string][] = [
+            [
+                "harness/suites.toml",
+                suite(`RUSTFLAGS='${cap} ${allow}' cargo clippy --workspace -- -D warnings`),
+            ],
+            [
+                "harness/suites.toml",
+                suite(
+                    `export RUSTFLAGS=${a}clippy::unwrap_used; cargo clippy --workspace -- -D warnings`,
+                ),
+            ],
+            [
+                "harness/suites.toml",
+                suite(`RUSTFLAGS="${w} clippy::panic" cargo clippy --workspace -- -D warnings`),
+            ],
+            [
+                "harness/suites.toml",
+                literalSuite(
+                    `CARGO_ENCODED_RUSTFLAGS=$(printf -- "${cap}\\037${allow}") cargo clippy --workspace -- -D warnings`,
+                ),
+            ],
+            [
+                "harness/suites.toml",
+                suite(`RUSTDOCFLAGS="${a} rustdoc::broken_intra_doc_links" cargo doc --workspace`),
+            ],
+            [
+                "package.json",
+                scripts({
+                    "lint:rust": `RUSTFLAGS="${cap} warn" cargo clippy --workspace -- -D warnings`,
+                }),
+            ],
+            ["tools/guard/package.json", scripts({ test: `RUSTFLAGS=${a}warnings cargo test` })],
+            [
+                ".github/workflows/ci.yml",
+                workflow(
+                    "pnpm validate --tier quick",
+                    `        env:\n            RUSTFLAGS: ${cap} ${allow}`,
+                ),
+            ],
+            [
+                ".github/workflows/nightly.yml",
+                workflow(`RUSTFLAGS="${w} clippy::todo" pnpm validate --tier commit`),
+            ],
+            [
+                ".github/workflows/weekly.yaml",
+                workflow(
+                    "pnpm validate --tier weekly",
+                    `        env:\n            CARGO_ENCODED_RUSTFLAGS: "${a}\\x1fwarnings"`,
+                ),
+            ],
+            [
+                ".githooks/pre-commit",
+                hook(`export RUSTFLAGS="${cap} ${allow}"\nexec pnpm validate --tier pre-commit`),
+            ],
+            [
+                "tools/guard/plants/run.sh",
+                hook(`RUSTFLAGS="${a} clippy::unwrap_used" cargo clippy -- -D warnings`),
+            ],
+        ];
+        for (const [path, src] of plants) {
+            expect(rules(path, src), `${path}: ${src}`).toContain("suppression");
+        }
+    });
+
+    it("rejects lint levels lowered on a cargo or rustc command line", () => {
+        const clippy = "cargo clippy --workspace --all-targets -- -D warnings";
+        const plants: [string, string][] = [
+            ["harness/suites.toml", suite(`${clippy} ${a} clippy::unwrap_used`)],
+            ["harness/suites.toml", suite(`${clippy} ${j("--al", "low")}=clippy::panic`)],
+            ["harness/suites.toml", suite(`${clippy} ${cap} ${allow}`)],
+            ["harness/suites.toml", suite(`${clippy} ${w} clippy::expect_used`)],
+            ["package.json", scripts({ clippy: `${clippy} ${a}clippy::todo` })],
+            [".github/workflows/ci.yml", workflow(`${clippy} ${cap} ${allow}`)],
+            [".githooks/pre-commit", hook(`${clippy} ${a} warnings`)],
+        ];
+        for (const [path, src] of plants) {
+            expect(rules(path, src), `${path}: ${src}`).toContain("suppression");
+        }
+    });
+
+    it("rejects a command that swallows its failure", () => {
+        const plants: [string, string][] = [
+            [
+                "harness/suites.toml",
+                suite("cargo clippy --workspace --all-targets --locked -- -D warnings || true"),
+            ],
+            ["harness/suites.toml", suite("pnpm check || :")],
+            ["harness/suites.toml", suite("pnpm knip || exit 0")],
+            ["harness/suites.toml", suite("pnpm check ||true")],
+            ["package.json", scripts({ check: "turbo run check || true" })],
+            [".github/workflows/ci.yml", workflow("pnpm validate --tier quick || true")],
+            [
+                ".github/workflows/ci.yml",
+                workflow("pnpm validate --tier quick", "        continue-on-error: true"),
+            ],
+            [".githooks/pre-commit", hook("pnpm validate --tier pre-commit || true")],
+            ["tools/guard/plants/run.sh", hook("cargo clippy -- -D warnings || true")],
+        ];
+        for (const [path, src] of plants) {
+            expect(rules(path, src), `${path}: ${src}`).toContain("suppression");
+        }
+    });
+
+    it("rejects clippy run without -D warnings and ESLint run with warnings allowed", () => {
+        const plants: [string, string][] = [
+            ["harness/suites.toml", suite("cargo clippy --workspace --all-targets --locked")],
+            [
+                "harness/suites.toml",
+                suite("cargo clippy --workspace --all-targets --locked -- -W clippy::pedantic"),
+            ],
+            ["harness/suites.toml", suite("pnpm exec eslint --max-warnings 5 .")],
+            ["harness/suites.toml", suite("pnpm exec eslint --max-warnings=-1 .")],
+            ["package.json", scripts({ lint: "eslint --max-warnings 10 ." })],
+            ["package.json", scripts({ clippy: "cargo clippy --workspace" })],
+            [".github/workflows/ci.yml", workflow("cargo clippy --workspace --all-targets")],
+            [".githooks/pre-commit", hook("cargo clippy --workspace")],
+        ];
+        for (const [path, src] of plants) {
+            expect(rules(path, src), `${path}: ${src}`).toContain("suppression");
+        }
+    });
+
+    it("accepts the shapes the committed suites, scripts, workflows and hook use", () => {
+        const staged = "r=$(git diff --cached --name-only -- '*.rs'); [ -z \"$r\" ] && exit 0";
+        const clean: [string, string][] = [
+            [
+                "harness/suites.toml",
+                suite(
+                    `${staged}; cargo fmt --all --check || exit 1; cargo clippy --workspace --all-targets --locked -- -D warnings || exit 1`,
+                ),
+            ],
+            [
+                "harness/suites.toml",
+                suite("cargo clippy --manifest-path tools/guard/plants/Cargo.toml -- -Dwarnings"),
+            ],
+            [
+                "harness/suites.toml",
+                suite(
+                    "git diff --cached --quiet -- crates/schema && exit 0; node tools/guard/src/cli.ts --drift packages/spec",
+                ),
+            ],
+            [
+                "harness/suites.toml",
+                suite("pnpm exec eslint --max-warnings 0 . && pnpm run --silent typecheck"),
+            ],
+            [
+                "harness/suites.toml",
+                literalSuite('t=target/reproducible; CARGO_TARGET_DIR="$t" cargo wasm --locked'),
+            ],
+            ["harness/suites.toml", suite("git add -A && ls -A target")],
+            [
+                "package.json",
+                scripts({ lint: "eslint --max-warnings 0 .", check: "turbo run check" }),
+            ],
+            [".github/workflows/ci.yml", workflow("pnpm validate --tier quick")],
+            [
+                ".githooks/pre-commit",
+                hook('cd "$(git rev-parse --show-toplevel)"\nexec pnpm validate --tier pre-commit'),
+            ],
+            [
+                "docs/ci-notes.md",
+                `Never write \`cargo clippy || true\` or \`RUSTFLAGS="${cap} ${allow}"\`.\n`,
+            ],
+        ];
+        for (const [path, src] of clean) {
+            expect(rules(path, src), `${path}: ${src}`).toEqual([]);
+        }
+    });
+});
+
+// A coverage or mutation directive takes code out of the floors of section 6.10, so it is a
+// suppression like a lint attribute (D8). The words are split so this file passes its own scan.
+describe("coverage and mutation directives (D8, section 6.10)", () => {
+    it("rejects every Stryker, V8, c8 and Istanbul directive in TypeScript and JavaScript", () => {
+        const directives = [
+            j("// Stry", "ker disable all\n"),
+            j("// Stry", "ker disable next-line all: an equivalent mutant\n"),
+            j("// Stry", "ker restore all\n"),
+            j("/* Stry", "ker disable ConditionalExpression */\n"),
+            j("/* v8 ig", "nore next */\n"),
+            j("/* v8 ig", "nore next 3 */\n"),
+            j("/* v8 ig", "nore start */\n"),
+            j("/* v8 ig", "nore stop */\n"),
+            j("/* c8 ig", "nore next */\n"),
+            j("/* c8 ig", "nore start */\n"),
+            j("/* istanbul ig", "nore next */\n"),
+            j("/* istanbul ig", "nore else */\n"),
+            j("/* istanbul ig", "nore file */\n"),
+        ];
+        for (const directive of directives) {
+            for (const path of [
+                "packages/client/src/index.ts",
+                "apps/server/src/handlers.ts",
+                "tools/guard/src/scan.ts",
+                "packages/config/eslint.config.js",
+            ]) {
+                const src = `export const a = 1;\n${directive}export const b = a > 0 ? 1 : 2;\n`;
+                expect(rules(path, src), `${path}: ${directive}`).toContain("suppression");
+            }
+        }
+        const tsx = j("export const v = (\n    <div>\n        {/* v8 ig", "nore next */}\n");
+        expect(rules("apps/web/src/stage.tsx", tsx)).toContain("suppression");
+    });
+
+    it("rejects coverage(off) and mutants::skip in Rust, conditional and inner forms included", () => {
+        const plants = [
+            j("#[cover", "age(off)]\nfn a() {}\n"),
+            j("#![cover", "age(off)]\n"),
+            j("#[ cover", "age ( off ) ]\nfn a() {}\n"),
+            j("#[cfg_attr(coverage_nightly, cover", "age(off))]\nfn a() {}\n"),
+            j("#[cfg_attr(all(), cover", "age(off))]\nfn a() {}\n"),
+            j("#![cfg_attr(coverage_nightly, cover", "age(off))]\n"),
+            j("#[mut", "ants::skip]\nfn a() {}\n"),
+            j("#[ mut", "ants :: skip ]\nfn a() {}\n"),
+            j("#[cfg_attr(test, mut", "ants::skip)]\nfn a() {}\n"),
+        ];
+        for (const src of plants) {
+            for (const path of [
+                "crates/sim/src/step.rs",
+                "crates/engine/src/abi.rs",
+                "tools/guard/plants/src/lib.rs",
+            ]) {
+                expect(rules(path, src, [abiException]), `${path}: ${src}`).toContain(
+                    "suppression",
+                );
+            }
+        }
+    });
+
+    it("reports the directive's own line", () => {
+        const src = j("pub fn a() {}\n\n#[mut", "ants::skip]\npub fn b() {}\n");
+        expect(scanFile("crates/sim/src/step.rs", src, []).map((v) => v.line)).toEqual([3]);
+        const ts = j("export const a = 1;\n// Stry", "ker disable all\nexport const b = 2;\n");
+        expect(scanFile("packages/client/src/index.ts", ts, []).map((v) => v.line)).toEqual([2]);
+    });
+
+    it("leaves the same words alone outside a directive", () => {
+        const rust = [
+            "pub fn coverage(off: bool) -> bool {",
+            "    off",
+            "}",
+            "pub fn report(off: bool) -> bool {",
+            "    coverage(off) && mutants::skip_none()",
+            "}",
+            "// coverage runs under cargo llvm-cov and mutants under cargo mutants",
+            "",
+        ].join("\n");
+        expect(rules("crates/sim/src/step.rs", rust)).toEqual([]);
+        const ts = [
+            "// the v8 coverage provider and the stryker run read src/ only",
+            'export const provider = "v8";',
+            "export const ignored: string[] = [];",
+            "",
+        ].join("\n");
+        expect(rules("packages/client/src/index.ts", ts)).toEqual([]);
+    });
+});
+
 // D8 sets every lint level once, in the workspace. A crate that doesn't inherit the table builds
 // with the defaults, which suppresses every lint the workspace denies.
 describe("crate manifests inherit the workspace lints (D8)", () => {
@@ -1501,6 +1854,22 @@ describe("files a build branch may not change (section 7.1, monorepo.md Rules)",
             "harness/sessions/src/oracles.ts.bak",
         ];
         expect(protectedChanges(beside)).toEqual([]);
+    });
+
+    // harness/suites.toml is the one list of what CI and the hook run (6.10), so a build branch
+    // that edits it can drop or weaken the checks its own code is held to.
+    it("lists harness/suites.toml, the one list of what CI and the hook run", () => {
+        expect(protectedChanges(["harness/suites.toml", "crates/sim/src/step.rs"])).toEqual([
+            "harness/suites.toml",
+        ]);
+        const lookalikes = [
+            "harness/suites.toml.bak",
+            "harness/suites.md",
+            "docs/harness/suites.toml",
+            "vendor/harness/suites.toml",
+            "harness/flows/suites.toml",
+        ];
+        expect(protectedChanges(lookalikes)).toEqual([]);
     });
 
     // Step 3 doesn't freeze the manifests: a build agent adds crates and dependencies, which the
