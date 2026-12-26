@@ -1,5 +1,5 @@
 // Runs the bench inside headless Chrome over the DevTools protocol, optionally with the CPU
-// throttled, which is the tier 3 profile until the devices arrive (build-plan.md 4.1). The
+// throttled, which stands in for every tier until the devices arrive (build-plan.md 4.1). The
 // spike's own files are served from a local server with their types stripped, so the page
 // runs the same code Node runs.
 

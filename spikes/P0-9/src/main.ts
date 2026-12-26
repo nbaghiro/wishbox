@@ -99,8 +99,8 @@ async function main(): Promise<void> {
     const chrome = JSON.parse(plain.json) as VersionResult[][];
     summary("chrome  ", chrome);
     const slow = await inChrome(THROTTLE, PAGE(CHROME_REPEATS));
-    const tier3 = JSON.parse(slow.json) as VersionResult[][];
-    summary("chrome6x", tier3);
+    const throttled = JSON.parse(slow.json) as VersionResult[][];
+    summary("chrome6x", throttled);
     const steeper: { throttle: number; runs: VersionResult[][] }[] = [];
     for (const rate of STEEPER_THROTTLES) {
         const r = await inChrome(rate, PAGE(CHROME_REPEATS));
@@ -124,7 +124,11 @@ async function main(): Promise<void> {
                 profiles: {
                     node: { repeats: NODE_REPEATS, runs: node },
                     chrome: { repeats: CHROME_REPEATS, throttle: 1, runs: chrome },
-                    chromeTier3: { repeats: CHROME_REPEATS, throttle: THROTTLE, runs: tier3 },
+                    chromeThrottled: {
+                        repeats: CHROME_REPEATS,
+                        throttle: THROTTLE,
+                        runs: throttled,
+                    },
                     chromeSteeper: { repeats: CHROME_REPEATS, rates: steeper },
                 },
                 exhaustion: { cap: EXHAUST_CAP, runs: exhaustion },

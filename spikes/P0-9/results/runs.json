@@ -3489,7 +3489,7 @@
                 ]
             ]
         },
-        "chromeTier3": {
+        "chromeThrottled": {
             "repeats": 3,
             "throttle": 6,
             "runs": [
