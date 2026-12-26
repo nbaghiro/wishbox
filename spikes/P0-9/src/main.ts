@@ -1,7 +1,8 @@
 // The spike's entry. `node src/main.ts` from spikes/P0-9/ runs the review of every version in
-// Node, in headless Chrome, and in headless Chrome with the CPU throttled 6x (the tier 3
-// profile), then the trap-exhaustion and graph-reuse sensitivity runs in Node, and writes
-// everything to results/runs.json. No network and no paid calls.
+// Node, in headless Chrome, and in headless Chrome with the CPU throttled 6x (the archive's
+// stand-in for every device tier), then at 12x and 20x as a sensitivity run on the rate, then
+// the trap-exhaustion and graph-reuse sensitivity runs in Node, and writes everything to
+// results/runs.json. No network and no paid calls.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, totalmem } from "node:os";
@@ -21,6 +22,7 @@ const BUDGETS = new URL("../../../budgets.toml", import.meta.url);
 const NODE_REPEATS = 5;
 const CHROME_REPEATS = 3;
 const THROTTLE = 6;
+const STEEPER_THROTTLES = [12, 20] as const;
 const EXHAUST_CAP = 100_000_000;
 
 function budgetsMatch(): boolean {
@@ -99,6 +101,13 @@ async function main(): Promise<void> {
     const slow = await inChrome(THROTTLE, PAGE(CHROME_REPEATS));
     const tier3 = JSON.parse(slow.json) as VersionResult[][];
     summary("chrome6x", tier3);
+    const steeper: { throttle: number; runs: VersionResult[][] }[] = [];
+    for (const rate of STEEPER_THROTTLES) {
+        const r = await inChrome(rate, PAGE(CHROME_REPEATS));
+        const runs = JSON.parse(r.json) as VersionResult[][];
+        summary(`chrome${String(rate)}x`.padEnd(8), runs);
+        steeper.push({ throttle: rate, runs });
+    }
     const exhaustion = exhaustTraps(nodeDeps, EXHAUST_CAP);
     const reuse = navReuse();
     const planners = unbudgeted(nodeDeps, EXHAUST_CAP);
@@ -116,6 +125,7 @@ async function main(): Promise<void> {
                     node: { repeats: NODE_REPEATS, runs: node },
                     chrome: { repeats: CHROME_REPEATS, throttle: 1, runs: chrome },
                     chromeTier3: { repeats: CHROME_REPEATS, throttle: THROTTLE, runs: tier3 },
+                    chromeSteeper: { repeats: CHROME_REPEATS, rates: steeper },
                 },
                 exhaustion: { cap: EXHAUST_CAP, runs: exhaustion },
                 unbudgeted: { cap: EXHAUST_CAP, runs: planners },

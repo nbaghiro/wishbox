@@ -2,7 +2,9 @@
 // over-approximation's graph one sub-goal at a time, a flat trap search with the objective
 // reversed and a guided trap probe. All run macros on the real step function from stored
 // snapshots and count what LUM-3 would charge: simulated steps, and work units as steps
-// weighted by the instances alive in each step (C7, with no modules attached). A search never
+// weighted by the instances alive in each step (C7, with no modules attached). Every search checks
+// the work cap before each expansion, and the guided ones also before each macro of a leg and
+// each repair expansion, so a search overshoots the cap by at most one expansion. A search never
 // frees a node, so the nodes it stored are the peak its snapshot pool would have to hold.
 
 export interface Meter {
@@ -398,6 +400,7 @@ interface Walk<S> {
     legs: number;
     repairs: number;
     peak: number;
+    capped: boolean;
     offTarget: Map<string, number>;
 }
 
@@ -405,7 +408,14 @@ interface Walk<S> {
 // edge's target node holding the items the edge promised, without losing a heart. This is the
 // local repair for a macro the graph predicted from rest but that fails from the real state:
 // a foe in the way, or a landing a little off the resting position.
-function repair<S>(d: Domain<S>, m: Meter, walk: Walk<S>, e: Edge, maxExpansions: number): boolean {
+function repair<S>(
+    d: Domain<S>,
+    m: Meter,
+    walk: Walk<S>,
+    e: Edge,
+    maxExpansions: number,
+    workCap: number,
+): boolean {
     const s0 = walk.s;
     const lives = d.lives(s0);
     const need = e.items | d.items(s0);
@@ -414,6 +424,10 @@ function repair<S>(d: Domain<S>, m: Meter, walk: Walk<S>, e: Edge, maxExpansions
     const open = new Heap();
     open.push(d.cost(s0), 0);
     for (let n = 0; n < maxExpansions && open.size > 0; n++) {
+        if (m.work > workCap) {
+            walk.capped = true;
+            break;
+        }
         const at = open.pop();
         const s = tree.states[at];
         if (s === undefined) {
@@ -462,8 +476,13 @@ function follow<S>(
     path: readonly Edge[],
     bad: Set<string>,
     repairExpansions: number,
+    workCap: number,
 ): void {
     for (const e of path) {
+        if (m.work > workCap) {
+            walk.capped = true;
+            return;
+        }
         const from = d.node(walk.s);
         const label = `${String(from)}:${String(e.macro)}`;
         const c = d.clone(walk.s);
@@ -475,8 +494,10 @@ function follow<S>(
         }
         if (d.ended(c) || d.lives(c) < d.lives(walk.s)) {
             walk.misses += 1;
-            if (!repair(d, m, walk, e, repairExpansions)) {
-                bad.add(label);
+            if (!repair(d, m, walk, e, repairExpansions, workCap)) {
+                if (!walk.capped) {
+                    bad.add(label);
+                }
                 return;
             }
             continue;
@@ -493,7 +514,7 @@ function follow<S>(
         const n = (walk.offTarget.get(label) ?? 0) + 1;
         walk.offTarget.set(label, n);
         if (n >= 3 || (at === from && d.items(c) === before)) {
-            if (!repair(d, m, walk, e, repairExpansions)) {
+            if (!repair(d, m, walk, e, repairExpansions, workCap) && !walk.capped) {
                 bad.add(label);
             }
             return;
@@ -519,13 +540,13 @@ export function guide<S>(d: Domain<S>, o: SearchOptions, maxLegs: number): Guide
         legs: 0,
         repairs: 0,
         peak: 0,
+        capped: false,
         offTarget: new Map(),
     };
     const bad = new Set<string>();
-    let capped = false;
-    while (!d.won(walk.s) && !d.ended(walk.s) && walk.legs < maxLegs) {
+    while (!d.won(walk.s) && !d.ended(walk.s) && walk.legs < maxLegs && !walk.capped) {
         if (m.work > o.workCap) {
-            capped = true;
+            walk.capped = true;
             break;
         }
         const have = d.items(walk.s);
@@ -540,7 +561,7 @@ export function guide<S>(d: Domain<S>, o: SearchOptions, maxLegs: number): Guide
             break;
         }
         walk.legs += 1;
-        follow(d, m, walk, path, bad, REPAIR_EXPANSIONS);
+        follow(d, m, walk, path, bad, REPAIR_EXPANSIONS, o.workCap);
     }
     const heapGrowth = o.heap() - heap0;
     const ms = o.clock() - t0;
@@ -552,7 +573,7 @@ export function guide<S>(d: Domain<S>, o: SearchOptions, maxLegs: number): Guide
             walk.tape.length + 1 + walk.peak,
             walk.peak,
             d.snapshotBytes,
-            capped,
+            walk.capped,
             ms,
             heapGrowth,
         ),
@@ -585,12 +606,17 @@ export function probeTrap<S>(d: Domain<S>, o: SearchOptions, maxLegs: number): P
         legs: 0,
         repairs: 0,
         peak: 0,
+        capped: false,
         offTarget: new Map(),
     };
     const bad = new Set<string>();
     let candidates = 0;
     let witness = false;
-    while (!d.ended(walk.s) && walk.legs < maxLegs && m.work <= o.workCap) {
+    while (!d.ended(walk.s) && walk.legs < maxLegs && !walk.capped) {
+        if (m.work > o.workCap) {
+            walk.capped = true;
+            break;
+        }
         if (d.trapped(walk.s)) {
             const after = d.clone(walk.s);
             d.wait(after, m);
@@ -610,7 +636,7 @@ export function probeTrap<S>(d: Domain<S>, o: SearchOptions, maxLegs: number): P
         }
         candidates += 1;
         walk.legs += 1;
-        follow(d, m, walk, path, bad, REPAIR_EXPANSIONS);
+        follow(d, m, walk, path, bad, REPAIR_EXPANSIONS, o.workCap);
     }
     const heapGrowth = o.heap() - heap0;
     const ms = o.clock() - t0;
@@ -621,7 +647,7 @@ export function probeTrap<S>(d: Domain<S>, o: SearchOptions, maxLegs: number): P
             walk.tape.length + 1 + walk.peak,
             walk.peak,
             d.snapshotBytes,
-            m.work > o.workCap,
+            walk.capped,
             ms,
             heapGrowth,
         ),
