@@ -169,31 +169,32 @@ describe("the Rust toolchain (P0-2, D1 as amended)", () => {
         }
     });
 
-    // The spec, clippy.toml and the guard name one list, so abi-v1.md 2.4 names every float
-    // method clippy.toml bans, sin_cos included.
-    it("names in abi-v1.md 2.4 every float method clippy.toml bans", () => {
+    // abi-v1.md is the founder's spec, so the check runs from it to clippy.toml: every method a
+    // 2.4 list item names is banned on both float types. clippy.toml may ban more, like sin_cos.
+    it("bans in clippy.toml every float method abi-v1.md 2.4 names, on both float types", () => {
         const spec = text("docs/spec/abi-v1.md");
         const start = spec.indexOf("### 2.4 Enforcement");
         const end = spec.indexOf("### 2.5", start);
         expect(start).toBeGreaterThan(-1);
-        const layer = /\n2\. \*\*Clippy `disallowed_methods`\*\*[\s\S]*?\n3\. /.exec(
-            spec.slice(start, end),
-        );
+        const layer =
+            /\n2\. \*\*Clippy `disallowed_methods`\*\*[\s\S]*?\n {3}- float-to-integer/.exec(
+                spec.slice(start, end),
+            );
         expect(layer).not.toBeNull();
-        const named = new Set([...(layer?.[0] ?? "").matchAll(/`(\w+)`/g)].map((m) => m[1]));
+        const named = (layer?.[0] ?? "")
+            .split("\n")
+            .filter((line) => line.startsWith("   - "))
+            .flatMap((line) =>
+                [...(line.split(" because ")[0] ?? "").matchAll(/`(\w+)`/g)].map((m) => m[1] ?? ""),
+            );
+        expect(named).toEqual(expect.arrayContaining(["sin", "hypot", "mul_add", "div_euclid"]));
         const methods = (toml("clippy.toml")["disallowed-methods"] as unknown[]).map((entry) =>
             typeof entry === "string" ? entry : String((entry as Table)["path"]),
         );
-        const banned = [
-            ...new Set(
-                methods
-                    .map((path) => /^f(32|64)::(\w+)$/.exec(path)?.[2])
-                    .filter((name) => name !== undefined),
-            ),
-        ];
-        expect(banned).toContain("sin_cos");
-        for (const name of banned) {
-            expect(named.has(name), name).toBe(true);
+        for (const name of named) {
+            for (const float of ["f32", "f64"]) {
+                expect(methods, `${float}::${name}`).toContain(`${float}::${name}`);
+            }
         }
     });
 
@@ -328,6 +329,117 @@ describe("the TypeScript workspace (P0-2, D8, monorepo.md)", () => {
         expect([2, "error"]).toContain(severity("@typescript-eslint/no-explicit-any"));
         expect([2, "error"]).toContain(severity("no-console"));
     });
+
+    // TypeScript modules in .mts and .cts are TypeScript like .ts (D8: strict typing), and
+    // JavaScript is app code too, so no-console holds for every script extension.
+    it("lints .mts and .cts with the typed rules and every JavaScript file with no console", async () => {
+        const eslint = new ESLint({ cwd: root });
+        const severity = async (path: string, rule: string): Promise<unknown> => {
+            const config = (await eslint.calculateConfigForFile(join(root, path))) as
+                { rules?: Record<string, unknown> } | undefined;
+            const value = config?.rules?.[rule];
+            return Array.isArray(value) ? value[0] : value;
+        };
+        for (const path of ["tools/guard/src/run.mts", "packages/client/src/load.cts"]) {
+            for (const rule of [
+                "no-console",
+                "@typescript-eslint/no-explicit-any",
+                "@typescript-eslint/no-unsafe-member-access",
+            ]) {
+                expect([2, "error"], `${path}: ${rule}`).toContain(await severity(path, rule));
+            }
+        }
+        for (const path of [
+            "tools/guard/src/run.js",
+            "tools/guard/src/run.mjs",
+            "packages/client/src/load.cjs",
+        ]) {
+            expect([2, "error"], path).toContain(await severity(path, "no-console"));
+        }
+    });
+
+    it("type-checks .mts and .cts files with the workspace's compiler options", () => {
+        const include = (json("packages/config/tsconfig.json")["include"] ?? []) as string[];
+        const reads = (path: string): boolean =>
+            include.some((glob) => matchesGlob(path, glob.replace(/^(\.\.\/)+/, "")));
+        for (const path of [
+            "tools/guard/src/run.mts",
+            "packages/client/src/load.cts",
+            "harness/sessions/src/drive.mts",
+            "apps/server/src/boot.cts",
+        ]) {
+            expect(reads(path), path).toBe(true);
+        }
+    });
+
+    // D8 asks for strict typing; leaving a flag out of the base switches it off as surely as
+    // setting it to false, and unreachable code and unused labels are errors only when false.
+    it("sets every strict compiler option in tsconfig.base.json", () => {
+        const options = table(json("packages/config/tsconfig.base.json")["compilerOptions"]);
+        for (const flag of [
+            "strict",
+            "noUncheckedIndexedAccess",
+            "exactOptionalPropertyTypes",
+            "noImplicitOverride",
+            "noPropertyAccessFromIndexSignature",
+            "noImplicitReturns",
+            "noFallthroughCasesInSwitch",
+            "noUnusedLocals",
+            "noUnusedParameters",
+        ]) {
+            expect(options[flag], flag).toBe(true);
+        }
+        for (const flag of [
+            "noImplicitAny",
+            "strictNullChecks",
+            "strictFunctionTypes",
+            "strictBindCallApply",
+            "strictPropertyInitialization",
+            "noImplicitThis",
+            "useUnknownInCatchVariables",
+            "alwaysStrict",
+        ]) {
+            expect([undefined, true], flag).toContain(options[flag]);
+        }
+        expect(options["allowUnreachableCode"]).toBe(false);
+        expect(options["allowUnusedLabels"]).toBe(false);
+    });
+
+    // pnpm check reaches the guard's tests only through this script.
+    it("runs the guard's whole test suite from its test script", () => {
+        const scripts = table(json("tools/guard/package.json")["scripts"]);
+        expect(scripts["test"]).toBe("vitest run");
+    });
+
+    // The guard's tests read root files that belong to no package and scan the whole tree, so a
+    // change to any of them must reach Turborepo's hash: globalDependencies both stops a cached
+    // pass from replaying and puts every package in scope for the hook's `...[HEAD]` filter.
+    it("puts every root file the guard's tests read in turbo.json's globalDependencies", () => {
+        const globs = (json("turbo.json")["globalDependencies"] ?? []) as string[];
+        expect(Array.isArray(globs)).toBe(true);
+        const read = [
+            ...readFileSync(join(here, "repo.test.ts"), "utf8").matchAll(
+                /\b(?:text|toml|json)\("([^"]+)"\)/g,
+            ),
+        ].map((m) => m[1] ?? "");
+        expect(read).toEqual(expect.arrayContaining(["CODEOWNERS", "CLAUDE.md"]));
+        const outside = read.filter((path) => !path.startsWith("tools/guard/"));
+        for (const path of [
+            ...outside,
+            "harness/suites.toml",
+            "harness/corpus/known-failures.toml",
+            ".github/workflows/ci.yml",
+            ".githooks/pre-commit",
+            "docs/spec/abi-v1.md",
+            "infra/compose.yaml",
+            "crates/sim/src/step.rs",
+        ]) {
+            const covered = globs.some((glob) =>
+                matchesGlob(path, glob.replace(/^\$TURBO_ROOT\$\//, "")),
+            );
+            expect(covered, path).toBe(true);
+        }
+    });
 });
 
 describe("the founder-owned files (sections 6.8 and 7.2, G1, A8)", () => {
@@ -433,6 +545,33 @@ describe("the founder-owned files (sections 6.8 and 7.2, G1, A8)", () => {
         for (const token of named) {
             const sample = token.endsWith("/") ? `${token}x` : token;
             expect(codeOwners(sample), token).toContain("@nbaghiro");
+        }
+    });
+
+    // CLAUDE.md says the tests and the harness oracles are owned by the founder through
+    // CODEOWNERS, and every config below a package that can narrow, skip or replay a check is
+    // one of the configs that can switch a check off (7.2).
+    it("puts the test files, the oracles and every package-level check config behind the founder", () => {
+        for (const path of [
+            "packages/db/tests/jobs.test.ts",
+            "apps/web/src/stage.spec.tsx",
+            "crates/sim/tests/step.rs",
+            "crates/sim/src/tests.rs",
+            "harness/sessions/oracles.ts",
+            "harness/sessions/oracles/collect.ts",
+            "harness/sessions/src/oracles.ts",
+            "harness/sessions/src/oracles/collect.ts",
+            "packages/ui/src/index.tsx",
+            "packages/client/api-extractor.json",
+            "packages/client/turbo.json",
+            "apps/web/turbo.json",
+            "packages/client/vitest.config.ts",
+            "apps/web/vite.config.ts",
+            "apps/web/vitest.workspace.ts",
+            "rust-toolchain",
+            "tools/xtask/Cargo.toml",
+        ]) {
+            expect(codeOwners(path), path).toContain("@nbaghiro");
         }
     });
 });
@@ -1000,5 +1139,60 @@ describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
             .flatMap((job) => (job.steps ?? []).map((s) => s.run ?? ""))
             .join("\n");
         expect(runs).toMatch(/pnpm validate --tier release/);
+    });
+
+    // A job switched off by a constant condition, a trigger that skips paths, or an environment
+    // that swaps the toolchain, the lint flags, clippy's config or the compiler turns a tier
+    // green without running it (D8, section 6.9).
+    it("runs every job on every change with the repo's own toolchain and lint configs", () => {
+        const banned = [
+            "RUSTFLAGS",
+            "RUSTDOCFLAGS",
+            "CARGO_ENCODED_RUSTFLAGS",
+            "CARGO_BUILD_RUSTFLAGS",
+            "CARGO_BUILD_RUSTC_WRAPPER",
+            "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER",
+            "RUSTC_WRAPPER",
+            "RUSTC_WORKSPACE_WRAPPER",
+            "CLIPPY_CONF_DIR",
+            "RUSTUP_TOOLCHAIN",
+            "NODE_OPTIONS",
+        ];
+        const envKeys = (env: unknown): string[] =>
+            typeof env === "object" && env !== null ? Object.keys(env) : [];
+        const off = (condition: unknown): boolean =>
+            condition === false ||
+            condition === 0 ||
+            (typeof condition === "string" &&
+                ["false", "${{false}}", "0", "${{0}}"].includes(condition.replace(/\s/g, "")));
+        for (const { file, parsed } of workflows()) {
+            const raw = parsed as Workflow & { env?: unknown };
+            const on = triggers(parsed);
+            for (const event of ["push", "pull_request"]) {
+                const filter = on[event];
+                if (typeof filter === "object" && filter !== null) {
+                    expect(Object.keys(filter), `${file}: ${event}`).not.toEqual(
+                        expect.arrayContaining(["paths-ignore"]),
+                    );
+                    expect(Object.keys(filter), `${file}: ${event}`).not.toEqual(
+                        expect.arrayContaining(["paths"]),
+                    );
+                }
+            }
+            const keys = [...envKeys(raw.env)];
+            for (const [name, job] of Object.entries(parsed.jobs ?? {})) {
+                const full = job as Job & { if?: unknown; env?: unknown };
+                expect(off(full.if), `${file}: ${name}`).toBe(false);
+                keys.push(...envKeys(full.env));
+                for (const step of job.steps ?? []) {
+                    keys.push(...envKeys((step as Step & { env?: unknown }).env));
+                    expect(off(step.if), `${file}: ${name}`).toBe(false);
+                }
+            }
+            for (const key of keys) {
+                const triple = /^CARGO_TARGET_\w+_RUSTFLAGS$/.test(key);
+                expect(banned.includes(key) || triple, `${file}: ${key}`).toBe(false);
+            }
+        }
     });
 });

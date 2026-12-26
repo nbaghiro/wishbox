@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -631,7 +631,9 @@ describe("the commands that run the checks lower no lint and swallow no failure 
             ],
             [
                 "harness/suites.toml",
-                suite("cargo clippy --manifest-path tools/guard/plants/Cargo.toml -- -Dwarnings"),
+                suite(
+                    "cargo clippy --manifest-path tools/guard/plants/Cargo.toml --all-targets -- -Dwarnings",
+                ),
             ],
             [
                 "harness/suites.toml",
@@ -664,6 +666,217 @@ describe("the commands that run the checks lower no lint and swallow no failure 
         ];
         for (const [path, src] of clean) {
             expect(rules(path, src), `${path}: ${src}`).toEqual([]);
+        }
+    });
+
+    // Every place a command is written down: a suite, a package script, a workflow step, the hook
+    // and a shell script, with or without the .sh extension.
+    const everywhere = (command: string): [string, string][] => [
+        ["harness/suites.toml", suite(command)],
+        ["tools/guard/package.json", scripts({ test: command })],
+        [".github/workflows/ci.yml", workflow(command)],
+        [".githooks/pre-commit", hook(command)],
+        ["tools/ci/run.sh", hook(command)],
+        ["tools/ci/run", hook(command)],
+        ["tools/ci/run.bash", `#!/usr/bin/env bash\nset -euo pipefail\n${command}\n`],
+    ];
+
+    it("rejects every other shell form that swallows a check's failure", () => {
+        for (const command of [
+            "vitest run; exit 0",
+            "vitest run; true",
+            "vitest run | cat",
+            "vitest run | tee vitest.log",
+            "vitest run || echo failed",
+            "vitest run || printf done",
+            "vitest run || (exit 0)",
+            "vitest run || /bin/true",
+            "vitest run || /usr/bin/true",
+            "vitest run || return 0",
+            "if vitest run; then echo passed; fi",
+            "vitest run &",
+            "! vitest run",
+            "set +e; vitest run",
+            "set +o errexit; vitest run",
+        ]) {
+            for (const [path, src] of everywhere(command)) {
+                expect(rules(path, src), `${path}: ${command}`).toContain("suppression");
+            }
+        }
+    });
+
+    // A JavaScript runner that hands a command to a shell is a command file as much as a script.
+    it("reads the commands a .mjs or .cjs runner hands to a shell", () => {
+        const plants: [string, string][] = [
+            [
+                "tools/ci/run.mjs",
+                j(
+                    'import { execSync } from "node:child_process";\n',
+                    'execSync("vitest run |',
+                    '| true", { stdio: "inherit" });\n',
+                ),
+            ],
+            [
+                "tools/ci/run.cjs",
+                j(
+                    'const { spawnSync } = require("node:child_process");\n',
+                    'spawnSync("sh", ["-c", "cargo clippy --workspace --all-targets |',
+                    '| true"]);\n',
+                ),
+            ],
+        ];
+        for (const [path, src] of plants) {
+            expect(rules(path, src), path).toContain("suppression");
+        }
+    });
+
+    // Each flag narrows, skips or replaces a check the tiers count on (D8, sections 6.9 and 6.10).
+    it("rejects the flags that weaken a test, lint, type, format or mutation check", () => {
+        for (const command of [
+            "vitest run --passWithNoTests",
+            "vitest run --exclude tests/repo.test.ts",
+            "vitest run -t parses",
+            "vitest run --testNamePattern parses",
+            "vitest run --coverage.exclude src/scan.ts",
+            "eslint .",
+            "eslint --max-warnings 0 --quiet .",
+            "eslint --max-warnings 0 --rule 'no-console: off' .",
+            "eslint --max-warnings 0 --no-config-lookup .",
+            "eslint --max-warnings 0 -c other.config.js .",
+            "eslint --max-warnings 0 --config other.config.js .",
+            "eslint --max-warnings 0 --ignore-pattern src .",
+            "tsc -p packages/config/tsconfig.json --noCheck",
+            "tsc -p packages/config/tsconfig.json --strict false",
+            "tsc -p other.json",
+            "prettier --check --no-config .",
+            "prettier --write .",
+            "turbo run check --dry",
+            "turbo run check --dry-run",
+            "cargo +stable test --workspace --release --locked",
+            "cargo test --workspace --release --locked --lib",
+            "cargo test --workspace --release --locked -- --skip slow",
+            "cargo fmt --all",
+            "cargo clippy --workspace --exclude sim --all-targets --locked -- -D warnings",
+            "cargo clippy --workspace --locked -- -D warnings",
+            "cargo mutants --workspace --check",
+            "cargo llvm-cov --workspace --ignore-filename-regex sim --json",
+            "stryker run other.config.js",
+            "stryker run ../../packages/config/stryker.config.js --dryRunOnly",
+            "NODE_OPTIONS=--require=./preload.cjs vitest run",
+            'NODE_OPTIONS="--import ./preload.mjs" pnpm check',
+        ]) {
+            for (const [path, src] of everywhere(command)) {
+                expect(rules(path, src), `${path}: ${command}`).toContain("suppression");
+            }
+        }
+    });
+
+    it("keeps format:write as the one package script that writes with Prettier", () => {
+        const root = scripts({
+            format: "prettier --check --ignore-path packages/config/prettierignore .",
+            "format:write": "prettier --write --ignore-path packages/config/prettierignore .",
+            typecheck: "tsc -p packages/config/tsconfig.json",
+            mutate: "stryker run ../../packages/config/stryker-cli.config.js",
+        });
+        expect(rules("package.json", root)).toEqual([]);
+        expect(rules("package.json", scripts({ check: "prettier --write ." }))).toContain(
+            "suppression",
+        );
+    });
+
+    // rustc reads lint attributes from -Zcrate-attr, cargo reads rustflags from more variables than
+    // RUSTFLAGS, a wrapper can rewrite every rustc call, CLIPPY_CONF_DIR swaps clippy.toml and
+    // RUSTUP_TOOLCHAIN swaps the pinned nightly (A8, D8).
+    it("rejects crate attributes, rustflags variables, wrappers, clippy configs and toolchains", () => {
+        const attr = j("-Zcrate-attr=exp", 'ect(clippy::print_stdout, reason = "x")');
+        const clippy = "cargo clippy --workspace --all-targets --locked -- -D warnings";
+        const plants: [string, string][] = [
+            ...everywhere(`RUSTFLAGS='${attr}' ${clippy}`),
+            ...everywhere(`${clippy} ${j("-Z crate-attr=al", "low(warnings)")}`),
+            ...everywhere(`CARGO_BUILD_RUSTFLAGS=${a}clippy::print_stdout ${clippy}`),
+            ...everywhere(
+                `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS=${a}clippy::panic ${clippy}`,
+            ),
+            ...everywhere(`RUSTC_WRAPPER=./lax ${clippy}`),
+            ...everywhere(`RUSTC_WORKSPACE_WRAPPER=./lax ${clippy}`),
+            ...everywhere(`CLIPPY_CONF_DIR=lax ${clippy}`),
+            ...everywhere(`RUSTUP_TOOLCHAIN=stable ${clippy}`),
+            [
+                ".github/workflows/ci.yml",
+                workflow(
+                    "pnpm validate --tier quick",
+                    "        env:\n            CLIPPY_CONF_DIR: lax",
+                ),
+            ],
+            [
+                ".github/workflows/ci.yml",
+                workflow(
+                    "pnpm validate --tier quick",
+                    `        env:\n            CARGO_BUILD_RUSTFLAGS: ${a}clippy::print_stdout`,
+                ),
+            ],
+            [
+                ".github/workflows/ci.yml",
+                workflow(
+                    "pnpm validate --tier quick",
+                    "        env:\n            RUSTUP_TOOLCHAIN: stable",
+                ),
+            ],
+            [
+                ".github/workflows/ci.yml",
+                [
+                    "on: [push, pull_request]",
+                    "env:",
+                    `    RUSTFLAGS: "${attr}"`,
+                    "jobs:",
+                    "    quick:",
+                    "        runs-on: ubuntu-24.04",
+                    "        steps:",
+                    "            - run: pnpm validate --tier quick",
+                    "",
+                ].join("\n"),
+            ],
+            [
+                "tools/ci/run.sh",
+                hook(`export CARGO_BUILD_RUSTFLAGS="${a}clippy::print_stdout"\n${clippy}`),
+            ],
+            ["tools/ci/run.sh", hook(`export CLIPPY_CONF_DIR=lax\n${clippy}`)],
+            [".cargo/config.toml", `[build]\nrustflags = [${JSON.stringify(attr)}]\n`],
+            [".cargo/config.toml", '[build]\nrustc-wrapper = "./lax"\n'],
+            [".cargo/config.toml", '[build]\nrustc-workspace-wrapper = "./lax"\n'],
+            [".cargo/config.toml", '[env]\nCLIPPY_CONF_DIR = { value = "lax", relative = true }\n'],
+            [".cargo/config.toml", '[env]\nRUSTC_WRAPPER = "./lax"\n'],
+            [
+                ".cargo/config.toml",
+                `[target.x86_64-unknown-linux-gnu]\nrustflags = [${JSON.stringify(attr)}]\n`,
+            ],
+        ];
+        for (const [path, src] of plants) {
+            expect(rules(path, src), `${path}: ${src}`).toContain("suppression");
+        }
+    });
+
+    // A job that never runs or a trigger that skips paths turns a tier green without running it.
+    it("rejects a workflow job switched off by a constant and a trigger that skips paths", () => {
+        const plants = [
+            workflow("pnpm validate --tier quick", "        if: false"),
+            workflow("pnpm validate --tier quick", "        if: ${{ false }}"),
+            [
+                "on:",
+                "    push:",
+                "    pull_request:",
+                "        paths-ignore:",
+                '            - "crates/**"',
+                "jobs:",
+                "    quick:",
+                "        runs-on: ubuntu-24.04",
+                "        steps:",
+                "            - run: pnpm validate --tier quick",
+                "",
+            ].join("\n"),
+        ];
+        for (const src of plants) {
+            expect(rules(".github/workflows/ci.yml", src), src).toContain("suppression");
         }
     });
 });
@@ -1750,6 +1963,24 @@ describe("files a build branch may not change (section 7.1, monorepo.md Rules)",
         expect(protectedChanges([])).toEqual([]);
     });
 
+    // Snapshots are test expectations, the planted-bug crate and its script are the A8 and ABI-15
+    // test assets, and a .tsx entry file is an interface entry file like index.ts.
+    it("lists snapshots, the planted-bug assets and .tsx entry files", () => {
+        const changed = [
+            "packages/client/src/__snapshots__/session.test.ts.snap",
+            "apps/web/src/__snapshots__/stage.spec.tsx.snap",
+            "crates/sim/src/snapshots/sim__step__steps.snap",
+            "tools/guard/plants/plant.sh",
+            "tools/guard/plants/Cargo.toml",
+            "tools/guard/plants/src/lib.rs",
+            "packages/ui/src/index.tsx",
+        ];
+        expect(protectedChanges(changed)).toEqual(changed);
+        expect(protectedChanges(["packages/ui/src/button.tsx", "tools/guard/src/scan.ts"])).toEqual(
+            [],
+        );
+    });
+
     it("lists every protected path in a change", () => {
         const changed = [
             "budgets.toml",
@@ -1963,6 +2194,16 @@ describe("inline Rust tests are protected like tests folders (section 7.1 step 3
         ]) {
             expect(inlineTests(src), src).toBe("");
         }
+    });
+
+    it("finds a bare #[test] item and a test module that has no cfg(test)", () => {
+        const bare = "#[test]\nfn steps() {\n    assert_eq!(1 + 1, 2);\n}";
+        expect(inlineTests(`pub fn a() {}\n\n${bare}\n\nfn after() {}\n`)).toContain(bare);
+        const unconfigured = module.replace("#[cfg(test)]\n", "");
+        const found = inlineTests(`pub fn a() {}\n\n${unconfigured}\n\nfn after() {}\n`);
+        expect(found).toContain("fn steps()");
+        expect(found).toContain("assert_eq!(step(1), 2);");
+        expect(found).not.toContain("fn after");
     });
 
     it("reads to the end of a file whose test module never closes", () => {
@@ -2426,6 +2667,76 @@ describe("the guard command", () => {
             expect(run(dir, ["--staged", flag]).status, flag).not.toBe(0);
         }
     });
+
+    // rustc and tsc compile a source file with a NUL byte in a comment, so the byte can't take the
+    // file out of the scan.
+    it("scans a Rust or TypeScript file that holds a NUL byte, in both scans", async () => {
+        const files = {
+            "crates/sim/src/step.rs": j(
+                "// \u0000\n#[exp",
+                'ect(clippy::print_stdout, reason = "x")]\npub fn f() {}\n',
+            ),
+            "packages/client/src/index.ts": j(
+                "// \u0000\n// @t",
+                "s-expect-error: a description\nexport const a: number = 1;\n",
+            ),
+        };
+        const dir = scratch(files);
+        const repo = (await scanRepo(dir)).map((v) => v.path);
+        const staged = scanStaged(dir).map((v) => v.path);
+        for (const path of Object.keys(files)) {
+            expect(repo, path).toContain(path);
+            expect(staged, path).toContain(path);
+        }
+        expect(run(dir, ["--staged"]).status).toBe(1);
+        expect(run(dir, ["--all"]).status).toBe(1);
+    });
+
+    // An inline test is protected whether or not cfg(test) sits on it, and a test module's file is
+    // protected wherever #[path] puts it (7.1 step 3).
+    it("fails when a build commit changes a bare #[test] or a test module's #[path] file", () => {
+        const bare = (body: string): string =>
+            `pub fn step(x: u32) -> u32 {\n    x + 1\n}\n\n#[test]\nfn steps() {\n    ${body}\n}\n`;
+        const module = (body: string): string =>
+            `pub fn step(x: u32) -> u32 {\n    x + 1\n}\n\nmod tests {\n    #[test]\n    fn steps() {\n        ${body}\n    }\n}\n`;
+        for (const [name, make] of [
+            ["a bare test", bare],
+            ["a test module without cfg(test)", module],
+        ] as const) {
+            const path = "crates/sim/src/step.rs";
+            const dir = scratch({ "budgets.toml": "[size]\n" });
+            const tests = commit(dir, { [path]: make("assert_eq!(super::step(1), 2);") }, "tests");
+            commit(dir, { [path]: make("assert_eq!(1, 1);") }, "build");
+            const { status, out } = run(dir, ["--protected", tests]);
+            expect(status, name).toBe(1);
+            expect(out, name).toContain(path);
+        }
+        const dir = scratch({ "budgets.toml": "[size]\n" });
+        const tests = commit(
+            dir,
+            {
+                "crates/sim/src/step.rs": '#[cfg(test)]\n#[path = "checks.rs"]\nmod tests;\n',
+                "crates/sim/src/checks.rs": "#[test]\nfn steps() {\n    assert_eq!(2, 1 + 1);\n}\n",
+            },
+            "tests",
+        );
+        commit(dir, { "crates/sim/src/checks.rs": "#[test]\nfn steps() {}\n" }, "build");
+        const { status, out } = run(dir, ["--protected", tests]);
+        expect(status).toBe(1);
+        expect(out).toContain("crates/sim/src/checks.rs");
+    });
+
+    it("fails when a build commit changes a doctest in a src file", () => {
+        const path = "crates/sim/src/step.rs";
+        const doc = (line: string): string =>
+            `/// \`\`\`\n/// ${line}\n/// \`\`\`\npub fn step(x: u32) -> u32 {\n    x + 1\n}\n`;
+        const dir = scratch({ "budgets.toml": "[size]\n" });
+        const tests = commit(dir, { [path]: doc("assert_eq!(sim::step(1), 2);") }, "tests");
+        commit(dir, { [path]: doc("assert_eq!(1, 1);") }, "build");
+        const { status, out } = run(dir, ["--protected", tests]);
+        expect(status).toBe(1);
+        expect(out).toContain(path);
+    });
 });
 
 describe("the coverage gate (section 6.10, budgets.toml [coverage])", () => {
@@ -2711,5 +3022,281 @@ describe("the coverage gate (section 6.10, budgets.toml [coverage])", () => {
                 ["packages/db/src/c.ts", 1, 1],
             ]),
         );
+    });
+});
+
+// The forms below each passed clippy, the type checker or the test runner in review while the
+// guard read past them (D8, A8, section 6.10). The words are split so this file passes its scan.
+describe("lint attributes and compile-time switches in the forms rustc reads (D8, A8)", () => {
+    const step = "crates/sim/src/step.rs";
+
+    it("rejects allow and expect attributes written as raw identifiers", () => {
+        for (const src of [
+            j("#[r#al", 'low(clippy::print_stdout, reason = "x")]\nfn f() {}\n'),
+            j("#[r#exp", 'ect(clippy::print_stdout, reason = "x")]\nfn f() {}\n'),
+            j("#![r#al", "low(dead_code)]\n"),
+            j("#[cfg_attr(test, r#al", "low(dead_code))]\nfn f() {}\n"),
+        ]) {
+            expect(rules(step, src), src).toContain("suppression");
+        }
+    });
+
+    // Code under cfg(not(clippy)) is what cargo build compiles and clippy never sees, and code
+    // under cfg(not(coverage)) is compiled into releases and left out of cargo llvm-cov.
+    it("rejects code compiled only for clippy, only outside it, or only outside coverage", () => {
+        for (const src of [
+            "#[cfg(not(clippy))]\npub fn f() {}\n",
+            "#[cfg(clippy)]\npub fn f() {}\n",
+            '#[cfg(all(not(clippy), feature = "x"))]\npub fn f() {}\n',
+            '#[cfg_attr(clippy, path = "lax.rs")]\nmod real;\n',
+            "pub fn f() -> bool {\n    cfg!(clippy)\n}\n",
+            "#[cfg(not(coverage))]\npub fn f() {}\n",
+            "#[cfg(coverage)]\npub fn f() {}\n",
+            "#[cfg(any(coverage, test))]\npub fn f() {}\n",
+            "#[cfg(not(coverage_nightly))]\npub fn f() {}\n",
+        ]) {
+            expect(rules(step, src), src).toContain("suppression");
+        }
+        for (const src of [
+            'fn main() {\n    println!("cargo::rustc-check-cfg=cfg(coverage)");\n}\n',
+            'fn main() {\n    println!("cargo::rustc-check-cfg=cfg(clippy)");\n}\n',
+            'fn main() {\n    println!("cargo:rustc-cfg=clippy");\n}\n',
+        ]) {
+            expect(rules("crates/sim/build.rs", src), src).toContain("suppression");
+        }
+    });
+
+    it("accepts the cfg conditions the engine needs", () => {
+        for (const src of [
+            "#[cfg(test)]\nmod tests {}\n",
+            '#[cfg(target_arch = "wasm32")]\npub fn f() {}\n',
+            '#[cfg(feature = "coverage-report")]\npub fn f() {}\n',
+            "// cfg(not(clippy)) is banned\npub fn f() {}\n",
+        ]) {
+            expect(rules(step, src), src).toEqual([]);
+        }
+    });
+
+    // The guard scans only .rs files as Rust, so code pulled in from another extension or from a
+    // file a build script writes is code it never reads.
+    it("rejects include! of a file the guard does not scan as Rust", () => {
+        for (const src of [
+            'include!("gen.inc");\n',
+            'include!("tables.in");\n',
+            'include ! ("gen.inc");\n',
+            'include!(concat!(env!("OUT_DIR"), "/gen.rs"));\n',
+            'include!(env!("GENERATED"));\n',
+        ]) {
+            expect(rules(step, src), src).toContain("suppression");
+        }
+        expect(rules(step, 'include!("tables.rs");\n')).toEqual([]);
+    });
+
+    it("rejects the 32-bit float written as a literal suffix", () => {
+        for (const src of [
+            "pub const H: f64 = 0.5f64 + (0.5f32 as f64);\n",
+            "let h = 1f32;\n",
+            "let h = 1_f32;\n",
+            "let h = 2.0e3f32;\n",
+        ]) {
+            expect(rules(step, src), src).toContain("f32-type");
+        }
+        expect(rules("crates/sim/src/math.rs", "let h = 0.5f32;\n")).toEqual([]);
+        expect(rules(step, "let h = 0.5f64;\nlet m = 0x1f32;\n")).toEqual([]);
+    });
+});
+
+describe("lint tables read as Cargo parses them (A8)", () => {
+    const allow = j("al", "low");
+    const committed = readFileSync(join(root, "Cargo.toml"), "utf8");
+
+    it("rejects a lowered level in every TOML form of the workspace lint table", () => {
+        const plants = [
+            `[workspace.lints.clippy]\ncast_possible_truncation = """${allow}"""\n`,
+            `[workspace.lints.clippy]\ncast_possible_truncation = '''${allow}'''\n`,
+            `[workspace.lints.clippy]\ndisallowed_methods = "${allow}"\n`,
+            `[workspace."lints".clippy]\nfloat_cmp = "${allow}"\n`,
+            `[workspace.lints."clippy"]\nfloat_cmp = "${allow}"\n`,
+            `[ "workspace" . 'lints' . clippy ]\nfloat_cmp = "${allow}"\n`,
+            `[workspace]\n"lints"."clippy"."float_cmp" = "${allow}"\n`,
+            `[workspace]\nlints.clippy = { float_cmp = "${allow}" }\n`,
+            `[workspace.lints]\nclippy = { float_cmp = "${allow}", panic = "deny" }\n`,
+            `workspace = { lints = { clippy = { float_cmp = "warn" } } }\n`,
+            `[workspace.lints.clippy]\nfloat_cmp = { level = """${allow}""" }\n`,
+            `[workspace.lints.rust]\nunsafe_code = "\\u0061llow"\n`,
+        ];
+        for (const src of plants) {
+            expect(rules("Cargo.toml", src), src).toContain("suppression");
+        }
+    });
+
+    it("rejects a lowered level in every TOML form of a crate's lint table", () => {
+        const pkg = '[package]\nname = "sim"\n\n[lints]\nworkspace = true\n';
+        for (const src of [
+            `${pkg}\n["lints".clippy]\nfloat_cmp = "${allow}"\n`,
+            `${pkg}\n[lints."rust"]\nunsafe_code = """${allow}"""\n`,
+        ]) {
+            expect(rules("crates/sim/Cargo.toml", src), src).toContain("suppression");
+        }
+    });
+
+    // A8 names the lints the workspace denies and abi-v1.md 2.4 adds disallowed_methods; taking
+    // one out of the root table switches it off for every crate.
+    it("rejects a root lint table that leaves out a lint A8 or abi-v1.md 2.4 requires", () => {
+        expect(rules("Cargo.toml", committed)).toEqual([]);
+        for (const lint of [
+            "unsafe_code",
+            "float_cmp",
+            "cast_possible_truncation",
+            "unwrap_used",
+            "expect_used",
+            "panic",
+            "todo",
+            "unimplemented",
+            "disallowed_types",
+            "disallowed_methods",
+        ]) {
+            const without = committed
+                .split("\n")
+                .filter((line) => !new RegExp(`^${lint}\\s*=`).test(line))
+                .join("\n");
+            expect(without, lint).not.toBe(committed);
+            expect(rules("Cargo.toml", without), lint).toContain("suppression");
+        }
+    });
+
+    // Cargo runs no test target it was told to skip, so cargo test exits 0 with failing tests.
+    it("rejects a crate manifest that turns off its tests", () => {
+        const head = '[package]\nname = "sim"\nversion.workspace = true\n';
+        const pkg = `${head}\n[lints]\nworkspace = true\n`;
+        for (const src of [
+            `${pkg}\n[lib]\ntest = false\n`,
+            `${pkg}\n[lib]\ndoctest = false\n`,
+            `${head}autotests = false\n\n[lints]\nworkspace = true\n`,
+            `${pkg}\n[[test]]\nname = "step"\nrequired-features = ["never"]\n`,
+            `${pkg}\n[[test]]\nname = "step"\ntest = false\n`,
+            `${pkg}\n[[bin]]\nname = "wbx"\ntest = false\n`,
+        ]) {
+            expect(rules("crates/sim/Cargo.toml", src), src).toContain("suppression");
+        }
+    });
+});
+
+describe("coverage hints in every form V8 and Node read (section 6.10)", () => {
+    it("rejects the JSDoc, legal-comment, @preserve and node:coverage forms", () => {
+        const hints = [
+            j("/** v8 ig", "nore start */\n"),
+            j("/** v8 ig", "nore next */\n"),
+            j("/*! v8 ig", "nore next */\n"),
+            j("/* @preserve v8 ig", "nore start */\n"),
+            j("/* @preserve c8 ig", "nore next */\n"),
+            j("/* node:coverage ig", "nore next */\n"),
+            j("// node:coverage ig", "nore next\n"),
+            j("/* node:coverage dis", "able */\n"),
+        ];
+        for (const hint of hints) {
+            for (const path of ["packages/client/src/index.ts", "tools/ci/run.mjs"]) {
+                const src = `export const a = 1;\n${hint}export const b = a > 0 ? 1 : 2;\n`;
+                expect(rules(path, src), `${path}: ${hint}`).toContain("suppression");
+            }
+        }
+    });
+});
+
+describe("test doubles beyond the mocking libraries (section 6.1)", () => {
+    it("rejects Vitest stubs and mock returns, node:test mocks, nock and undici's MockAgent", () => {
+        const spy = 'vi.spyOn(api, "load").mock';
+        const plants: [string, string][] = [
+            ["packages/client/tests/a.test.ts", j(spy, "ReturnValue(1);\n")],
+            ["packages/client/tests/a.test.ts", j(spy, "Implementation(() => 1);\n")],
+            ["packages/client/tests/a.test.ts", j(spy, "ResolvedValue(1);\n")],
+            ["packages/client/tests/a.test.ts", j("vi.stub", 'Global("fetch", fake);\n')],
+            ["packages/db/tests/b.test.ts", imp("{ mock }", "node:test")],
+            [
+                "packages/db/tests/b.test.ts",
+                j('import test from "node:test";\ntest.mo', 'ck.method(api, "load");\n'),
+            ],
+            ["apps/server/tests/c.test.ts", imp("nock", j("no", "ck"))],
+            ["apps/server/tests/c.test.ts", imp(j("{ Mock", "Agent }"), "undici")],
+        ];
+        for (const [path, src] of plants) {
+            expect(rules(path, src), `${path}: ${src}`).toContain("mocking");
+        }
+        const deps = { devDependencies: { [j("no", "ck")]: "14.0.0" } };
+        expect(rules("apps/server/package.json", `${JSON.stringify(deps)}\n`)).toContain("mocking");
+    });
+});
+
+describe("configs that narrow, skip or replay a check (A8, D8, monorepo.md Configs)", () => {
+    it("rejects package-level Vitest, Vite and Turborepo configs", () => {
+        const plants: [string, string][] = [
+            [
+                "tools/guard/vitest.config.ts",
+                'export default { test: { include: ["nothing/**"], passWithNoTests: true } };\n',
+            ],
+            ["packages/client/vitest.config.mts", "export default {};\n"],
+            ["apps/web/vite.config.ts", "export default {};\n"],
+            ["packages/client/vitest.workspace.ts", "export default [];\n"],
+            [
+                "tools/guard/turbo.json",
+                '{ "extends": ["//"], "tasks": { "test": { "inputs": ["package.json"] } } }\n',
+            ],
+            ["packages/client/turbo.json", '{ "extends": ["//"] }\n'],
+            ["apps/web/turbo.jsonc", '{ "extends": ["//"] }\n'],
+        ];
+        for (const [path, src] of plants) {
+            expect(rules(path, src), path).toContain("suppression");
+        }
+    });
+
+    // Prettier reads a "prettier" key from the nearest package.json, and pnpm reads package.yaml
+    // as a manifest, so either can set one package's formatting (D8: 4 spaces, double quotes).
+    it("rejects Prettier settings in a nested manifest and a package.yaml anywhere", () => {
+        const nested = { name: "x", prettier: { tabWidth: 2, singleQuote: true } };
+        expect(rules("packages/client/package.json", `${JSON.stringify(nested)}\n`)).toContain(
+            "suppression",
+        );
+        expect(rules("packages/client/package.yaml", "name: x\n")).toContain("suppression");
+        expect(rules("package.yaml", "name: x\n")).toContain("suppression");
+        const top = { name: "x", prettier: "@wishbox/config/prettier" };
+        expect(rules("package.json", `${JSON.stringify(top)}\n`)).toEqual([]);
+    });
+
+    it("rejects a toolchain file that rustup reads before the root rust-toolchain.toml", () => {
+        for (const [path, src] of [
+            ["rust-toolchain", "stable\n"],
+            ["crates/sim/rust-toolchain", "stable\n"],
+            ["crates/sim/rust-toolchain.toml", '[toolchain]\nchannel = "stable"\n'],
+        ] as const) {
+            expect(rules(path, src), path).toContain("suppression");
+        }
+    });
+
+    // pnpm applies nodeOptions to every script it runs, a preload included.
+    it("rejects a Node preload set for every pnpm script", () => {
+        const workspace = 'packages:\n    - "packages/*"\n';
+        expect(
+            rules("pnpm-workspace.yaml", `${workspace}nodeOptions: "--require=./preload.cjs"\n`),
+        ).toContain("suppression");
+        expect(rules(".npmrc", "node-options=--require=./preload.cjs\n")).toContain("suppression");
+        expect(rules("pnpm-workspace.yaml", workspace)).toEqual([]);
+    });
+
+    // The public API diff of 7.3 is api-extractor's report, so switching it off or moving it out
+    // of the protected etc/ folder empties the diff.
+    it("rejects an api-extractor config that turns off or moves the API report", () => {
+        for (const src of [
+            '{ "apiReport": { "enabled": false } }\n',
+            '{ "apiReport": { "enabled": true, "reportFolder": "<projectFolder>/elsewhere/" } }\n',
+        ]) {
+            expect(rules("packages/client/api-extractor.json", src), src).toContain("suppression");
+        }
+    });
+
+    it("rejects a tsconfig that allows unreachable code or unused labels", () => {
+        for (const flag of ["allowUnreachableCode", "allowUnusedLabels"]) {
+            const src = `${JSON.stringify({ compilerOptions: { [flag]: true } }, null, 4)}\n`;
+            expect(rules("packages/config/tsconfig.json", src), flag).toContain("suppression");
+        }
     });
 });
