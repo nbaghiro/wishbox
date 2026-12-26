@@ -368,7 +368,7 @@ const FULL_SCHEMA = {
 
 const CONTEXT = `You are working in the Wishbox monorepo at ${REPO}.
 Live model calls take the API key from ANTHROPIC_API_KEY; if it isn't set, run
-`set -a; . "$HOME/.config/wishbox/anthropic.env"; set +a` in the same shell first. Never print,
+\`set -a; . "$HOME/.config/wishbox/anthropic.env"; set +a\` in the same shell first. Never print,
 log, copy or commit the key, and keep each run inside its budgets.toml [cost_usd] cap.
 The plan of record is docs/build-plan.md; the layout and rules are docs/monorepo.md and
 CLAUDE.md. The live specs are in docs/spec/; docs/design/ is the archive of older design docs.
