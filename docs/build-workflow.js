@@ -367,6 +367,9 @@ const FULL_SCHEMA = {
 };
 
 const CONTEXT = `You are working in the Wishbox monorepo at ${REPO}.
+Live model calls take the API key from ANTHROPIC_API_KEY; if it isn't set, run
+`set -a; . "$HOME/.config/wishbox/anthropic.env"; set +a` in the same shell first. Never print,
+log, copy or commit the key, and keep each run inside its budgets.toml [cost_usd] cap.
 The plan of record is docs/build-plan.md; the layout and rules are docs/monorepo.md and
 CLAUDE.md. The live specs are in docs/spec/; docs/design/ is the archive of older design docs.
 Read the plan's row for your unit in section 5.2, the resolutions it cites in
@@ -416,7 +419,7 @@ the tests, budgets.toml, corpus expectations, cassettes, known-failures.toml or
 tools/guard/exceptions.toml. If the unit can't be done without changing a frozen interface,
 stop, commit what you have, and report interfaceChangeNeeded with the change you need. Commit
 with single-line imperative messages. If the branch has a work-in-progress commit from a stopped
-run, keep what is sound in it and finish from there. Before you finish, run git checkout --detach.`;
+run, keep what is sound in it and finish from there. Before you finish, run git checkout --detach.${approvalNote(u)}`;
 }
 
 function spikePrompt(u) {
@@ -435,6 +438,9 @@ Keep claims inside the evidence. Commit, then run git checkout --detach.`;
 
 const REPAIR_ROUNDS = (args && args.repairRounds) || 2;
 const REVIEW_NOTE = (args && args.reviewNote) || "";
+// Founder decisions for one unit, keyed by unit id, given to its build agents and reviewers.
+const APPROVED = (args && args.approved) || {};
+const approvalNote = (u) => (APPROVED[u.id] ? `\n\nApproved by the founder for this unit: ${APPROVED[u.id]}` : "");
 
 const TESTS_FIX_SCHEMA = {
     type: "object",
@@ -473,7 +479,7 @@ and every applicable CI tier pass. Remove any suppression rather than adding one
 edit the tests, budgets.toml, corpus expectations, cassettes, known-failures.toml or
 tools/guard/exceptions.toml. If a problem can't be fixed without changing a frozen interface,
 report interfaceChangeNeeded. Commit with single-line imperative messages, then run
-git checkout --detach.`;
+git checkout --detach.${approvalNote(u)}`;
 }
 
 function verifyPrompt(u, testsCommit) {
@@ -492,7 +498,7 @@ list no test file, harness oracle, budgets.toml, corpus expectation, cassette,
 known-failures.toml or tools/guard/exceptions.toml (tools/guard's --protected mode does this
 check; run it with ${testsCommit} as the base). The tests agent's commits end at ${testsCommit};
 any later change to those files is a fail. Give evidence for each criterion (a command and its
-result, or a file and line). Pass only if every criterion is met. Don't commit anything.${REVIEW_NOTE ? `\n\n${REVIEW_NOTE}` : ""}`;
+result, or a file and line). Pass only if every criterion is met. Don't commit anything.${REVIEW_NOTE ? `\n\n${REVIEW_NOTE}` : ""}${approvalNote(u)}`;
 }
 
 function integratePrompt(passed) {
