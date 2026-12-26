@@ -5,14 +5,26 @@
     },
     "include": [
         "../../packages/**/*.ts",
+        "../../packages/**/*.mts",
+        "../../packages/**/*.cts",
         "../../packages/**/*.tsx",
         "../../apps/**/*.ts",
+        "../../apps/**/*.mts",
+        "../../apps/**/*.cts",
         "../../apps/**/*.tsx",
         "../../tools/**/*.ts",
+        "../../tools/**/*.mts",
+        "../../tools/**/*.cts",
         "../../harness/**/*.ts",
+        "../../harness/**/*.mts",
+        "../../harness/**/*.cts",
         "../../harness/**/*.tsx",
         "../../evals/**/*.ts",
-        "../../fuzz/**/*.ts"
+        "../../evals/**/*.mts",
+        "../../evals/**/*.cts",
+        "../../fuzz/**/*.ts",
+        "../../fuzz/**/*.mts",
+        "../../fuzz/**/*.cts"
     ],
     "exclude": ["../../**/node_modules", "../../**/dist"]
 }

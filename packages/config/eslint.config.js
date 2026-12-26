@@ -5,6 +5,8 @@ import tseslint from "typescript-eslint";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
+const typescript = ["ts", "tsx", "mts", "cts"];
+
 const owned = [
     { names: ["drizzle-orm", "drizzle-kit", "pg"], owner: "packages/db" },
     { names: ["@anthropic-ai/sdk"], owner: "packages/agents" },
@@ -35,18 +37,18 @@ const ownershipRule = (except) => [
 
 const ownership = [
     {
-        files: ["**/*.ts", "**/*.tsx"],
+        files: typescript.map((ext) => `**/*.${ext}`),
         ignores: owned.map(({ owner }) => `${owner}/**`),
         rules: { "no-restricted-imports": ownershipRule("") },
     },
     ...owned.map(({ owner }) => ({
-        files: [`${owner}/**/*.ts`, `${owner}/**/*.tsx`],
+        files: typescript.map((ext) => `${owner}/**/*.${ext}`),
         rules: { "no-restricted-imports": ownershipRule(owner) },
     })),
 ];
 
 const boundaries = forbidden.map(({ files, names }) => ({
-    files,
+    files: files.flatMap((glob) => typescript.map((ext) => `${glob}/*.${ext}`)),
     rules: {
         "@typescript-eslint/no-restricted-imports": [
             "error",
@@ -77,11 +79,16 @@ export default tseslint.config(
     },
     js.configs.recommended,
     {
-        files: ["**/*.js"],
+        files: ["**/*.js", "**/*.mjs", "**/*.cjs"],
         languageOptions: { globals: globals.node },
+        rules: { "no-console": "error" },
     },
     {
-        files: ["**/*.ts", "**/*.tsx"],
+        files: ["**/*.cjs"],
+        languageOptions: { sourceType: "commonjs" },
+    },
+    {
+        files: typescript.map((ext) => `**/*.${ext}`),
         extends: [tseslint.configs.strictTypeChecked],
         languageOptions: {
             parserOptions: {

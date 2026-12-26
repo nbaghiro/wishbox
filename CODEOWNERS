@@ -44,3 +44,39 @@
 /.githooks/                             @nbaghiro
 /CLAUDE.md                              @nbaghiro
 /CODEOWNERS                             @nbaghiro
+
+# The tests, snapshots and harness oracles the tests agent writes (7.1), and every config below the
+# root that can narrow, skip or replay a check.
+**/tests/                               @nbaghiro
+tests.rs                                @nbaghiro
+*.test.*                                @nbaghiro
+*.spec.*                                @nbaghiro
+**/__snapshots__/                       @nbaghiro
+**/snapshots/                           @nbaghiro
+*.snap                                  @nbaghiro
+/harness/sessions/oracles.ts            @nbaghiro
+/harness/sessions/oracles/              @nbaghiro
+/harness/sessions/src/oracles.ts        @nbaghiro
+/harness/sessions/src/oracles/          @nbaghiro
+/packages/*/src/index.tsx               @nbaghiro
+/tools/*/Cargo.toml                     @nbaghiro
+api-extractor.json                      @nbaghiro
+turbo.json                              @nbaghiro
+turbo.jsonc                             @nbaghiro
+vitest.config.*                         @nbaghiro
+vite.config.*                           @nbaghiro
+vitest.workspace.*                      @nbaghiro
+tsconfig*.json                          @nbaghiro
+eslint.config.*                         @nbaghiro
+prettier.config.*                       @nbaghiro
+.prettierrc*                            @nbaghiro
+.editorconfig                           @nbaghiro
+package.yaml                            @nbaghiro
+.npmrc                                  @nbaghiro
+rust-toolchain                          @nbaghiro
+rust-toolchain.toml                     @nbaghiro
+clippy.toml                             @nbaghiro
+.clippy.toml                            @nbaghiro
+rustfmt.toml                            @nbaghiro
+.rustfmt.toml                           @nbaghiro
+**/.cargo/                              @nbaghiro

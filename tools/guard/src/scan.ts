@@ -62,7 +62,7 @@ const floatFunctions = [
 const rustRules: { rule: string; pattern: RegExp; message: string }[] = [
     {
         rule: "suppression",
-        pattern: new RegExp(w("#\\s*!?\\s*\\[\\s*(al", "low|exp", "ect)\\s*\\("), "g"),
+        pattern: new RegExp(w("#\\s*!?\\s*\\[\\s*(r#)?(al", "low|exp", "ect)\\s*\\("), "g"),
         message: "lint attributes are not allowed; fix the code or change the lint table",
     },
     {
@@ -115,6 +115,22 @@ const integerNames = new Set(["min", "max", "clamp", "signum", "rem_euclid", "di
 const floatOnly = floatFunctions.filter((name) => !integerNames.has(name));
 const floatCall = new RegExp(`\\.\\s*(${floatOnly.join("|")})\\s*\\(`, "g");
 const f32Type = new RegExp(w("\\bf3", "2\\b"), "g");
+const f32Suffix = new RegExp(
+    w("(?<![\\w.])\\d[\\d_]*(\\.\\d[\\d_]*)?([eE][+-]?\\d[\\d_]*)?_?f3", "2\\b"),
+    "g",
+);
+
+// Code compiled only for clippy or only outside it, or only outside coverage, is code one of the
+// checks never sees; clippy's own lint paths are not conditions.
+const cfgStart = /\bcfg(_attr)?\s*!?\s*\(/g;
+const toolCfg = new RegExp(w("\\b(clip", "py|cover", "age\\w*)\\b(?!\\s*::)"));
+const toolCfgFlag = new RegExp(
+    w("rustc-(check-)?cfg\\s*=\\s*(cfg\\s*\\(\\s*)?(clip", "py|cover", "age\\w*)\\b"),
+    "g",
+);
+const toolCheckCfg = new RegExp(w("\\bcfg\\s*\\(\\s*(clip", "py|cover", "age\\w*)\\s*\\)"), "g");
+const compilerKey = /^\s*(build\s*\.\s*)?(rustc|rustdoc)\s*=/gm;
+const includeCall = /\binclude\s*!\s*\(/g;
 const mathFile = "crates/sim/src/math.rs";
 const f32Crates = /^crates\/(sim|script|lumen)\//;
 const sharedStateCrates = /^crates\/(sim|lumen)\//;
@@ -135,7 +151,13 @@ const tsSuppressions: { pattern: RegExp; message: string }[] = [
     },
     {
         pattern: new RegExp(
-            w("(//|/\\*)\\s*(Stry", "ker\\s+(disable|restore)|(v8|c8|istanbul)\\s+ig", "nore)\\b"),
+            w(
+                "\\b(Stry",
+                "ker\\s+(disable|restore)|(v8|c8|istanbul)\\s+ig",
+                "nore|node:cover",
+                "age\\s+(ig",
+                "nore|disable|enable))\\b",
+            ),
             "gi",
         ),
         message: "coverage and mutation directives are not allowed; test the code instead",
@@ -156,8 +178,25 @@ const anyPatterns: RegExp[] = [
     new RegExp(w("\\bas\\s+unknown\\s+", "as\\b"), "g"),
 ];
 
-const tsMocking = new RegExp(w("\\b(vi|jest)\\s*\\.\\s*(do", "M|m)ock\\s*\\("), "g");
-const mockLibraries = new Set([w("si", "non"), w("m", "sw"), "jest-mock", "testdouble"]);
+// Module mocks, stubbed globals, canned returns on spies, node:test's mock and undici's mock agent.
+const tsMocking: RegExp[] = [
+    new RegExp(w("\\b(vi|jest)\\s*\\.\\s*(do", "M|m)ock\\s*\\("), "g"),
+    new RegExp(w("\\b(vi|jest)\\s*\\.\\s*st", "ub[A-Z]\\w*"), "g"),
+    new RegExp(w("\\.\\s*mo", "ck[A-Z]\\w*\\s*\\("), "g"),
+    new RegExp(w("\\bmo", "ck\\s*\\.\\s*(fn|method|getter|setter|module|timers|property)\\b"), "g"),
+    new RegExp(w("\\bMo", "ck(Agent|Pool|Client)\\b"), "g"),
+];
+const nodeTestMock = new RegExp(
+    w("\\bimport\\s*\\{[^}]*\\bmo", "ck\\b[^}]*\\}\\s*from\\s*[\"']node:test[\"']"),
+    "g",
+);
+const mockLibraries = new Set([
+    w("si", "non"),
+    w("m", "sw"),
+    "jest-mock",
+    "testdouble",
+    w("no", "ck"),
+]);
 
 const wasmLoading =
     /\bWebAssembly\s*\.\s*(instantiate|instantiateStreaming|compile|compileStreaming|Module|Instance)\b/g;
@@ -490,7 +529,40 @@ function scanRust(
             add(index, rule, message);
         }
     }
+    for (const m of code.matchAll(cfgStart)) {
+        let depth = 0;
+        let end = m.index + m[0].length - 1;
+        do {
+            depth += code[end] === "(" ? 1 : code[end] === ")" ? -1 : 0;
+            end += 1;
+        } while (depth > 0 && end < code.length);
+        if (toolCfg.test(code.slice(m.index + m[0].length, end))) {
+            add(m.index, "suppression", "no code is compiled only for clippy or outside coverage");
+        }
+    }
+    for (const index of matches(toolCfgFlag, text)) {
+        add(
+            index,
+            "suppression",
+            "a build script never sets or declares the clippy or coverage cfg",
+        );
+    }
+    for (const m of code.matchAll(includeCall)) {
+        const literal = /^\s*b?r?#*"([^"]*)"#*\s*\)/.exec(text.slice(m.index + m[0].length));
+        if (!(literal?.[1] ?? "").endsWith(".rs")) {
+            add(m.index, "suppression", "include! takes only a .rs file the guard scans");
+        }
+    }
     if (path !== mathFile) {
+        if (f32Crates.test(path)) {
+            for (const index of matches(f32Suffix, code)) {
+                add(
+                    index,
+                    "f32-type",
+                    "the 32-bit float type is used only in crates/sim/src/math.rs",
+                );
+            }
+        }
         for (const index of [...matches(floatPath, code), ...matches(floatCall, code)]) {
             add(
                 index,
@@ -549,9 +621,13 @@ function scanScript(
             );
         }
     }
-    for (const index of matches(tsMocking, source.code)) {
+    for (const index of [
+        ...tsMocking.flatMap((pattern) => matches(pattern, source.code)),
+        ...matches(nodeTestMock, text),
+    ]) {
         add(index, "mocking", "mocking libraries are not used (build-plan.md 6.1)");
     }
+    scanSpawnedCommands(source, add);
     if (!inside(path, "packages/engine")) {
         for (const index of matches(wasmLoading, source.code)) {
             add(index, "import-boundary", "only packages/engine loads wasm");
@@ -594,10 +670,11 @@ function scanCargoLints(
     text: string,
     unsafeAllowed: boolean,
     add: (index: number, rule: string, message: string) => void,
-): void {
+): boolean {
     let inLints = false;
     let table = "";
     let offset = 0;
+    let seen = false;
     for (const line of text.split("\n")) {
         const header = /^\s*\[([^\]]*)\]/.exec(line);
         if (header) {
@@ -607,10 +684,12 @@ function scanCargoLints(
         const key = (/^\s*([\w.\s]+?)\s*=/.exec(line)?.[1] ?? "").replace(/\s/g, "");
         const own = unsafeAllowed && !header && engineUnsafeKey(table, key);
         if ((inLints || lintsKey.test(line)) && lowLevel.test(line) && !own) {
+            seen = true;
             add(offset, "suppression", "lint tables deny, forbid or inherit; they never lower one");
         }
         offset += line.length + 1;
     }
+    return seen;
 }
 
 // A crate or tool without `[lints] workspace = true` builds at the default lint levels.
@@ -651,10 +730,112 @@ function lowersUnsafe(text: string): boolean {
     );
 }
 
+function table(value: unknown): Record<string, unknown> {
+    const entries: [string, unknown][] =
+        typeof value === "object" && value !== null && !Array.isArray(value)
+            ? Object.entries(value)
+            : [];
+    return Object.fromEntries(entries);
+}
+
+// The lints A8 names and abi-v1.md 2.4 adds, which the workspace table denies for every crate.
+const requiredLints: Record<string, string[]> = {
+    rust: ["unsafe_code"],
+    clippy: [
+        "float_cmp",
+        "cast_possible_truncation",
+        "unwrap_used",
+        "expect_used",
+        "panic",
+        "todo",
+        "unimplemented",
+        "disallowed_types",
+        "disallowed_methods",
+    ],
+};
+
+// The lint tables as Cargo parses them, so quoted keys, multi-line strings, escapes and inline
+// tables are read like any other form. The workspace root, the manifest that holds
+// [workspace.package], denies every required lint.
+function scanParsedLints(
+    path: string,
+    text: string,
+    unsafeAllowed: boolean,
+    seen: boolean,
+    add: (index: number, rule: string, message: string) => void,
+): void {
+    let manifest: Record<string, unknown>;
+    try {
+        manifest = parse(text);
+    } catch {
+        return;
+    }
+    const workspace = table(manifest["workspace"]);
+    const at = (name: string): number => Math.max(0, text.indexOf(name));
+    for (const [scope, lints] of [
+        ["workspace", table(workspace["lints"])],
+        ["crate", table(manifest["lints"])],
+    ] as const) {
+        for (const [tool, entries] of Object.entries(lints)) {
+            for (const [lint, value] of Object.entries(table(entries))) {
+                const own =
+                    unsafeAllowed && scope === "crate" && tool === "rust" && lint === "unsafe_code";
+                if (lowered.test(levelOf(value)) && !own && !seen) {
+                    add(
+                        at(lint),
+                        "suppression",
+                        "lint tables deny, forbid or inherit; they never lower one",
+                    );
+                }
+            }
+        }
+    }
+    if (path === "Cargo.toml" && "package" in workspace) {
+        const lints = table(workspace["lints"]);
+        for (const [tool, names] of Object.entries(requiredLints)) {
+            for (const lint of names) {
+                if (!/^(deny|forbid)$/.test(levelOf(table(lints[tool])[lint]))) {
+                    add(
+                        0,
+                        "suppression",
+                        `the workspace lint table denies ${tool}::${lint} (A8, abi-v1.md 2.4)`,
+                    );
+                }
+            }
+        }
+    }
+    const pkg = table(manifest["package"]);
+    const lib = table(manifest["lib"]);
+    const targets = ["bin", "test", "example"].flatMap((kind) => {
+        const list = manifest[kind];
+        return (Array.isArray(list) ? list : []).map((target: unknown) => ({
+            kind,
+            target: table(target),
+        }));
+    });
+    const off =
+        pkg["autotests"] === false ||
+        lib["test"] === false ||
+        lib["doctest"] === false ||
+        targets.some(
+            ({ kind, target }) =>
+                target["test"] === false ||
+                target["doctest"] === false ||
+                (kind === "test" &&
+                    Array.isArray(target["required-features"]) &&
+                    target["required-features"].length > 0),
+        );
+    if (off) {
+        add(0, "suppression", "cargo test runs every test target a crate has");
+    }
+}
+
 // A config deeper in the tree replaces or relaxes the shared one for the files beside it, so each
-// lives only where monorepo.md puts it.
+// lives only where monorepo.md puts it. Vitest, Vite and Turborepo configs below the root narrow or
+// replay a package's tests, a nested package.yaml or package.json5 is read as the manifest, and a
+// rust-toolchain file wins over rust-toolchain.toml.
 const configNames =
-    /^(eslint\.config\.[cm]?[jt]s|\.prettierrc.*|prettier\.config\.[cm]?[jt]s|\.editorconfig|\.?(clippy|rustfmt)\.toml)$/;
+    /^(eslint\.config\.[cm]?[jt]s|\.prettierrc.*|prettier\.config\.[cm]?[jt]s|\.editorconfig|\.?(clippy|rustfmt)\.toml|vite(st)?\.config\.[cm]?[jt]s|vitest\.workspace\.([cm]?[jt]s|json)|turbo\.jsonc?|package\.(ya?ml|json5)|rust-toolchain(\.toml)?)$/;
 const configPlaces = new Set([
     "eslint.config.js",
     "packages/config/eslint.config.js",
@@ -662,6 +843,8 @@ const configPlaces = new Set([
     "clippy.toml",
     "rustfmt.toml",
     ".cargo/config.toml",
+    "turbo.json",
+    "rust-toolchain.toml",
 ]);
 
 const strictFlags = [
@@ -684,6 +867,17 @@ const strictFlags = [
     "noUnusedParameters",
 ];
 const strictOff = new RegExp(`"(${strictFlags.join("|")})"\\s*:\\s*false\\b`, "g");
+// Whether a package.json sets a top-level key; pnpm refuses one that does not parse.
+function manifestKey(text: string, key: string): boolean {
+    try {
+        return Object.hasOwn(table(JSON.parse(text)), key);
+    } catch {
+        return false;
+    }
+}
+
+// Unreachable code and unused labels are errors only while these are false.
+const laxOn = /"(allowUnreachableCode|allowUnusedLabels)"\s*:\s*true\b/g;
 
 function scanPlacement(
     path: string,
@@ -696,8 +890,26 @@ function scanPlacement(
         add(0, "suppression", "configs live at the root and in packages/config, never deeper");
     }
     if (/^tsconfig.*\.json$/.test(name)) {
-        for (const index of matches(strictOff, text)) {
+        for (const index of [...matches(strictOff, text), ...matches(laxOn, text)]) {
             add(index, "suppression", "a tsconfig never turns off a strict check");
+        }
+    }
+    if (name === "package.json" && path !== "package.json" && manifestKey(text, "prettier")) {
+        add(0, "suppression", "Prettier settings live only in packages/config");
+    }
+    if (name === "pnpm-workspace.yaml" || name === ".npmrc") {
+        for (const index of matches(/^\s*(nodeOptions|node-options)\s*[:=]/gm, text)) {
+            add(index, "suppression", "no Node preload runs before every pnpm script");
+        }
+    }
+    if (name === "api-extractor.json") {
+        const report = /"apiReport"\s*:\s*\{([^}]*)\}/.exec(text)?.[1] ?? "";
+        const folder = /"reportFolder"\s*:\s*"([^"]*)"/.exec(report)?.[1];
+        if (
+            /"enabled"\s*:\s*false\b/.test(report) ||
+            (folder !== undefined && !/^<projectFolder>\/etc\/?$/.test(folder))
+        ) {
+            add(0, "suppression", "the API report stays on, in the package's etc/ folder");
         }
     }
 }
@@ -707,17 +919,19 @@ function scanPlacement(
 const cargoConfig = /(^|\/)\.cargo\/config(\.toml)?$/;
 
 // Lint levels lowered from the command line, which rustflags and the cargo and rustc command lines
-// pass to every crate.
+// pass to every crate, crate attributes rustc reads from -Zcrate-attr included, and the clippy and
+// coverage cfgs set from outside.
 const lintFlags = new RegExp(
     w(
         "(?<![\\w-])(-A|-W|--cap-lints(?![\\w-])|--(force-)?wa",
         "rn(?![\\w-])|--al",
-        "low(?![\\w-]))",
+        "low(?![\\w-]))|(-Z\\s*|\\b)crate-attr\\b|--cfg[\\s=\"',]*(clip",
+        "py|cover",
+        "age\\w*)\\b",
     ),
     "g",
 );
-const rustContext =
-    /\bcargo\s+[\w-]|\brustc\b|\b(CARGO_ENCODED_RUSTFLAGS|RUSTFLAGS|RUSTDOCFLAGS)\b/;
+const rustContext = /\bcargo\s+[\w-]|\brustc\b|\w*RUST(DOC)?FLAGS\b|\brustflags\b/;
 const clippyRun = /\bcargo\s+clippy\b/;
 const warningsDenied = /(?<![\w-])-D\s*warnings\b/;
 const swallowed = [
@@ -726,15 +940,33 @@ const swallowed = [
 ];
 const eslintWarnings = /\beslint\b[^\n;&|]*--max-warnings(\s*=\s*|\s+)(?!0(?![\w.-]))/g;
 
+// Variables that swap the compiler, wrap it, add rustflags behind RUSTFLAGS, point clippy at
+// another clippy.toml, swap the pinned toolchain or preload code into Node.
+const bannedVariables = new RegExp(
+    [
+        "\\b(CARGO_BUILD_)?RUSTC(_WORKSPACE)?_WRAPPER\\b",
+        "\\bCARGO_BUILD_RUSTC\\b",
+        "\\bCARGO_BUILD_RUSTFLAGS\\b",
+        "\\bCARGO_TARGET_\\w+_RUSTFLAGS\\b",
+        "\\bCLIPPY_CONF_DIR\\b",
+        "\\bRUSTUP_TOOLCHAIN\\b",
+        "\\bNODE_OPTIONS\\b",
+        "\\brustc(-workspace)?-wrapper\\b",
+    ].join("|"),
+    "g",
+);
+
 // harness/suites.toml is the one list of what CI and the hook run (build-plan.md 6.10); the package
-// scripts, workflows, hooks and shell scripts are the other places a command is written down.
-function commandFile(path: string): boolean {
+// scripts, workflows, hooks and shell scripts, with or without an extension, are the other places a
+// command is written down.
+function commandFile(path: string, text: string): boolean {
     return (
         path === "harness/suites.toml" ||
         posix.basename(path) === "package.json" ||
         (inside(path, ".github") && /\.ya?ml$/.test(path)) ||
         inside(path, ".githooks") ||
-        path.endsWith(".sh")
+        /\.(sh|bash|zsh)$/.test(path) ||
+        text.startsWith("#!")
     );
 }
 
@@ -759,28 +991,353 @@ function segments(text: string): { index: number; text: string }[] {
     return found;
 }
 
-function scanCommands(
+interface Segment {
+    index: number;
+    text: string;
+    before: string;
+}
+
+// Each simple command with the separator before it, outside quotes, so a pipe, a list or a
+// background job is told apart from a redirection like 2>&1.
+function shellSegments(text: string): Segment[] {
+    const found: Segment[] = [];
+    let start = 0;
+    let before = "";
+    let quote = "";
+    let i = 0;
+    const cut = (separator: string, length: number): void => {
+        found.push({ index: start, text: text.slice(start, i), before });
+        before = separator;
+        i += length;
+        start = i;
+    };
+    while (i < text.length) {
+        const c = text[i] ?? "";
+        const pair = text.slice(i, i + 2);
+        if (quote !== "") {
+            i += c === "\\" && quote === '"' ? 2 : 1;
+            if (c === quote) {
+                quote = "";
+            }
+        } else if (c === "'" || c === '"') {
+            quote = c;
+            i += 1;
+        } else if (c === "\\") {
+            i += 2;
+        } else if (pair === "&&" || pair === "||") {
+            cut(pair, 2);
+        } else if (c === "&" && !/[<>]/.test(text[i - 1] ?? "") && text[i + 1] !== ">") {
+            cut("&", 1);
+        } else if (c === ";" || c === "|" || c === "\n") {
+            cut(c, 1);
+        } else {
+            i += 1;
+        }
+    }
+    found.push({ index: start, text: text.slice(start), before });
+    return found;
+}
+
+const assignment = /^\w+=("[^"]*"|'[^']*'|\S*)\s*/;
+const keyword = /^([{(]|then\b|do\b|else\b|elif\b|exec\b|time\b|command\b|env\b)\s*/;
+
+// The command a segment runs, after the shell keywords and variable assignments before it.
+function program(text: string): string {
+    let rest = text.trim();
+    for (;;) {
+        const m = keyword.exec(rest) ?? assignment.exec(rest);
+        if (m === null || m[0].length === 0) {
+            return rest;
+        }
+        rest = rest.slice(m[0].length);
+    }
+}
+
+const checkPrograms =
+    /^(vitest|eslint|tsc|prettier|turbo|cargo|rustc|pnpm|npm|npx|yarn|node|bun|deno|stryker|knip|api-extractor|playwright|make|bash|sh|xargs)\b/;
+const exitsNonZero = /^[({]?\s*((exit|return)\s+[1-9]\d*|false)\b/;
+const maskingPipe = /^(cat|tee|head|tail|less|more|true|:)(\s|$)/;
+
+const flag = (names: string): RegExp => new RegExp(`(?<!\\S)(${names})(?=[\\s=]|$)`);
+
+const vitestNarrowing = flag(
+    "--passWithNoTests|--exclude|-t|--testNamePattern|--coverage\\.exclude",
+);
+const eslintNarrowing = flag(
+    "--quiet|--rule|--no-config-lookup|-c|--config|--ignore-pattern|--no-eslintrc|--rulesdir",
+);
+const eslintStrict = /(?<!\S)--max-warnings(\s+|=)0(?![\w.-])/;
+const tscNarrowing =
+    /(?<!\S)(--noCheck\b|--\w+(\s+|=)false\b|--allowUnreachableCode\b|--allowUnusedLabels\b)/;
+const tscProject = /(?<!\S)(-p|--project)(\s+|=)(\S+)/;
+const prettierNarrowing = flag("--no-config|--config|--no-editorconfig");
+const prettierWrite = flag("--write|-w");
+const turboNarrowing = flag("--dry|--dry-run");
+const cargoTargets = flag(
+    "--lib|--bins?|--tests?|--doc|--examples?|--bench(es)?|--exclude|--skip|--no-run|--ignored|--exact|--ignore-filename-regex",
+);
+const mutantsNarrowing = flag(
+    "--check|--list|--list-files|--exclude|--exclude-re|--re|--file|-e|-E|-F|-f",
+);
+const strykerNarrowing = flag("--dryRunOnly|--mutate|-m|--ignorePatterns|--thresholds\\.\\w+");
+const strykerConfig = /(^|\/)packages\/config\/stryker(-cli)?\.config\.js$/;
+const tool = /(?:^|[\s"'(={])(vitest|eslint|tsc|prettier|turbo|stryker|cargo)(?=\s|$)/g;
+
+// The flags each check runs with; any of these narrows, skips or replaces it (6.9, 6.10, D8).
+function weakened(name: string, args: string, writeAllowed: boolean): string | null {
+    const words = args.trim().split(/\s+/);
+    if (name === "vitest" && vitestNarrowing.test(args)) {
+        return "vitest runs every test with the shared config";
+    }
+    if (name === "eslint" && (eslintNarrowing.test(args) || !eslintStrict.test(args))) {
+        return "ESLint runs with the shared config, every rule and --max-warnings 0";
+    }
+    if (name === "tsc") {
+        const project = tscProject.exec(args)?.[3];
+        if (
+            tscNarrowing.test(args) ||
+            (project !== undefined && !project.endsWith("packages/config/tsconfig.json"))
+        ) {
+            return "tsc checks with packages/config/tsconfig.json and every strict option";
+        }
+    }
+    if (
+        name === "prettier" &&
+        (prettierNarrowing.test(args) || (prettierWrite.test(args) && !writeAllowed))
+    ) {
+        return "Prettier checks with the shared config; only format:write writes";
+    }
+    if (name === "turbo" && (turboNarrowing.test(args) || vitestNarrowing.test(args))) {
+        return "turbo runs each task for real";
+    }
+    if (name === "stryker") {
+        const config = words.slice(1).find((word) => !word.startsWith("-"));
+        if (strykerNarrowing.test(args) || !strykerConfig.test(config ?? "")) {
+            return "Stryker runs with a packages/config Stryker config and every mutant";
+        }
+    }
+    if (name === "cargo") {
+        const sub = words[0] ?? "";
+        if (sub.startsWith("+")) {
+            return "cargo uses the toolchain rust-toolchain.toml pins";
+        }
+        if (["test", "llvm-cov", "nextest"].includes(sub) && cargoTargets.test(args)) {
+            return "cargo runs every test target";
+        }
+        if (sub === "fmt" && !/(?<!\S)--check\b/.test(args)) {
+            return "cargo fmt runs with --check in a check";
+        }
+        if (
+            sub === "clippy" &&
+            (flag("--exclude").test(args) || !/(?<!\S)--all-targets\b/.test(args))
+        ) {
+            return "clippy runs on every member with --all-targets";
+        }
+        if (sub === "mutants" && mutantsNarrowing.test(args)) {
+            return "cargo mutants tests every mutant";
+        }
+    }
+    return null;
+}
+
+function scanSegments(
     text: string,
+    offset: number,
+    writeAllowed: boolean,
     add: (index: number, rule: string, message: string) => void,
 ): void {
-    const code = withoutComments(text);
+    const swallow = (index: number): void => {
+        add(offset + index, "suppression", "a check's failure is never swallowed");
+    };
+    let previous = "";
+    for (const segment of shellSegments(text)) {
+        const raw = segment.text.trim();
+        const run = program(segment.text);
+        if (segment.before === "||" && !/^(\[|test\b)/.test(previous) && !exitsNonZero.test(raw)) {
+            swallow(segment.index);
+        }
+        if (segment.before === "|" && maskingPipe.test(run)) {
+            swallow(segment.index);
+        }
+        if (segment.before === "&") {
+            swallow(segment.index);
+        }
+        if ([";", "\n", "&"].includes(segment.before) && /^(exit\s+0|true|:)$/.test(raw)) {
+            swallow(segment.index);
+        }
+        const condition = /^(if|elif|while|until|!)\s+(.*)$/.exec(run);
+        if (condition !== null && checkPrograms.test(program(condition[2] ?? ""))) {
+            swallow(segment.index);
+        }
+        if (/^set\s+(.*\s)?(\+[a-z]*e[a-z]*|\+o\s+errexit)\b/.test(run)) {
+            swallow(segment.index);
+        }
+        for (const m of segment.text.matchAll(tool)) {
+            const name = m[1] ?? "";
+            const reason = weakened(name, segment.text.slice(m.index + m[0].length), writeAllowed);
+            if (reason !== null) {
+                add(offset + segment.index + m.index, "suppression", reason);
+            }
+        }
+        previous = run;
+    }
+}
+
+interface Command {
+    index: number;
+    text: string;
+    writeAllowed: boolean;
+}
+
+// Each workflow step's run command, single-line or block scalar, at its offset.
+function workflowCommands(code: string): Command[] {
+    const found: Command[] = [];
+    const lines = code.split("\n");
+    const indentOf = (line: string): number => line.length - line.trimStart().length;
+    let offset = 0;
+    for (let n = 0; n < lines.length; n += 1) {
+        const line = lines[n] ?? "";
+        const m = /^(\s*)(-\s+)?run\s*:\s*(.*)$/.exec(line);
+        const value = (m?.[3] ?? "").trimEnd();
+        if (m !== null && /^[|>][-+]?\d*$/.test(value)) {
+            const indent = (m[1] ?? "").length + (m[2] ?? "").length;
+            const block: string[] = [];
+            for (let k = n + 1; k < lines.length; k += 1) {
+                const next = lines[k] ?? "";
+                if (next.trim().length > 0 && indentOf(next) <= indent) {
+                    break;
+                }
+                block.push(next);
+            }
+            found.push({
+                index: offset + line.length + 1,
+                text: block.join("\n"),
+                writeAllowed: false,
+            });
+        } else if (m !== null) {
+            const quoted = /^(["'])(.*)\1$/.exec(value);
+            const start = offset + line.length - (m[3] ?? "").length;
+            found.push({
+                index: quoted === null ? start : start + 1,
+                text: quoted === null ? value : (quoted[2] ?? ""),
+                writeAllowed: false,
+            });
+        }
+        offset += line.length + 1;
+    }
+    return found;
+}
+
+// The commands a file writes down: each suite's command, each package script, each workflow run
+// and the whole of a hook or shell script.
+function commands(path: string, text: string, code: string): Command[] {
+    const whole = [{ index: 0, text: code, writeAllowed: false }];
+    try {
+        if (path === "harness/suites.toml") {
+            const suites = parse(text)["suite"];
+            const keys = [...text.matchAll(/^\s*command\s*=/gm)].map((m) => m.index);
+            return (Array.isArray(suites) ? suites : [])
+                .map((suite: unknown) =>
+                    typeof suite === "object" && suite !== null && "command" in suite
+                        ? suite.command
+                        : undefined,
+                )
+                .filter((command) => typeof command === "string")
+                .map((command, n) => ({ index: keys[n] ?? 0, text: command, writeAllowed: false }));
+        }
+        if (posix.basename(path) === "package.json") {
+            const scripts: unknown = (JSON.parse(text) as Record<string, unknown>)["scripts"];
+            return Object.entries(typeof scripts === "object" && scripts !== null ? scripts : {})
+                .filter((entry): entry is [string, string] => typeof entry[1] === "string")
+                .map(([name, command]) => ({
+                    index: Math.max(0, text.indexOf(JSON.stringify(name))),
+                    text: command,
+                    writeAllowed: path === "package.json" && name === "format:write",
+                }));
+        }
+    } catch {
+        return whole;
+    }
+    return inside(path, ".github") ? workflowCommands(code) : whole;
+}
+
+// Lint flags in a cargo, rustc or rustflags context, clippy without -D warnings, swallowed
+// failures and ESLint warnings, read line by line.
+function scanCommandLines(
+    code: string,
+    offset: number,
+    add: (index: number, rule: string, message: string) => void,
+): void {
     for (const segment of segments(code)) {
         if (rustContext.test(segment.text)) {
             for (const index of matches(lintFlags, segment.text)) {
-                add(segment.index + index, "suppression", "a command never lowers a lint level");
+                add(
+                    offset + segment.index + index,
+                    "suppression",
+                    "a command never lowers a lint level",
+                );
             }
         }
         if (clippyRun.test(segment.text) && !warningsDenied.test(segment.text)) {
-            add(segment.index, "suppression", "clippy runs with -D warnings");
+            add(offset + segment.index, "suppression", "clippy runs with -D warnings");
         }
     }
     for (const pattern of swallowed) {
         for (const index of matches(pattern, code)) {
-            add(index, "suppression", "a check's failure is never swallowed");
+            add(offset + index, "suppression", "a check's failure is never swallowed");
         }
     }
     for (const index of matches(eslintWarnings, code)) {
-        add(index, "suppression", "ESLint runs with --max-warnings 0");
+        add(offset + index, "suppression", "ESLint runs with --max-warnings 0");
+    }
+}
+
+// A job or step switched off by a constant, or a trigger that skips paths.
+const workflowSwitches = [
+    /^\s*(-\s+)?if\s*:\s*(false|0|\$\{\{\s*(false|0)\s*\}\})\s*$/gm,
+    /^\s*paths(-ignore)?\s*:/gm,
+];
+
+function scanCommands(
+    path: string,
+    text: string,
+    add: (index: number, rule: string, message: string) => void,
+): void {
+    const code = withoutComments(text);
+    scanCommandLines(code, 0, add);
+    for (const index of matches(bannedVariables, code)) {
+        add(index, "suppression", "no variable swaps the compiler, its flags, clippy.toml or Node");
+    }
+    if (inside(path, ".github")) {
+        for (const index of workflowSwitches.flatMap((pattern) => matches(pattern, code))) {
+            add(index, "suppression", "every job runs on every push and pull request");
+        }
+    }
+    for (const command of commands(path, text, code)) {
+        scanSegments(command.text, command.index, command.writeAllowed, add);
+    }
+}
+
+// The commands a JavaScript or TypeScript file hands to exec or spawn.
+const spawnCall = /\b(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)\s*\(/g;
+
+function scanSpawnedCommands(
+    source: Source,
+    add: (index: number, rule: string, message: string) => void,
+): void {
+    for (const m of source.code.matchAll(spawnCall)) {
+        let depth = 0;
+        let end = m.index + m[0].length - 1;
+        do {
+            depth += source.code[end] === "(" ? 1 : source.code[end] === ")" ? -1 : 0;
+            end += 1;
+        } while (depth > 0 && end < source.code.length);
+        for (const [index, command] of source.strings) {
+            if (index > m.index && index < end) {
+                scanCommandLines(command, index + 1, add);
+                scanSegments(command, index + 1, false, add);
+            }
+        }
     }
 }
 
@@ -792,20 +1349,28 @@ function scanManifest(
 ): void {
     const name = posix.basename(path);
     if (cargoConfig.test(path)) {
-        for (const index of matches(lintFlags, withoutComments(text))) {
+        const code = withoutComments(text);
+        for (const index of matches(lintFlags, code)) {
             add(
                 index,
                 "suppression",
                 "rustflags never lower a lint level; lints are in Cargo.toml",
             );
         }
+        for (const index of [...matches(bannedVariables, code), ...matches(compilerKey, code)]) {
+            add(index, "suppression", "Cargo's config never wraps rustc or swaps clippy.toml");
+        }
     }
-    if (commandFile(path)) {
-        scanCommands(text, add);
+    if (commandFile(path, text)) {
+        scanCommands(path, text, add);
     }
     if (name === "Cargo.toml") {
         const unsafeAllowed = path === engineManifest && exempt(abiFile, "unsafe_code", exceptions);
-        scanCargoLints(text, unsafeAllowed, add);
+        const seen = scanCargoLints(text, unsafeAllowed, add);
+        scanParsedLints(path, text, unsafeAllowed, seen, add);
+        for (const index of matches(toolCheckCfg, text)) {
+            add(index, "suppression", "no crate declares the clippy or coverage cfg");
+        }
         const ownTable = unsafeAllowed && lowersUnsafe(text);
         if (crateManifest.test(path) && !inheritsLints(text) && !ownTable) {
             add(0, "suppression", "a crate takes its lint levels from the workspace's table");
@@ -889,8 +1454,13 @@ export function readExceptions(root: string): Exception[] {
     return existsSync(file) ? parseExceptions(readFileSync(file, "utf8")) : [];
 }
 
-function binary(content: string): boolean {
-    return content.includes("\u0000");
+// rustc and tsc compile a source file with a NUL byte in a comment, so only files that are not
+// source, config or script are skipped as binary.
+const sourceFile =
+    /(\.(rs|[cm]?[jt]sx?|toml|json5?|jsonc|ya?ml|sh|bash|zsh|inc|in|md|txt|lock)|(^|\/)[^./]+)$/;
+
+function binary(path: string, content: string): boolean {
+    return content.includes("\u0000") && !sourceFile.test(path);
 }
 
 export function listFiles(root: string): string[] {
@@ -915,7 +1485,7 @@ export async function scanRepo(root: string): Promise<Violation[]> {
             continue;
         }
         const content = await readFile(file, "utf8");
-        if (!binary(content)) {
+        if (!binary(path, content)) {
             found.push(...scanFile(path, content, exceptions));
         }
     }
@@ -939,7 +1509,7 @@ export function scanStaged(root: string): Violation[] {
             encoding: "utf8",
             maxBuffer: 256 * 1024 * 1024,
         });
-        if (!binary(content)) {
+        if (!binary(path, content)) {
             found.push(...scanFile(path, content, exceptions));
         }
     }

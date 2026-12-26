@@ -1,5 +1,17 @@
 {
     "$schema": "https://turborepo.com/schema.json",
+    "globalDependencies": [
+        "*",
+        ".cargo/**",
+        ".github/**",
+        ".githooks/**",
+        "crates/**",
+        "docs/**",
+        "harness/**",
+        "infra/**",
+        "packages/config/**",
+        "supply-chain/**"
+    ],
     "tasks": {
         "build": {
             "dependsOn": ["^build"],
@@ -9,10 +21,10 @@
             "dependsOn": ["^build"],
             "outputs": ["coverage/**"]
         },
-        "//#lint": {},
-        "//#typecheck": {},
-        "//#format": {},
-        "//#guard": {},
+        "//#lint": { "cache": false },
+        "//#typecheck": { "cache": false },
+        "//#format": { "cache": false },
+        "//#guard": { "cache": false },
         "mutate": { "dependsOn": ["^build"], "cache": false },
         "check": {
             "dependsOn": ["test", "//#lint", "//#typecheck", "//#format", "//#guard"]

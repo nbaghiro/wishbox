@@ -11,8 +11,9 @@ These are owned by the founder through `CODEOWNERS`. On a unit branch, the tests
 the commit its work ends at, and the reviewer runs `guard --protected <that commit>` on the
 branch. It lists every file below that changed, moved or was deleted after that commit, and any
 listed file fails review, so a build agent stops and asks for an approved change instead. Inline
-Rust tests count as test files too: the `#[cfg(test)]` items already in a `src/` file may not
-change after that commit.
+Rust tests count as test files too: the `#[cfg(test)]` items, bare `#[test]` items, `tests`
+modules and doctests already in a `src/` file may not change after that commit, and neither may a
+file that one of those test modules loads by name or `#[path]`.
 
 - `budgets.toml`
 - `harness/corpus/known-failures.toml` and the rest of `harness/corpus/` (expected verdicts,
@@ -21,18 +22,25 @@ change after that commit.
 - `harness/suites.toml`, the one list of what CI and the hook run
 - `tools/guard/exceptions.toml`
 - `harness/invariants.toml` and every test file (`tests/` folders, `tests.rs`, `*.test.ts`, `*.spec.ts`)
+  and snapshot (`__snapshots__/`, `snapshots/*.snap`)
+- the planted-bug assets in `tools/guard/plants/` (`plant.sh` and the crate's sources; its
+  `Cargo.toml` is a manifest, below)
 - the harness oracles (`harness/sessions/oracles.ts`, `harness/sessions/oracles/`, and the same
   under `harness/sessions/src/`), which the tests agent writes; the driver, faults and shrinker
   beside them are build code
-- interface entry files (`crates/*/src/lib.rs`, `packages/*/src/index.ts`) and the public API
+- interface entry files (`crates/*/src/lib.rs`, `packages/*/src/index.ts`, and
+  `src/index.tsx` in the Solid packages `ui`, `overlays` and `brand`) and the public API
   snapshots (`crates/*/public-api.txt`, `packages/*/etc/*.api.md`), which change only through an
   approved interface PR
 
 `CODEOWNERS` also covers every config that can switch a check off: the Rust configs at the root,
 `.cargo/`, `turbo.json`, `packages/config/`, the root `eslint.config.js`, `harness/suites.toml`,
-`.github/`, `.githooks/`, `infra/` and `tools/guard/`. The manifests stay outside the freeze: new
+`.github/`, `.githooks/`, `infra/` and `tools/guard/`, and wherever they sit in the tree,
+`rust-toolchain`, `api-extractor.json`, `vitest.config.*`, `vite.config.*`, `vitest.workspace.*`,
+`tsconfig*.json`, `package.yaml` and `.npmrc`. It also covers the test files, snapshots and
+oracles above and every crate and tool manifest. The manifests stay outside the freeze: new
 crates and dependencies go to founder review (build-plan.md 7.2), and the guard checks every lint
-table.
+table and rejects a manifest that turns off a test target.
 
 ## Code
 
@@ -47,13 +55,27 @@ table.
   the files beside it. The guard rejects any `eslint.config.*`, `.prettierrc*`,
   `prettier.config.*`, `.editorconfig`, `clippy.toml`, `rustfmt.toml` (dotted or not) or
   `.cargo/config.toml` outside the root and `packages/config`, any `.cargo/config` (Cargo reads
-  it before `config.toml`), and any `tsconfig` that turns a strict flag off.
-- Rustflags, `RUSTFLAGS`, `RUSTDOCFLAGS` and `CARGO_ENCODED_RUSTFLAGS` never lower a lint, and the
-  commands in `harness/suites.toml`, `package.json` scripts, workflows, hooks and shell scripts
-  never lower one, swallow a failure (`|| true`, `continue-on-error`) or run clippy without
-  `-D warnings` or ESLint with warnings allowed; the guard checks each.
-- Every crate and tool manifest has `[lints] workspace = true` and lowers no level; the guard
-  fails one without it.
+  it before `config.toml`), any `tsconfig` that turns a strict flag off or allows unreachable
+  code or unused labels, any Vitest, Vite or Turborepo config below the root, any `package.yaml`
+  or `rust-toolchain` file, a `"prettier"` key in a nested `package.json`, a Node preload in
+  `pnpm-workspace.yaml` or `.npmrc`, and an `api-extractor.json` that turns off or moves the
+  API report.
+- Rustflags in any variable or Cargo config never lower a lint or add a crate attribute
+  (`-Zcrate-attr`), and nothing sets a rustc wrapper, `CLIPPY_CONF_DIR`, `RUSTUP_TOOLCHAIN` or
+  `NODE_OPTIONS`. The commands in `harness/suites.toml`, `package.json` scripts, workflows,
+  hooks, shell scripts with or without an extension, and the strings a script hands to `exec` or
+  `spawn` never lower a lint, swallow a failure (`|| true`, `; exit 0`, a pipe into `cat` or
+  `tee`, `if`, `!`, `&`, `set +e`, `continue-on-error`) or pass a flag that narrows a check
+  (`--passWithNoTests`, `-t`, `--quiet`, `--noCheck`, `--dry`, `cargo test --lib`, clippy
+  without `--all-targets`, `cargo fmt` without `--check`, and the like); a workflow job never
+  has a constant `if: false` and a trigger never filters paths. The guard checks each.
+- Every crate and tool manifest has `[lints] workspace = true`, lowers no level in any TOML form
+  and turns off no test target (`test = false`, `doctest = false`, `autotests = false`,
+  `required-features` on a test); the guard fails one that does. The root table denies every
+  lint A8 and abi-v1.md 2.4 name.
+- No code is compiled only for clippy, only outside it or only outside coverage (`cfg(clippy)`,
+  `cfg(not(coverage))`), and `include!` takes only a `.rs` file, so the guard sees all the Rust
+  that builds.
 - Comments only where the code can't say it.
 - No suppressions of any kind: no `#[allow]`, `#[expect]`, `eslint-disable`, `@ts-ignore`,
   `@ts-expect-error`, `@ts-nocheck`, `any` or `as unknown as`, and no coverage or mutation
@@ -63,8 +85,9 @@ table.
   `f64::sin` outside `crates/sim/src/math.rs`, no `f32` in `sim`, `script` or `lumen` outside
   `math.rs`, no `unwrap`, `expect` or `panic` outside tests, and no `unsafe` outside
   `crates/engine/src/abi.rs`.
-- TypeScript: no `console` in app code, no mocking libraries (`vi.mock`, `jest.mock`, `sinon`,
-  `msw`, `mockall` in Rust).
+- TypeScript: no `console` in app code, no mocking libraries or stand-ins (`vi.mock`,
+  `jest.mock`, `vi.stubGlobal`, `.mockReturnValue` and the other canned returns, node:test's
+  `mock`, `sinon`, `msw`, `nock`, undici's `MockAgent`, `mockall` in Rust).
 - Import rules are in monorepo.md under "Packages and apps", and the guard enforces them: only
   `engine` loads wasm, only `db` imports Drizzle and `pg`, only `agents` imports the Anthropic
   SDK, only `mechanics` imports `typescript`, `client` imports no business rules, `overlays`
@@ -147,17 +170,17 @@ export async function* runTurn(ctx: TurnContext, turn: Turn, deps: TurnDeps) {
 
 ## Commands per CI tier
 
-| Tier | Command |
-|---|---|
-| Install | `pnpm install` (also sets `core.hooksPath` to `.githooks`) |
-| Validate | `pnpm validate --tier <quick\|pre-commit\|commit\|nightly\|weekly\|release>` runs the suites `harness/suites.toml` registers for that tier and writes `harness/reports/<tier>-<sha>.json`. A unit's agents run `--tier quick --changed` (until HAR-10, `--changed` runs the whole quick tier). CI runs `quick` on push and pull request, `commit` and `nightly` nightly, `weekly` weekly and `release` at a gate. A suite with no command is a job no unit has built yet |
-| Pre-commit | runs on `git commit`: `.githooks/pre-commit` calls `pnpm validate --tier pre-commit`, whose suites run Prettier, ESLint and `tsc` on staged files, the guard on staged files, `cargo fmt` and clippy on touched crates, codegen drift when `crates/schema` changes, unit tests of touched packages |
-| Per commit, TypeScript | `pnpm check` (Turborepo: tests, lint, types, format and the guard over the repo), `pnpm knip`, `api-extractor run` in each package with an `api-extractor.json`, V8 coverage with `pnpm turbo run test -- --coverage.enabled --coverage.provider=v8 --coverage.reporter=json '--coverage.include=src/**'` |
-| Per commit, Rust | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --release`, `cargo deny check`, `cargo vet --locked`, `cargo machete`, `cargo public-api`, `cargo llvm-cov`, `cargo wasm` (the release wasm build, with build-std and `-Cpanic=immediate-abort`) |
-| Planted violations | `bash tools/guard/plants/plant.sh` writes each ABI-15 and A8 violation into the `tools/guard/plants` scratch crate and a scratch repo, and fails unless clippy or the guard rejects each one. The crate is a workspace member for its lints but not a default member. Until `crates/engine` exists, the native host and wasm jobs build it instead |
-| Mutation | `pnpm turbo run mutate` (Stryker, failing under `mutation_changed` in `budgets.toml`; nightly with `--incremental`), `cargo mutants` (nightly with `--in-diff`, weekly in full). A package whose tests run its command line in a child process uses `@wishbox/config/stryker-cli`, which runs every test for every mutant |
-| Guard | `node tools/guard/src/cli.ts --staged`, `--all`, `--registry` (the invariant registry), `--protected <base>` (protected files changed in `<base>..HEAD`, renames and deletions included), `--known-failures <outcomes.json>` (each case in `known-failures.toml` still fails), `--drift <dir> -- <command>` (codegen drift; the pre-commit, quick and commit tiers all run `--drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}`), `--coverage <report.json>...` (line coverage per crate and package against `budgets.toml` `[coverage]`) |
-| Local stack | `docker compose -f infra/compose.yaml up -d` (Postgres on 8473, object storage on 8474 and 8475, Mailpit on 8476 and 8477, the fault proxy on 8478) |
+| Tier                   | Command                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Install                | `pnpm install` (also sets `core.hooksPath` to `.githooks`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Validate               | `pnpm validate --tier <quick\|pre-commit\|commit\|nightly\|weekly\|release>` runs the suites `harness/suites.toml` registers for that tier and writes `harness/reports/<tier>-<sha>.json`. A unit's agents run `--tier quick --changed` (until HAR-10, `--changed` runs the whole quick tier). CI runs `quick` on push and pull request, `commit` and `nightly` nightly, `weekly` weekly and `release` at a gate. A suite with no command is a job no unit has built yet                                                                                           |
+| Pre-commit             | runs on `git commit`: `.githooks/pre-commit` calls `pnpm validate --tier pre-commit`, whose suites run Prettier, ESLint and `tsc` on staged files, the guard on staged files, `cargo fmt` and clippy on touched crates, codegen drift when `crates/schema` changes, unit tests of touched packages                                                                                                                                                                                                                                                                 |
+| Per commit, TypeScript | `pnpm check` (Turborepo: tests, lint, types, format and the guard over the repo), `pnpm knip`, `api-extractor run` in each package with an `api-extractor.json`, V8 coverage with `pnpm turbo run test -- --coverage.enabled --coverage.provider=v8 --coverage.reporter=json '--coverage.include=src/**'`                                                                                                                                                                                                                                                          |
+| Per commit, Rust       | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --release`, `cargo deny check`, `cargo vet --locked`, `cargo machete`, `cargo public-api`, `cargo llvm-cov`, `cargo wasm` (the release wasm build, with build-std and `-Cpanic=immediate-abort`)                                                                                                                                                                                                                                                       |
+| Planted violations     | `bash tools/guard/plants/plant.sh` writes each ABI-15 and A8 violation into the `tools/guard/plants` scratch crate and a scratch repo, and fails unless clippy or the guard rejects each one. The crate is a workspace member for its lints but not a default member. Until `crates/engine` exists, the native host and wasm jobs build it instead                                                                                                                                                                                                                 |
+| Mutation               | `pnpm turbo run mutate` (Stryker, failing under `mutation_changed` in `budgets.toml`; nightly with `--incremental`), `cargo mutants` (nightly with `--in-diff`, weekly in full). A package whose tests run its command line in a child process uses `@wishbox/config/stryker-cli`, which runs every test for every mutant                                                                                                                                                                                                                                          |
+| Guard                  | `node tools/guard/src/cli.ts --staged`, `--all`, `--registry` (the invariant registry), `--protected <base>` (protected files changed in `<base>..HEAD`, renames and deletions included), `--known-failures <outcomes.json>` (each case in `known-failures.toml` still fails), `--drift <dir> -- <command>` (codegen drift; the pre-commit, quick and commit tiers all run `--drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}`), `--coverage <report.json>...` (line coverage per crate and package against `budgets.toml` `[coverage]`) |
+| Local stack            | `docker compose -f infra/compose.yaml up -d` (Postgres on 8473, object storage on 8474 and 8475, Mailpit on 8476 and 8477, the fault proxy on 8478)                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 The nightly, weekly and gate tiers run in `.github/workflows/`; `gate.yml` calls the per-commit,
 nightly and weekly workflows before the release tier. Each job and suite starts doing real work
