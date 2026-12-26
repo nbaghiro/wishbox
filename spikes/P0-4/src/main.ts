@@ -1,20 +1,18 @@
 // P0-4 gate (e): the model writes five new mechanics from wishbox-mechanics.d.ts and the three
 // ported examples, k = 3 samples each with at most two repairs, and the real compiler judges each
-// answer. Model calls go over HTTP with fetch, because only packages/agents may import the
-// Anthropic SDK. The first sample of each mechanic that compiles is kept in ../modules/, and the
-// tally goes to ../results/samples.json. Run with `node spikes/P0-4/src/main.ts`, with
-// ANTHROPIC_API_KEY set.
+// answer. Calls run on the signed-in Claude subscription through `claude -p` (build-plan.md D27),
+// metered from its `total_cost_usd`. The first sample of each mechanic that compiles is kept in
+// ../modules/, and the tally goes to ../results/samples.json. Run with
+// `node spikes/P0-4/src/main.ts`.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const MODEL = "claude-sonnet-5-5";
-// US$ per million tokens, input and output.
-const PRICE = { input: 2, output: 10 };
+// The plan's `mechanic` role is Sonnet (build-plan.md 3.7); the CLI resolves the alias.
+const MODEL = "sonnet";
 const K = 3;
 const REPAIRS = 2;
-const MAX_TOKENS = 4000;
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 const root = here("../../../");
@@ -111,43 +109,66 @@ Three working modules:
 ${examples}
 \`\`\`
 
-Answer with the module in one \`\`\`ts block and nothing else.`;
-}
-
-interface Message {
-    role: "user" | "assistant";
-    content: string;
+Answer with the whole module as the \`source\` field: TypeScript only, with no Markdown fence.`;
 }
 
 interface Reply {
-    content: { type: string; text?: string }[];
-    usage: { input_tokens: number; output_tokens: number };
+    total_cost_usd: number;
+    result: string;
+    structured_output?: { source?: string };
+    modelUsage?: Record<string, unknown>;
 }
 
-async function ask(key: string, sys: string, messages: Message[]): Promise<[string, number]> {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-            "content-type": "application/json",
-            "x-api-key": key,
-            "anthropic-version": "2023-06-01",
-        },
-        body: JSON.stringify({ model: MODEL, max_tokens: MAX_TOKENS, system: sys, messages }),
-    });
-    if (!res.ok) {
-        throw new Error(`HTTP ${String(res.status)}: ${await res.text()}`);
+const SCHEMA = JSON.stringify({
+    type: "object",
+    properties: { source: { type: "string" } },
+    required: ["source"],
+});
+
+interface Answer {
+    text: string;
+    usd: number;
+    model: string;
+    ms: number;
+}
+
+// One call with Claude Code's own tools off, no local settings read and nothing kept after it.
+// `--max-budget-usd` stops a call that would take the sample past its cap.
+function ask(sys: string, prompt: string, budget: number): Answer {
+    const started = Date.now();
+    const run = spawnSync(
+        "claude",
+        [
+            "-p",
+            "--model",
+            MODEL,
+            "--system-prompt",
+            sys,
+            "--json-schema",
+            SCHEMA,
+            "--tools",
+            "",
+            "--strict-mcp-config",
+            "--setting-sources",
+            "",
+            "--no-session-persistence",
+            "--max-budget-usd",
+            budget.toFixed(4),
+            "--output-format",
+            "json",
+        ],
+        { input: prompt, encoding: "utf8", maxBuffer: 1 << 26 },
+    );
+    if (run.stdout === "") {
+        throw new Error(`claude exited ${String(run.status)}: ${run.stderr}`);
     }
-    const reply = (await res.json()) as Reply;
-    const text = reply.content.map((b) => b.text ?? "").join("");
-    const usd =
-        (reply.usage.input_tokens * PRICE.input + reply.usage.output_tokens * PRICE.output) / 1e6;
-    return [text, usd];
-}
-
-// The most a request can cost: every byte sent as an input token, every allowed output token.
-function worst(sys: string, messages: Message[]): number {
-    const bytes = Buffer.byteLength(sys + JSON.stringify(messages));
-    return (bytes * PRICE.input + MAX_TOKENS * PRICE.output) / 1e6;
+    const reply = JSON.parse(run.stdout) as Reply;
+    return {
+        text: reply.structured_output?.source ?? reply.result,
+        usd: reply.total_cost_usd,
+        model: Object.keys(reply.modelUsage ?? {})[0] ?? MODEL,
+        ms: Date.now() - started,
+    };
 }
 
 function code(text: string): string {
@@ -161,48 +182,47 @@ interface Sample {
     attempts: number;
     passed: boolean;
     usd: number;
+    ms: number[];
     capped: boolean;
-    diagnostics: string[];
+    diagnostics: string[][];
 }
 
-async function main(): Promise<void> {
-    const key = process.env["ANTHROPIC_API_KEY"];
-    if (key === undefined || key === "") {
-        process.stderr.write("ANTHROPIC_API_KEY is not set\n");
-        process.exitCode = 1;
-        return;
-    }
+function main(): void {
     const cap = sampleCap();
     const sys = system();
     const samples: Sample[] = [];
+    const models = new Set<string>();
     mkdirSync(here("../modules/"), { recursive: true });
     mkdirSync(here("../results/"), { recursive: true });
     for (const m of MECHANICS) {
         let kept = false;
         for (let s = 0; s < K; s++) {
-            const messages: Message[] = [
-                { role: "user", content: `Write this mechanic.\n\n${m.ask}` },
-            ];
             const sample: Sample = {
                 mechanic: m.name,
                 sample: s + 1,
                 attempts: 0,
                 passed: false,
                 usd: 0,
+                ms: [],
                 capped: false,
                 diagnostics: [],
             };
+            let prompt = `Write this mechanic.\n\n${m.ask}`;
             while (sample.attempts <= REPAIRS && !sample.passed) {
-                if (sample.usd + worst(sys, messages) > cap) {
+                if (sample.usd >= cap) {
                     sample.capped = true;
                     break;
                 }
-                const [text, usd] = await ask(key, sys, messages);
-                sample.usd += usd;
+                const answer = ask(sys, prompt, cap - sample.usd);
+                models.add(answer.model);
+                sample.usd += answer.usd;
+                sample.ms.push(answer.ms);
                 sample.attempts += 1;
-                const source = code(text);
-                const found = compiled(source).diagnostics;
-                sample.diagnostics = found.map((d) => `${String(d.line)}: ${d.message}`);
+                const source = code(answer.text);
+                const found = compiled(source).diagnostics.map(
+                    (d) => `${String(d.line)}: ${d.message}`,
+                );
+                sample.diagnostics.push(found);
                 if (found.length === 0) {
                     sample.passed = true;
                     if (!kept) {
@@ -210,26 +230,34 @@ async function main(): Promise<void> {
                         kept = true;
                     }
                 } else {
-                    messages.push({ role: "assistant", content: text });
-                    messages.push({
-                        role: "user",
-                        content: `The compiler refused it:\n${sample.diagnostics.join("\n")}\n\nAnswer with the whole fixed module.`,
-                    });
+                    prompt = `Write this mechanic.\n\n${m.ask}\n\nYou wrote:\n\n${source}\n\nThe compiler refused it:\n${found.join("\n")}\n\nAnswer with the whole fixed module.`;
                 }
             }
             samples.push(sample);
+            process.stdout.write(
+                `${m.name} #${String(s + 1)}: ${sample.passed ? "passed" : "failed"} in ${String(sample.attempts)}, US$${sample.usd.toFixed(3)}\n`,
+            );
         }
     }
     const first = samples.filter((s) => s.passed && s.attempts === 1).length / samples.length;
     const within = samples.filter((s) => s.passed).length / samples.length;
     const usd = samples.reduce((n, s) => n + s.usd, 0);
-    writeFileSync(
-        here("../results/samples.json"),
-        `${JSON.stringify({ model: MODEL, k: K, repairs: REPAIRS, first, within, usd, samples }, null, 4)}\n`,
-    );
+    const result = {
+        models: [...models],
+        transport: "claude -p on the signed-in subscription (D27)",
+        latency: "measured through the CLI, not representative",
+        k: K,
+        repairs: REPAIRS,
+        capUsd: cap,
+        first,
+        within,
+        usd,
+        samples,
+    };
+    writeFileSync(here("../results/samples.json"), `${JSON.stringify(result, null, 4)}\n`);
     process.stdout.write(
         `first try ${(first * 100).toFixed(0)}%, within two repairs ${(within * 100).toFixed(0)}%, US$${usd.toFixed(2)}\n`,
     );
 }
 
-await main();
+main();
