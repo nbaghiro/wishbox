@@ -408,6 +408,13 @@ test = "tools/guard/tests/layout.test.ts"
 name = "has every package and app with its one entry file"
 
 [[invariant]]
+id = "7.3.skeleton-flow-runs"
+statement = "The end-to-end flows package is a pnpm workspace member with an e2e:commit script, so the commit tier runs the skeleton flow"
+source = "build-plan.md 7.3, 6.10"
+test = "tools/guard/tests/layout.test.ts"
+name = "puts the end-to-end flows in the pnpm workspace"
+
+[[invariant]]
 id = "monorepo.crate-graph"
 statement = "Crate dependencies point one way, render never depends on sim, and engine depends on every library crate"
 source = "monorepo.md Crates"

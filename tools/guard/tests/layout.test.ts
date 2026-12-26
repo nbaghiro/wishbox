@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseToml } from "smol-toml";
 import { describe, expect, it } from "vitest";
+import { parse as parseYaml } from "yaml";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
@@ -274,6 +275,16 @@ describe("the skeleton's tree (P0-3, monorepo.md Layout)", () => {
             const manifest = JSON.parse(text(`packages/${name}/package.json`)) as Table;
             expect(manifest["name"]).toBe(`@wishbox/${name}`);
         }
+    });
+
+    // build-plan.md 7.3: the "e2e flows on cassettes" suite runs `pnpm turbo run e2e:commit`, which
+    // reaches only workspace packages, so the end-to-end flow runs only if harness/flows is one.
+    it("puts the end-to-end flows in the pnpm workspace", () => {
+        const workspace = parseYaml(text("pnpm-workspace.yaml")) as { packages?: string[] };
+        const globs = workspace.packages ?? [];
+        expect(globs.some((glob) => glob === "harness/flows" || glob === "harness/*")).toBe(true);
+        const manifest = JSON.parse(text("harness/flows/package.json")) as Table;
+        expect((manifest["scripts"] as Table)["e2e:commit"]).toBeTypeOf("string");
     });
 
     it("points crate dependencies one way", () => {
