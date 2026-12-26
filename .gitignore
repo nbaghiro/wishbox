@@ -11,3 +11,5 @@ dist/
 coverage/
 harness/reports/
 stryker-setup-*.js
+test-results/
+playwright-report/

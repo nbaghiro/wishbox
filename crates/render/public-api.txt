@@ -1,0 +1,601 @@
+pub mod render
+pub enum render::Backend
+pub render::Backend::Cpu
+pub render::Backend::WebGl2
+impl core::clone::Clone for render::Backend
+pub fn render::Backend::clone(&self) -> Self
+impl core::cmp::Eq for render::Backend
+impl core::cmp::PartialEq for render::Backend
+pub fn render::Backend::eq(&self, &Self) -> bool
+impl core::fmt::Debug for render::Backend
+pub fn render::Backend::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for render::Backend
+impl core::marker::StructuralPartialEq for render::Backend
+impl core::marker::Forget for render::Backend
+impl core::marker::Freeze for render::Backend
+impl core::marker::Move for render::Backend
+impl core::marker::Send for render::Backend
+impl core::marker::Sync for render::Backend
+impl core::marker::Unpin for render::Backend
+impl core::marker::UnsafeUnpin for render::Backend
+impl core::panic::unwind_safe::RefUnwindSafe for render::Backend
+impl core::panic::unwind_safe::UnwindSafe for render::Backend
+impl<T, U> core::convert::Into<U> for render::Backend where U: core::convert::From<T>
+pub fn render::Backend::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for render::Backend where U: core::convert::Into<T>
+pub type render::Backend::Error = never
+pub fn render::Backend::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for render::Backend where U: core::convert::TryFrom<T>
+pub type render::Backend::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn render::Backend::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for render::Backend where T: core::clone::Clone
+pub type render::Backend::Owned = T
+pub fn render::Backend::clone_into(&self, &mut T)
+pub fn render::Backend::to_owned(&self) -> T
+impl<T> core::any::Any for render::Backend where T: 'static + ?core::marker::Sized
+pub fn render::Backend::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for render::Backend where T: ?core::marker::Sized
+pub fn render::Backend::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for render::Backend where T: ?core::marker::Sized
+pub fn render::Backend::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for render::Backend where T: core::clone::Clone
+pub unsafe fn render::Backend::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for render::Backend
+pub fn render::Backend::from(T) -> T
+pub enum render::Tier
+pub render::Tier::High
+pub render::Tier::Low
+impl render::Tier
+pub fn render::Tier::faces(self) -> bool
+impl core::clone::Clone for render::Tier
+pub fn render::Tier::clone(&self) -> Self
+impl core::cmp::Eq for render::Tier
+impl core::cmp::PartialEq for render::Tier
+pub fn render::Tier::eq(&self, &Self) -> bool
+impl core::fmt::Debug for render::Tier
+pub fn render::Tier::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for render::Tier
+impl core::marker::StructuralPartialEq for render::Tier
+impl core::marker::Forget for render::Tier
+impl core::marker::Freeze for render::Tier
+impl core::marker::Move for render::Tier
+impl core::marker::Send for render::Tier
+impl core::marker::Sync for render::Tier
+impl core::marker::Unpin for render::Tier
+impl core::marker::UnsafeUnpin for render::Tier
+impl core::panic::unwind_safe::RefUnwindSafe for render::Tier
+impl core::panic::unwind_safe::UnwindSafe for render::Tier
+impl<T, U> core::convert::Into<U> for render::Tier where U: core::convert::From<T>
+pub fn render::Tier::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for render::Tier where U: core::convert::Into<T>
+pub type render::Tier::Error = never
+pub fn render::Tier::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for render::Tier where U: core::convert::TryFrom<T>
+pub type render::Tier::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn render::Tier::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for render::Tier where T: core::clone::Clone
+pub type render::Tier::Owned = T
+pub fn render::Tier::clone_into(&self, &mut T)
+pub fn render::Tier::to_owned(&self) -> T
+impl<T> core::any::Any for render::Tier where T: 'static + ?core::marker::Sized
+pub fn render::Tier::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for render::Tier where T: ?core::marker::Sized
+pub fn render::Tier::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for render::Tier where T: ?core::marker::Sized
+pub fn render::Tier::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for render::Tier where T: core::clone::Clone
+pub unsafe fn render::Tier::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for render::Tier
+pub fn render::Tier::from(T) -> T
+pub struct render::BuiltinGlyphs
+impl core::clone::Clone for render::BuiltinGlyphs
+pub fn render::BuiltinGlyphs::clone(&self) -> Self
+impl core::cmp::Eq for render::BuiltinGlyphs
+impl core::cmp::PartialEq for render::BuiltinGlyphs
+pub fn render::BuiltinGlyphs::eq(&self, &Self) -> bool
+impl core::default::Default for render::BuiltinGlyphs
+pub fn render::BuiltinGlyphs::default() -> Self
+impl core::fmt::Debug for render::BuiltinGlyphs
+pub fn render::BuiltinGlyphs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for render::BuiltinGlyphs
+impl core::marker::StructuralPartialEq for render::BuiltinGlyphs
+impl render::GlyphSource for render::BuiltinGlyphs
+pub fn render::BuiltinGlyphs::glyph(&self, char) -> core::option::Option<[u8; 5]>
+impl core::marker::Forget for render::BuiltinGlyphs
+impl core::marker::Freeze for render::BuiltinGlyphs
+impl core::marker::Move for render::BuiltinGlyphs
+impl core::marker::Send for render::BuiltinGlyphs
+impl core::marker::Sync for render::BuiltinGlyphs
+impl core::marker::Unpin for render::BuiltinGlyphs
+impl core::marker::UnsafeUnpin for render::BuiltinGlyphs
+impl core::panic::unwind_safe::RefUnwindSafe for render::BuiltinGlyphs
+impl core::panic::unwind_safe::UnwindSafe for render::BuiltinGlyphs
+impl<T, U> core::convert::Into<U> for render::BuiltinGlyphs where U: core::convert::From<T>
+pub fn render::BuiltinGlyphs::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for render::BuiltinGlyphs where U: core::convert::Into<T>
+pub type render::BuiltinGlyphs::Error = never
+pub fn render::BuiltinGlyphs::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for render::BuiltinGlyphs where U: core::convert::TryFrom<T>
+pub type render::BuiltinGlyphs::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn render::BuiltinGlyphs::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for render::BuiltinGlyphs where T: core::clone::Clone
+pub type render::BuiltinGlyphs::Owned = T
+pub fn render::BuiltinGlyphs::clone_into(&self, &mut T)
+pub fn render::BuiltinGlyphs::to_owned(&self) -> T
+impl<T> core::any::Any for render::BuiltinGlyphs where T: 'static + ?core::marker::Sized
+pub fn render::BuiltinGlyphs::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for render::BuiltinGlyphs where T: ?core::marker::Sized
+pub fn render::BuiltinGlyphs::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for render::BuiltinGlyphs where T: ?core::marker::Sized
+pub fn render::BuiltinGlyphs::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for render::BuiltinGlyphs where T: core::clone::Clone
+pub unsafe fn render::BuiltinGlyphs::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for render::BuiltinGlyphs
+pub fn render::BuiltinGlyphs::from(T) -> T
+pub struct render::Canvas
+pub render::Canvas::height: u16
+pub render::Canvas::pixels: alloc::vec::Vec<u8>
+pub render::Canvas::width: u16
+impl render::Canvas
+pub fn render::Canvas::fill_polygon(&mut self, &[[f32; 2]], art::palettes::Rgb)
+pub fn render::Canvas::fill_rect(&mut self, render::Rect, art::palettes::Rgb)
+pub fn render::Canvas::get(&self, u16, u16) -> core::option::Option<art::palettes::Rgb>
+pub fn render::Canvas::new(u16, u16, art::palettes::Rgb) -> render::Canvas
+pub fn render::Canvas::put(&mut self, i32, i32, art::palettes::Rgb)
+impl core::clone::Clone for render::Canvas
+pub fn render::Canvas::clone(&self) -> Self
+impl core::cmp::Eq for render::Canvas
+impl core::cmp::PartialEq for render::Canvas
+pub fn render::Canvas::eq(&self, &Self) -> bool
+impl core::fmt::Debug for render::Canvas
+pub fn render::Canvas::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for render::Canvas
+impl core::marker::Forget for render::Canvas
+impl core::marker::Freeze for render::Canvas
+impl core::marker::Move for render::Canvas
+impl core::marker::Send for render::Canvas
+impl core::marker::Sync for render::Canvas
+impl core::marker::Unpin for render::Canvas
+impl core::marker::UnsafeUnpin for render::Canvas
+impl core::panic::unwind_safe::RefUnwindSafe for render::Canvas
+impl core::panic::unwind_safe::UnwindSafe for render::Canvas
+impl<T, U> core::convert::Into<U> for render::Canvas where U: core::convert::From<T>
+pub fn render::Canvas::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for render::Canvas where U: core::convert::Into<T>
+pub type render::Canvas::Error = never
+pub fn render::Canvas::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for render::Canvas where U: core::convert::TryFrom<T>
+pub type render::Canvas::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn render::Canvas::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for render::Canvas where T: core::clone::Clone
+pub type render::Canvas::Owned = T
+pub fn render::Canvas::clone_into(&self, &mut T)
+pub fn render::Canvas::to_owned(&self) -> T
+impl<T> core::any::Any for render::Canvas where T: 'static + ?core::marker::Sized
+pub fn render::Canvas::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for render::Canvas where T: ?core::marker::Sized
+pub fn render::Canvas::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for render::Canvas where T: ?core::marker::Sized
+pub fn render::Canvas::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for render::Canvas where T: core::clone::Clone
+pub unsafe fn render::Canvas::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for render::Canvas
+pub fn render::Canvas::from(T) -> T
+pub struct render::Diff
+pub render::Diff::added: alloc::vec::Vec<u32>
+pub render::Diff::moved: alloc::vec::Vec<u32>
+pub render::Diff::removed: alloc::vec::Vec<u32>
+impl core::clone::Clone for render::Diff
+pub fn render::Diff::clone(&self) -> Self
+impl core::cmp::Eq for render::Diff
+impl core::cmp::PartialEq for render::Diff
+pub fn render::Diff::eq(&self, &Self) -> bool
+impl core::default::Default for render::Diff
+pub fn render::Diff::default() -> Self
+impl core::fmt::Debug for render::Diff
+pub fn render::Diff::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for render::Diff
+impl core::marker::Forget for render::Diff
+impl core::marker::Freeze for render::Diff
+impl core::marker::Move for render::Diff
+impl core::marker::Send for render::Diff
+impl core::marker::Sync for render::Diff
+impl core::marker::Unpin for render::Diff
+impl core::marker::UnsafeUnpin for render::Diff
+impl core::panic::unwind_safe::RefUnwindSafe for render::Diff
+impl core::panic::unwind_safe::UnwindSafe for render::Diff
+impl<T, U> core::convert::Into<U> for render::Diff where U: core::convert::From<T>
+pub fn render::Diff::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for render::Diff where U: core::convert::Into<T>
+pub type render::Diff::Error = never
+pub fn render::Diff::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for render::Diff where U: core::convert::TryFrom<T>
+pub type render::Diff::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn render::Diff::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for render::Diff where T: core::clone::Clone
+pub type render::Diff::Owned = T
+pub fn render::Diff::clone_into(&self, &mut T)
+pub fn render::Diff::to_owned(&self) -> T
+impl<T> core::any::Any for render::Diff where T: 'static + ?core::marker::Sized
+pub fn render::Diff::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for render::Diff where T: ?core::marker::Sized
+pub fn render::Diff::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for render::Diff where T: ?core::marker::Sized
+pub fn render::Diff::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for render::Diff where T: core::clone::Clone
+pub unsafe fn render::Diff::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for render::Diff
+pub fn render::Diff::from(T) -> T
+pub struct render::FrameData
+pub render::FrameData::ended: bool
+pub render::FrameData::items: alloc::vec::Vec<render::Item>
+pub render::FrameData::step: u32
+pub render::FrameData::view: render::View
+impl render::FrameData
+pub fn render::FrameData::read(&[u8]) -> core::result::Result<render::FrameData, schema::frame::FrameError>
+impl core::clone::Clone for render::FrameData
+pub fn render::FrameData::clone(&self) -> Self
+impl core::cmp::PartialEq for render::FrameData
+pub fn render::FrameData::eq(&self, &Self) -> bool
+impl core::fmt::Debug for render::FrameData
+pub fn render::FrameData::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for render::FrameData
+impl core::marker::Forget for render::FrameData
+impl core::marker::Freeze for render::FrameData
+impl core::marker::Move for render::FrameData
+impl core::marker::Send for render::FrameData
+impl core::marker::Sync for render::FrameData
+impl core::marker::Unpin for render::FrameData
+impl core::marker::UnsafeUnpin for render::FrameData
+impl core::panic::unwind_safe::RefUnwindSafe for render::FrameData
+impl core::panic::unwind_safe::UnwindSafe for render::FrameData
+impl<T, U> core::convert::Into<U> for render::FrameData where U: core::convert::From<T>
+pub fn render::FrameData::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for render::FrameData where U: core::convert::Into<T>
+pub type render::FrameData::Error = never
+pub fn render::FrameData::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for render::FrameData where U: core::convert::TryFrom<T>
+pub type render::FrameData::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn render::FrameData::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for render::FrameData where T: core::clone::Clone
+pub type render::FrameData::Owned = T
+pub fn render::FrameData::clone_into(&self, &mut T)
+pub fn render::FrameData::to_owned(&self) -> T
+impl<T> core::any::Any for render::FrameData where T: 'static + ?core::marker::Sized
+pub fn render::FrameData::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for render::FrameData where T: ?core::marker::Sized
+pub fn render::FrameData::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for render::FrameData where T: ?core::marker::Sized
+pub fn render::FrameData::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for render::FrameData where T: core::clone::Clone
+pub unsafe fn render::FrameData::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for render::FrameData
+pub fn render::FrameData::from(T) -> T
+pub struct render::Framing
+pub render::Framing::centre: [f32; 2]
+pub render::Framing::height: f32
+pub render::Framing::scale: f32
+pub render::Framing::width: f32
+impl render::Framing
+pub fn render::Framing::new(&render::View, u16, u16) -> render::Framing
+pub fn render::Framing::rect(&self, [f32; 2], [f32; 2]) -> render::Rect
+pub fn render::Framing::to_screen(&self, f32, f32) -> [f32; 2]
+impl core::clone::Clone for render::Framing
+pub fn render::Framing::clone(&self) -> Self
+impl core::cmp::PartialEq for render::Framing
+pub fn render::Framing::eq(&self, &Self) -> bool
+impl core::fmt::Debug for render::Framing
+pub fn render::Framing::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for render::Framing
+impl core::marker::StructuralPartialEq for render::Framing
+impl core::marker::Forget for render::Framing
+impl core::marker::Freeze for render::Framing
+impl core::marker::Move for render::Framing
+impl core::marker::Send for render::Framing
+impl core::marker::Sync for render::Framing
+impl core::marker::Unpin for render::Framing
+impl core::marker::UnsafeUnpin for render::Framing
+impl core::panic::unwind_safe::RefUnwindSafe for render::Framing
+impl core::panic::unwind_safe::UnwindSafe for render::Framing
+impl<T, U> core::convert::Into<U> for render::Framing where U: core::convert::From<T>
+pub fn render::Framing::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for render::Framing where U: core::convert::Into<T>
+pub type render::Framing::Error = never
+pub fn render::Framing::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for render::Framing where U: core::convert::TryFrom<T>
+pub type render::Framing::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn render::Framing::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for render::Framing where T: core::clone::Clone
+pub type render::Framing::Owned = T
+pub fn render::Framing::clone_into(&self, &mut T)
+pub fn render::Framing::to_owned(&self) -> T
+impl<T> core::any::Any for render::Framing where T: 'static + ?core::marker::Sized
+pub fn render::Framing::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for render::Framing where T: ?core::marker::Sized
+pub fn render::Framing::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for render::Framing where T: ?core::marker::Sized
+pub fn render::Framing::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for render::Framing where T: core::clone::Clone
+pub unsafe fn render::Framing::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for render::Framing
+pub fn render::Framing::from(T) -> T
+pub struct render::Item
+pub render::Item::half: [f32; 3]
+pub render::Item::key: u32
+pub render::Item::owner: u8
+pub render::Item::pos: [f32; 3]
+pub render::Item::prev: [f32; 3]
+pub render::Item::template: u16
+impl render::Item
+pub fn render::Item::at(&self, f32) -> [f32; 3]
+impl core::clone::Clone for render::Item
+pub fn render::Item::clone(&self) -> Self
+impl core::cmp::PartialEq for render::Item
+pub fn render::Item::eq(&self, &Self) -> bool
+impl core::fmt::Debug for render::Item
+pub fn render::Item::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for render::Item
+impl core::marker::StructuralPartialEq for render::Item
+impl core::marker::Forget for render::Item
+impl core::marker::Freeze for render::Item
+impl core::marker::Move for render::Item
+impl core::marker::Send for render::Item
+impl core::marker::Sync for render::Item
+impl core::marker::Unpin for render::Item
+impl core::marker::UnsafeUnpin for render::Item
+impl core::panic::unwind_safe::RefUnwindSafe for render::Item
+impl core::panic::unwind_safe::UnwindSafe for render::Item
+impl<T, U> core::convert::Into<U> for render::Item where U: core::convert::From<T>
+pub fn render::Item::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for render::Item where U: core::convert::Into<T>
+pub type render::Item::Error = never
+pub fn render::Item::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for render::Item where U: core::convert::TryFrom<T>
+pub type render::Item::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn render::Item::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for render::Item where T: core::clone::Clone
+pub type render::Item::Owned = T
+pub fn render::Item::clone_into(&self, &mut T)
+pub fn render::Item::to_owned(&self) -> T
+impl<T> core::any::Any for render::Item where T: 'static + ?core::marker::Sized
+pub fn render::Item::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for render::Item where T: ?core::marker::Sized
+pub fn render::Item::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for render::Item where T: ?core::marker::Sized
+pub fn render::Item::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for render::Item where T: core::clone::Clone
+pub unsafe fn render::Item::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for render::Item
+pub fn render::Item::from(T) -> T
+pub struct render::LookReport
+pub render::LookReport::colours: usize
+pub render::LookReport::min_contrast: f64
+impl core::clone::Clone for render::LookReport
+pub fn render::LookReport::clone(&self) -> Self
+impl core::cmp::PartialEq for render::LookReport
+pub fn render::LookReport::eq(&self, &Self) -> bool
+impl core::fmt::Debug for render::LookReport
+pub fn render::LookReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for render::LookReport
+impl core::marker::StructuralPartialEq for render::LookReport
+impl core::marker::Forget for render::LookReport
+impl core::marker::Freeze for render::LookReport
+impl core::marker::Move for render::LookReport
+impl core::marker::Send for render::LookReport
+impl core::marker::Sync for render::LookReport
+impl core::marker::Unpin for render::LookReport
+impl core::marker::UnsafeUnpin for render::LookReport
+impl core::panic::unwind_safe::RefUnwindSafe for render::LookReport
+impl core::panic::unwind_safe::UnwindSafe for render::LookReport
+impl<T, U> core::convert::Into<U> for render::LookReport where U: core::convert::From<T>
+pub fn render::LookReport::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for render::LookReport where U: core::convert::Into<T>
+pub type render::LookReport::Error = never
+pub fn render::LookReport::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for render::LookReport where U: core::convert::TryFrom<T>
+pub type render::LookReport::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn render::LookReport::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for render::LookReport where T: core::clone::Clone
+pub type render::LookReport::Owned = T
+pub fn render::LookReport::clone_into(&self, &mut T)
+pub fn render::LookReport::to_owned(&self) -> T
+impl<T> core::any::Any for render::LookReport where T: 'static + ?core::marker::Sized
+pub fn render::LookReport::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for render::LookReport where T: ?core::marker::Sized
+pub fn render::LookReport::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for render::LookReport where T: ?core::marker::Sized
+pub fn render::LookReport::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for render::LookReport where T: core::clone::Clone
+pub unsafe fn render::LookReport::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for render::LookReport
+pub fn render::LookReport::from(T) -> T
+pub struct render::Mesh
+pub render::Mesh::vertices: alloc::vec::Vec<f32>
+impl core::clone::Clone for render::Mesh
+pub fn render::Mesh::clone(&self) -> Self
+impl core::cmp::PartialEq for render::Mesh
+pub fn render::Mesh::eq(&self, &Self) -> bool
+impl core::default::Default for render::Mesh
+pub fn render::Mesh::default() -> Self
+impl core::fmt::Debug for render::Mesh
+pub fn render::Mesh::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for render::Mesh
+impl core::marker::Forget for render::Mesh
+impl core::marker::Freeze for render::Mesh
+impl core::marker::Move for render::Mesh
+impl core::marker::Send for render::Mesh
+impl core::marker::Sync for render::Mesh
+impl core::marker::Unpin for render::Mesh
+impl core::marker::UnsafeUnpin for render::Mesh
+impl core::panic::unwind_safe::RefUnwindSafe for render::Mesh
+impl core::panic::unwind_safe::UnwindSafe for render::Mesh
+impl<T, U> core::convert::Into<U> for render::Mesh where U: core::convert::From<T>
+pub fn render::Mesh::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for render::Mesh where U: core::convert::Into<T>
+pub type render::Mesh::Error = never
+pub fn render::Mesh::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for render::Mesh where U: core::convert::TryFrom<T>
+pub type render::Mesh::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn render::Mesh::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for render::Mesh where T: core::clone::Clone
+pub type render::Mesh::Owned = T
+pub fn render::Mesh::clone_into(&self, &mut T)
+pub fn render::Mesh::to_owned(&self) -> T
+impl<T> core::any::Any for render::Mesh where T: 'static + ?core::marker::Sized
+pub fn render::Mesh::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for render::Mesh where T: ?core::marker::Sized
+pub fn render::Mesh::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for render::Mesh where T: ?core::marker::Sized
+pub fn render::Mesh::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for render::Mesh where T: core::clone::Clone
+pub unsafe fn render::Mesh::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for render::Mesh
+pub fn render::Mesh::from(T) -> T
+pub struct render::Rect
+pub render::Rect::x0: i32
+pub render::Rect::x1: i32
+pub render::Rect::y0: i32
+pub render::Rect::y1: i32
+impl render::Rect
+pub fn render::Rect::contains(&self, i32, i32) -> bool
+impl core::clone::Clone for render::Rect
+pub fn render::Rect::clone(&self) -> Self
+impl core::cmp::Eq for render::Rect
+impl core::cmp::PartialEq for render::Rect
+pub fn render::Rect::eq(&self, &Self) -> bool
+impl core::fmt::Debug for render::Rect
+pub fn render::Rect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for render::Rect
+impl core::marker::StructuralPartialEq for render::Rect
+impl core::marker::Forget for render::Rect
+impl core::marker::Freeze for render::Rect
+impl core::marker::Move for render::Rect
+impl core::marker::Send for render::Rect
+impl core::marker::Sync for render::Rect
+impl core::marker::Unpin for render::Rect
+impl core::marker::UnsafeUnpin for render::Rect
+impl core::panic::unwind_safe::RefUnwindSafe for render::Rect
+impl core::panic::unwind_safe::UnwindSafe for render::Rect
+impl<T, U> core::convert::Into<U> for render::Rect where U: core::convert::From<T>
+pub fn render::Rect::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for render::Rect where U: core::convert::Into<T>
+pub type render::Rect::Error = never
+pub fn render::Rect::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for render::Rect where U: core::convert::TryFrom<T>
+pub type render::Rect::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn render::Rect::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for render::Rect where T: core::clone::Clone
+pub type render::Rect::Owned = T
+pub fn render::Rect::clone_into(&self, &mut T)
+pub fn render::Rect::to_owned(&self) -> T
+impl<T> core::any::Any for render::Rect where T: 'static + ?core::marker::Sized
+pub fn render::Rect::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for render::Rect where T: ?core::marker::Sized
+pub fn render::Rect::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for render::Rect where T: ?core::marker::Sized
+pub fn render::Rect::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for render::Rect where T: core::clone::Clone
+pub unsafe fn render::Rect::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for render::Rect
+pub fn render::Rect::from(T) -> T
+pub struct render::Renderer
+pub render::Renderer::backend: render::Backend
+pub render::Renderer::tier: render::Tier
+impl render::Renderer
+pub fn render::Renderer::anchor(&self, u32, u16, u16) -> core::option::Option<render::Rect>
+pub fn render::Renderer::current(&self) -> core::option::Option<&render::FrameData>
+pub fn render::Renderer::draw(&self, u16, u16) -> render::Mesh
+pub fn render::Renderer::frame(&mut self, &[u8], f32) -> core::result::Result<(), schema::frame::FrameError>
+pub fn render::Renderer::new(render::Backend, render::Tier) -> render::Renderer
+pub fn render::Renderer::pick(&self, i32, i32, u16, u16) -> core::option::Option<u32>
+pub fn render::Renderer::still(&self, u16, u16) -> alloc::vec::Vec<u8>
+impl core::clone::Clone for render::Renderer
+pub fn render::Renderer::clone(&self) -> Self
+impl core::cmp::PartialEq for render::Renderer
+pub fn render::Renderer::eq(&self, &Self) -> bool
+impl core::fmt::Debug for render::Renderer
+pub fn render::Renderer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for render::Renderer
+impl core::marker::Forget for render::Renderer
+impl core::marker::Freeze for render::Renderer
+impl core::marker::Move for render::Renderer
+impl core::marker::Send for render::Renderer
+impl core::marker::Sync for render::Renderer
+impl core::marker::Unpin for render::Renderer
+impl core::marker::UnsafeUnpin for render::Renderer
+impl core::panic::unwind_safe::RefUnwindSafe for render::Renderer
+impl core::panic::unwind_safe::UnwindSafe for render::Renderer
+impl<T, U> core::convert::Into<U> for render::Renderer where U: core::convert::From<T>
+pub fn render::Renderer::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for render::Renderer where U: core::convert::Into<T>
+pub type render::Renderer::Error = never
+pub fn render::Renderer::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for render::Renderer where U: core::convert::TryFrom<T>
+pub type render::Renderer::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn render::Renderer::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for render::Renderer where T: core::clone::Clone
+pub type render::Renderer::Owned = T
+pub fn render::Renderer::clone_into(&self, &mut T)
+pub fn render::Renderer::to_owned(&self) -> T
+impl<T> core::any::Any for render::Renderer where T: 'static + ?core::marker::Sized
+pub fn render::Renderer::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for render::Renderer where T: ?core::marker::Sized
+pub fn render::Renderer::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for render::Renderer where T: ?core::marker::Sized
+pub fn render::Renderer::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for render::Renderer where T: core::clone::Clone
+pub unsafe fn render::Renderer::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for render::Renderer
+pub fn render::Renderer::from(T) -> T
+pub struct render::View
+pub render::View::camera: u8
+pub render::View::half_width: f32
+pub render::View::pivot: [f32; 3]
+impl core::clone::Clone for render::View
+pub fn render::View::clone(&self) -> Self
+impl core::cmp::PartialEq for render::View
+pub fn render::View::eq(&self, &Self) -> bool
+impl core::fmt::Debug for render::View
+pub fn render::View::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for render::View
+impl core::marker::StructuralPartialEq for render::View
+impl core::marker::Forget for render::View
+impl core::marker::Freeze for render::View
+impl core::marker::Move for render::View
+impl core::marker::Send for render::View
+impl core::marker::Sync for render::View
+impl core::marker::Unpin for render::View
+impl core::marker::UnsafeUnpin for render::View
+impl core::panic::unwind_safe::RefUnwindSafe for render::View
+impl core::panic::unwind_safe::UnwindSafe for render::View
+impl<T, U> core::convert::Into<U> for render::View where U: core::convert::From<T>
+pub fn render::View::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for render::View where U: core::convert::Into<T>
+pub type render::View::Error = never
+pub fn render::View::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for render::View where U: core::convert::TryFrom<T>
+pub type render::View::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn render::View::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for render::View where T: core::clone::Clone
+pub type render::View::Owned = T
+pub fn render::View::clone_into(&self, &mut T)
+pub fn render::View::to_owned(&self) -> T
+impl<T> core::any::Any for render::View where T: 'static + ?core::marker::Sized
+pub fn render::View::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for render::View where T: ?core::marker::Sized
+pub fn render::View::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for render::View where T: ?core::marker::Sized
+pub fn render::View::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for render::View where T: core::clone::Clone
+pub unsafe fn render::View::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for render::View
+pub fn render::View::from(T) -> T
+pub trait render::GlyphSource
+pub fn render::GlyphSource::glyph(&self, char) -> core::option::Option<[u8; 5]>
+impl render::GlyphSource for render::BuiltinGlyphs
+pub fn render::BuiltinGlyphs::glyph(&self, char) -> core::option::Option<[u8; 5]>
+pub fn render::animate_diff(&render::FrameData, &render::FrameData) -> render::Diff
+pub fn render::check_look(&render::Canvas, art::palettes::Rgb) -> render::LookReport
+pub fn render::measure(&str, i32) -> i32
+pub fn render::pixel(f32) -> i32
+pub fn render::triangulate(&[[f32; 2]]) -> render::Mesh

@@ -10,6 +10,15 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
+[workspace.dependencies]
+schema = { path = "crates/schema" }
+sim = { path = "crates/sim" }
+script = { path = "crates/script" }
+lumen = { path = "crates/lumen" }
+art = { path = "crates/art" }
+render = { path = "crates/render" }
+engine = { path = "crates/engine" }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_debug_implementations = "deny"

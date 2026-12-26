@@ -1,0 +1,1494 @@
+pub mod sim
+pub enum sim::FaultKind
+pub sim::FaultKind::BlockBudget = 4
+pub sim::FaultKind::EntityCap = 3
+pub sim::FaultKind::FiringCap = 5
+pub sim::FaultKind::Internal = 1
+pub sim::FaultKind::NonFinite = 2
+pub sim::FaultKind::WaveDepth = 6
+impl core::clone::Clone for sim::FaultKind
+pub fn sim::FaultKind::clone(&self) -> Self
+impl core::cmp::Eq for sim::FaultKind
+impl core::cmp::PartialEq for sim::FaultKind
+pub fn sim::FaultKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::FaultKind
+pub fn sim::FaultKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::FaultKind
+impl core::marker::StructuralPartialEq for sim::FaultKind
+impl core::marker::Forget for sim::FaultKind
+impl core::marker::Freeze for sim::FaultKind
+impl core::marker::Move for sim::FaultKind
+impl core::marker::Send for sim::FaultKind
+impl core::marker::Sync for sim::FaultKind
+impl core::marker::Unpin for sim::FaultKind
+impl core::marker::UnsafeUnpin for sim::FaultKind
+impl core::panic::unwind_safe::RefUnwindSafe for sim::FaultKind
+impl core::panic::unwind_safe::UnwindSafe for sim::FaultKind
+impl<T, U> core::convert::Into<U> for sim::FaultKind where U: core::convert::From<T>
+pub fn sim::FaultKind::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::FaultKind where U: core::convert::Into<T>
+pub type sim::FaultKind::Error = never
+pub fn sim::FaultKind::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::FaultKind where U: core::convert::TryFrom<T>
+pub type sim::FaultKind::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::FaultKind::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::FaultKind where T: core::clone::Clone
+pub type sim::FaultKind::Owned = T
+pub fn sim::FaultKind::clone_into(&self, &mut T)
+pub fn sim::FaultKind::to_owned(&self) -> T
+impl<T> core::any::Any for sim::FaultKind where T: 'static + ?core::marker::Sized
+pub fn sim::FaultKind::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::FaultKind where T: ?core::marker::Sized
+pub fn sim::FaultKind::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::FaultKind where T: ?core::marker::Sized
+pub fn sim::FaultKind::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::FaultKind where T: core::clone::Clone
+pub unsafe fn sim::FaultKind::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::FaultKind
+pub fn sim::FaultKind::from(T) -> T
+pub enum sim::LoadError
+pub sim::LoadError::Fault(sim::Fault)
+pub sim::LoadError::Recipe(schema::binary::BinaryError)
+impl core::clone::Clone for sim::LoadError
+pub fn sim::LoadError::clone(&self) -> Self
+impl core::cmp::Eq for sim::LoadError
+impl core::cmp::PartialEq for sim::LoadError
+pub fn sim::LoadError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::LoadError
+pub fn sim::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for sim::LoadError
+impl core::marker::Forget for sim::LoadError
+impl core::marker::Freeze for sim::LoadError
+impl core::marker::Move for sim::LoadError
+impl core::marker::Send for sim::LoadError
+impl core::marker::Sync for sim::LoadError
+impl core::marker::Unpin for sim::LoadError
+impl core::marker::UnsafeUnpin for sim::LoadError
+impl core::panic::unwind_safe::RefUnwindSafe for sim::LoadError
+impl core::panic::unwind_safe::UnwindSafe for sim::LoadError
+impl<T, U> core::convert::Into<U> for sim::LoadError where U: core::convert::From<T>
+pub fn sim::LoadError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::LoadError where U: core::convert::Into<T>
+pub type sim::LoadError::Error = never
+pub fn sim::LoadError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::LoadError where U: core::convert::TryFrom<T>
+pub type sim::LoadError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::LoadError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::LoadError where T: core::clone::Clone
+pub type sim::LoadError::Owned = T
+pub fn sim::LoadError::clone_into(&self, &mut T)
+pub fn sim::LoadError::to_owned(&self) -> T
+impl<T> core::any::Any for sim::LoadError where T: 'static + ?core::marker::Sized
+pub fn sim::LoadError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::LoadError where T: ?core::marker::Sized
+pub fn sim::LoadError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::LoadError where T: ?core::marker::Sized
+pub fn sim::LoadError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::LoadError where T: core::clone::Clone
+pub unsafe fn sim::LoadError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::LoadError
+pub fn sim::LoadError::from(T) -> T
+pub enum sim::Phase
+pub sim::Phase::Ended = 2
+pub sim::Phase::Faulted = 3
+pub sim::Phase::Loaded = 1
+impl core::clone::Clone for sim::Phase
+pub fn sim::Phase::clone(&self) -> Self
+impl core::cmp::Eq for sim::Phase
+impl core::cmp::PartialEq for sim::Phase
+pub fn sim::Phase::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::Phase
+pub fn sim::Phase::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::Phase
+impl core::marker::StructuralPartialEq for sim::Phase
+impl core::marker::Forget for sim::Phase
+impl core::marker::Freeze for sim::Phase
+impl core::marker::Move for sim::Phase
+impl core::marker::Send for sim::Phase
+impl core::marker::Sync for sim::Phase
+impl core::marker::Unpin for sim::Phase
+impl core::marker::UnsafeUnpin for sim::Phase
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Phase
+impl core::panic::unwind_safe::UnwindSafe for sim::Phase
+impl<T, U> core::convert::Into<U> for sim::Phase where U: core::convert::From<T>
+pub fn sim::Phase::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Phase where U: core::convert::Into<T>
+pub type sim::Phase::Error = never
+pub fn sim::Phase::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Phase where U: core::convert::TryFrom<T>
+pub type sim::Phase::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Phase::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Phase where T: core::clone::Clone
+pub type sim::Phase::Owned = T
+pub fn sim::Phase::clone_into(&self, &mut T)
+pub fn sim::Phase::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Phase where T: 'static + ?core::marker::Sized
+pub fn sim::Phase::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Phase where T: ?core::marker::Sized
+pub fn sim::Phase::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Phase where T: ?core::marker::Sized
+pub fn sim::Phase::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Phase where T: core::clone::Clone
+pub unsafe fn sim::Phase::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Phase
+pub fn sim::Phase::from(T) -> T
+pub enum sim::QueryError
+pub sim::QueryError::BadKind
+impl core::clone::Clone for sim::QueryError
+pub fn sim::QueryError::clone(&self) -> Self
+impl core::cmp::Eq for sim::QueryError
+impl core::cmp::PartialEq for sim::QueryError
+pub fn sim::QueryError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::QueryError
+pub fn sim::QueryError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::QueryError
+impl core::marker::StructuralPartialEq for sim::QueryError
+impl core::marker::Forget for sim::QueryError
+impl core::marker::Freeze for sim::QueryError
+impl core::marker::Move for sim::QueryError
+impl core::marker::Send for sim::QueryError
+impl core::marker::Sync for sim::QueryError
+impl core::marker::Unpin for sim::QueryError
+impl core::marker::UnsafeUnpin for sim::QueryError
+impl core::panic::unwind_safe::RefUnwindSafe for sim::QueryError
+impl core::panic::unwind_safe::UnwindSafe for sim::QueryError
+impl<T, U> core::convert::Into<U> for sim::QueryError where U: core::convert::From<T>
+pub fn sim::QueryError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::QueryError where U: core::convert::Into<T>
+pub type sim::QueryError::Error = never
+pub fn sim::QueryError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::QueryError where U: core::convert::TryFrom<T>
+pub type sim::QueryError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::QueryError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::QueryError where T: core::clone::Clone
+pub type sim::QueryError::Owned = T
+pub fn sim::QueryError::clone_into(&self, &mut T)
+pub fn sim::QueryError::to_owned(&self) -> T
+impl<T> core::any::Any for sim::QueryError where T: 'static + ?core::marker::Sized
+pub fn sim::QueryError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::QueryError where T: ?core::marker::Sized
+pub fn sim::QueryError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::QueryError where T: ?core::marker::Sized
+pub fn sim::QueryError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::QueryError where T: core::clone::Clone
+pub unsafe fn sim::QueryError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::QueryError
+pub fn sim::QueryError::from(T) -> T
+pub enum sim::RestoreError
+pub sim::RestoreError::BadMagic
+pub sim::RestoreError::Build
+pub sim::RestoreError::Corrupt
+pub sim::RestoreError::HashMismatch
+pub sim::RestoreError::Recipe
+pub sim::RestoreError::Version
+impl core::clone::Clone for sim::RestoreError
+pub fn sim::RestoreError::clone(&self) -> Self
+impl core::cmp::Eq for sim::RestoreError
+impl core::cmp::PartialEq for sim::RestoreError
+pub fn sim::RestoreError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::RestoreError
+pub fn sim::RestoreError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::RestoreError
+impl core::marker::StructuralPartialEq for sim::RestoreError
+impl core::marker::Forget for sim::RestoreError
+impl core::marker::Freeze for sim::RestoreError
+impl core::marker::Move for sim::RestoreError
+impl core::marker::Send for sim::RestoreError
+impl core::marker::Sync for sim::RestoreError
+impl core::marker::Unpin for sim::RestoreError
+impl core::marker::UnsafeUnpin for sim::RestoreError
+impl core::panic::unwind_safe::RefUnwindSafe for sim::RestoreError
+impl core::panic::unwind_safe::UnwindSafe for sim::RestoreError
+impl<T, U> core::convert::Into<U> for sim::RestoreError where U: core::convert::From<T>
+pub fn sim::RestoreError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::RestoreError where U: core::convert::Into<T>
+pub type sim::RestoreError::Error = never
+pub fn sim::RestoreError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::RestoreError where U: core::convert::TryFrom<T>
+pub type sim::RestoreError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::RestoreError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::RestoreError where T: core::clone::Clone
+pub type sim::RestoreError::Owned = T
+pub fn sim::RestoreError::clone_into(&self, &mut T)
+pub fn sim::RestoreError::to_owned(&self) -> T
+impl<T> core::any::Any for sim::RestoreError where T: 'static + ?core::marker::Sized
+pub fn sim::RestoreError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::RestoreError where T: ?core::marker::Sized
+pub fn sim::RestoreError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::RestoreError where T: ?core::marker::Sized
+pub fn sim::RestoreError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::RestoreError where T: core::clone::Clone
+pub unsafe fn sim::RestoreError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::RestoreError
+pub fn sim::RestoreError::from(T) -> T
+pub enum sim::SeatError
+pub sim::SeatError::AlreadyJoined
+pub sim::SeatError::BadEventArg
+pub sim::SeatError::BadKind
+pub sim::SeatError::BadSeat
+pub sim::SeatError::ChoiceQueueFull
+pub sim::SeatError::JoinLeaveQueued
+pub sim::SeatError::LateJoinRefused
+pub sim::SeatError::NotJoined
+pub sim::SeatError::NotPadSeat
+pub sim::SeatError::SeatLeft
+impl core::clone::Clone for sim::SeatError
+pub fn sim::SeatError::clone(&self) -> Self
+impl core::cmp::Eq for sim::SeatError
+impl core::cmp::PartialEq for sim::SeatError
+pub fn sim::SeatError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::SeatError
+pub fn sim::SeatError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::SeatError
+impl core::marker::StructuralPartialEq for sim::SeatError
+impl core::marker::Forget for sim::SeatError
+impl core::marker::Freeze for sim::SeatError
+impl core::marker::Move for sim::SeatError
+impl core::marker::Send for sim::SeatError
+impl core::marker::Sync for sim::SeatError
+impl core::marker::Unpin for sim::SeatError
+impl core::marker::UnsafeUnpin for sim::SeatError
+impl core::panic::unwind_safe::RefUnwindSafe for sim::SeatError
+impl core::panic::unwind_safe::UnwindSafe for sim::SeatError
+impl<T, U> core::convert::Into<U> for sim::SeatError where U: core::convert::From<T>
+pub fn sim::SeatError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::SeatError where U: core::convert::Into<T>
+pub type sim::SeatError::Error = never
+pub fn sim::SeatError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::SeatError where U: core::convert::TryFrom<T>
+pub type sim::SeatError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::SeatError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::SeatError where T: core::clone::Clone
+pub type sim::SeatError::Owned = T
+pub fn sim::SeatError::clone_into(&self, &mut T)
+pub fn sim::SeatError::to_owned(&self) -> T
+impl<T> core::any::Any for sim::SeatError where T: 'static + ?core::marker::Sized
+pub fn sim::SeatError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::SeatError where T: ?core::marker::Sized
+pub fn sim::SeatError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::SeatError where T: ?core::marker::Sized
+pub fn sim::SeatError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::SeatError where T: core::clone::Clone
+pub unsafe fn sim::SeatError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::SeatError
+pub fn sim::SeatError::from(T) -> T
+pub enum sim::SeatState
+pub sim::SeatState::Empty = 0
+pub sim::SeatState::Joined = 1
+pub sim::SeatState::Left = 2
+impl core::clone::Clone for sim::SeatState
+pub fn sim::SeatState::clone(&self) -> Self
+impl core::cmp::Eq for sim::SeatState
+impl core::cmp::PartialEq for sim::SeatState
+pub fn sim::SeatState::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::SeatState
+pub fn sim::SeatState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::SeatState
+impl core::marker::StructuralPartialEq for sim::SeatState
+impl core::marker::Forget for sim::SeatState
+impl core::marker::Freeze for sim::SeatState
+impl core::marker::Move for sim::SeatState
+impl core::marker::Send for sim::SeatState
+impl core::marker::Sync for sim::SeatState
+impl core::marker::Unpin for sim::SeatState
+impl core::marker::UnsafeUnpin for sim::SeatState
+impl core::panic::unwind_safe::RefUnwindSafe for sim::SeatState
+impl core::panic::unwind_safe::UnwindSafe for sim::SeatState
+impl<T, U> core::convert::Into<U> for sim::SeatState where U: core::convert::From<T>
+pub fn sim::SeatState::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::SeatState where U: core::convert::Into<T>
+pub type sim::SeatState::Error = never
+pub fn sim::SeatState::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::SeatState where U: core::convert::TryFrom<T>
+pub type sim::SeatState::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::SeatState::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::SeatState where T: core::clone::Clone
+pub type sim::SeatState::Owned = T
+pub fn sim::SeatState::clone_into(&self, &mut T)
+pub fn sim::SeatState::to_owned(&self) -> T
+impl<T> core::any::Any for sim::SeatState where T: 'static + ?core::marker::Sized
+pub fn sim::SeatState::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::SeatState where T: ?core::marker::Sized
+pub fn sim::SeatState::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::SeatState where T: ?core::marker::Sized
+pub fn sim::SeatState::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::SeatState where T: core::clone::Clone
+pub unsafe fn sim::SeatState::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::SeatState
+pub fn sim::SeatState::from(T) -> T
+pub enum sim::Status
+pub sim::Status::Lost = 2
+pub sim::Status::Out = 3
+pub sim::Status::Playing = 0
+pub sim::Status::Won = 1
+impl sim::Status
+pub fn sim::Status::from_u8(u8) -> core::option::Option<sim::Status>
+impl core::clone::Clone for sim::Status
+pub fn sim::Status::clone(&self) -> Self
+impl core::cmp::Eq for sim::Status
+impl core::cmp::PartialEq for sim::Status
+pub fn sim::Status::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::Status
+pub fn sim::Status::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::Status
+impl core::marker::StructuralPartialEq for sim::Status
+impl core::marker::Forget for sim::Status
+impl core::marker::Freeze for sim::Status
+impl core::marker::Move for sim::Status
+impl core::marker::Send for sim::Status
+impl core::marker::Sync for sim::Status
+impl core::marker::Unpin for sim::Status
+impl core::marker::UnsafeUnpin for sim::Status
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Status
+impl core::panic::unwind_safe::UnwindSafe for sim::Status
+impl<T, U> core::convert::Into<U> for sim::Status where U: core::convert::From<T>
+pub fn sim::Status::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Status where U: core::convert::Into<T>
+pub type sim::Status::Error = never
+pub fn sim::Status::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Status where U: core::convert::TryFrom<T>
+pub type sim::Status::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Status::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Status where T: core::clone::Clone
+pub type sim::Status::Owned = T
+pub fn sim::Status::clone_into(&self, &mut T)
+pub fn sim::Status::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Status where T: 'static + ?core::marker::Sized
+pub fn sim::Status::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Status where T: ?core::marker::Sized
+pub fn sim::Status::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Status where T: ?core::marker::Sized
+pub fn sim::Status::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Status where T: core::clone::Clone
+pub unsafe fn sim::Status::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Status
+pub fn sim::Status::from(T) -> T
+pub enum sim::Stop
+pub sim::Stop::Completed = 0
+pub sim::Stop::Ended = 2
+pub sim::Stop::Fault = 3
+pub sim::Stop::Outcome = 1
+pub sim::Stop::Refused = 4
+impl core::clone::Clone for sim::Stop
+pub fn sim::Stop::clone(&self) -> Self
+impl core::cmp::Eq for sim::Stop
+impl core::cmp::PartialEq for sim::Stop
+pub fn sim::Stop::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::Stop
+pub fn sim::Stop::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::Stop
+impl core::marker::StructuralPartialEq for sim::Stop
+impl core::marker::Forget for sim::Stop
+impl core::marker::Freeze for sim::Stop
+impl core::marker::Move for sim::Stop
+impl core::marker::Send for sim::Stop
+impl core::marker::Sync for sim::Stop
+impl core::marker::Unpin for sim::Stop
+impl core::marker::UnsafeUnpin for sim::Stop
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Stop
+impl core::panic::unwind_safe::UnwindSafe for sim::Stop
+impl<T, U> core::convert::Into<U> for sim::Stop where U: core::convert::From<T>
+pub fn sim::Stop::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Stop where U: core::convert::Into<T>
+pub type sim::Stop::Error = never
+pub fn sim::Stop::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Stop where U: core::convert::TryFrom<T>
+pub type sim::Stop::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Stop::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Stop where T: core::clone::Clone
+pub type sim::Stop::Owned = T
+pub fn sim::Stop::clone_into(&self, &mut T)
+pub fn sim::Stop::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Stop where T: 'static + ?core::marker::Sized
+pub fn sim::Stop::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Stop where T: ?core::marker::Sized
+pub fn sim::Stop::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Stop where T: ?core::marker::Sized
+pub fn sim::Stop::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Stop where T: core::clone::Clone
+pub unsafe fn sim::Stop::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Stop
+pub fn sim::Stop::from(T) -> T
+pub enum sim::TapeError
+pub sim::TapeError::BadMagic
+pub sim::TapeError::Recipe
+pub sim::TapeError::Truncated
+pub sim::TapeError::Version
+impl core::clone::Clone for sim::TapeError
+pub fn sim::TapeError::clone(&self) -> Self
+impl core::cmp::Eq for sim::TapeError
+impl core::cmp::PartialEq for sim::TapeError
+pub fn sim::TapeError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::TapeError
+pub fn sim::TapeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::TapeError
+impl core::marker::StructuralPartialEq for sim::TapeError
+impl core::marker::Forget for sim::TapeError
+impl core::marker::Freeze for sim::TapeError
+impl core::marker::Move for sim::TapeError
+impl core::marker::Send for sim::TapeError
+impl core::marker::Sync for sim::TapeError
+impl core::marker::Unpin for sim::TapeError
+impl core::marker::UnsafeUnpin for sim::TapeError
+impl core::panic::unwind_safe::RefUnwindSafe for sim::TapeError
+impl core::panic::unwind_safe::UnwindSafe for sim::TapeError
+impl<T, U> core::convert::Into<U> for sim::TapeError where U: core::convert::From<T>
+pub fn sim::TapeError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::TapeError where U: core::convert::Into<T>
+pub type sim::TapeError::Error = never
+pub fn sim::TapeError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::TapeError where U: core::convert::TryFrom<T>
+pub type sim::TapeError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::TapeError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::TapeError where T: core::clone::Clone
+pub type sim::TapeError::Owned = T
+pub fn sim::TapeError::clone_into(&self, &mut T)
+pub fn sim::TapeError::to_owned(&self) -> T
+impl<T> core::any::Any for sim::TapeError where T: 'static + ?core::marker::Sized
+pub fn sim::TapeError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::TapeError where T: ?core::marker::Sized
+pub fn sim::TapeError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::TapeError where T: ?core::marker::Sized
+pub fn sim::TapeError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::TapeError where T: core::clone::Clone
+pub unsafe fn sim::TapeError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::TapeError
+pub fn sim::TapeError::from(T) -> T
+pub struct sim::Budget
+impl sim::Budget
+pub fn sim::Budget::charge(&mut self, u32) -> core::result::Result<(), sim::Fault>
+pub fn sim::Budget::fire(&mut self, u16) -> core::result::Result<(), sim::Fault>
+pub fn sim::Budget::reset(&mut self)
+pub fn sim::Budget::used(&self) -> u32
+impl core::clone::Clone for sim::Budget
+pub fn sim::Budget::clone(&self) -> Self
+impl core::cmp::Eq for sim::Budget
+impl core::cmp::PartialEq for sim::Budget
+pub fn sim::Budget::eq(&self, &Self) -> bool
+impl core::default::Default for sim::Budget
+pub fn sim::Budget::default() -> Self
+impl core::fmt::Debug for sim::Budget
+pub fn sim::Budget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::Budget
+impl core::marker::StructuralPartialEq for sim::Budget
+impl core::marker::Forget for sim::Budget
+impl core::marker::Freeze for sim::Budget
+impl core::marker::Move for sim::Budget
+impl core::marker::Send for sim::Budget
+impl core::marker::Sync for sim::Budget
+impl core::marker::Unpin for sim::Budget
+impl core::marker::UnsafeUnpin for sim::Budget
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Budget
+impl core::panic::unwind_safe::UnwindSafe for sim::Budget
+impl<T, U> core::convert::Into<U> for sim::Budget where U: core::convert::From<T>
+pub fn sim::Budget::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Budget where U: core::convert::Into<T>
+pub type sim::Budget::Error = never
+pub fn sim::Budget::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Budget where U: core::convert::TryFrom<T>
+pub type sim::Budget::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Budget::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Budget where T: core::clone::Clone
+pub type sim::Budget::Owned = T
+pub fn sim::Budget::clone_into(&self, &mut T)
+pub fn sim::Budget::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Budget where T: 'static + ?core::marker::Sized
+pub fn sim::Budget::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Budget where T: ?core::marker::Sized
+pub fn sim::Budget::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Budget where T: ?core::marker::Sized
+pub fn sim::Budget::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Budget where T: core::clone::Clone
+pub unsafe fn sim::Budget::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Budget
+pub fn sim::Budget::from(T) -> T
+pub struct sim::Fault
+pub sim::Fault::a: u32
+pub sim::Fault::b: u32
+pub sim::Fault::kind: sim::FaultKind
+impl sim::Fault
+pub fn sim::Fault::new(sim::FaultKind, u32, u32) -> sim::Fault
+impl core::clone::Clone for sim::Fault
+pub fn sim::Fault::clone(&self) -> Self
+impl core::cmp::Eq for sim::Fault
+impl core::cmp::PartialEq for sim::Fault
+pub fn sim::Fault::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::Fault
+pub fn sim::Fault::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::Fault
+impl core::marker::StructuralPartialEq for sim::Fault
+impl core::marker::Forget for sim::Fault
+impl core::marker::Freeze for sim::Fault
+impl core::marker::Move for sim::Fault
+impl core::marker::Send for sim::Fault
+impl core::marker::Sync for sim::Fault
+impl core::marker::Unpin for sim::Fault
+impl core::marker::UnsafeUnpin for sim::Fault
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Fault
+impl core::panic::unwind_safe::UnwindSafe for sim::Fault
+impl<T, U> core::convert::Into<U> for sim::Fault where U: core::convert::From<T>
+pub fn sim::Fault::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Fault where U: core::convert::Into<T>
+pub type sim::Fault::Error = never
+pub fn sim::Fault::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Fault where U: core::convert::TryFrom<T>
+pub type sim::Fault::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Fault::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Fault where T: core::clone::Clone
+pub type sim::Fault::Owned = T
+pub fn sim::Fault::clone_into(&self, &mut T)
+pub fn sim::Fault::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Fault where T: 'static + ?core::marker::Sized
+pub fn sim::Fault::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Fault where T: ?core::marker::Sized
+pub fn sim::Fault::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Fault where T: ?core::marker::Sized
+pub fn sim::Fault::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Fault where T: core::clone::Clone
+pub unsafe fn sim::Fault::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Fault
+pub fn sim::Fault::from(T) -> T
+pub struct sim::Finite
+impl sim::Finite
+pub fn sim::Finite::clear(&mut self)
+pub fn sim::Finite::first(&self) -> core::option::Option<sim::Site>
+impl core::clone::Clone for sim::Finite
+pub fn sim::Finite::clone(&self) -> Self
+impl core::cmp::Eq for sim::Finite
+impl core::cmp::PartialEq for sim::Finite
+pub fn sim::Finite::eq(&self, &Self) -> bool
+impl core::default::Default for sim::Finite
+pub fn sim::Finite::default() -> Self
+impl core::fmt::Debug for sim::Finite
+pub fn sim::Finite::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::Finite
+impl core::marker::StructuralPartialEq for sim::Finite
+impl core::marker::Forget for sim::Finite
+impl core::marker::Freeze for sim::Finite
+impl core::marker::Move for sim::Finite
+impl core::marker::Send for sim::Finite
+impl core::marker::Sync for sim::Finite
+impl core::marker::Unpin for sim::Finite
+impl core::marker::UnsafeUnpin for sim::Finite
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Finite
+impl core::panic::unwind_safe::UnwindSafe for sim::Finite
+impl<T, U> core::convert::Into<U> for sim::Finite where U: core::convert::From<T>
+pub fn sim::Finite::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Finite where U: core::convert::Into<T>
+pub type sim::Finite::Error = never
+pub fn sim::Finite::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Finite where U: core::convert::TryFrom<T>
+pub type sim::Finite::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Finite::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Finite where T: core::clone::Clone
+pub type sim::Finite::Owned = T
+pub fn sim::Finite::clone_into(&self, &mut T)
+pub fn sim::Finite::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Finite where T: 'static + ?core::marker::Sized
+pub fn sim::Finite::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Finite where T: ?core::marker::Sized
+pub fn sim::Finite::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Finite where T: ?core::marker::Sized
+pub fn sim::Finite::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Finite where T: core::clone::Clone
+pub unsafe fn sim::Finite::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Finite
+pub fn sim::Finite::from(T) -> T
+pub struct sim::Game
+impl sim::Game
+pub fn sim::Game::current_step(&self) -> u32
+pub fn sim::Game::draw(&mut self) -> core::option::Option<u64>
+pub fn sim::Game::fault(&self) -> core::option::Option<sim::Fault>
+pub fn sim::Game::frame(&self) -> &[u8]
+pub fn sim::Game::frame_seq(&self) -> u32
+pub fn sim::Game::fuel(&self) -> u64
+pub fn sim::Game::hash256(&self) -> [u8; 32]
+pub fn sim::Game::hash64(&self) -> u64
+pub fn sim::Game::hash_groups(&self) -> alloc::vec::Vec<(u16, u16, u64)>
+pub fn sim::Game::last_work_units(&self) -> u32
+pub fn sim::Game::load(&[u8], u64) -> core::result::Result<sim::Game, sim::LoadError>
+pub fn sim::Game::outcome_sides(&self) -> u64
+pub fn sim::Game::pads_mut(&mut self) -> &mut [u8]
+pub fn sim::Game::phase(&self) -> sim::Phase
+pub fn sim::Game::recipe(&self) -> &schema::binary::BinaryRecipe
+pub fn sim::Game::restore(&mut self, &[u8]) -> core::result::Result<(), sim::RestoreError>
+pub fn sim::Game::seat_capacity(&self) -> u8
+pub fn sim::Game::seat_event(&mut self, u32, u32, u32) -> core::result::Result<(), sim::SeatError>
+pub fn sim::Game::seed(&self) -> u64
+pub fn sim::Game::sim_hash(&self) -> [u8; 32]
+pub fn sim::Game::snapshot(&self) -> alloc::vec::Vec<u8>
+pub fn sim::Game::stat_value(&self, u16, u32) -> core::option::Option<f64>
+pub fn sim::Game::state(&self) -> alloc::vec::Vec<u8>
+pub fn sim::Game::status(&self) -> sim::Status
+pub fn sim::Game::step(&mut self, u32) -> sim::StepOut
+pub fn sim::Game::step_with<H: sim::StepHooks>(&mut self, u32, &mut H) -> sim::StepOut
+pub fn sim::Game::work_units(&self) -> u64
+impl core::clone::Clone for sim::Game
+pub fn sim::Game::clone(&self) -> Self
+impl core::cmp::PartialEq for sim::Game
+pub fn sim::Game::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::Game
+pub fn sim::Game::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for sim::Game
+impl core::marker::Forget for sim::Game
+impl core::marker::Freeze for sim::Game
+impl core::marker::Move for sim::Game
+impl core::marker::Send for sim::Game
+impl core::marker::Sync for sim::Game
+impl core::marker::Unpin for sim::Game
+impl core::marker::UnsafeUnpin for sim::Game
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Game
+impl core::panic::unwind_safe::UnwindSafe for sim::Game
+impl<T, U> core::convert::Into<U> for sim::Game where U: core::convert::From<T>
+pub fn sim::Game::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Game where U: core::convert::Into<T>
+pub type sim::Game::Error = never
+pub fn sim::Game::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Game where U: core::convert::TryFrom<T>
+pub type sim::Game::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Game::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Game where T: core::clone::Clone
+pub type sim::Game::Owned = T
+pub fn sim::Game::clone_into(&self, &mut T)
+pub fn sim::Game::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Game where T: 'static + ?core::marker::Sized
+pub fn sim::Game::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Game where T: ?core::marker::Sized
+pub fn sim::Game::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Game where T: ?core::marker::Sized
+pub fn sim::Game::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Game where T: core::clone::Clone
+pub unsafe fn sim::Game::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Game
+pub fn sim::Game::from(T) -> T
+pub struct sim::Modes
+impl sim::Modes
+pub fn sim::Modes::advance(&self, schema::atoms::ModeId, sim::Motion) -> core::result::Result<sim::Motion, sim::Fault>
+impl core::clone::Clone for sim::Modes
+pub fn sim::Modes::clone(&self) -> Self
+impl core::cmp::Eq for sim::Modes
+impl core::cmp::PartialEq for sim::Modes
+pub fn sim::Modes::eq(&self, &Self) -> bool
+impl core::default::Default for sim::Modes
+pub fn sim::Modes::default() -> Self
+impl core::fmt::Debug for sim::Modes
+pub fn sim::Modes::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::Modes
+impl core::marker::StructuralPartialEq for sim::Modes
+impl core::marker::Forget for sim::Modes
+impl core::marker::Freeze for sim::Modes
+impl core::marker::Move for sim::Modes
+impl core::marker::Send for sim::Modes
+impl core::marker::Sync for sim::Modes
+impl core::marker::Unpin for sim::Modes
+impl core::marker::UnsafeUnpin for sim::Modes
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Modes
+impl core::panic::unwind_safe::UnwindSafe for sim::Modes
+impl<T, U> core::convert::Into<U> for sim::Modes where U: core::convert::From<T>
+pub fn sim::Modes::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Modes where U: core::convert::Into<T>
+pub type sim::Modes::Error = never
+pub fn sim::Modes::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Modes where U: core::convert::TryFrom<T>
+pub type sim::Modes::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Modes::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Modes where T: core::clone::Clone
+pub type sim::Modes::Owned = T
+pub fn sim::Modes::clone_into(&self, &mut T)
+pub fn sim::Modes::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Modes where T: 'static + ?core::marker::Sized
+pub fn sim::Modes::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Modes where T: ?core::marker::Sized
+pub fn sim::Modes::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Modes where T: ?core::marker::Sized
+pub fn sim::Modes::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Modes where T: core::clone::Clone
+pub unsafe fn sim::Modes::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Modes
+pub fn sim::Modes::from(T) -> T
+pub struct sim::Motion
+pub sim::Motion::intent: sim::Vec3
+pub sim::Motion::pos: sim::Vec3
+pub sim::Motion::speed: f64
+pub sim::Motion::vel: sim::Vec3
+impl core::clone::Clone for sim::Motion
+pub fn sim::Motion::clone(&self) -> Self
+impl core::cmp::PartialEq for sim::Motion
+pub fn sim::Motion::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::Motion
+pub fn sim::Motion::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::Motion
+impl core::marker::StructuralPartialEq for sim::Motion
+impl core::marker::Forget for sim::Motion
+impl core::marker::Freeze for sim::Motion
+impl core::marker::Move for sim::Motion
+impl core::marker::Send for sim::Motion
+impl core::marker::Sync for sim::Motion
+impl core::marker::Unpin for sim::Motion
+impl core::marker::UnsafeUnpin for sim::Motion
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Motion
+impl core::panic::unwind_safe::UnwindSafe for sim::Motion
+impl<T, U> core::convert::Into<U> for sim::Motion where U: core::convert::From<T>
+pub fn sim::Motion::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Motion where U: core::convert::Into<T>
+pub type sim::Motion::Error = never
+pub fn sim::Motion::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Motion where U: core::convert::TryFrom<T>
+pub type sim::Motion::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Motion::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Motion where T: core::clone::Clone
+pub type sim::Motion::Owned = T
+pub fn sim::Motion::clone_into(&self, &mut T)
+pub fn sim::Motion::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Motion where T: 'static + ?core::marker::Sized
+pub fn sim::Motion::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Motion where T: ?core::marker::Sized
+pub fn sim::Motion::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Motion where T: ?core::marker::Sized
+pub fn sim::Motion::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Motion where T: core::clone::Clone
+pub unsafe fn sim::Motion::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Motion
+pub fn sim::Motion::from(T) -> T
+pub struct sim::NoModules
+impl core::clone::Clone for sim::NoModules
+pub fn sim::NoModules::clone(&self) -> Self
+impl core::cmp::Eq for sim::NoModules
+impl core::cmp::PartialEq for sim::NoModules
+pub fn sim::NoModules::eq(&self, &Self) -> bool
+impl core::default::Default for sim::NoModules
+pub fn sim::NoModules::default() -> Self
+impl core::fmt::Debug for sim::NoModules
+pub fn sim::NoModules::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::NoModules
+impl core::marker::StructuralPartialEq for sim::NoModules
+impl sim::StepHooks for sim::NoModules
+pub fn sim::NoModules::module_pass(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_contact(&mut self, sim::StepCtx, u32, u32) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_input(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_steer(&mut self, sim::StepCtx, u32) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_step(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+impl core::marker::Forget for sim::NoModules
+impl core::marker::Freeze for sim::NoModules
+impl core::marker::Move for sim::NoModules
+impl core::marker::Send for sim::NoModules
+impl core::marker::Sync for sim::NoModules
+impl core::marker::Unpin for sim::NoModules
+impl core::marker::UnsafeUnpin for sim::NoModules
+impl core::panic::unwind_safe::RefUnwindSafe for sim::NoModules
+impl core::panic::unwind_safe::UnwindSafe for sim::NoModules
+impl<T, U> core::convert::Into<U> for sim::NoModules where U: core::convert::From<T>
+pub fn sim::NoModules::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::NoModules where U: core::convert::Into<T>
+pub type sim::NoModules::Error = never
+pub fn sim::NoModules::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::NoModules where U: core::convert::TryFrom<T>
+pub type sim::NoModules::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::NoModules::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::NoModules where T: core::clone::Clone
+pub type sim::NoModules::Owned = T
+pub fn sim::NoModules::clone_into(&self, &mut T)
+pub fn sim::NoModules::to_owned(&self) -> T
+impl<T> core::any::Any for sim::NoModules where T: 'static + ?core::marker::Sized
+pub fn sim::NoModules::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::NoModules where T: ?core::marker::Sized
+pub fn sim::NoModules::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::NoModules where T: ?core::marker::Sized
+pub fn sim::NoModules::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::NoModules where T: core::clone::Clone
+pub unsafe fn sim::NoModules::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::NoModules
+pub fn sim::NoModules::from(T) -> T
+pub struct sim::Pad(pub [u8; 16])
+impl sim::Pad
+pub fn sim::Pad::axis0(&self) -> (i8, i8)
+pub fn sim::Pad::latch(&self, u8) -> core::option::Option<sim::Pad>
+pub fn sim::Pad::layout(&self) -> u8
+impl core::clone::Clone for sim::Pad
+pub fn sim::Pad::clone(&self) -> Self
+impl core::cmp::Eq for sim::Pad
+impl core::cmp::PartialEq for sim::Pad
+pub fn sim::Pad::eq(&self, &Self) -> bool
+impl core::default::Default for sim::Pad
+pub fn sim::Pad::default() -> Self
+impl core::fmt::Debug for sim::Pad
+pub fn sim::Pad::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::Pad
+impl core::marker::StructuralPartialEq for sim::Pad
+impl core::marker::Forget for sim::Pad
+impl core::marker::Freeze for sim::Pad
+impl core::marker::Move for sim::Pad
+impl core::marker::Send for sim::Pad
+impl core::marker::Sync for sim::Pad
+impl core::marker::Unpin for sim::Pad
+impl core::marker::UnsafeUnpin for sim::Pad
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Pad
+impl core::panic::unwind_safe::UnwindSafe for sim::Pad
+impl<T, U> core::convert::Into<U> for sim::Pad where U: core::convert::From<T>
+pub fn sim::Pad::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Pad where U: core::convert::Into<T>
+pub type sim::Pad::Error = never
+pub fn sim::Pad::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Pad where U: core::convert::TryFrom<T>
+pub type sim::Pad::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Pad::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Pad where T: core::clone::Clone
+pub type sim::Pad::Owned = T
+pub fn sim::Pad::clone_into(&self, &mut T)
+pub fn sim::Pad::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Pad where T: 'static + ?core::marker::Sized
+pub fn sim::Pad::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Pad where T: ?core::marker::Sized
+pub fn sim::Pad::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Pad where T: ?core::marker::Sized
+pub fn sim::Pad::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Pad where T: core::clone::Clone
+pub unsafe fn sim::Pad::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Pad
+pub fn sim::Pad::from(T) -> T
+pub struct sim::Rig
+pub sim::Rig::pitch: sim::S32
+pub sim::Rig::yaw: sim::S32
+impl core::clone::Clone for sim::Rig
+pub fn sim::Rig::clone(&self) -> Self
+impl core::cmp::Eq for sim::Rig
+impl core::cmp::PartialEq for sim::Rig
+pub fn sim::Rig::eq(&self, &Self) -> bool
+impl core::default::Default for sim::Rig
+pub fn sim::Rig::default() -> Self
+impl core::fmt::Debug for sim::Rig
+pub fn sim::Rig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::Rig
+impl core::marker::StructuralPartialEq for sim::Rig
+impl core::marker::Forget for sim::Rig
+impl core::marker::Freeze for sim::Rig
+impl core::marker::Move for sim::Rig
+impl core::marker::Send for sim::Rig
+impl core::marker::Sync for sim::Rig
+impl core::marker::Unpin for sim::Rig
+impl core::marker::UnsafeUnpin for sim::Rig
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Rig
+impl core::panic::unwind_safe::UnwindSafe for sim::Rig
+impl<T, U> core::convert::Into<U> for sim::Rig where U: core::convert::From<T>
+pub fn sim::Rig::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Rig where U: core::convert::Into<T>
+pub type sim::Rig::Error = never
+pub fn sim::Rig::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Rig where U: core::convert::TryFrom<T>
+pub type sim::Rig::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Rig::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Rig where T: core::clone::Clone
+pub type sim::Rig::Owned = T
+pub fn sim::Rig::clone_into(&self, &mut T)
+pub fn sim::Rig::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Rig where T: 'static + ?core::marker::Sized
+pub fn sim::Rig::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Rig where T: ?core::marker::Sized
+pub fn sim::Rig::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Rig where T: ?core::marker::Sized
+pub fn sim::Rig::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Rig where T: core::clone::Clone
+pub unsafe fn sim::Rig::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Rig
+pub fn sim::Rig::from(T) -> T
+pub struct sim::Rng
+impl sim::Rng
+pub fn sim::Rng::counters(&self) -> &[u32]
+pub fn sim::Rng::draw(&mut self, usize) -> core::option::Option<u64>
+pub fn sim::Rng::new(u64, usize) -> sim::Rng
+impl core::clone::Clone for sim::Rng
+pub fn sim::Rng::clone(&self) -> Self
+impl core::cmp::Eq for sim::Rng
+impl core::cmp::PartialEq for sim::Rng
+pub fn sim::Rng::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::Rng
+pub fn sim::Rng::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for sim::Rng
+impl core::marker::Forget for sim::Rng
+impl core::marker::Freeze for sim::Rng
+impl core::marker::Move for sim::Rng
+impl core::marker::Send for sim::Rng
+impl core::marker::Sync for sim::Rng
+impl core::marker::Unpin for sim::Rng
+impl core::marker::UnsafeUnpin for sim::Rng
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Rng
+impl core::panic::unwind_safe::UnwindSafe for sim::Rng
+impl<T, U> core::convert::Into<U> for sim::Rng where U: core::convert::From<T>
+pub fn sim::Rng::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Rng where U: core::convert::Into<T>
+pub type sim::Rng::Error = never
+pub fn sim::Rng::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Rng where U: core::convert::TryFrom<T>
+pub type sim::Rng::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Rng::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Rng where T: core::clone::Clone
+pub type sim::Rng::Owned = T
+pub fn sim::Rng::clone_into(&self, &mut T)
+pub fn sim::Rng::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Rng where T: 'static + ?core::marker::Sized
+pub fn sim::Rng::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Rng where T: ?core::marker::Sized
+pub fn sim::Rng::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Rng where T: ?core::marker::Sized
+pub fn sim::Rng::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Rng where T: core::clone::Clone
+pub unsafe fn sim::Rng::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Rng
+pub fn sim::Rng::from(T) -> T
+pub struct sim::S32(_)
+impl sim::S32
+pub const sim::S32::ZERO: sim::S32
+pub fn sim::S32::bits(self) -> u32
+pub fn sim::S32::check(u32) -> bool
+pub fn sim::S32::from_bits(u32) -> sim::S32
+pub fn sim::S32::load(self) -> f64
+pub fn sim::S32::store(f64, sim::Site, &mut sim::Finite) -> sim::S32
+impl core::clone::Clone for sim::S32
+pub fn sim::S32::clone(&self) -> Self
+impl core::cmp::Eq for sim::S32
+impl core::cmp::PartialEq for sim::S32
+pub fn sim::S32::eq(&self, &Self) -> bool
+impl core::default::Default for sim::S32
+pub fn sim::S32::default() -> Self
+impl core::fmt::Debug for sim::S32
+pub fn sim::S32::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::S32
+impl core::marker::StructuralPartialEq for sim::S32
+impl core::marker::Forget for sim::S32
+impl core::marker::Freeze for sim::S32
+impl core::marker::Move for sim::S32
+impl core::marker::Send for sim::S32
+impl core::marker::Sync for sim::S32
+impl core::marker::Unpin for sim::S32
+impl core::marker::UnsafeUnpin for sim::S32
+impl core::panic::unwind_safe::RefUnwindSafe for sim::S32
+impl core::panic::unwind_safe::UnwindSafe for sim::S32
+impl<T, U> core::convert::Into<U> for sim::S32 where U: core::convert::From<T>
+pub fn sim::S32::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::S32 where U: core::convert::Into<T>
+pub type sim::S32::Error = never
+pub fn sim::S32::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::S32 where U: core::convert::TryFrom<T>
+pub type sim::S32::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::S32::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::S32 where T: core::clone::Clone
+pub type sim::S32::Owned = T
+pub fn sim::S32::clone_into(&self, &mut T)
+pub fn sim::S32::to_owned(&self) -> T
+impl<T> core::any::Any for sim::S32 where T: 'static + ?core::marker::Sized
+pub fn sim::S32::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::S32 where T: ?core::marker::Sized
+pub fn sim::S32::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::S32 where T: ?core::marker::Sized
+pub fn sim::S32::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::S32 where T: core::clone::Clone
+pub unsafe fn sim::S32::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::S32
+pub fn sim::S32::from(T) -> T
+#[repr(C)] pub struct sim::SVec3
+pub sim::SVec3::x: sim::S32
+pub sim::SVec3::y: sim::S32
+pub sim::SVec3::z: sim::S32
+impl sim::SVec3
+pub const sim::SVec3::ZERO: sim::SVec3
+pub fn sim::SVec3::bits(self) -> [u32; 3]
+pub fn sim::SVec3::from_bits([u32; 3]) -> sim::SVec3
+pub fn sim::SVec3::load(self) -> sim::Vec3
+pub fn sim::SVec3::store(sim::Vec3, sim::Site, &mut sim::Finite) -> sim::SVec3
+impl core::clone::Clone for sim::SVec3
+pub fn sim::SVec3::clone(&self) -> Self
+impl core::cmp::Eq for sim::SVec3
+impl core::cmp::PartialEq for sim::SVec3
+pub fn sim::SVec3::eq(&self, &Self) -> bool
+impl core::default::Default for sim::SVec3
+pub fn sim::SVec3::default() -> Self
+impl core::fmt::Debug for sim::SVec3
+pub fn sim::SVec3::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::SVec3
+impl core::marker::StructuralPartialEq for sim::SVec3
+impl core::marker::Forget for sim::SVec3
+impl core::marker::Freeze for sim::SVec3
+impl core::marker::Move for sim::SVec3
+impl core::marker::Send for sim::SVec3
+impl core::marker::Sync for sim::SVec3
+impl core::marker::Unpin for sim::SVec3
+impl core::marker::UnsafeUnpin for sim::SVec3
+impl core::panic::unwind_safe::RefUnwindSafe for sim::SVec3
+impl core::panic::unwind_safe::UnwindSafe for sim::SVec3
+impl<T, U> core::convert::Into<U> for sim::SVec3 where U: core::convert::From<T>
+pub fn sim::SVec3::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::SVec3 where U: core::convert::Into<T>
+pub type sim::SVec3::Error = never
+pub fn sim::SVec3::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::SVec3 where U: core::convert::TryFrom<T>
+pub type sim::SVec3::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::SVec3::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::SVec3 where T: core::clone::Clone
+pub type sim::SVec3::Owned = T
+pub fn sim::SVec3::clone_into(&self, &mut T)
+pub fn sim::SVec3::to_owned(&self) -> T
+impl<T> core::any::Any for sim::SVec3 where T: 'static + ?core::marker::Sized
+pub fn sim::SVec3::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::SVec3 where T: ?core::marker::Sized
+pub fn sim::SVec3::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::SVec3 where T: ?core::marker::Sized
+pub fn sim::SVec3::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::SVec3 where T: core::clone::Clone
+pub unsafe fn sim::SVec3::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::SVec3
+pub fn sim::SVec3::from(T) -> T
+pub struct sim::Section<'a>
+pub sim::Section::body: &'a [u8]
+pub sim::Section::id: u16
+pub sim::Section::version: u16
+pub sim::Section::whole: &'a [u8]
+impl<'a> core::clone::Clone for sim::Section<'a>
+pub fn sim::Section<'a>::clone(&self) -> Self
+impl<'a> core::cmp::Eq for sim::Section<'a>
+impl<'a> core::cmp::PartialEq for sim::Section<'a>
+pub fn sim::Section<'a>::eq(&self, &Self) -> bool
+impl<'a> core::fmt::Debug for sim::Section<'a>
+pub fn sim::Section<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for sim::Section<'a>
+impl<'a> core::marker::StructuralPartialEq for sim::Section<'a>
+impl<'a> core::marker::Forget for sim::Section<'a>
+impl<'a> core::marker::Freeze for sim::Section<'a>
+impl<'a> core::marker::Move for sim::Section<'a>
+impl<'a> core::marker::Send for sim::Section<'a>
+impl<'a> core::marker::Sync for sim::Section<'a>
+impl<'a> core::marker::Unpin for sim::Section<'a>
+impl<'a> core::marker::UnsafeUnpin for sim::Section<'a>
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for sim::Section<'a>
+impl<'a> core::panic::unwind_safe::UnwindSafe for sim::Section<'a>
+impl<T, U> core::convert::Into<U> for sim::Section<'a> where U: core::convert::From<T>
+pub fn sim::Section<'a>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Section<'a> where U: core::convert::Into<T>
+pub type sim::Section<'a>::Error = never
+pub fn sim::Section<'a>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Section<'a> where U: core::convert::TryFrom<T>
+pub type sim::Section<'a>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Section<'a>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Section<'a> where T: core::clone::Clone
+pub type sim::Section<'a>::Owned = T
+pub fn sim::Section<'a>::clone_into(&self, &mut T)
+pub fn sim::Section<'a>::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Section<'a> where T: 'static + ?core::marker::Sized
+pub fn sim::Section<'a>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Section<'a> where T: ?core::marker::Sized
+pub fn sim::Section<'a>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Section<'a> where T: ?core::marker::Sized
+pub fn sim::Section<'a>::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Section<'a> where T: core::clone::Clone
+pub unsafe fn sim::Section<'a>::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Section<'a>
+pub fn sim::Section<'a>::from(T) -> T
+pub struct sim::Site
+pub sim::Site::index: u32
+pub sim::Site::section: u16
+impl core::clone::Clone for sim::Site
+pub fn sim::Site::clone(&self) -> Self
+impl core::cmp::Eq for sim::Site
+impl core::cmp::PartialEq for sim::Site
+pub fn sim::Site::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::Site
+pub fn sim::Site::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::Site
+impl core::marker::StructuralPartialEq for sim::Site
+impl core::marker::Forget for sim::Site
+impl core::marker::Freeze for sim::Site
+impl core::marker::Move for sim::Site
+impl core::marker::Send for sim::Site
+impl core::marker::Sync for sim::Site
+impl core::marker::Unpin for sim::Site
+impl core::marker::UnsafeUnpin for sim::Site
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Site
+impl core::panic::unwind_safe::UnwindSafe for sim::Site
+impl<T, U> core::convert::Into<U> for sim::Site where U: core::convert::From<T>
+pub fn sim::Site::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Site where U: core::convert::Into<T>
+pub type sim::Site::Error = never
+pub fn sim::Site::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Site where U: core::convert::TryFrom<T>
+pub type sim::Site::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Site::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Site where T: core::clone::Clone
+pub type sim::Site::Owned = T
+pub fn sim::Site::clone_into(&self, &mut T)
+pub fn sim::Site::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Site where T: 'static + ?core::marker::Sized
+pub fn sim::Site::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Site where T: ?core::marker::Sized
+pub fn sim::Site::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Site where T: ?core::marker::Sized
+pub fn sim::Site::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Site where T: core::clone::Clone
+pub unsafe fn sim::Site::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Site
+pub fn sim::Site::from(T) -> T
+pub struct sim::StepCtx
+pub sim::StepCtx::step: u32
+pub sim::StepCtx::work_units: u32
+impl core::clone::Clone for sim::StepCtx
+pub fn sim::StepCtx::clone(&self) -> Self
+impl core::cmp::Eq for sim::StepCtx
+impl core::cmp::PartialEq for sim::StepCtx
+pub fn sim::StepCtx::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::StepCtx
+pub fn sim::StepCtx::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::StepCtx
+impl core::marker::StructuralPartialEq for sim::StepCtx
+impl core::marker::Forget for sim::StepCtx
+impl core::marker::Freeze for sim::StepCtx
+impl core::marker::Move for sim::StepCtx
+impl core::marker::Send for sim::StepCtx
+impl core::marker::Sync for sim::StepCtx
+impl core::marker::Unpin for sim::StepCtx
+impl core::marker::UnsafeUnpin for sim::StepCtx
+impl core::panic::unwind_safe::RefUnwindSafe for sim::StepCtx
+impl core::panic::unwind_safe::UnwindSafe for sim::StepCtx
+impl<T, U> core::convert::Into<U> for sim::StepCtx where U: core::convert::From<T>
+pub fn sim::StepCtx::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::StepCtx where U: core::convert::Into<T>
+pub type sim::StepCtx::Error = never
+pub fn sim::StepCtx::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::StepCtx where U: core::convert::TryFrom<T>
+pub type sim::StepCtx::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::StepCtx::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::StepCtx where T: core::clone::Clone
+pub type sim::StepCtx::Owned = T
+pub fn sim::StepCtx::clone_into(&self, &mut T)
+pub fn sim::StepCtx::to_owned(&self) -> T
+impl<T> core::any::Any for sim::StepCtx where T: 'static + ?core::marker::Sized
+pub fn sim::StepCtx::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::StepCtx where T: ?core::marker::Sized
+pub fn sim::StepCtx::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::StepCtx where T: ?core::marker::Sized
+pub fn sim::StepCtx::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::StepCtx where T: core::clone::Clone
+pub unsafe fn sim::StepCtx::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::StepCtx
+pub fn sim::StepCtx::from(T) -> T
+pub struct sim::StepOut
+pub sim::StepOut::steps_run: u32
+pub sim::StepOut::stop: sim::Stop
+impl sim::StepOut
+pub fn sim::StepOut::packed(self) -> u32
+impl core::clone::Clone for sim::StepOut
+pub fn sim::StepOut::clone(&self) -> Self
+impl core::cmp::Eq for sim::StepOut
+impl core::cmp::PartialEq for sim::StepOut
+pub fn sim::StepOut::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::StepOut
+pub fn sim::StepOut::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::StepOut
+impl core::marker::StructuralPartialEq for sim::StepOut
+impl core::marker::Forget for sim::StepOut
+impl core::marker::Freeze for sim::StepOut
+impl core::marker::Move for sim::StepOut
+impl core::marker::Send for sim::StepOut
+impl core::marker::Sync for sim::StepOut
+impl core::marker::Unpin for sim::StepOut
+impl core::marker::UnsafeUnpin for sim::StepOut
+impl core::panic::unwind_safe::RefUnwindSafe for sim::StepOut
+impl core::panic::unwind_safe::UnwindSafe for sim::StepOut
+impl<T, U> core::convert::Into<U> for sim::StepOut where U: core::convert::From<T>
+pub fn sim::StepOut::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::StepOut where U: core::convert::Into<T>
+pub type sim::StepOut::Error = never
+pub fn sim::StepOut::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::StepOut where U: core::convert::TryFrom<T>
+pub type sim::StepOut::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::StepOut::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::StepOut where T: core::clone::Clone
+pub type sim::StepOut::Owned = T
+pub fn sim::StepOut::clone_into(&self, &mut T)
+pub fn sim::StepOut::to_owned(&self) -> T
+impl<T> core::any::Any for sim::StepOut where T: 'static + ?core::marker::Sized
+pub fn sim::StepOut::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::StepOut where T: ?core::marker::Sized
+pub fn sim::StepOut::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::StepOut where T: ?core::marker::Sized
+pub fn sim::StepOut::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::StepOut where T: core::clone::Clone
+pub unsafe fn sim::StepOut::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::StepOut
+pub fn sim::StepOut::from(T) -> T
+pub struct sim::Stream
+impl sim::Stream
+pub fn sim::Stream::begin(&mut self, u16)
+pub fn sim::Stream::end(&mut self)
+pub fn sim::Stream::finish(self) -> alloc::vec::Vec<u8>
+pub fn sim::Stream::raw(&mut self, &[u8])
+pub fn sim::Stream::u16(&mut self, u16)
+pub fn sim::Stream::u32(&mut self, u32)
+pub fn sim::Stream::u64(&mut self, u64)
+pub fn sim::Stream::u8(&mut self, u8)
+impl core::clone::Clone for sim::Stream
+pub fn sim::Stream::clone(&self) -> Self
+impl core::default::Default for sim::Stream
+pub fn sim::Stream::default() -> Self
+impl core::fmt::Debug for sim::Stream
+pub fn sim::Stream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for sim::Stream
+impl core::marker::Freeze for sim::Stream
+impl core::marker::Move for sim::Stream
+impl core::marker::Send for sim::Stream
+impl core::marker::Sync for sim::Stream
+impl core::marker::Unpin for sim::Stream
+impl core::marker::UnsafeUnpin for sim::Stream
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Stream
+impl core::panic::unwind_safe::UnwindSafe for sim::Stream
+impl<T, U> core::convert::Into<U> for sim::Stream where U: core::convert::From<T>
+pub fn sim::Stream::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Stream where U: core::convert::Into<T>
+pub type sim::Stream::Error = never
+pub fn sim::Stream::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Stream where U: core::convert::TryFrom<T>
+pub type sim::Stream::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Stream::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Stream where T: core::clone::Clone
+pub type sim::Stream::Owned = T
+pub fn sim::Stream::clone_into(&self, &mut T)
+pub fn sim::Stream::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Stream where T: 'static + ?core::marker::Sized
+pub fn sim::Stream::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Stream where T: ?core::marker::Sized
+pub fn sim::Stream::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Stream where T: ?core::marker::Sized
+pub fn sim::Stream::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Stream where T: core::clone::Clone
+pub unsafe fn sim::Stream::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Stream
+pub fn sim::Stream::from(T) -> T
+pub struct sim::Tape
+pub sim::Tape::seed: u64
+pub sim::Tape::sim_hash: [u8; 32]
+pub sim::Tape::steps: alloc::vec::Vec<sim::TapeStep>
+impl sim::Tape
+pub fn sim::Tape::decode(&[u8]) -> core::result::Result<sim::Tape, sim::TapeError>
+pub fn sim::Tape::encode(&self) -> alloc::vec::Vec<u8>
+pub fn sim::Tape::new(&sim::Game) -> sim::Tape
+pub fn sim::Tape::replay(&self, &mut sim::Game) -> core::result::Result<sim::StepOut, sim::TapeError>
+impl core::clone::Clone for sim::Tape
+pub fn sim::Tape::clone(&self) -> Self
+impl core::cmp::Eq for sim::Tape
+impl core::cmp::PartialEq for sim::Tape
+pub fn sim::Tape::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::Tape
+pub fn sim::Tape::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for sim::Tape
+impl core::marker::Forget for sim::Tape
+impl core::marker::Freeze for sim::Tape
+impl core::marker::Move for sim::Tape
+impl core::marker::Send for sim::Tape
+impl core::marker::Sync for sim::Tape
+impl core::marker::Unpin for sim::Tape
+impl core::marker::UnsafeUnpin for sim::Tape
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Tape
+impl core::panic::unwind_safe::UnwindSafe for sim::Tape
+impl<T, U> core::convert::Into<U> for sim::Tape where U: core::convert::From<T>
+pub fn sim::Tape::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Tape where U: core::convert::Into<T>
+pub type sim::Tape::Error = never
+pub fn sim::Tape::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Tape where U: core::convert::TryFrom<T>
+pub type sim::Tape::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Tape::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Tape where T: core::clone::Clone
+pub type sim::Tape::Owned = T
+pub fn sim::Tape::clone_into(&self, &mut T)
+pub fn sim::Tape::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Tape where T: 'static + ?core::marker::Sized
+pub fn sim::Tape::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Tape where T: ?core::marker::Sized
+pub fn sim::Tape::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Tape where T: ?core::marker::Sized
+pub fn sim::Tape::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Tape where T: core::clone::Clone
+pub unsafe fn sim::Tape::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Tape
+pub fn sim::Tape::from(T) -> T
+pub struct sim::TapeEvent
+pub sim::TapeEvent::arg: u32
+pub sim::TapeEvent::kind: u32
+pub sim::TapeEvent::seat: u32
+impl core::clone::Clone for sim::TapeEvent
+pub fn sim::TapeEvent::clone(&self) -> Self
+impl core::cmp::Eq for sim::TapeEvent
+impl core::cmp::PartialEq for sim::TapeEvent
+pub fn sim::TapeEvent::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::TapeEvent
+pub fn sim::TapeEvent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::TapeEvent
+impl core::marker::StructuralPartialEq for sim::TapeEvent
+impl core::marker::Forget for sim::TapeEvent
+impl core::marker::Freeze for sim::TapeEvent
+impl core::marker::Move for sim::TapeEvent
+impl core::marker::Send for sim::TapeEvent
+impl core::marker::Sync for sim::TapeEvent
+impl core::marker::Unpin for sim::TapeEvent
+impl core::marker::UnsafeUnpin for sim::TapeEvent
+impl core::panic::unwind_safe::RefUnwindSafe for sim::TapeEvent
+impl core::panic::unwind_safe::UnwindSafe for sim::TapeEvent
+impl<T, U> core::convert::Into<U> for sim::TapeEvent where U: core::convert::From<T>
+pub fn sim::TapeEvent::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::TapeEvent where U: core::convert::Into<T>
+pub type sim::TapeEvent::Error = never
+pub fn sim::TapeEvent::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::TapeEvent where U: core::convert::TryFrom<T>
+pub type sim::TapeEvent::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::TapeEvent::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::TapeEvent where T: core::clone::Clone
+pub type sim::TapeEvent::Owned = T
+pub fn sim::TapeEvent::clone_into(&self, &mut T)
+pub fn sim::TapeEvent::to_owned(&self) -> T
+impl<T> core::any::Any for sim::TapeEvent where T: 'static + ?core::marker::Sized
+pub fn sim::TapeEvent::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::TapeEvent where T: ?core::marker::Sized
+pub fn sim::TapeEvent::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::TapeEvent where T: ?core::marker::Sized
+pub fn sim::TapeEvent::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::TapeEvent where T: core::clone::Clone
+pub unsafe fn sim::TapeEvent::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::TapeEvent
+pub fn sim::TapeEvent::from(T) -> T
+pub struct sim::TapeStep
+pub sim::TapeStep::events: alloc::vec::Vec<sim::TapeEvent>
+pub sim::TapeStep::pads: alloc::vec::Vec<u8>
+impl core::clone::Clone for sim::TapeStep
+pub fn sim::TapeStep::clone(&self) -> Self
+impl core::cmp::Eq for sim::TapeStep
+impl core::cmp::PartialEq for sim::TapeStep
+pub fn sim::TapeStep::eq(&self, &Self) -> bool
+impl core::fmt::Debug for sim::TapeStep
+pub fn sim::TapeStep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for sim::TapeStep
+impl core::marker::Forget for sim::TapeStep
+impl core::marker::Freeze for sim::TapeStep
+impl core::marker::Move for sim::TapeStep
+impl core::marker::Send for sim::TapeStep
+impl core::marker::Sync for sim::TapeStep
+impl core::marker::Unpin for sim::TapeStep
+impl core::marker::UnsafeUnpin for sim::TapeStep
+impl core::panic::unwind_safe::RefUnwindSafe for sim::TapeStep
+impl core::panic::unwind_safe::UnwindSafe for sim::TapeStep
+impl<T, U> core::convert::Into<U> for sim::TapeStep where U: core::convert::From<T>
+pub fn sim::TapeStep::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::TapeStep where U: core::convert::Into<T>
+pub type sim::TapeStep::Error = never
+pub fn sim::TapeStep::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::TapeStep where U: core::convert::TryFrom<T>
+pub type sim::TapeStep::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::TapeStep::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::TapeStep where T: core::clone::Clone
+pub type sim::TapeStep::Owned = T
+pub fn sim::TapeStep::clone_into(&self, &mut T)
+pub fn sim::TapeStep::to_owned(&self) -> T
+impl<T> core::any::Any for sim::TapeStep where T: 'static + ?core::marker::Sized
+pub fn sim::TapeStep::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::TapeStep where T: ?core::marker::Sized
+pub fn sim::TapeStep::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::TapeStep where T: ?core::marker::Sized
+pub fn sim::TapeStep::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::TapeStep where T: core::clone::Clone
+pub unsafe fn sim::TapeStep::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::TapeStep
+pub fn sim::TapeStep::from(T) -> T
+pub struct sim::Vec3
+pub sim::Vec3::x: f64
+pub sim::Vec3::y: f64
+pub sim::Vec3::z: f64
+impl sim::Vec3
+pub const sim::Vec3::ZERO: sim::Vec3
+pub fn sim::Vec3::new(f64, f64, f64) -> sim::Vec3
+impl core::clone::Clone for sim::Vec3
+pub fn sim::Vec3::clone(&self) -> Self
+impl core::cmp::PartialEq for sim::Vec3
+pub fn sim::Vec3::eq(&self, &Self) -> bool
+impl core::default::Default for sim::Vec3
+pub fn sim::Vec3::default() -> Self
+impl core::fmt::Debug for sim::Vec3
+pub fn sim::Vec3::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for sim::Vec3
+impl core::marker::StructuralPartialEq for sim::Vec3
+impl core::ops::arith::Add for sim::Vec3
+pub type sim::Vec3::Output = sim::Vec3
+pub fn sim::Vec3::add(self, sim::Vec3) -> sim::Vec3
+impl core::ops::arith::Mul<f64> for sim::Vec3
+pub type sim::Vec3::Output = sim::Vec3
+pub fn sim::Vec3::mul(self, f64) -> sim::Vec3
+impl core::ops::arith::Sub for sim::Vec3
+pub type sim::Vec3::Output = sim::Vec3
+pub fn sim::Vec3::sub(self, sim::Vec3) -> sim::Vec3
+impl core::marker::Forget for sim::Vec3
+impl core::marker::Freeze for sim::Vec3
+impl core::marker::Move for sim::Vec3
+impl core::marker::Send for sim::Vec3
+impl core::marker::Sync for sim::Vec3
+impl core::marker::Unpin for sim::Vec3
+impl core::marker::UnsafeUnpin for sim::Vec3
+impl core::panic::unwind_safe::RefUnwindSafe for sim::Vec3
+impl core::panic::unwind_safe::UnwindSafe for sim::Vec3
+impl<T, U> core::convert::Into<U> for sim::Vec3 where U: core::convert::From<T>
+pub fn sim::Vec3::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for sim::Vec3 where U: core::convert::Into<T>
+pub type sim::Vec3::Error = never
+pub fn sim::Vec3::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for sim::Vec3 where U: core::convert::TryFrom<T>
+pub type sim::Vec3::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn sim::Vec3::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for sim::Vec3 where T: core::clone::Clone
+pub type sim::Vec3::Owned = T
+pub fn sim::Vec3::clone_into(&self, &mut T)
+pub fn sim::Vec3::to_owned(&self) -> T
+impl<T> core::any::Any for sim::Vec3 where T: 'static + ?core::marker::Sized
+pub fn sim::Vec3::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for sim::Vec3 where T: ?core::marker::Sized
+pub fn sim::Vec3::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for sim::Vec3 where T: ?core::marker::Sized
+pub fn sim::Vec3::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for sim::Vec3 where T: core::clone::Clone
+pub unsafe fn sim::Vec3::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for sim::Vec3
+pub fn sim::Vec3::from(T) -> T
+pub const sim::ABI_VERSION: u32
+pub const sim::BLOCK_BUDGET: u32
+pub const sim::BUILD_ID: [u8; 16]
+pub const sim::CHARACTER_LAYOUT: u8
+pub const sim::CHOICE: u32
+pub const sim::CHOICES_PER_STEP: usize
+pub const sim::COUNT: u32
+pub const sim::FIRING_CAP: u32
+pub const sim::JOIN: u32
+pub const sim::LEAVE: u32
+pub const sim::POINT: u32
+pub const sim::SNAPSHOT_HEADER_LEN: usize
+pub const sim::SNAPSHOT_MAGIC: [u8; 4]
+pub const sim::SNAPSHOT_VERSION: u16
+pub const sim::STATE_TAG: &str
+pub const sim::STEPS_PER_CALL: u32
+pub const sim::TAPE_MAGIC: [u8; 4]
+pub const sim::TAPE_VERSION: u16
+pub const sim::VIEW_HALF_HEIGHT: f64
+pub const sim::VIEW_HALF_WIDTH: f64
+pub trait sim::PhysicsMode
+pub fn sim::PhysicsMode::advance(&self, sim::Motion) -> sim::Motion
+pub trait sim::StepHooks
+pub fn sim::StepHooks::module_pass(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::StepHooks::on_contact(&mut self, sim::StepCtx, u32, u32) -> core::result::Result<u32, sim::Fault>
+pub fn sim::StepHooks::on_input(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::StepHooks::on_steer(&mut self, sim::StepCtx, u32) -> core::result::Result<u32, sim::Fault>
+pub fn sim::StepHooks::on_step(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+impl sim::StepHooks for sim::NoModules
+pub fn sim::NoModules::module_pass(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_contact(&mut self, sim::StepCtx, u32, u32) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_input(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_steer(&mut self, sim::StepCtx, u32) -> core::result::Result<u32, sim::Fault>
+pub fn sim::NoModules::on_step(&mut self, sim::StepCtx) -> core::result::Result<u32, sim::Fault>
+pub fn sim::group_hashes(&[u8]) -> alloc::vec::Vec<(u16, u16, u64)>
+pub fn sim::hash256(&[u8]) -> [u8; 32]
+pub fn sim::hash64(&[u8]) -> u64
+pub fn sim::overlaps(sim::Vec3, sim::Vec3, sim::Vec3, sim::Vec3) -> bool
+pub fn sim::query(&sim::Game, u32, u32, sim::Vec3) -> core::result::Result<u32, sim::QueryError>
+pub fn sim::sections(&[u8]) -> core::option::Option<alloc::vec::Vec<sim::Section<'_>>>
+pub fn sim::xxh3_64(&[u8]) -> u64

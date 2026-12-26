@@ -22,9 +22,7 @@ impl Path {
         for item in items {
             segments.push(match item {
                 Value::String(name) => Segment::Field(name.clone()),
-                Value::Object(fields) if fields.len() == 1 => {
-                    Segment::Id(item.id()?.to_owned())
-                }
+                Value::Object(fields) if fields.len() == 1 => Segment::Id(item.id()?.to_owned()),
                 _ => return None,
             });
         }
@@ -35,10 +33,22 @@ impl Path {
 /// A stored op.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Op {
-    Set { path: Path, value: Value },
-    Add { path: Path, value: Value, after: Option<Option<String>> },
-    Remove { path: Path },
-    Module { id: String, source: String },
+    Set {
+        path: Path,
+        value: Value,
+    },
+    Add {
+        path: Path,
+        value: Value,
+        after: Option<Option<String>>,
+    },
+    Remove {
+        path: Path,
+    },
+    Module {
+        id: String,
+        source: String,
+    },
 }
 
 impl Op {
@@ -71,10 +81,7 @@ impl Op {
             }),
             Some("remove") => Ok(Op::Remove { path: path()? }),
             Some("module") => Ok(Op::Module {
-                id: field("id")?
-                    .as_str()
-                    .ok_or(OpError::Malformed)?
-                    .to_owned(),
+                id: field("id")?.as_str().ok_or(OpError::Malformed)?.to_owned(),
                 source: field("source")?
                     .as_str()
                     .ok_or(OpError::Malformed)?
@@ -190,7 +197,11 @@ fn step<'a>(at: &'a mut Value, segment: &Segment) -> Option<&'a mut Value> {
     }
 }
 
-fn walk<'a>(doc: &'a mut Value, segments: &[Segment], path: &Path) -> Result<&'a mut Value, OpError> {
+fn walk<'a>(
+    doc: &'a mut Value,
+    segments: &[Segment],
+    path: &Path,
+) -> Result<&'a mut Value, OpError> {
     let mut at = doc;
     for segment in segments {
         at = step(at, segment).ok_or(OpError::UnknownPath { path: path.clone() })?;

@@ -16,7 +16,7 @@
         "format:write": "prettier --write --ignore-path packages/config/prettierignore .",
         "guard": "node tools/guard/src/cli.ts --all",
         "knip": "knip --config packages/config/knip.json",
-        "api-report": "api-extractor run --config",
+        "api-report": "tsc -p packages/config/tsconfig.json && api-extractor run --config",
         "validate": "node tools/guard/src/validate.ts"
     },
     "devDependencies": {

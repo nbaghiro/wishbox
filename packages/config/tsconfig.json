@@ -3,7 +3,12 @@
     "compilerOptions": {
         "types": ["node"],
         "allowJs": true,
-        "checkJs": true
+        "checkJs": true,
+        "noEmit": false,
+        "declaration": true,
+        "emitDeclarationOnly": true,
+        "rootDir": "../..",
+        "outDir": "../../target/dist/types"
     },
     "include": [
         "../../packages/**/*.ts",

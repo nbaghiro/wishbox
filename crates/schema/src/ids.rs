@@ -45,7 +45,7 @@ pub fn rank_between(before: Option<&str>, after: Option<&str>) -> String {
             h.get(i).map_or(DIGITS.len(), |&c| digit(c))
         });
         if hi > lo + 1 {
-            out.push(DIGITS[(lo + hi) / 2]);
+            out.push(DIGITS[lo.midpoint(hi)]);
             break;
         }
         out.push(DIGITS[lo]);

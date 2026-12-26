@@ -1,0 +1,17 @@
+{
+    "name": "@wishbox/server",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "start": "node src/main.ts"
+    },
+    "dependencies": {
+        "@wishbox/engine": "workspace:*",
+        "@wishbox/protocol": "workspace:*",
+        "@wishbox/spec": "workspace:*"
+    },
+    "devDependencies": {
+        "@types/node": "26.6.12"
+    }
+}

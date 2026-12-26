@@ -1,0 +1,619 @@
+//! The `sim.wasm` instance: the regions, the report and every export of abi-v1.md 4, over owned
+//! buffers. Pointers arrive here already turned into a buffer and an offset by `abi.rs`.
+
+use schema::BinaryError;
+use sim::{Game, LoadError, Phase, RestoreError, SeatError, Stop};
+
+/// Status codes (abi-v1.md 5.1).
+pub mod status {
+    pub const OK: u32 = 0x0000;
+    pub const BAD_POINTER: u32 = 0x0001;
+    pub const BAD_ARG: u32 = 0x0002;
+    pub const NOT_FRESH: u32 = 0x0003;
+    pub const NOT_LOADED: u32 = 0x0004;
+    pub const FAULTED: u32 = 0x0005;
+    pub const ROUND_OVER: u32 = 0x0006;
+    pub const RECIPE_BAD_MAGIC: u32 = 0x0101;
+    pub const RECIPE_ABI_MISMATCH: u32 = 0x0102;
+    pub const RECIPE_FORMAT: u32 = 0x0103;
+    pub const RECIPE_INVALID: u32 = 0x0104;
+    pub const NON_FINITE_INPUT: u32 = 0x0105;
+    pub const CAP_EXCEEDED: u32 = 0x0106;
+    pub const NOT_READY_YET: u32 = 0x0108;
+    pub const PACK_UNEXPECTED: u32 = 0x010B;
+    pub const NO_ROOM: u32 = 0x0301;
+    pub const BAD_QUERY_KIND: u32 = 0x0401;
+    pub const TAPE_BAD_MAGIC: u32 = 0x0501;
+    pub const TAPE_VERSION: u32 = 0x0502;
+    pub const TAPE_SIM_HASH: u32 = 0x0504;
+    pub const TAPE_TRUNCATED: u32 = 0x0506;
+    pub const REVIEW_CONFIG: u32 = 0x0601;
+    pub const REVIEW_POOL_TOO_SMALL: u32 = 0x0602;
+    pub const REVIEW_NOT_STARTED: u32 = 0x0603;
+    pub const REVIEW_BUSY: u32 = 0x0604;
+}
+
+/// The buffers a host pointer can land in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Buffer {
+    Io,
+    Snapshot,
+}
+
+/// A host pointer as a buffer and an offset into it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Loc {
+    pub buffer: Buffer,
+    pub offset: usize,
+}
+
+/// The instance states (abi-v1.md 4.3).
+pub const FRESH: u8 = 0;
+pub const LOADED: u8 = 1;
+pub const ENDED: u8 = 2;
+pub const FAULTED: u8 = 3;
+pub const FAILED: u8 = 4;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SimHost {
+    pub(crate) io: Vec<u8>,
+    pub(crate) snapshot: Vec<u8>,
+    pub(crate) report: [u8; 64],
+    pub(crate) state: u8,
+    pub(crate) prepared: bool,
+    pub(crate) review_bytes: u32,
+    snapshot_window: bool,
+    pub(crate) game: Option<Game>,
+}
+
+impl Default for SimHost {
+    fn default() -> SimHost {
+        SimHost::new()
+    }
+}
+
+fn round16(n: u32) -> usize {
+    usize::try_from(n).unwrap_or(0).next_multiple_of(16)
+}
+
+fn seat_code(e: SeatError) -> u32 {
+    match e {
+        SeatError::BadSeat => 0x0201,
+        SeatError::BadKind => 0x0202,
+        SeatError::BadEventArg => 0x0203,
+        SeatError::LateJoinRefused => 0x0205,
+        SeatError::AlreadyJoined => 0x0206,
+        SeatError::NotJoined => 0x0207,
+        SeatError::SeatLeft => 0x0208,
+        SeatError::JoinLeaveQueued => 0x0209,
+        SeatError::ChoiceQueueFull => 0x020A,
+        SeatError::NotPadSeat => 0x020B,
+    }
+}
+
+fn restore_code(e: RestoreError) -> u32 {
+    match e {
+        RestoreError::BadMagic => 0x0302,
+        RestoreError::Version => 0x0303,
+        RestoreError::Build => 0x0304,
+        RestoreError::Recipe => 0x0305,
+        RestoreError::Corrupt => 0x0306,
+        RestoreError::HashMismatch => 0x0307,
+    }
+}
+
+fn load_code(e: &LoadError) -> u32 {
+    match e {
+        LoadError::Recipe(BinaryError::BadMagic) => status::RECIPE_BAD_MAGIC,
+        LoadError::Recipe(BinaryError::AbiMismatch { .. }) => status::RECIPE_ABI_MISMATCH,
+        LoadError::Recipe(BinaryError::Format { .. }) => status::RECIPE_FORMAT,
+        LoadError::Recipe(BinaryError::NonFinite { .. }) => status::NON_FINITE_INPUT,
+        LoadError::Recipe(BinaryError::NotReadyYet { .. }) => status::NOT_READY_YET,
+        LoadError::Recipe(_) => status::RECIPE_INVALID,
+        LoadError::Fault(_) => status::CAP_EXCEEDED,
+    }
+}
+
+impl SimHost {
+    #[must_use]
+    pub fn new() -> SimHost {
+        SimHost {
+            io: Vec::new(),
+            snapshot: Vec::new(),
+            report: [0; 64],
+            state: FRESH,
+            prepared: false,
+            review_bytes: 0,
+            snapshot_window: false,
+            game: None,
+        }
+    }
+
+    fn set(&mut self, code: u32) -> u32 {
+        self.report[0] = self.state;
+        self.report[4..8].copy_from_slice(&code.to_le_bytes());
+        if let Some(g) = &self.game {
+            self.report[20..24].copy_from_slice(&g.current_step().to_le_bytes());
+            if let Some(f) = g.fault() {
+                self.report[24..26].copy_from_slice(&(f.kind as u16).to_le_bytes());
+                self.report[28..32].copy_from_slice(&g.current_step().to_le_bytes());
+                self.report[32..36].copy_from_slice(&f.a.to_le_bytes());
+                self.report[36..40].copy_from_slice(&f.b.to_le_bytes());
+            }
+            self.report[40..44].copy_from_slice(&g.last_work_units().to_le_bytes());
+            self.report[56..60].copy_from_slice(&g.frame_seq().to_le_bytes());
+        }
+        code
+    }
+
+    #[must_use]
+    pub fn report(&self) -> &[u8; 64] {
+        &self.report
+    }
+
+    #[must_use]
+    pub fn io(&self) -> &[u8] {
+        &self.io
+    }
+
+    pub fn io_mut(&mut self) -> &mut [u8] {
+        &mut self.io
+    }
+
+    #[must_use]
+    pub fn snapshot_window(&self) -> &[u8] {
+        &self.snapshot
+    }
+
+    pub fn snapshot_window_mut(&mut self) -> &mut [u8] {
+        &mut self.snapshot
+    }
+
+    fn bytes(&self, loc: Loc, len: usize) -> Option<&[u8]> {
+        let buf = match loc.buffer {
+            Buffer::Io => &self.io,
+            Buffer::Snapshot => &self.snapshot,
+        };
+        buf.get(loc.offset..loc.offset.checked_add(len)?)
+    }
+
+    fn write(&mut self, loc: Loc, data: &[u8]) -> u32 {
+        let buf = match loc.buffer {
+            Buffer::Io => &mut self.io,
+            Buffer::Snapshot => &mut self.snapshot,
+        };
+        match loc
+            .offset
+            .checked_add(data.len())
+            .and_then(|end| buf.get_mut(loc.offset..end))
+        {
+            Some(out) => {
+                out.copy_from_slice(data);
+                status::OK
+            }
+            None => status::NO_ROOM,
+        }
+    }
+
+    /// `prepare`: creates `io`, and in `review.wasm` reserves the review region.
+    pub fn prepare(&mut self, staged: u32, io_bytes: u32, review_bytes: u32, flags: u32) -> u32 {
+        if self.prepared || self.state != FRESH {
+            return self.set(status::NOT_FRESH);
+        }
+        if flags & !1 != 0 {
+            return self.set(status::BAD_ARG);
+        }
+        self.io = vec![0; round16(staged.max(io_bytes))];
+        self.review_bytes = review_bytes;
+        self.snapshot_window = flags & 1 != 0;
+        self.prepared = true;
+        self.set(status::OK)
+    }
+
+    /// `load`: the binary recipe and pack are offsets into `io`.
+    pub fn load(&mut self, bin: usize, len: usize, pack_len: usize, seed: u64) -> u32 {
+        if self.state != FRESH || self.game.is_some() {
+            return self.set(status::NOT_FRESH);
+        }
+        if pack_len != 0 {
+            self.state = FAILED;
+            return self.set(status::PACK_UNEXPECTED);
+        }
+        let Some(binary) = self.bytes(
+            Loc {
+                buffer: Buffer::Io,
+                offset: bin,
+            },
+            len,
+        ) else {
+            return self.set(status::BAD_POINTER);
+        };
+        match Game::load(binary, seed) {
+            Ok(game) => {
+                if self.snapshot_window {
+                    self.snapshot = vec![0; game.snapshot().len() * 2];
+                }
+                self.game = Some(game);
+                self.state = LOADED;
+                self.set(status::OK)
+            }
+            Err(e) => {
+                self.state = FAILED;
+                self.set(load_code(&e))
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn seat_capacity(&self) -> u32 {
+        self.game
+            .as_ref()
+            .map_or(0, |g| u32::from(g.seat_capacity()))
+    }
+
+    pub fn pads_mut(&mut self) -> &mut [u8] {
+        match &mut self.game {
+            Some(g) => g.pads_mut(),
+            None => &mut [],
+        }
+    }
+
+    #[must_use]
+    pub fn frame(&self) -> &[u8] {
+        self.game.as_ref().map_or(&[], Game::frame)
+    }
+
+    fn mutable(&mut self) -> Result<&mut Game, u32> {
+        match (self.state, &mut self.game) {
+            (FAULTED, _) => Err(status::FAULTED),
+            (ENDED, Some(g)) => Err(status::ROUND_OVER | (g.current_step() << 16)),
+            (_, Some(g)) => Ok(g),
+            (_, None) => Err(status::NOT_LOADED),
+        }
+    }
+
+    pub fn seat_event(&mut self, seat: u32, kind: u32, arg: u32) -> u32 {
+        let code = match self.mutable() {
+            Ok(g) => g
+                .seat_event(seat, kind, arg)
+                .map_or_else(seat_code, |()| status::OK),
+            Err(code) => code,
+        };
+        self.set(code)
+    }
+
+    /// `step`: the packed `StepResult`.
+    pub fn step(&mut self, n: u32) -> u32 {
+        let refused = (Stop::Refused as u32) << 16;
+        let Ok(g) = self.mutable() else {
+            let code = match self.state {
+                FAULTED => status::FAULTED,
+                ENDED => status::ROUND_OVER,
+                _ => status::NOT_LOADED,
+            };
+            self.set(code);
+            return refused;
+        };
+        let out = g.step(n);
+        let phase = g.phase();
+        self.state = match phase {
+            Phase::Loaded => LOADED,
+            Phase::Ended => ENDED,
+            Phase::Faulted => FAULTED,
+        };
+        let code = if out.stop == Stop::Refused {
+            status::BAD_ARG
+        } else {
+            status::OK
+        };
+        self.set(code);
+        out.packed()
+    }
+
+    #[must_use]
+    pub fn snapshot_len(&self) -> u32 {
+        self.game
+            .as_ref()
+            .map_or(0, |g| u32::try_from(g.snapshot().len()).unwrap_or(0))
+    }
+
+    fn readable(&self) -> Result<&Game, u32> {
+        match (self.state, &self.game) {
+            (FAULTED, _) => Err(status::FAULTED),
+            (_, Some(g)) => Ok(g),
+            (_, None) => Err(status::NOT_LOADED),
+        }
+    }
+
+    pub fn snapshot_into(&mut self, loc: Loc) -> u32 {
+        let code = match self.readable().map(Game::snapshot) {
+            Ok(bytes) => self.write(loc, &bytes),
+            Err(code) => code,
+        };
+        self.set(code)
+    }
+
+    pub fn restore_from(&mut self, loc: Loc, len: usize) -> u32 {
+        let Some(snap) = self.bytes(loc, len).map(<[u8]>::to_vec) else {
+            return self.set(status::BAD_POINTER);
+        };
+        let code = match (self.state, &mut self.game) {
+            (FAULTED, _) => status::FAULTED,
+            (_, None) => status::NOT_LOADED,
+            (_, Some(g)) => match g.restore(&snap) {
+                Ok(()) => {
+                    self.state = if g.phase() == Phase::Ended {
+                        ENDED
+                    } else {
+                        LOADED
+                    };
+                    status::OK
+                }
+                Err(e) => restore_code(e),
+            },
+        };
+        self.set(code)
+    }
+
+    #[must_use]
+    pub fn hash64(&self) -> u64 {
+        self.readable().map_or(0, Game::hash64)
+    }
+
+    pub fn hash_groups(&mut self, loc: Loc) -> u32 {
+        let code = match self.readable().map(Game::hash_groups) {
+            Ok(groups) => {
+                let mut out = Vec::new();
+                out.extend_from_slice(&u32::try_from(groups.len()).unwrap_or(0).to_le_bytes());
+                out.extend_from_slice(&[0; 4]);
+                for (id, version, g) in groups {
+                    out.extend_from_slice(&id.to_le_bytes());
+                    out.extend_from_slice(&version.to_le_bytes());
+                    out.extend_from_slice(&[0; 4]);
+                    out.extend_from_slice(&g.to_le_bytes());
+                }
+                self.write(loc, &out)
+            }
+            Err(code) => code,
+        };
+        self.set(code)
+    }
+
+    pub fn hash256(&mut self, loc: Loc) -> u32 {
+        let code = match self.readable().map(Game::hash256) {
+            Ok(h) => self.write(loc, &h),
+            Err(code) => code,
+        };
+        self.set(code)
+    }
+
+    /// `query`: kind 1 counts a template's live instances (args: template u32); kind 2 picks
+    /// the instance at a point (args: x, y, z as f32 bits). The answer is one u32.
+    pub fn query(&mut self, kind: u32, args: Loc, out: Loc) -> u32 {
+        let words: Vec<u32> = self.bytes(args, 12).map_or_else(Vec::new, |b| {
+            b.chunks(4)
+                .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                .collect()
+        });
+        if words.len() < 3 {
+            return self.set(status::BAD_POINTER);
+        }
+        let at = sim::Vec3::new(
+            f64::from(f32::from_bits(words[0])),
+            f64::from(f32::from_bits(words[1])),
+            f64::from(f32::from_bits(words[2])),
+        );
+        let answer = match self.readable() {
+            Ok(g) => sim::query(g, kind, words[0], at).map_err(|_| status::BAD_QUERY_KIND),
+            Err(code) => Err(code),
+        };
+        let code = match answer {
+            Ok(v) => self.write(out, &v.to_le_bytes()),
+            Err(code) => code,
+        };
+        self.set(code)
+    }
+
+    /// `trace`: replays a tape on a copy of the loaded state and writes each step's hash64.
+    pub fn trace(&mut self, tape: Loc, len: usize, out: Loc) -> u32 {
+        let Some(bytes) = self.bytes(tape, len).map(<[u8]>::to_vec) else {
+            return self.set(status::BAD_POINTER);
+        };
+        let result = match self.readable() {
+            Err(code) => Err(code),
+            Ok(g) => sim::Tape::decode(&bytes)
+                .map_err(|e| match e {
+                    sim::TapeError::BadMagic => status::TAPE_BAD_MAGIC,
+                    sim::TapeError::Version => status::TAPE_VERSION,
+                    sim::TapeError::Truncated => status::TAPE_TRUNCATED,
+                    sim::TapeError::Recipe => status::TAPE_SIM_HASH,
+                })
+                .and_then(|t| {
+                    let mut copy = g.clone();
+                    let mut hashes = Vec::new();
+                    for (n, step) in t.steps.iter().enumerate() {
+                        let one = sim::Tape {
+                            steps: vec![step.clone()],
+                            ..t.clone()
+                        };
+                        one.replay(&mut copy).map_err(|_| status::TAPE_SIM_HASH)?;
+                        hashes.extend_from_slice(&copy.hash64().to_le_bytes());
+                        if copy.phase() != Phase::Loaded && n + 1 < t.steps.len() {
+                            break;
+                        }
+                    }
+                    Ok(hashes)
+                }),
+        };
+        let code = match result {
+            Ok(hashes) => self.write(out, &hashes),
+            Err(code) => code,
+        };
+        self.set(code)
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    pub(crate) fn binary(name: &str) -> Vec<u8> {
+        let json = match name {
+            "skeleton" => include_str!("../../../harness/corpus/recipes/skeleton.json"),
+            _ => include_str!("../../../harness/corpus/recipes/skeleton-win.json"),
+        };
+        schema::to_binary(&schema::Recipe::from_json(json).unwrap()).unwrap()
+    }
+
+    pub(crate) fn loaded(name: &str, seed: u64) -> SimHost {
+        let bin = binary(name);
+        let mut h = SimHost::new();
+        let len = u32::try_from(bin.len()).unwrap();
+        assert_eq!(h.prepare(len, 4096, 0, 1), status::OK);
+        h.io_mut()[..bin.len()].copy_from_slice(&bin);
+        assert_eq!(h.load(0, bin.len(), 0, seed), status::OK);
+        h
+    }
+
+    const IO: Loc = Loc {
+        buffer: Buffer::Io,
+        offset: 0,
+    };
+
+    #[test]
+    fn runs_the_exports_in_order() {
+        let mut h = SimHost::default();
+        assert_eq!(h.seat_capacity(), 0);
+        assert_eq!(h.step(1) >> 16, 4);
+        assert_eq!(h.seat_event(0, 1, 0), status::NOT_LOADED);
+        assert_eq!(h.hash64(), 0);
+        assert_eq!(h.snapshot_len(), 0);
+        assert_eq!(h.prepare(0, 0, 0, 2), status::BAD_ARG);
+        assert_eq!(h.pads_mut(), &mut [] as &mut [u8]);
+        assert_eq!(h.frame(), &[] as &[u8]);
+        let mut h = loaded("skeleton", 7);
+        assert_eq!(h.prepare(0, 0, 0, 0), status::NOT_FRESH);
+        assert_eq!(h.load(0, 0, 0, 0), status::NOT_FRESH);
+        assert_eq!(h.seat_capacity(), 1);
+        assert_eq!(h.pads_mut().len(), 16);
+        assert_eq!(h.seat_event(0, 1, 0), status::OK);
+        assert_eq!(h.step(65_536) >> 16, 4);
+        assert_eq!(h.report()[4], 2);
+        assert_eq!(h.step(10), 10);
+        assert_ne!(h.frame(), &[] as &[u8]);
+        let snap_len = usize::try_from(h.snapshot_len()).unwrap();
+        let window = Loc {
+            buffer: Buffer::Snapshot,
+            offset: 0,
+        };
+        assert_eq!(h.snapshot_into(window), status::OK);
+        assert_eq!(&h.snapshot_window()[..4], b"WBSN");
+        let at = h.hash64();
+        h.step(5);
+        assert_eq!(h.restore_from(window, snap_len), status::OK);
+        assert_eq!(h.hash64(), at);
+        h.snapshot_window_mut()[0] = 0;
+        assert_eq!(h.restore_from(window, snap_len), 0x0302);
+        assert_eq!(h.restore_from(window, usize::MAX), status::BAD_POINTER);
+        assert_eq!(h.hash_groups(IO), status::OK);
+        assert_eq!(h.io()[0], 12);
+        assert_eq!(h.hash256(IO), status::OK);
+        let far = Loc {
+            buffer: Buffer::Io,
+            offset: 1 << 20,
+        };
+        assert_eq!(h.hash256(far), status::NO_ROOM);
+        h.io_mut()[..12].copy_from_slice(&[0; 12]);
+        assert_eq!(h.query(1, IO, IO), status::OK);
+        assert_eq!(h.io()[0], 1);
+        assert_eq!(h.query(9, IO, IO), status::BAD_QUERY_KIND);
+        assert_eq!(h.query(1, far, IO), status::BAD_POINTER);
+        assert_eq!(h.step(2000), 990 + (2 << 16));
+        assert_eq!(h.state, ENDED);
+        assert_eq!(h.seat_event(0, 2, 0) & 0xFFFF, status::ROUND_OVER);
+        assert_eq!(h.step(1), 4 << 16);
+        assert_eq!(h.snapshot_into(IO), status::OK);
+    }
+
+    #[test]
+    fn reports_load_failures() {
+        let mut h = SimHost::new();
+        h.prepare(64, 0, 0, 0);
+        assert_eq!(h.load(0, 64, 0, 0), status::RECIPE_BAD_MAGIC);
+        assert_eq!(h.state, FAILED);
+        let mut p = SimHost::new();
+        p.prepare(64, 0, 0, 0);
+        assert_eq!(p.load(0, 64, 4, 0), status::PACK_UNEXPECTED);
+        let mut b = SimHost::new();
+        b.prepare(16, 0, 0, 0);
+        assert_eq!(b.load(0, 64, 0, 0), status::BAD_POINTER);
+        let mut bin = binary("skeleton");
+        bin[8] = 2;
+        assert_eq!(
+            load_code(&Game::load(&bin, 0).unwrap_err()),
+            status::RECIPE_ABI_MISMATCH
+        );
+        for (e, code) in [
+            (BinaryError::Format { format: 2 }, status::RECIPE_FORMAT),
+            (
+                BinaryError::NotReadyYet {
+                    kind: schema::RegistryKind::Mode,
+                    number: 9,
+                },
+                status::NOT_READY_YET,
+            ),
+        ] {
+            assert_eq!(load_code(&LoadError::Recipe(e)), code);
+        }
+        let fault = sim::Fault::new(sim::FaultKind::EntityCap, 0, 0);
+        assert_eq!(load_code(&LoadError::Fault(fault)), status::CAP_EXCEEDED);
+        for e in [
+            SeatError::LateJoinRefused,
+            SeatError::NotJoined,
+            SeatError::SeatLeft,
+            SeatError::ChoiceQueueFull,
+            SeatError::NotPadSeat,
+        ] {
+            assert_eq!(seat_code(e) >> 8, 2);
+        }
+        for e in [
+            RestoreError::Version,
+            RestoreError::Build,
+            RestoreError::Corrupt,
+            RestoreError::HashMismatch,
+        ] {
+            assert_eq!(restore_code(e) >> 8, 3);
+        }
+    }
+
+    #[test]
+    fn traces_a_tape() {
+        let mut h = loaded("skeleton-win", 3);
+        let g = h.game.clone().unwrap();
+        let mut tape = sim::Tape::new(&g);
+        for _ in 0..2 {
+            tape.steps.push(sim::TapeStep {
+                events: vec![],
+                pads: vec![0; 16],
+            });
+        }
+        let bytes = tape.encode();
+        h.io_mut()[..bytes.len()].copy_from_slice(&bytes);
+        let out = Loc {
+            buffer: Buffer::Io,
+            offset: 2048,
+        };
+        assert_eq!(h.trace(IO, bytes.len(), out), status::OK);
+        assert_eq!(h.trace(IO, 3, out), status::TAPE_TRUNCATED);
+        h.io_mut()[0] = b'X';
+        assert_eq!(h.trace(IO, bytes.len(), out), status::TAPE_BAD_MAGIC);
+        h.io_mut()[0] = b'W';
+        h.io_mut()[4] = 9;
+        assert_eq!(h.trace(IO, bytes.len(), out), status::TAPE_VERSION);
+        h.io_mut()[4] = 1;
+        h.io_mut()[6] ^= 1;
+        assert_eq!(h.trace(IO, bytes.len(), out), status::TAPE_SIM_HASH);
+        assert_eq!(h.trace(IO, usize::MAX, out), status::BAD_POINTER);
+        assert_eq!(h.trace(IO, 20, out), status::TAPE_TRUNCATED);
+    }
+}

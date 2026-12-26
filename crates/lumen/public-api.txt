@@ -1,0 +1,1126 @@
+pub mod lumen
+pub enum lumen::AdmitError
+pub lumen::AdmitError::Probe(script::interp::RunError)
+pub lumen::AdmitError::Verify(script::verify::VerifyError)
+impl core::clone::Clone for lumen::AdmitError
+pub fn lumen::AdmitError::clone(&self) -> Self
+impl core::cmp::Eq for lumen::AdmitError
+impl core::cmp::PartialEq for lumen::AdmitError
+pub fn lumen::AdmitError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::AdmitError
+pub fn lumen::AdmitError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::AdmitError
+impl core::marker::StructuralPartialEq for lumen::AdmitError
+impl core::marker::Forget for lumen::AdmitError
+impl core::marker::Freeze for lumen::AdmitError
+impl core::marker::Move for lumen::AdmitError
+impl core::marker::Send for lumen::AdmitError
+impl core::marker::Sync for lumen::AdmitError
+impl core::marker::Unpin for lumen::AdmitError
+impl core::marker::UnsafeUnpin for lumen::AdmitError
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::AdmitError
+impl core::panic::unwind_safe::UnwindSafe for lumen::AdmitError
+impl<T, U> core::convert::Into<U> for lumen::AdmitError where U: core::convert::From<T>
+pub fn lumen::AdmitError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::AdmitError where U: core::convert::Into<T>
+pub type lumen::AdmitError::Error = never
+pub fn lumen::AdmitError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::AdmitError where U: core::convert::TryFrom<T>
+pub type lumen::AdmitError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::AdmitError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::AdmitError where T: core::clone::Clone
+pub type lumen::AdmitError::Owned = T
+pub fn lumen::AdmitError::clone_into(&self, &mut T)
+pub fn lumen::AdmitError::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::AdmitError where T: 'static + ?core::marker::Sized
+pub fn lumen::AdmitError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::AdmitError where T: ?core::marker::Sized
+pub fn lumen::AdmitError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::AdmitError where T: ?core::marker::Sized
+pub fn lumen::AdmitError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::AdmitError where T: core::clone::Clone
+pub unsafe fn lumen::AdmitError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::AdmitError
+pub fn lumen::AdmitError::from(T) -> T
+pub enum lumen::BotKind
+pub lumen::BotKind::Idle
+pub lumen::BotKind::Kid
+impl core::clone::Clone for lumen::BotKind
+pub fn lumen::BotKind::clone(&self) -> Self
+impl core::cmp::Eq for lumen::BotKind
+impl core::cmp::PartialEq for lumen::BotKind
+pub fn lumen::BotKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::BotKind
+pub fn lumen::BotKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::BotKind
+impl core::marker::StructuralPartialEq for lumen::BotKind
+impl core::marker::Forget for lumen::BotKind
+impl core::marker::Freeze for lumen::BotKind
+impl core::marker::Move for lumen::BotKind
+impl core::marker::Send for lumen::BotKind
+impl core::marker::Sync for lumen::BotKind
+impl core::marker::Unpin for lumen::BotKind
+impl core::marker::UnsafeUnpin for lumen::BotKind
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::BotKind
+impl core::panic::unwind_safe::UnwindSafe for lumen::BotKind
+impl<T, U> core::convert::Into<U> for lumen::BotKind where U: core::convert::From<T>
+pub fn lumen::BotKind::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::BotKind where U: core::convert::Into<T>
+pub type lumen::BotKind::Error = never
+pub fn lumen::BotKind::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::BotKind where U: core::convert::TryFrom<T>
+pub type lumen::BotKind::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::BotKind::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::BotKind where T: core::clone::Clone
+pub type lumen::BotKind::Owned = T
+pub fn lumen::BotKind::clone_into(&self, &mut T)
+pub fn lumen::BotKind::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::BotKind where T: 'static + ?core::marker::Sized
+pub fn lumen::BotKind::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::BotKind where T: ?core::marker::Sized
+pub fn lumen::BotKind::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::BotKind where T: ?core::marker::Sized
+pub fn lumen::BotKind::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::BotKind where T: core::clone::Clone
+pub unsafe fn lumen::BotKind::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::BotKind
+pub fn lumen::BotKind::from(T) -> T
+pub enum lumen::ClaimClass
+pub lumen::ClaimClass::Fault = 5
+pub lumen::ClaimClass::NoGoal = 6
+pub lumen::ClaimClass::Proved = 1
+pub lumen::ClaimClass::Refuted = 3
+pub lumen::ClaimClass::Sampled = 2
+pub lumen::ClaimClass::Unknown = 4
+impl core::clone::Clone for lumen::ClaimClass
+pub fn lumen::ClaimClass::clone(&self) -> Self
+impl core::cmp::Eq for lumen::ClaimClass
+impl core::cmp::PartialEq for lumen::ClaimClass
+pub fn lumen::ClaimClass::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::ClaimClass
+pub fn lumen::ClaimClass::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::ClaimClass
+impl core::marker::StructuralPartialEq for lumen::ClaimClass
+impl core::marker::Forget for lumen::ClaimClass
+impl core::marker::Freeze for lumen::ClaimClass
+impl core::marker::Move for lumen::ClaimClass
+impl core::marker::Send for lumen::ClaimClass
+impl core::marker::Sync for lumen::ClaimClass
+impl core::marker::Unpin for lumen::ClaimClass
+impl core::marker::UnsafeUnpin for lumen::ClaimClass
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::ClaimClass
+impl core::panic::unwind_safe::UnwindSafe for lumen::ClaimClass
+impl<T, U> core::convert::Into<U> for lumen::ClaimClass where U: core::convert::From<T>
+pub fn lumen::ClaimClass::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::ClaimClass where U: core::convert::Into<T>
+pub type lumen::ClaimClass::Error = never
+pub fn lumen::ClaimClass::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::ClaimClass where U: core::convert::TryFrom<T>
+pub type lumen::ClaimClass::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::ClaimClass::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::ClaimClass where T: core::clone::Clone
+pub type lumen::ClaimClass::Owned = T
+pub fn lumen::ClaimClass::clone_into(&self, &mut T)
+pub fn lumen::ClaimClass::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::ClaimClass where T: 'static + ?core::marker::Sized
+pub fn lumen::ClaimClass::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::ClaimClass where T: ?core::marker::Sized
+pub fn lumen::ClaimClass::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::ClaimClass where T: ?core::marker::Sized
+pub fn lumen::ClaimClass::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::ClaimClass where T: core::clone::Clone
+pub unsafe fn lumen::ClaimClass::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::ClaimClass
+pub fn lumen::ClaimClass::from(T) -> T
+pub enum lumen::FindingKind
+pub lumen::FindingKind::NoWin = 1
+pub lumen::FindingKind::SeatIdle = 3
+pub lumen::FindingKind::Trivial = 2
+impl core::clone::Clone for lumen::FindingKind
+pub fn lumen::FindingKind::clone(&self) -> Self
+impl core::cmp::Eq for lumen::FindingKind
+impl core::cmp::PartialEq for lumen::FindingKind
+pub fn lumen::FindingKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::FindingKind
+pub fn lumen::FindingKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::FindingKind
+impl core::marker::StructuralPartialEq for lumen::FindingKind
+impl core::marker::Forget for lumen::FindingKind
+impl core::marker::Freeze for lumen::FindingKind
+impl core::marker::Move for lumen::FindingKind
+impl core::marker::Send for lumen::FindingKind
+impl core::marker::Sync for lumen::FindingKind
+impl core::marker::Unpin for lumen::FindingKind
+impl core::marker::UnsafeUnpin for lumen::FindingKind
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::FindingKind
+impl core::panic::unwind_safe::UnwindSafe for lumen::FindingKind
+impl<T, U> core::convert::Into<U> for lumen::FindingKind where U: core::convert::From<T>
+pub fn lumen::FindingKind::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::FindingKind where U: core::convert::Into<T>
+pub type lumen::FindingKind::Error = never
+pub fn lumen::FindingKind::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::FindingKind where U: core::convert::TryFrom<T>
+pub type lumen::FindingKind::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::FindingKind::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::FindingKind where T: core::clone::Clone
+pub type lumen::FindingKind::Owned = T
+pub fn lumen::FindingKind::clone_into(&self, &mut T)
+pub fn lumen::FindingKind::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::FindingKind where T: 'static + ?core::marker::Sized
+pub fn lumen::FindingKind::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::FindingKind where T: ?core::marker::Sized
+pub fn lumen::FindingKind::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::FindingKind where T: ?core::marker::Sized
+pub fn lumen::FindingKind::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::FindingKind where T: core::clone::Clone
+pub unsafe fn lumen::FindingKind::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::FindingKind
+pub fn lumen::FindingKind::from(T) -> T
+pub enum lumen::Gap
+pub lumen::Gap::Mode
+pub lumen::Gap::Mode::template: u16
+pub lumen::Gap::Seats
+impl core::clone::Clone for lumen::Gap
+pub fn lumen::Gap::clone(&self) -> Self
+impl core::cmp::Eq for lumen::Gap
+impl core::cmp::PartialEq for lumen::Gap
+pub fn lumen::Gap::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::Gap
+pub fn lumen::Gap::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::Gap
+impl core::marker::StructuralPartialEq for lumen::Gap
+impl core::marker::Forget for lumen::Gap
+impl core::marker::Freeze for lumen::Gap
+impl core::marker::Move for lumen::Gap
+impl core::marker::Send for lumen::Gap
+impl core::marker::Sync for lumen::Gap
+impl core::marker::Unpin for lumen::Gap
+impl core::marker::UnsafeUnpin for lumen::Gap
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::Gap
+impl core::panic::unwind_safe::UnwindSafe for lumen::Gap
+impl<T, U> core::convert::Into<U> for lumen::Gap where U: core::convert::From<T>
+pub fn lumen::Gap::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::Gap where U: core::convert::Into<T>
+pub type lumen::Gap::Error = never
+pub fn lumen::Gap::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::Gap where U: core::convert::TryFrom<T>
+pub type lumen::Gap::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::Gap::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::Gap where T: core::clone::Clone
+pub type lumen::Gap::Owned = T
+pub fn lumen::Gap::clone_into(&self, &mut T)
+pub fn lumen::Gap::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::Gap where T: 'static + ?core::marker::Sized
+pub fn lumen::Gap::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::Gap where T: ?core::marker::Sized
+pub fn lumen::Gap::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::Gap where T: ?core::marker::Sized
+pub fn lumen::Gap::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::Gap where T: core::clone::Clone
+pub unsafe fn lumen::Gap::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::Gap
+pub fn lumen::Gap::from(T) -> T
+pub enum lumen::Poll
+pub lumen::Poll::Done(lumen::Review)
+pub lumen::Poll::Running
+pub lumen::Poll::Running::progress: u16
+pub lumen::Poll::Running::stage: u8
+impl core::clone::Clone for lumen::Poll
+pub fn lumen::Poll::clone(&self) -> Self
+impl core::cmp::Eq for lumen::Poll
+impl core::cmp::PartialEq for lumen::Poll
+pub fn lumen::Poll::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::Poll
+pub fn lumen::Poll::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for lumen::Poll
+impl core::marker::Forget for lumen::Poll
+impl core::marker::Freeze for lumen::Poll
+impl core::marker::Move for lumen::Poll
+impl core::marker::Send for lumen::Poll
+impl core::marker::Sync for lumen::Poll
+impl core::marker::Unpin for lumen::Poll
+impl core::marker::UnsafeUnpin for lumen::Poll
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::Poll
+impl core::panic::unwind_safe::UnwindSafe for lumen::Poll
+impl<T, U> core::convert::Into<U> for lumen::Poll where U: core::convert::From<T>
+pub fn lumen::Poll::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::Poll where U: core::convert::Into<T>
+pub type lumen::Poll::Error = never
+pub fn lumen::Poll::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::Poll where U: core::convert::TryFrom<T>
+pub type lumen::Poll::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::Poll::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::Poll where T: core::clone::Clone
+pub type lumen::Poll::Owned = T
+pub fn lumen::Poll::clone_into(&self, &mut T)
+pub fn lumen::Poll::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::Poll where T: 'static + ?core::marker::Sized
+pub fn lumen::Poll::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::Poll where T: ?core::marker::Sized
+pub fn lumen::Poll::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::Poll where T: ?core::marker::Sized
+pub fn lumen::Poll::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::Poll where T: core::clone::Clone
+pub unsafe fn lumen::Poll::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::Poll
+pub fn lumen::Poll::from(T) -> T
+pub enum lumen::ProviderId
+pub lumen::ProviderId::StatClock = 1
+impl lumen::ProviderId
+pub const lumen::ProviderId::ALL: [lumen::ProviderId; 1]
+impl core::clone::Clone for lumen::ProviderId
+pub fn lumen::ProviderId::clone(&self) -> Self
+impl core::cmp::Eq for lumen::ProviderId
+impl core::cmp::PartialEq for lumen::ProviderId
+pub fn lumen::ProviderId::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::ProviderId
+pub fn lumen::ProviderId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::ProviderId
+impl core::marker::StructuralPartialEq for lumen::ProviderId
+impl core::marker::Forget for lumen::ProviderId
+impl core::marker::Freeze for lumen::ProviderId
+impl core::marker::Move for lumen::ProviderId
+impl core::marker::Send for lumen::ProviderId
+impl core::marker::Sync for lumen::ProviderId
+impl core::marker::Unpin for lumen::ProviderId
+impl core::marker::UnsafeUnpin for lumen::ProviderId
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::ProviderId
+impl core::panic::unwind_safe::UnwindSafe for lumen::ProviderId
+impl<T, U> core::convert::Into<U> for lumen::ProviderId where U: core::convert::From<T>
+pub fn lumen::ProviderId::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::ProviderId where U: core::convert::Into<T>
+pub type lumen::ProviderId::Error = never
+pub fn lumen::ProviderId::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::ProviderId where U: core::convert::TryFrom<T>
+pub type lumen::ProviderId::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::ProviderId::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::ProviderId where T: core::clone::Clone
+pub type lumen::ProviderId::Owned = T
+pub fn lumen::ProviderId::clone_into(&self, &mut T)
+pub fn lumen::ProviderId::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::ProviderId where T: 'static + ?core::marker::Sized
+pub fn lumen::ProviderId::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::ProviderId where T: ?core::marker::Sized
+pub fn lumen::ProviderId::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::ProviderId where T: ?core::marker::Sized
+pub fn lumen::ProviderId::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::ProviderId where T: core::clone::Clone
+pub unsafe fn lumen::ProviderId::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::ProviderId
+pub fn lumen::ProviderId::from(T) -> T
+pub enum lumen::ReviewError
+pub lumen::ReviewError::Config
+pub lumen::ReviewError::Config::offset: u32
+pub lumen::ReviewError::PoolTooSmall
+pub lumen::ReviewError::PoolTooSmall::needed: u32
+impl core::clone::Clone for lumen::ReviewError
+pub fn lumen::ReviewError::clone(&self) -> Self
+impl core::cmp::Eq for lumen::ReviewError
+impl core::cmp::PartialEq for lumen::ReviewError
+pub fn lumen::ReviewError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::ReviewError
+pub fn lumen::ReviewError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::ReviewError
+impl core::marker::StructuralPartialEq for lumen::ReviewError
+impl core::marker::Forget for lumen::ReviewError
+impl core::marker::Freeze for lumen::ReviewError
+impl core::marker::Move for lumen::ReviewError
+impl core::marker::Send for lumen::ReviewError
+impl core::marker::Sync for lumen::ReviewError
+impl core::marker::Unpin for lumen::ReviewError
+impl core::marker::UnsafeUnpin for lumen::ReviewError
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::ReviewError
+impl core::panic::unwind_safe::UnwindSafe for lumen::ReviewError
+impl<T, U> core::convert::Into<U> for lumen::ReviewError where U: core::convert::From<T>
+pub fn lumen::ReviewError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::ReviewError where U: core::convert::Into<T>
+pub type lumen::ReviewError::Error = never
+pub fn lumen::ReviewError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::ReviewError where U: core::convert::TryFrom<T>
+pub type lumen::ReviewError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::ReviewError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::ReviewError where T: core::clone::Clone
+pub type lumen::ReviewError::Owned = T
+pub fn lumen::ReviewError::clone_into(&self, &mut T)
+pub fn lumen::ReviewError::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::ReviewError where T: 'static + ?core::marker::Sized
+pub fn lumen::ReviewError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::ReviewError where T: ?core::marker::Sized
+pub fn lumen::ReviewError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::ReviewError where T: ?core::marker::Sized
+pub fn lumen::ReviewError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::ReviewError where T: core::clone::Clone
+pub unsafe fn lumen::ReviewError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::ReviewError
+pub fn lumen::ReviewError::from(T) -> T
+pub enum lumen::Unknown
+pub lumen::Unknown::Budget = 1
+pub lumen::Unknown::NoChecker = 3
+pub lumen::Unknown::TooComplex = 2
+impl core::clone::Clone for lumen::Unknown
+pub fn lumen::Unknown::clone(&self) -> Self
+impl core::cmp::Eq for lumen::Unknown
+impl core::cmp::PartialEq for lumen::Unknown
+pub fn lumen::Unknown::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::Unknown
+pub fn lumen::Unknown::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::Unknown
+impl core::marker::StructuralPartialEq for lumen::Unknown
+impl core::marker::Forget for lumen::Unknown
+impl core::marker::Freeze for lumen::Unknown
+impl core::marker::Move for lumen::Unknown
+impl core::marker::Send for lumen::Unknown
+impl core::marker::Sync for lumen::Unknown
+impl core::marker::Unpin for lumen::Unknown
+impl core::marker::UnsafeUnpin for lumen::Unknown
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::Unknown
+impl core::panic::unwind_safe::UnwindSafe for lumen::Unknown
+impl<T, U> core::convert::Into<U> for lumen::Unknown where U: core::convert::From<T>
+pub fn lumen::Unknown::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::Unknown where U: core::convert::Into<T>
+pub type lumen::Unknown::Error = never
+pub fn lumen::Unknown::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::Unknown where U: core::convert::TryFrom<T>
+pub type lumen::Unknown::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::Unknown::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::Unknown where T: core::clone::Clone
+pub type lumen::Unknown::Owned = T
+pub fn lumen::Unknown::clone_into(&self, &mut T)
+pub fn lumen::Unknown::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::Unknown where T: 'static + ?core::marker::Sized
+pub fn lumen::Unknown::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::Unknown where T: ?core::marker::Sized
+pub fn lumen::Unknown::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::Unknown where T: ?core::marker::Sized
+pub fn lumen::Unknown::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::Unknown where T: core::clone::Clone
+pub unsafe fn lumen::Unknown::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::Unknown
+pub fn lumen::Unknown::from(T) -> T
+pub struct lumen::Claim
+pub lumen::Claim::class: lumen::ClaimClass
+pub lumen::Claim::evidence: u32
+pub lumen::Claim::fault_kind: u16
+pub lumen::Claim::fault_step: u32
+pub lumen::Claim::goal: u16
+pub lumen::Claim::reason: u16
+pub lumen::Claim::runs: u32
+pub lumen::Claim::wins: u32
+impl core::clone::Clone for lumen::Claim
+pub fn lumen::Claim::clone(&self) -> Self
+impl core::cmp::Eq for lumen::Claim
+impl core::cmp::PartialEq for lumen::Claim
+pub fn lumen::Claim::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::Claim
+pub fn lumen::Claim::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::Claim
+impl core::marker::StructuralPartialEq for lumen::Claim
+impl core::marker::Forget for lumen::Claim
+impl core::marker::Freeze for lumen::Claim
+impl core::marker::Move for lumen::Claim
+impl core::marker::Send for lumen::Claim
+impl core::marker::Sync for lumen::Claim
+impl core::marker::Unpin for lumen::Claim
+impl core::marker::UnsafeUnpin for lumen::Claim
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::Claim
+impl core::panic::unwind_safe::UnwindSafe for lumen::Claim
+impl<T, U> core::convert::Into<U> for lumen::Claim where U: core::convert::From<T>
+pub fn lumen::Claim::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::Claim where U: core::convert::Into<T>
+pub type lumen::Claim::Error = never
+pub fn lumen::Claim::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::Claim where U: core::convert::TryFrom<T>
+pub type lumen::Claim::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::Claim::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::Claim where T: core::clone::Clone
+pub type lumen::Claim::Owned = T
+pub fn lumen::Claim::clone_into(&self, &mut T)
+pub fn lumen::Claim::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::Claim where T: 'static + ?core::marker::Sized
+pub fn lumen::Claim::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::Claim where T: ?core::marker::Sized
+pub fn lumen::Claim::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::Claim where T: ?core::marker::Sized
+pub fn lumen::Claim::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::Claim where T: core::clone::Clone
+pub unsafe fn lumen::Claim::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::Claim
+pub fn lumen::Claim::from(T) -> T
+pub struct lumen::Edit
+pub lumen::Edit::field: u16
+pub lumen::Edit::index: u32
+pub lumen::Edit::target_kind: u8
+pub lumen::Edit::value: u32
+impl core::clone::Clone for lumen::Edit
+pub fn lumen::Edit::clone(&self) -> Self
+impl core::cmp::Eq for lumen::Edit
+impl core::cmp::PartialEq for lumen::Edit
+pub fn lumen::Edit::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::Edit
+pub fn lumen::Edit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::Edit
+impl core::marker::StructuralPartialEq for lumen::Edit
+impl core::marker::Forget for lumen::Edit
+impl core::marker::Freeze for lumen::Edit
+impl core::marker::Move for lumen::Edit
+impl core::marker::Send for lumen::Edit
+impl core::marker::Sync for lumen::Edit
+impl core::marker::Unpin for lumen::Edit
+impl core::marker::UnsafeUnpin for lumen::Edit
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::Edit
+impl core::panic::unwind_safe::UnwindSafe for lumen::Edit
+impl<T, U> core::convert::Into<U> for lumen::Edit where U: core::convert::From<T>
+pub fn lumen::Edit::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::Edit where U: core::convert::Into<T>
+pub type lumen::Edit::Error = never
+pub fn lumen::Edit::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::Edit where U: core::convert::TryFrom<T>
+pub type lumen::Edit::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::Edit::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::Edit where T: core::clone::Clone
+pub type lumen::Edit::Owned = T
+pub fn lumen::Edit::clone_into(&self, &mut T)
+pub fn lumen::Edit::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::Edit where T: 'static + ?core::marker::Sized
+pub fn lumen::Edit::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::Edit where T: ?core::marker::Sized
+pub fn lumen::Edit::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::Edit where T: ?core::marker::Sized
+pub fn lumen::Edit::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::Edit where T: core::clone::Clone
+pub unsafe fn lumen::Edit::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::Edit
+pub fn lumen::Edit::from(T) -> T
+pub struct lumen::EffectGraph
+pub lumen::EffectGraph::loses: alloc::vec::Vec<(u16, schema::atoms::EventKind, u16)>
+pub lumen::EffectGraph::wins: alloc::vec::Vec<(u16, schema::atoms::EventKind, u16)>
+impl core::clone::Clone for lumen::EffectGraph
+pub fn lumen::EffectGraph::clone(&self) -> Self
+impl core::cmp::Eq for lumen::EffectGraph
+impl core::cmp::PartialEq for lumen::EffectGraph
+pub fn lumen::EffectGraph::eq(&self, &Self) -> bool
+impl core::default::Default for lumen::EffectGraph
+pub fn lumen::EffectGraph::default() -> Self
+impl core::fmt::Debug for lumen::EffectGraph
+pub fn lumen::EffectGraph::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for lumen::EffectGraph
+impl core::marker::Forget for lumen::EffectGraph
+impl core::marker::Freeze for lumen::EffectGraph
+impl core::marker::Move for lumen::EffectGraph
+impl core::marker::Send for lumen::EffectGraph
+impl core::marker::Sync for lumen::EffectGraph
+impl core::marker::Unpin for lumen::EffectGraph
+impl core::marker::UnsafeUnpin for lumen::EffectGraph
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::EffectGraph
+impl core::panic::unwind_safe::UnwindSafe for lumen::EffectGraph
+impl<T, U> core::convert::Into<U> for lumen::EffectGraph where U: core::convert::From<T>
+pub fn lumen::EffectGraph::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::EffectGraph where U: core::convert::Into<T>
+pub type lumen::EffectGraph::Error = never
+pub fn lumen::EffectGraph::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::EffectGraph where U: core::convert::TryFrom<T>
+pub type lumen::EffectGraph::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::EffectGraph::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::EffectGraph where T: core::clone::Clone
+pub type lumen::EffectGraph::Owned = T
+pub fn lumen::EffectGraph::clone_into(&self, &mut T)
+pub fn lumen::EffectGraph::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::EffectGraph where T: 'static + ?core::marker::Sized
+pub fn lumen::EffectGraph::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::EffectGraph where T: ?core::marker::Sized
+pub fn lumen::EffectGraph::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::EffectGraph where T: ?core::marker::Sized
+pub fn lumen::EffectGraph::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::EffectGraph where T: core::clone::Clone
+pub unsafe fn lumen::EffectGraph::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::EffectGraph
+pub fn lumen::EffectGraph::from(T) -> T
+pub struct lumen::Finding
+pub lumen::Finding::kind: lumen::FindingKind
+pub lumen::Finding::subject: u32
+impl core::clone::Clone for lumen::Finding
+pub fn lumen::Finding::clone(&self) -> Self
+impl core::cmp::Eq for lumen::Finding
+impl core::cmp::PartialEq for lumen::Finding
+pub fn lumen::Finding::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::Finding
+pub fn lumen::Finding::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::Finding
+impl core::marker::StructuralPartialEq for lumen::Finding
+impl core::marker::Forget for lumen::Finding
+impl core::marker::Freeze for lumen::Finding
+impl core::marker::Move for lumen::Finding
+impl core::marker::Send for lumen::Finding
+impl core::marker::Sync for lumen::Finding
+impl core::marker::Unpin for lumen::Finding
+impl core::marker::UnsafeUnpin for lumen::Finding
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::Finding
+impl core::panic::unwind_safe::UnwindSafe for lumen::Finding
+impl<T, U> core::convert::Into<U> for lumen::Finding where U: core::convert::From<T>
+pub fn lumen::Finding::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::Finding where U: core::convert::Into<T>
+pub type lumen::Finding::Error = never
+pub fn lumen::Finding::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::Finding where U: core::convert::TryFrom<T>
+pub type lumen::Finding::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::Finding::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::Finding where T: core::clone::Clone
+pub type lumen::Finding::Owned = T
+pub fn lumen::Finding::clone_into(&self, &mut T)
+pub fn lumen::Finding::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::Finding where T: 'static + ?core::marker::Sized
+pub fn lumen::Finding::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::Finding where T: ?core::marker::Sized
+pub fn lumen::Finding::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::Finding where T: ?core::marker::Sized
+pub fn lumen::Finding::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::Finding where T: core::clone::Clone
+pub unsafe fn lumen::Finding::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::Finding
+pub fn lumen::Finding::from(T) -> T
+pub struct lumen::Fix
+pub lumen::Fix::edits: alloc::vec::Vec<lumen::Edit>
+pub lumen::Fix::finding: u32
+impl core::clone::Clone for lumen::Fix
+pub fn lumen::Fix::clone(&self) -> Self
+impl core::cmp::Eq for lumen::Fix
+impl core::cmp::PartialEq for lumen::Fix
+pub fn lumen::Fix::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::Fix
+pub fn lumen::Fix::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for lumen::Fix
+impl core::marker::Forget for lumen::Fix
+impl core::marker::Freeze for lumen::Fix
+impl core::marker::Move for lumen::Fix
+impl core::marker::Send for lumen::Fix
+impl core::marker::Sync for lumen::Fix
+impl core::marker::Unpin for lumen::Fix
+impl core::marker::UnsafeUnpin for lumen::Fix
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::Fix
+impl core::panic::unwind_safe::UnwindSafe for lumen::Fix
+impl<T, U> core::convert::Into<U> for lumen::Fix where U: core::convert::From<T>
+pub fn lumen::Fix::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::Fix where U: core::convert::Into<T>
+pub type lumen::Fix::Error = never
+pub fn lumen::Fix::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::Fix where U: core::convert::TryFrom<T>
+pub type lumen::Fix::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::Fix::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::Fix where T: core::clone::Clone
+pub type lumen::Fix::Owned = T
+pub fn lumen::Fix::clone_into(&self, &mut T)
+pub fn lumen::Fix::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::Fix where T: 'static + ?core::marker::Sized
+pub fn lumen::Fix::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::Fix where T: ?core::marker::Sized
+pub fn lumen::Fix::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::Fix where T: ?core::marker::Sized
+pub fn lumen::Fix::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::Fix where T: core::clone::Clone
+pub unsafe fn lumen::Fix::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::Fix
+pub fn lumen::Fix::from(T) -> T
+pub struct lumen::Goal
+pub lumen::Goal::rule: u16
+impl core::clone::Clone for lumen::Goal
+pub fn lumen::Goal::clone(&self) -> Self
+impl core::cmp::Eq for lumen::Goal
+impl core::cmp::PartialEq for lumen::Goal
+pub fn lumen::Goal::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::Goal
+pub fn lumen::Goal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::Goal
+impl core::marker::StructuralPartialEq for lumen::Goal
+impl core::marker::Forget for lumen::Goal
+impl core::marker::Freeze for lumen::Goal
+impl core::marker::Move for lumen::Goal
+impl core::marker::Send for lumen::Goal
+impl core::marker::Sync for lumen::Goal
+impl core::marker::Unpin for lumen::Goal
+impl core::marker::UnsafeUnpin for lumen::Goal
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::Goal
+impl core::panic::unwind_safe::UnwindSafe for lumen::Goal
+impl<T, U> core::convert::Into<U> for lumen::Goal where U: core::convert::From<T>
+pub fn lumen::Goal::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::Goal where U: core::convert::Into<T>
+pub type lumen::Goal::Error = never
+pub fn lumen::Goal::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::Goal where U: core::convert::TryFrom<T>
+pub type lumen::Goal::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::Goal::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::Goal where T: core::clone::Clone
+pub type lumen::Goal::Owned = T
+pub fn lumen::Goal::clone_into(&self, &mut T)
+pub fn lumen::Goal::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::Goal where T: 'static + ?core::marker::Sized
+pub fn lumen::Goal::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::Goal where T: ?core::marker::Sized
+pub fn lumen::Goal::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::Goal where T: ?core::marker::Sized
+pub fn lumen::Goal::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::Goal where T: core::clone::Clone
+pub unsafe fn lumen::Goal::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::Goal
+pub fn lumen::Goal::from(T) -> T
+pub struct lumen::Plan
+pub lumen::Plan::idle: bool
+pub lumen::Plan::steps: u32
+impl core::clone::Clone for lumen::Plan
+pub fn lumen::Plan::clone(&self) -> Self
+impl core::cmp::Eq for lumen::Plan
+impl core::cmp::PartialEq for lumen::Plan
+pub fn lumen::Plan::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::Plan
+pub fn lumen::Plan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::Plan
+impl core::marker::StructuralPartialEq for lumen::Plan
+impl core::marker::Forget for lumen::Plan
+impl core::marker::Freeze for lumen::Plan
+impl core::marker::Move for lumen::Plan
+impl core::marker::Send for lumen::Plan
+impl core::marker::Sync for lumen::Plan
+impl core::marker::Unpin for lumen::Plan
+impl core::marker::UnsafeUnpin for lumen::Plan
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::Plan
+impl core::panic::unwind_safe::UnwindSafe for lumen::Plan
+impl<T, U> core::convert::Into<U> for lumen::Plan where U: core::convert::From<T>
+pub fn lumen::Plan::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::Plan where U: core::convert::Into<T>
+pub type lumen::Plan::Error = never
+pub fn lumen::Plan::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::Plan where U: core::convert::TryFrom<T>
+pub type lumen::Plan::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::Plan::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::Plan where T: core::clone::Clone
+pub type lumen::Plan::Owned = T
+pub fn lumen::Plan::clone_into(&self, &mut T)
+pub fn lumen::Plan::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::Plan where T: 'static + ?core::marker::Sized
+pub fn lumen::Plan::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::Plan where T: ?core::marker::Sized
+pub fn lumen::Plan::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::Plan where T: ?core::marker::Sized
+pub fn lumen::Plan::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::Plan where T: core::clone::Clone
+pub unsafe fn lumen::Plan::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::Plan
+pub fn lumen::Plan::from(T) -> T
+pub struct lumen::Probe
+pub lumen::Probe::constant: bool
+pub lumen::Probe::peak_fuel: u32
+impl core::clone::Clone for lumen::Probe
+pub fn lumen::Probe::clone(&self) -> Self
+impl core::cmp::Eq for lumen::Probe
+impl core::cmp::PartialEq for lumen::Probe
+pub fn lumen::Probe::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::Probe
+pub fn lumen::Probe::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::Probe
+impl core::marker::StructuralPartialEq for lumen::Probe
+impl core::marker::Forget for lumen::Probe
+impl core::marker::Freeze for lumen::Probe
+impl core::marker::Move for lumen::Probe
+impl core::marker::Send for lumen::Probe
+impl core::marker::Sync for lumen::Probe
+impl core::marker::Unpin for lumen::Probe
+impl core::marker::UnsafeUnpin for lumen::Probe
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::Probe
+impl core::panic::unwind_safe::UnwindSafe for lumen::Probe
+impl<T, U> core::convert::Into<U> for lumen::Probe where U: core::convert::From<T>
+pub fn lumen::Probe::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::Probe where U: core::convert::Into<T>
+pub type lumen::Probe::Error = never
+pub fn lumen::Probe::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::Probe where U: core::convert::TryFrom<T>
+pub type lumen::Probe::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::Probe::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::Probe where T: core::clone::Clone
+pub type lumen::Probe::Owned = T
+pub fn lumen::Probe::clone_into(&self, &mut T)
+pub fn lumen::Probe::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::Probe where T: 'static + ?core::marker::Sized
+pub fn lumen::Probe::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::Probe where T: ?core::marker::Sized
+pub fn lumen::Probe::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::Probe where T: ?core::marker::Sized
+pub fn lumen::Probe::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::Probe where T: core::clone::Clone
+pub unsafe fn lumen::Probe::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::Probe
+pub fn lumen::Probe::from(T) -> T
+pub struct lumen::Reach
+pub lumen::Reach::goal: lumen::Goal
+pub lumen::Reach::lose_step: core::option::Option<u32>
+pub lumen::Reach::win_step: core::option::Option<u32>
+impl core::clone::Clone for lumen::Reach
+pub fn lumen::Reach::clone(&self) -> Self
+impl core::cmp::Eq for lumen::Reach
+impl core::cmp::PartialEq for lumen::Reach
+pub fn lumen::Reach::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::Reach
+pub fn lumen::Reach::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::Reach
+impl core::marker::StructuralPartialEq for lumen::Reach
+impl core::marker::Forget for lumen::Reach
+impl core::marker::Freeze for lumen::Reach
+impl core::marker::Move for lumen::Reach
+impl core::marker::Send for lumen::Reach
+impl core::marker::Sync for lumen::Reach
+impl core::marker::Unpin for lumen::Reach
+impl core::marker::UnsafeUnpin for lumen::Reach
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::Reach
+impl core::panic::unwind_safe::UnwindSafe for lumen::Reach
+impl<T, U> core::convert::Into<U> for lumen::Reach where U: core::convert::From<T>
+pub fn lumen::Reach::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::Reach where U: core::convert::Into<T>
+pub type lumen::Reach::Error = never
+pub fn lumen::Reach::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::Reach where U: core::convert::TryFrom<T>
+pub type lumen::Reach::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::Reach::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::Reach where T: core::clone::Clone
+pub type lumen::Reach::Owned = T
+pub fn lumen::Reach::clone_into(&self, &mut T)
+pub fn lumen::Reach::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::Reach where T: 'static + ?core::marker::Sized
+pub fn lumen::Reach::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::Reach where T: ?core::marker::Sized
+pub fn lumen::Reach::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::Reach where T: ?core::marker::Sized
+pub fn lumen::Reach::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::Reach where T: core::clone::Clone
+pub unsafe fn lumen::Reach::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::Reach
+pub fn lumen::Reach::from(T) -> T
+pub struct lumen::Review
+pub lumen::Review::bytes: alloc::vec::Vec<u8>
+pub lumen::Review::claims: alloc::vec::Vec<lumen::Claim>
+pub lumen::Review::findings: alloc::vec::Vec<lumen::Finding>
+impl core::clone::Clone for lumen::Review
+pub fn lumen::Review::clone(&self) -> Self
+impl core::cmp::Eq for lumen::Review
+impl core::cmp::PartialEq for lumen::Review
+pub fn lumen::Review::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::Review
+pub fn lumen::Review::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for lumen::Review
+impl core::marker::Forget for lumen::Review
+impl core::marker::Freeze for lumen::Review
+impl core::marker::Move for lumen::Review
+impl core::marker::Send for lumen::Review
+impl core::marker::Sync for lumen::Review
+impl core::marker::Unpin for lumen::Review
+impl core::marker::UnsafeUnpin for lumen::Review
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::Review
+impl core::panic::unwind_safe::UnwindSafe for lumen::Review
+impl<T, U> core::convert::Into<U> for lumen::Review where U: core::convert::From<T>
+pub fn lumen::Review::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::Review where U: core::convert::Into<T>
+pub type lumen::Review::Error = never
+pub fn lumen::Review::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::Review where U: core::convert::TryFrom<T>
+pub type lumen::Review::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::Review::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::Review where T: core::clone::Clone
+pub type lumen::Review::Owned = T
+pub fn lumen::Review::clone_into(&self, &mut T)
+pub fn lumen::Review::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::Review where T: 'static + ?core::marker::Sized
+pub fn lumen::Review::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::Review where T: ?core::marker::Sized
+pub fn lumen::Review::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::Review where T: ?core::marker::Sized
+pub fn lumen::Review::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::Review where T: core::clone::Clone
+pub unsafe fn lumen::Review::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::Review
+pub fn lumen::Review::from(T) -> T
+pub struct lumen::ReviewConfig
+pub lumen::ReviewConfig::flags: u8
+pub lumen::ReviewConfig::out_capacity: u32
+pub lumen::ReviewConfig::pool_bytes: u32
+pub lumen::ReviewConfig::seats: alloc::vec::Vec<lumen::SeatConfig>
+pub lumen::ReviewConfig::seeds: alloc::vec::Vec<u64>
+pub lumen::ReviewConfig::work_units: u64
+impl lumen::ReviewConfig
+pub fn lumen::ReviewConfig::needed(&self) -> u32
+pub fn lumen::ReviewConfig::parse(&[u8], u8) -> core::result::Result<lumen::ReviewConfig, lumen::ReviewError>
+impl core::clone::Clone for lumen::ReviewConfig
+pub fn lumen::ReviewConfig::clone(&self) -> Self
+impl core::cmp::Eq for lumen::ReviewConfig
+impl core::cmp::PartialEq for lumen::ReviewConfig
+pub fn lumen::ReviewConfig::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::ReviewConfig
+pub fn lumen::ReviewConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for lumen::ReviewConfig
+impl core::marker::Forget for lumen::ReviewConfig
+impl core::marker::Freeze for lumen::ReviewConfig
+impl core::marker::Move for lumen::ReviewConfig
+impl core::marker::Send for lumen::ReviewConfig
+impl core::marker::Sync for lumen::ReviewConfig
+impl core::marker::Unpin for lumen::ReviewConfig
+impl core::marker::UnsafeUnpin for lumen::ReviewConfig
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::ReviewConfig
+impl core::panic::unwind_safe::UnwindSafe for lumen::ReviewConfig
+impl<T, U> core::convert::Into<U> for lumen::ReviewConfig where U: core::convert::From<T>
+pub fn lumen::ReviewConfig::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::ReviewConfig where U: core::convert::Into<T>
+pub type lumen::ReviewConfig::Error = never
+pub fn lumen::ReviewConfig::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::ReviewConfig where U: core::convert::TryFrom<T>
+pub type lumen::ReviewConfig::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::ReviewConfig::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::ReviewConfig where T: core::clone::Clone
+pub type lumen::ReviewConfig::Owned = T
+pub fn lumen::ReviewConfig::clone_into(&self, &mut T)
+pub fn lumen::ReviewConfig::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::ReviewConfig where T: 'static + ?core::marker::Sized
+pub fn lumen::ReviewConfig::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::ReviewConfig where T: ?core::marker::Sized
+pub fn lumen::ReviewConfig::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::ReviewConfig where T: ?core::marker::Sized
+pub fn lumen::ReviewConfig::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::ReviewConfig where T: core::clone::Clone
+pub unsafe fn lumen::ReviewConfig::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::ReviewConfig
+pub fn lumen::ReviewConfig::from(T) -> T
+pub struct lumen::Reviewer
+impl lumen::Reviewer
+pub fn lumen::Reviewer::begin(&sim::step::Game, &lumen::ReviewConfig) -> core::result::Result<lumen::Reviewer, lumen::ReviewError>
+pub fn lumen::Reviewer::poll(&mut self, u32) -> lumen::Poll
+impl core::clone::Clone for lumen::Reviewer
+pub fn lumen::Reviewer::clone(&self) -> Self
+impl core::cmp::PartialEq for lumen::Reviewer
+pub fn lumen::Reviewer::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::Reviewer
+pub fn lumen::Reviewer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for lumen::Reviewer
+impl core::marker::Forget for lumen::Reviewer
+impl core::marker::Freeze for lumen::Reviewer
+impl core::marker::Move for lumen::Reviewer
+impl core::marker::Send for lumen::Reviewer
+impl core::marker::Sync for lumen::Reviewer
+impl core::marker::Unpin for lumen::Reviewer
+impl core::marker::UnsafeUnpin for lumen::Reviewer
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::Reviewer
+impl core::panic::unwind_safe::UnwindSafe for lumen::Reviewer
+impl<T, U> core::convert::Into<U> for lumen::Reviewer where U: core::convert::From<T>
+pub fn lumen::Reviewer::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::Reviewer where U: core::convert::Into<T>
+pub type lumen::Reviewer::Error = never
+pub fn lumen::Reviewer::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::Reviewer where U: core::convert::TryFrom<T>
+pub type lumen::Reviewer::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::Reviewer::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::Reviewer where T: core::clone::Clone
+pub type lumen::Reviewer::Owned = T
+pub fn lumen::Reviewer::clone_into(&self, &mut T)
+pub fn lumen::Reviewer::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::Reviewer where T: 'static + ?core::marker::Sized
+pub fn lumen::Reviewer::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::Reviewer where T: ?core::marker::Sized
+pub fn lumen::Reviewer::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::Reviewer where T: ?core::marker::Sized
+pub fn lumen::Reviewer::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::Reviewer where T: core::clone::Clone
+pub unsafe fn lumen::Reviewer::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::Reviewer
+pub fn lumen::Reviewer::from(T) -> T
+pub struct lumen::Run
+pub lumen::Run::bots: alloc::vec::Vec<lumen::BotKind>
+pub lumen::Run::finished: bool
+pub lumen::Run::game: sim::step::Game
+pub lumen::Run::limit: u32
+pub lumen::Run::steps: u32
+pub lumen::Run::tape: sim::tape::Tape
+impl lumen::Run
+pub fn lumen::Run::advance(&mut self)
+pub fn lumen::Run::start(&sim::step::Game, u64, &[lumen::BotKind], u32) -> core::option::Option<lumen::Run>
+pub fn lumen::Run::status(&self) -> sim::blocks::outcome::Status
+impl core::clone::Clone for lumen::Run
+pub fn lumen::Run::clone(&self) -> Self
+impl core::cmp::PartialEq for lumen::Run
+pub fn lumen::Run::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::Run
+pub fn lumen::Run::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for lumen::Run
+impl core::marker::Forget for lumen::Run
+impl core::marker::Freeze for lumen::Run
+impl core::marker::Move for lumen::Run
+impl core::marker::Send for lumen::Run
+impl core::marker::Sync for lumen::Run
+impl core::marker::Unpin for lumen::Run
+impl core::marker::UnsafeUnpin for lumen::Run
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::Run
+impl core::panic::unwind_safe::UnwindSafe for lumen::Run
+impl<T, U> core::convert::Into<U> for lumen::Run where U: core::convert::From<T>
+pub fn lumen::Run::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::Run where U: core::convert::Into<T>
+pub type lumen::Run::Error = never
+pub fn lumen::Run::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::Run where U: core::convert::TryFrom<T>
+pub type lumen::Run::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::Run::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::Run where T: core::clone::Clone
+pub type lumen::Run::Owned = T
+pub fn lumen::Run::clone_into(&self, &mut T)
+pub fn lumen::Run::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::Run where T: 'static + ?core::marker::Sized
+pub fn lumen::Run::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::Run where T: ?core::marker::Sized
+pub fn lumen::Run::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::Run where T: ?core::marker::Sized
+pub fn lumen::Run::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::Run where T: core::clone::Clone
+pub unsafe fn lumen::Run::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::Run
+pub fn lumen::Run::from(T) -> T
+pub struct lumen::SeatCheck
+pub lumen::SeatCheck::has_hero: bool
+pub lumen::SeatCheck::seat: u8
+impl core::clone::Clone for lumen::SeatCheck
+pub fn lumen::SeatCheck::clone(&self) -> Self
+impl core::cmp::Eq for lumen::SeatCheck
+impl core::cmp::PartialEq for lumen::SeatCheck
+pub fn lumen::SeatCheck::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::SeatCheck
+pub fn lumen::SeatCheck::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::SeatCheck
+impl core::marker::StructuralPartialEq for lumen::SeatCheck
+impl core::marker::Forget for lumen::SeatCheck
+impl core::marker::Freeze for lumen::SeatCheck
+impl core::marker::Move for lumen::SeatCheck
+impl core::marker::Send for lumen::SeatCheck
+impl core::marker::Sync for lumen::SeatCheck
+impl core::marker::Unpin for lumen::SeatCheck
+impl core::marker::UnsafeUnpin for lumen::SeatCheck
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::SeatCheck
+impl core::panic::unwind_safe::UnwindSafe for lumen::SeatCheck
+impl<T, U> core::convert::Into<U> for lumen::SeatCheck where U: core::convert::From<T>
+pub fn lumen::SeatCheck::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::SeatCheck where U: core::convert::Into<T>
+pub type lumen::SeatCheck::Error = never
+pub fn lumen::SeatCheck::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::SeatCheck where U: core::convert::TryFrom<T>
+pub type lumen::SeatCheck::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::SeatCheck::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::SeatCheck where T: core::clone::Clone
+pub type lumen::SeatCheck::Owned = T
+pub fn lumen::SeatCheck::clone_into(&self, &mut T)
+pub fn lumen::SeatCheck::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::SeatCheck where T: 'static + ?core::marker::Sized
+pub fn lumen::SeatCheck::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::SeatCheck where T: ?core::marker::Sized
+pub fn lumen::SeatCheck::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::SeatCheck where T: ?core::marker::Sized
+pub fn lumen::SeatCheck::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::SeatCheck where T: core::clone::Clone
+pub unsafe fn lumen::SeatCheck::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::SeatCheck
+pub fn lumen::SeatCheck::from(T) -> T
+pub struct lumen::SeatConfig
+pub lumen::SeatConfig::bot_profile: u16
+pub lumen::SeatConfig::flags: u16
+impl core::clone::Clone for lumen::SeatConfig
+pub fn lumen::SeatConfig::clone(&self) -> Self
+impl core::cmp::Eq for lumen::SeatConfig
+impl core::cmp::PartialEq for lumen::SeatConfig
+pub fn lumen::SeatConfig::eq(&self, &Self) -> bool
+impl core::fmt::Debug for lumen::SeatConfig
+pub fn lumen::SeatConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::SeatConfig
+impl core::marker::StructuralPartialEq for lumen::SeatConfig
+impl core::marker::Forget for lumen::SeatConfig
+impl core::marker::Freeze for lumen::SeatConfig
+impl core::marker::Move for lumen::SeatConfig
+impl core::marker::Send for lumen::SeatConfig
+impl core::marker::Sync for lumen::SeatConfig
+impl core::marker::Unpin for lumen::SeatConfig
+impl core::marker::UnsafeUnpin for lumen::SeatConfig
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::SeatConfig
+impl core::panic::unwind_safe::UnwindSafe for lumen::SeatConfig
+impl<T, U> core::convert::Into<U> for lumen::SeatConfig where U: core::convert::From<T>
+pub fn lumen::SeatConfig::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::SeatConfig where U: core::convert::Into<T>
+pub type lumen::SeatConfig::Error = never
+pub fn lumen::SeatConfig::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::SeatConfig where U: core::convert::TryFrom<T>
+pub type lumen::SeatConfig::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::SeatConfig::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::SeatConfig where T: core::clone::Clone
+pub type lumen::SeatConfig::Owned = T
+pub fn lumen::SeatConfig::clone_into(&self, &mut T)
+pub fn lumen::SeatConfig::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::SeatConfig where T: 'static + ?core::marker::Sized
+pub fn lumen::SeatConfig::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::SeatConfig where T: ?core::marker::Sized
+pub fn lumen::SeatConfig::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::SeatConfig where T: ?core::marker::Sized
+pub fn lumen::SeatConfig::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::SeatConfig where T: core::clone::Clone
+pub unsafe fn lumen::SeatConfig::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::SeatConfig
+pub fn lumen::SeatConfig::from(T) -> T
+pub struct lumen::StatClock
+impl core::clone::Clone for lumen::StatClock
+pub fn lumen::StatClock::clone(&self) -> Self
+impl core::cmp::Eq for lumen::StatClock
+impl core::cmp::PartialEq for lumen::StatClock
+pub fn lumen::StatClock::eq(&self, &Self) -> bool
+impl core::default::Default for lumen::StatClock
+pub fn lumen::StatClock::default() -> Self
+impl core::fmt::Debug for lumen::StatClock
+pub fn lumen::StatClock::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for lumen::StatClock
+impl core::marker::StructuralPartialEq for lumen::StatClock
+impl lumen::FactProvider for lumen::StatClock
+pub fn lumen::StatClock::first_step(&self, &schema::binary::BinaryRecipe, schema::atoms::EventKind, u16) -> core::option::Option<u32>
+impl core::marker::Forget for lumen::StatClock
+impl core::marker::Freeze for lumen::StatClock
+impl core::marker::Move for lumen::StatClock
+impl core::marker::Send for lumen::StatClock
+impl core::marker::Sync for lumen::StatClock
+impl core::marker::Unpin for lumen::StatClock
+impl core::marker::UnsafeUnpin for lumen::StatClock
+impl core::panic::unwind_safe::RefUnwindSafe for lumen::StatClock
+impl core::panic::unwind_safe::UnwindSafe for lumen::StatClock
+impl<T, U> core::convert::Into<U> for lumen::StatClock where U: core::convert::From<T>
+pub fn lumen::StatClock::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for lumen::StatClock where U: core::convert::Into<T>
+pub type lumen::StatClock::Error = never
+pub fn lumen::StatClock::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for lumen::StatClock where U: core::convert::TryFrom<T>
+pub type lumen::StatClock::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn lumen::StatClock::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for lumen::StatClock where T: core::clone::Clone
+pub type lumen::StatClock::Owned = T
+pub fn lumen::StatClock::clone_into(&self, &mut T)
+pub fn lumen::StatClock::to_owned(&self) -> T
+impl<T> core::any::Any for lumen::StatClock where T: 'static + ?core::marker::Sized
+pub fn lumen::StatClock::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for lumen::StatClock where T: ?core::marker::Sized
+pub fn lumen::StatClock::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for lumen::StatClock where T: ?core::marker::Sized
+pub fn lumen::StatClock::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for lumen::StatClock where T: core::clone::Clone
+pub unsafe fn lumen::StatClock::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for lumen::StatClock
+pub fn lumen::StatClock::from(T) -> T
+pub const lumen::REVIEW_MAGIC: [u8; 4]
+pub trait lumen::FactProvider
+pub fn lumen::FactProvider::first_step(&self, &schema::binary::BinaryRecipe, schema::atoms::EventKind, u16) -> core::option::Option<u32>
+impl lumen::FactProvider for lumen::StatClock
+pub fn lumen::StatClock::first_step(&self, &schema::binary::BinaryRecipe, schema::atoms::EventKind, u16) -> core::option::Option<u32>
+pub fn lumen::admit(&[u8], u16) -> core::result::Result<(script::bytecode::Module, lumen::Probe), lumen::AdmitError>
+pub fn lumen::certify(&sim::step::Game, &sim::tape::Tape) -> core::option::Option<sim::blocks::outcome::Status>
+pub fn lumen::check_seats(&schema::binary::BinaryRecipe) -> (alloc::vec::Vec<lumen::SeatCheck>, alloc::vec::Vec<lumen::Finding>)
+pub fn lumen::effects(&schema::binary::BinaryRecipe) -> lumen::EffectGraph
+pub fn lumen::estimate(&schema::binary::BinaryRecipe, schema::atoms::EventKind, u16) -> core::option::Option<(lumen::ProviderId, u32)>
+pub fn lumen::fixes(&[lumen::Finding]) -> alloc::vec::Vec<lumen::Fix>
+pub fn lumen::goals(&lumen::EffectGraph) -> alloc::vec::Vec<lumen::Goal>
+pub fn lumen::in_subset(&schema::binary::BinaryRecipe) -> alloc::vec::Vec<lumen::Gap>
+pub fn lumen::pad_for(lumen::BotKind, u32, u64) -> sim::seats::Pad
+pub fn lumen::plan(&lumen::Reach) -> core::option::Option<lumen::Plan>
+pub fn lumen::play(&sim::step::Game, u64, &[lumen::BotKind], u32) -> core::option::Option<lumen::Run>
+pub fn lumen::probe(&script::bytecode::Module, u32) -> core::result::Result<lumen::Probe, script::interp::RunError>
+pub fn lumen::reach(&schema::binary::BinaryRecipe, &lumen::EffectGraph, lumen::Goal) -> lumen::Reach

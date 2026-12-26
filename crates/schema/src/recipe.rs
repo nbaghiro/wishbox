@@ -253,7 +253,9 @@ impl Reader<'_> {
                 }
                 Some(b'\\') => {
                     self.at += 1;
-                    let escape = self.peek().ok_or(self.error(JsonErrorKind::UnexpectedEnd))?;
+                    let escape = self
+                        .peek()
+                        .ok_or(self.error(JsonErrorKind::UnexpectedEnd))?;
                     self.at += 1;
                     match escape {
                         b'"' => out.push('"'),
@@ -432,8 +434,17 @@ pub const SEATS_MAX: usize = 4;
 
 /// The keyed sections whose ids are checked here and whose blocks check their own fields.
 const SECTIONS: [&str; 11] = [
-    "spaces", "things", "stats", "rules", "states", "schedules", "spawners", "slots", "graphs",
-    "controls", "text",
+    "spaces",
+    "things",
+    "stats",
+    "rules",
+    "states",
+    "schedules",
+    "spawners",
+    "slots",
+    "graphs",
+    "controls",
+    "text",
 ];
 
 /// Validates the whole document (build-plan.md 3.1, "Validation").
@@ -495,7 +506,10 @@ fn check_pins(doc: &Value, found: &mut Findings) {
         match pins.get(name).and_then(Value::as_f64) {
             None => found.add(&[field("pins"), field(name)], ValidationCode::MissingField),
             Some(n) if n.to_bits() != f64::to_bits(supported) => {
-                found.add(&[field("pins"), field(name)], ValidationCode::UnsupportedPin);
+                found.add(
+                    &[field("pins"), field(name)],
+                    ValidationCode::UnsupportedPin,
+                );
             }
             Some(_) => {}
         }
@@ -526,9 +540,15 @@ fn check_keyed(doc: &Value, name: &str, found: &mut Findings) {
         }
         if let Some(rank) = item.get("rank").and_then(Value::as_str) {
             if !ids::is_rank(rank) {
-                found.add(&[field(name), keyed(id), field("rank")], ValidationCode::OutOfDomain);
+                found.add(
+                    &[field(name), keyed(id), field("rank")],
+                    ValidationCode::OutOfDomain,
+                );
             } else if !ranks.insert(rank.to_owned()) {
-                found.add(&[field(name), keyed(id), field("rank")], ValidationCode::DuplicateRank);
+                found.add(
+                    &[field(name), keyed(id), field("rank")],
+                    ValidationCode::DuplicateRank,
+                );
             }
         }
     }
@@ -569,8 +589,7 @@ mod tests {
 
     #[test]
     fn parses_every_json_form() {
-        let v = parse_json(r#" {"a": [1, -2.5e3, true, false, null, "x\né😀"]} "#)
-            .unwrap();
+        let v = parse_json(r#" {"a": [1, -2.5e3, true, false, null, "x\né😀"]} "#).unwrap();
         let items = v.get("a").and_then(Value::as_array).unwrap();
         assert_eq!(items[1].as_f64(), Some(-2500.0));
         assert_eq!(items[5].as_str(), Some("x\n\u{e9}\u{1f600}"));

@@ -3,5 +3,69 @@
 version = 4
 
 [[package]]
+name = "art"
+version = "0.0.0"
+dependencies = [
+ "schema",
+]
+
+[[package]]
+name = "cli"
+version = "0.0.0"
+dependencies = [
+ "engine",
+ "schema",
+ "sim",
+]
+
+[[package]]
+name = "engine"
+version = "0.0.0"
+dependencies = [
+ "art",
+ "lumen",
+ "render",
+ "schema",
+ "script",
+ "sim",
+]
+
+[[package]]
+name = "lumen"
+version = "0.0.0"
+dependencies = [
+ "schema",
+ "script",
+ "sim",
+]
+
+[[package]]
 name = "plants"
 version = "0.0.0"
+
+[[package]]
+name = "render"
+version = "0.0.0"
+dependencies = [
+ "art",
+ "schema",
+]
+
+[[package]]
+name = "schema"
+version = "0.0.0"
+
+[[package]]
+name = "script"
+version = "0.0.0"
+dependencies = [
+ "schema",
+ "sim",
+]
+
+[[package]]
+name = "sim"
+version = "0.0.0"
+dependencies = [
+ "schema",
+]

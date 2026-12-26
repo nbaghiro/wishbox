@@ -1,0 +1,17 @@
+{
+    "name": "@wishbox/web",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build"
+    },
+    "dependencies": {
+        "@wishbox/engine": "workspace:*",
+        "@wishbox/protocol": "workspace:*",
+        "@wishbox/spec": "workspace:*"
+    },
+    "devDependencies": {
+        "vite": "8.4.6"
+    }
+}

@@ -1,0 +1,445 @@
+pub mod art
+pub enum art::Cvd
+pub art::Cvd::Deutan
+pub art::Cvd::Protan
+pub art::Cvd::Tritan
+impl core::clone::Clone for art::Cvd
+pub fn art::Cvd::clone(&self) -> Self
+impl core::cmp::Eq for art::Cvd
+impl core::cmp::PartialEq for art::Cvd
+pub fn art::Cvd::eq(&self, &Self) -> bool
+impl core::fmt::Debug for art::Cvd
+pub fn art::Cvd::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for art::Cvd
+impl core::marker::StructuralPartialEq for art::Cvd
+impl core::marker::Forget for art::Cvd
+impl core::marker::Freeze for art::Cvd
+impl core::marker::Move for art::Cvd
+impl core::marker::Send for art::Cvd
+impl core::marker::Sync for art::Cvd
+impl core::marker::Unpin for art::Cvd
+impl core::marker::UnsafeUnpin for art::Cvd
+impl core::panic::unwind_safe::RefUnwindSafe for art::Cvd
+impl core::panic::unwind_safe::UnwindSafe for art::Cvd
+impl<T, U> core::convert::Into<U> for art::Cvd where U: core::convert::From<T>
+pub fn art::Cvd::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for art::Cvd where U: core::convert::Into<T>
+pub type art::Cvd::Error = never
+pub fn art::Cvd::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for art::Cvd where U: core::convert::TryFrom<T>
+pub type art::Cvd::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn art::Cvd::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for art::Cvd where T: core::clone::Clone
+pub type art::Cvd::Owned = T
+pub fn art::Cvd::clone_into(&self, &mut T)
+pub fn art::Cvd::to_owned(&self) -> T
+impl<T> core::any::Any for art::Cvd where T: 'static + ?core::marker::Sized
+pub fn art::Cvd::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for art::Cvd where T: ?core::marker::Sized
+pub fn art::Cvd::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for art::Cvd where T: ?core::marker::Sized
+pub fn art::Cvd::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for art::Cvd where T: core::clone::Clone
+pub unsafe fn art::Cvd::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for art::Cvd
+pub fn art::Cvd::from(T) -> T
+pub enum art::Finish
+pub art::Finish::Ink
+pub art::Finish::Toon
+impl art::Finish
+pub fn art::Finish::outline(self) -> u32
+pub fn art::Finish::palette(self) -> &'static art::Palette
+impl core::clone::Clone for art::Finish
+pub fn art::Finish::clone(&self) -> Self
+impl core::cmp::Eq for art::Finish
+impl core::cmp::PartialEq for art::Finish
+pub fn art::Finish::eq(&self, &Self) -> bool
+impl core::fmt::Debug for art::Finish
+pub fn art::Finish::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for art::Finish
+impl core::marker::StructuralPartialEq for art::Finish
+impl core::marker::Forget for art::Finish
+impl core::marker::Freeze for art::Finish
+impl core::marker::Move for art::Finish
+impl core::marker::Send for art::Finish
+impl core::marker::Sync for art::Finish
+impl core::marker::Unpin for art::Finish
+impl core::marker::UnsafeUnpin for art::Finish
+impl core::panic::unwind_safe::RefUnwindSafe for art::Finish
+impl core::panic::unwind_safe::UnwindSafe for art::Finish
+impl<T, U> core::convert::Into<U> for art::Finish where U: core::convert::From<T>
+pub fn art::Finish::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for art::Finish where U: core::convert::Into<T>
+pub type art::Finish::Error = never
+pub fn art::Finish::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for art::Finish where U: core::convert::TryFrom<T>
+pub type art::Finish::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn art::Finish::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for art::Finish where T: core::clone::Clone
+pub type art::Finish::Owned = T
+pub fn art::Finish::clone_into(&self, &mut T)
+pub fn art::Finish::to_owned(&self) -> T
+impl<T> core::any::Any for art::Finish where T: 'static + ?core::marker::Sized
+pub fn art::Finish::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for art::Finish where T: ?core::marker::Sized
+pub fn art::Finish::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for art::Finish where T: ?core::marker::Sized
+pub fn art::Finish::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for art::Finish where T: core::clone::Clone
+pub unsafe fn art::Finish::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for art::Finish
+pub fn art::Finish::from(T) -> T
+pub enum art::Shape
+pub art::Shape::Ball
+pub art::Shape::Box
+pub art::Shape::Capsule
+impl art::Shape
+pub fn art::Shape::from_kind(core::option::Option<schema::atoms::ShapeKind>) -> art::Shape
+impl core::clone::Clone for art::Shape
+pub fn art::Shape::clone(&self) -> Self
+impl core::cmp::Eq for art::Shape
+impl core::cmp::PartialEq for art::Shape
+pub fn art::Shape::eq(&self, &Self) -> bool
+impl core::fmt::Debug for art::Shape
+pub fn art::Shape::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for art::Shape
+impl core::marker::StructuralPartialEq for art::Shape
+impl core::marker::Forget for art::Shape
+impl core::marker::Freeze for art::Shape
+impl core::marker::Move for art::Shape
+impl core::marker::Send for art::Shape
+impl core::marker::Sync for art::Shape
+impl core::marker::Unpin for art::Shape
+impl core::marker::UnsafeUnpin for art::Shape
+impl core::panic::unwind_safe::RefUnwindSafe for art::Shape
+impl core::panic::unwind_safe::UnwindSafe for art::Shape
+impl<T, U> core::convert::Into<U> for art::Shape where U: core::convert::From<T>
+pub fn art::Shape::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for art::Shape where U: core::convert::Into<T>
+pub type art::Shape::Error = never
+pub fn art::Shape::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for art::Shape where U: core::convert::TryFrom<T>
+pub type art::Shape::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn art::Shape::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for art::Shape where T: core::clone::Clone
+pub type art::Shape::Owned = T
+pub fn art::Shape::clone_into(&self, &mut T)
+pub fn art::Shape::to_owned(&self) -> T
+impl<T> core::any::Any for art::Shape where T: 'static + ?core::marker::Sized
+pub fn art::Shape::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for art::Shape where T: ?core::marker::Sized
+pub fn art::Shape::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for art::Shape where T: ?core::marker::Sized
+pub fn art::Shape::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for art::Shape where T: core::clone::Clone
+pub unsafe fn art::Shape::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for art::Shape
+pub fn art::Shape::from(T) -> T
+pub struct art::Character
+pub art::Character::body: art::Shape
+pub art::Character::colour: usize
+pub art::Character::eyes: bool
+impl core::clone::Clone for art::Character
+pub fn art::Character::clone(&self) -> Self
+impl core::cmp::Eq for art::Character
+impl core::cmp::PartialEq for art::Character
+pub fn art::Character::eq(&self, &Self) -> bool
+impl core::fmt::Debug for art::Character
+pub fn art::Character::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for art::Character
+impl core::marker::StructuralPartialEq for art::Character
+impl core::marker::Forget for art::Character
+impl core::marker::Freeze for art::Character
+impl core::marker::Move for art::Character
+impl core::marker::Send for art::Character
+impl core::marker::Sync for art::Character
+impl core::marker::Unpin for art::Character
+impl core::marker::UnsafeUnpin for art::Character
+impl core::panic::unwind_safe::RefUnwindSafe for art::Character
+impl core::panic::unwind_safe::UnwindSafe for art::Character
+impl<T, U> core::convert::Into<U> for art::Character where U: core::convert::From<T>
+pub fn art::Character::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for art::Character where U: core::convert::Into<T>
+pub type art::Character::Error = never
+pub fn art::Character::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for art::Character where U: core::convert::TryFrom<T>
+pub type art::Character::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn art::Character::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for art::Character where T: core::clone::Clone
+pub type art::Character::Owned = T
+pub fn art::Character::clone_into(&self, &mut T)
+pub fn art::Character::to_owned(&self) -> T
+impl<T> core::any::Any for art::Character where T: 'static + ?core::marker::Sized
+pub fn art::Character::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for art::Character where T: ?core::marker::Sized
+pub fn art::Character::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for art::Character where T: ?core::marker::Sized
+pub fn art::Character::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for art::Character where T: core::clone::Clone
+pub unsafe fn art::Character::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for art::Character
+pub fn art::Character::from(T) -> T
+pub struct art::Geometry
+pub art::Geometry::polygons: alloc::vec::Vec<art::Polygon>
+impl core::clone::Clone for art::Geometry
+pub fn art::Geometry::clone(&self) -> Self
+impl core::cmp::PartialEq for art::Geometry
+pub fn art::Geometry::eq(&self, &Self) -> bool
+impl core::fmt::Debug for art::Geometry
+pub fn art::Geometry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for art::Geometry
+impl core::marker::Forget for art::Geometry
+impl core::marker::Freeze for art::Geometry
+impl core::marker::Move for art::Geometry
+impl core::marker::Send for art::Geometry
+impl core::marker::Sync for art::Geometry
+impl core::marker::Unpin for art::Geometry
+impl core::marker::UnsafeUnpin for art::Geometry
+impl core::panic::unwind_safe::RefUnwindSafe for art::Geometry
+impl core::panic::unwind_safe::UnwindSafe for art::Geometry
+impl<T, U> core::convert::Into<U> for art::Geometry where U: core::convert::From<T>
+pub fn art::Geometry::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for art::Geometry where U: core::convert::Into<T>
+pub type art::Geometry::Error = never
+pub fn art::Geometry::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for art::Geometry where U: core::convert::TryFrom<T>
+pub type art::Geometry::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn art::Geometry::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for art::Geometry where T: core::clone::Clone
+pub type art::Geometry::Owned = T
+pub fn art::Geometry::clone_into(&self, &mut T)
+pub fn art::Geometry::to_owned(&self) -> T
+impl<T> core::any::Any for art::Geometry where T: 'static + ?core::marker::Sized
+pub fn art::Geometry::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for art::Geometry where T: ?core::marker::Sized
+pub fn art::Geometry::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for art::Geometry where T: ?core::marker::Sized
+pub fn art::Geometry::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for art::Geometry where T: core::clone::Clone
+pub unsafe fn art::Geometry::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for art::Geometry
+pub fn art::Geometry::from(T) -> T
+pub struct art::OverlayTokens
+pub art::OverlayTokens::outline: u32
+pub art::OverlayTokens::panel: art::Rgb
+pub art::OverlayTokens::text: art::Rgb
+impl core::clone::Clone for art::OverlayTokens
+pub fn art::OverlayTokens::clone(&self) -> Self
+impl core::cmp::Eq for art::OverlayTokens
+impl core::cmp::PartialEq for art::OverlayTokens
+pub fn art::OverlayTokens::eq(&self, &Self) -> bool
+impl core::fmt::Debug for art::OverlayTokens
+pub fn art::OverlayTokens::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for art::OverlayTokens
+impl core::marker::StructuralPartialEq for art::OverlayTokens
+impl core::marker::Forget for art::OverlayTokens
+impl core::marker::Freeze for art::OverlayTokens
+impl core::marker::Move for art::OverlayTokens
+impl core::marker::Send for art::OverlayTokens
+impl core::marker::Sync for art::OverlayTokens
+impl core::marker::Unpin for art::OverlayTokens
+impl core::marker::UnsafeUnpin for art::OverlayTokens
+impl core::panic::unwind_safe::RefUnwindSafe for art::OverlayTokens
+impl core::panic::unwind_safe::UnwindSafe for art::OverlayTokens
+impl<T, U> core::convert::Into<U> for art::OverlayTokens where U: core::convert::From<T>
+pub fn art::OverlayTokens::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for art::OverlayTokens where U: core::convert::Into<T>
+pub type art::OverlayTokens::Error = never
+pub fn art::OverlayTokens::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for art::OverlayTokens where U: core::convert::TryFrom<T>
+pub type art::OverlayTokens::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn art::OverlayTokens::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for art::OverlayTokens where T: core::clone::Clone
+pub type art::OverlayTokens::Owned = T
+pub fn art::OverlayTokens::clone_into(&self, &mut T)
+pub fn art::OverlayTokens::to_owned(&self) -> T
+impl<T> core::any::Any for art::OverlayTokens where T: 'static + ?core::marker::Sized
+pub fn art::OverlayTokens::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for art::OverlayTokens where T: ?core::marker::Sized
+pub fn art::OverlayTokens::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for art::OverlayTokens where T: ?core::marker::Sized
+pub fn art::OverlayTokens::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for art::OverlayTokens where T: core::clone::Clone
+pub unsafe fn art::OverlayTokens::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for art::OverlayTokens
+pub fn art::OverlayTokens::from(T) -> T
+pub struct art::Palette
+pub art::Palette::colours: [art::Rgb; 5]
+pub art::Palette::name: &'static str
+impl art::Palette
+pub fn art::Palette::named(&str) -> core::option::Option<&'static art::Palette>
+impl core::clone::Clone for art::Palette
+pub fn art::Palette::clone(&self) -> Self
+impl core::cmp::Eq for art::Palette
+impl core::cmp::PartialEq for art::Palette
+pub fn art::Palette::eq(&self, &Self) -> bool
+impl core::fmt::Debug for art::Palette
+pub fn art::Palette::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for art::Palette
+impl core::marker::StructuralPartialEq for art::Palette
+impl core::marker::Forget for art::Palette
+impl core::marker::Freeze for art::Palette
+impl core::marker::Move for art::Palette
+impl core::marker::Send for art::Palette
+impl core::marker::Sync for art::Palette
+impl core::marker::Unpin for art::Palette
+impl core::marker::UnsafeUnpin for art::Palette
+impl core::panic::unwind_safe::RefUnwindSafe for art::Palette
+impl core::panic::unwind_safe::UnwindSafe for art::Palette
+impl<T, U> core::convert::Into<U> for art::Palette where U: core::convert::From<T>
+pub fn art::Palette::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for art::Palette where U: core::convert::Into<T>
+pub type art::Palette::Error = never
+pub fn art::Palette::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for art::Palette where U: core::convert::TryFrom<T>
+pub type art::Palette::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn art::Palette::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for art::Palette where T: core::clone::Clone
+pub type art::Palette::Owned = T
+pub fn art::Palette::clone_into(&self, &mut T)
+pub fn art::Palette::to_owned(&self) -> T
+impl<T> core::any::Any for art::Palette where T: 'static + ?core::marker::Sized
+pub fn art::Palette::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for art::Palette where T: ?core::marker::Sized
+pub fn art::Palette::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for art::Palette where T: ?core::marker::Sized
+pub fn art::Palette::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for art::Palette where T: core::clone::Clone
+pub unsafe fn art::Palette::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for art::Palette
+pub fn art::Palette::from(T) -> T
+pub struct art::Polygon
+pub art::Polygon::colour: art::Rgb
+pub art::Polygon::points: alloc::vec::Vec<[f32; 2]>
+impl core::clone::Clone for art::Polygon
+pub fn art::Polygon::clone(&self) -> Self
+impl core::cmp::PartialEq for art::Polygon
+pub fn art::Polygon::eq(&self, &Self) -> bool
+impl core::fmt::Debug for art::Polygon
+pub fn art::Polygon::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for art::Polygon
+impl core::marker::Forget for art::Polygon
+impl core::marker::Freeze for art::Polygon
+impl core::marker::Move for art::Polygon
+impl core::marker::Send for art::Polygon
+impl core::marker::Sync for art::Polygon
+impl core::marker::Unpin for art::Polygon
+impl core::marker::UnsafeUnpin for art::Polygon
+impl core::panic::unwind_safe::RefUnwindSafe for art::Polygon
+impl core::panic::unwind_safe::UnwindSafe for art::Polygon
+impl<T, U> core::convert::Into<U> for art::Polygon where U: core::convert::From<T>
+pub fn art::Polygon::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for art::Polygon where U: core::convert::Into<T>
+pub type art::Polygon::Error = never
+pub fn art::Polygon::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for art::Polygon where U: core::convert::TryFrom<T>
+pub type art::Polygon::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn art::Polygon::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for art::Polygon where T: core::clone::Clone
+pub type art::Polygon::Owned = T
+pub fn art::Polygon::clone_into(&self, &mut T)
+pub fn art::Polygon::to_owned(&self) -> T
+impl<T> core::any::Any for art::Polygon where T: 'static + ?core::marker::Sized
+pub fn art::Polygon::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for art::Polygon where T: ?core::marker::Sized
+pub fn art::Polygon::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for art::Polygon where T: ?core::marker::Sized
+pub fn art::Polygon::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for art::Polygon where T: core::clone::Clone
+pub unsafe fn art::Polygon::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for art::Polygon
+pub fn art::Polygon::from(T) -> T
+pub struct art::Rgb(pub u8, pub u8, pub u8)
+impl core::clone::Clone for art::Rgb
+pub fn art::Rgb::clone(&self) -> Self
+impl core::cmp::Eq for art::Rgb
+impl core::cmp::PartialEq for art::Rgb
+pub fn art::Rgb::eq(&self, &Self) -> bool
+impl core::fmt::Debug for art::Rgb
+pub fn art::Rgb::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for art::Rgb
+impl core::marker::StructuralPartialEq for art::Rgb
+impl core::marker::Forget for art::Rgb
+impl core::marker::Freeze for art::Rgb
+impl core::marker::Move for art::Rgb
+impl core::marker::Send for art::Rgb
+impl core::marker::Sync for art::Rgb
+impl core::marker::Unpin for art::Rgb
+impl core::marker::UnsafeUnpin for art::Rgb
+impl core::panic::unwind_safe::RefUnwindSafe for art::Rgb
+impl core::panic::unwind_safe::UnwindSafe for art::Rgb
+impl<T, U> core::convert::Into<U> for art::Rgb where U: core::convert::From<T>
+pub fn art::Rgb::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for art::Rgb where U: core::convert::Into<T>
+pub type art::Rgb::Error = never
+pub fn art::Rgb::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for art::Rgb where U: core::convert::TryFrom<T>
+pub type art::Rgb::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn art::Rgb::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for art::Rgb where T: core::clone::Clone
+pub type art::Rgb::Owned = T
+pub fn art::Rgb::clone_into(&self, &mut T)
+pub fn art::Rgb::to_owned(&self) -> T
+impl<T> core::any::Any for art::Rgb where T: 'static + ?core::marker::Sized
+pub fn art::Rgb::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for art::Rgb where T: ?core::marker::Sized
+pub fn art::Rgb::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for art::Rgb where T: ?core::marker::Sized
+pub fn art::Rgb::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for art::Rgb where T: core::clone::Clone
+pub unsafe fn art::Rgb::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for art::Rgb
+pub fn art::Rgb::from(T) -> T
+pub struct art::WorldLook
+pub art::WorldLook::accent: art::Rgb
+pub art::WorldLook::background: art::Rgb
+pub art::WorldLook::ground: art::Rgb
+impl art::WorldLook
+pub fn art::WorldLook::for_finish(art::Finish) -> art::WorldLook
+impl core::clone::Clone for art::WorldLook
+pub fn art::WorldLook::clone(&self) -> Self
+impl core::cmp::Eq for art::WorldLook
+impl core::cmp::PartialEq for art::WorldLook
+pub fn art::WorldLook::eq(&self, &Self) -> bool
+impl core::fmt::Debug for art::WorldLook
+pub fn art::WorldLook::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for art::WorldLook
+impl core::marker::StructuralPartialEq for art::WorldLook
+impl core::marker::Forget for art::WorldLook
+impl core::marker::Freeze for art::WorldLook
+impl core::marker::Move for art::WorldLook
+impl core::marker::Send for art::WorldLook
+impl core::marker::Sync for art::WorldLook
+impl core::marker::Unpin for art::WorldLook
+impl core::marker::UnsafeUnpin for art::WorldLook
+impl core::panic::unwind_safe::RefUnwindSafe for art::WorldLook
+impl core::panic::unwind_safe::UnwindSafe for art::WorldLook
+impl<T, U> core::convert::Into<U> for art::WorldLook where U: core::convert::From<T>
+pub fn art::WorldLook::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for art::WorldLook where U: core::convert::Into<T>
+pub type art::WorldLook::Error = never
+pub fn art::WorldLook::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for art::WorldLook where U: core::convert::TryFrom<T>
+pub type art::WorldLook::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn art::WorldLook::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for art::WorldLook where T: core::clone::Clone
+pub type art::WorldLook::Owned = T
+pub fn art::WorldLook::clone_into(&self, &mut T)
+pub fn art::WorldLook::to_owned(&self) -> T
+impl<T> core::any::Any for art::WorldLook where T: 'static + ?core::marker::Sized
+pub fn art::WorldLook::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for art::WorldLook where T: ?core::marker::Sized
+pub fn art::WorldLook::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for art::WorldLook where T: ?core::marker::Sized
+pub fn art::WorldLook::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for art::WorldLook where T: core::clone::Clone
+pub unsafe fn art::WorldLook::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for art::WorldLook
+pub fn art::WorldLook::from(T) -> T
+pub const art::PALETTES: [art::Palette; 2]
+pub fn art::build(&art::Character, &art::Palette) -> art::Geometry
+pub fn art::contrast(art::Rgb, art::Rgb) -> f64
+pub fn art::luminance(art::Rgb) -> f64
+pub fn art::outline(art::Shape) -> alloc::vec::Vec<[f32; 2]>
+pub fn art::overlay_tokens(&art::WorldLook, art::Finish) -> art::OverlayTokens
+pub fn art::simulate_cvd(art::Rgb, art::Cvd) -> art::Rgb

@@ -1,0 +1,46 @@
+[package]
+name = "engine"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+sim = []
+review = ["sim"]
+render = []
+schema = []
+
+[dependencies]
+schema.workspace = true
+sim.workspace = true
+script.workspace = true
+lumen.workspace = true
+art.workspace = true
+render.workspace = true
+
+[lints.rust]
+unsafe_code = "allow"
+missing_debug_implementations = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+pedantic = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+float_cmp = "deny"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+cast_possible_truncation = "deny"
+disallowed_types = "deny"
+disallowed_methods = "deny"
+rc_buffer = "deny"
+mem_forget = "deny"

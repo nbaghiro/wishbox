@@ -1,0 +1,447 @@
+pub mod engine
+pub mod engine::c
+#[no_mangle] pub c fn engine::c::wb_abi_version() -> u32
+#[no_mangle] pub unsafe c fn engine::c::wb_frame_ptr(*const engine::ReviewHost) -> *const u8
+#[no_mangle] pub unsafe c fn engine::c::wb_free(*mut engine::ReviewHost)
+#[no_mangle] pub unsafe c fn engine::c::wb_hash256(*mut engine::ReviewHost, *mut u8) -> u32
+#[no_mangle] pub unsafe c fn engine::c::wb_hash64(*const engine::ReviewHost) -> u64
+#[no_mangle] pub unsafe c fn engine::c::wb_hash_groups(*mut engine::ReviewHost, *mut u8, u32) -> u32
+#[no_mangle] pub unsafe c fn engine::c::wb_load(*mut engine::ReviewHost, *const u8, u32, *const u8, u32, u64) -> u32
+#[no_mangle] pub c fn engine::c::wb_new(i32) -> *mut engine::ReviewHost
+#[no_mangle] pub unsafe c fn engine::c::wb_pads_ptr(*mut engine::ReviewHost) -> *mut u8
+#[no_mangle] pub unsafe c fn engine::c::wb_prepare(*mut engine::ReviewHost, u32, u32, u32, u32) -> u32
+#[no_mangle] pub unsafe c fn engine::c::wb_query(*mut engine::ReviewHost, u32, *const u8, *mut u8) -> u32
+#[no_mangle] pub unsafe c fn engine::c::wb_regions_ptr(*mut engine::ReviewHost) -> *const u8
+#[no_mangle] pub unsafe c fn engine::c::wb_restore_from(*mut engine::ReviewHost, *const u8, u32) -> u32
+#[no_mangle] pub unsafe c fn engine::c::wb_review_begin(*mut engine::ReviewHost, *const u8, u32) -> u32
+#[no_mangle] pub unsafe c fn engine::c::wb_review_out_ptr(*const engine::ReviewHost) -> *const u8
+#[no_mangle] pub unsafe c fn engine::c::wb_review_poll(*mut engine::ReviewHost, u32) -> u32
+#[no_mangle] pub unsafe c fn engine::c::wb_seat_capacity(*const engine::ReviewHost) -> u32
+#[no_mangle] pub unsafe c fn engine::c::wb_seat_event(*mut engine::ReviewHost, u32, u32, u32) -> u32
+#[no_mangle] pub unsafe c fn engine::c::wb_snapshot_into(*mut engine::ReviewHost, *mut u8, u32) -> u32
+#[no_mangle] pub unsafe c fn engine::c::wb_snapshot_len(*const engine::ReviewHost) -> u32
+#[no_mangle] pub unsafe c fn engine::c::wb_step(*mut engine::ReviewHost, u32) -> u32
+#[no_mangle] pub unsafe c fn engine::c::wb_trace(*mut engine::ReviewHost, *const u8, u32, *mut u8, u32) -> u32
+pub mod engine::status
+pub const engine::status::BAD_ARG: u32
+pub const engine::status::BAD_POINTER: u32
+pub const engine::status::BAD_QUERY_KIND: u32
+pub const engine::status::CAP_EXCEEDED: u32
+pub const engine::status::FAULTED: u32
+pub const engine::status::NON_FINITE_INPUT: u32
+pub const engine::status::NOT_FRESH: u32
+pub const engine::status::NOT_LOADED: u32
+pub const engine::status::NOT_READY_YET: u32
+pub const engine::status::NO_ROOM: u32
+pub const engine::status::OK: u32
+pub const engine::status::PACK_UNEXPECTED: u32
+pub const engine::status::RECIPE_ABI_MISMATCH: u32
+pub const engine::status::RECIPE_BAD_MAGIC: u32
+pub const engine::status::RECIPE_FORMAT: u32
+pub const engine::status::RECIPE_INVALID: u32
+pub const engine::status::REVIEW_BUSY: u32
+pub const engine::status::REVIEW_CONFIG: u32
+pub const engine::status::REVIEW_NOT_STARTED: u32
+pub const engine::status::REVIEW_POOL_TOO_SMALL: u32
+pub const engine::status::ROUND_OVER: u32
+pub const engine::status::TAPE_BAD_MAGIC: u32
+pub const engine::status::TAPE_SIM_HASH: u32
+pub const engine::status::TAPE_TRUNCATED: u32
+pub const engine::status::TAPE_VERSION: u32
+pub enum engine::Buffer
+pub engine::Buffer::Io
+pub engine::Buffer::Snapshot
+impl core::clone::Clone for engine::Buffer
+pub fn engine::Buffer::clone(&self) -> Self
+impl core::cmp::Eq for engine::Buffer
+impl core::cmp::PartialEq for engine::Buffer
+pub fn engine::Buffer::eq(&self, &Self) -> bool
+impl core::fmt::Debug for engine::Buffer
+pub fn engine::Buffer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for engine::Buffer
+impl core::marker::StructuralPartialEq for engine::Buffer
+impl core::marker::Forget for engine::Buffer
+impl core::marker::Freeze for engine::Buffer
+impl core::marker::Move for engine::Buffer
+impl core::marker::Send for engine::Buffer
+impl core::marker::Sync for engine::Buffer
+impl core::marker::Unpin for engine::Buffer
+impl core::marker::UnsafeUnpin for engine::Buffer
+impl core::panic::unwind_safe::RefUnwindSafe for engine::Buffer
+impl core::panic::unwind_safe::UnwindSafe for engine::Buffer
+impl<T, U> core::convert::Into<U> for engine::Buffer where U: core::convert::From<T>
+pub fn engine::Buffer::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for engine::Buffer where U: core::convert::Into<T>
+pub type engine::Buffer::Error = never
+pub fn engine::Buffer::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for engine::Buffer where U: core::convert::TryFrom<T>
+pub type engine::Buffer::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn engine::Buffer::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for engine::Buffer where T: core::clone::Clone
+pub type engine::Buffer::Owned = T
+pub fn engine::Buffer::clone_into(&self, &mut T)
+pub fn engine::Buffer::to_owned(&self) -> T
+impl<T> core::any::Any for engine::Buffer where T: 'static + ?core::marker::Sized
+pub fn engine::Buffer::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for engine::Buffer where T: ?core::marker::Sized
+pub fn engine::Buffer::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for engine::Buffer where T: ?core::marker::Sized
+pub fn engine::Buffer::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for engine::Buffer where T: core::clone::Clone
+pub unsafe fn engine::Buffer::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for engine::Buffer
+pub fn engine::Buffer::from(T) -> T
+pub struct engine::Game
+impl engine::Game
+pub fn engine::Game::frame(&self) -> &[u8]
+pub fn engine::Game::hash64(&self) -> u64
+pub fn engine::Game::load(&[u8], u64) -> core::result::Result<engine::Game, u32>
+pub fn engine::Game::pads_mut(&mut self) -> &mut [u8]
+pub fn engine::Game::report(&self) -> &[u8; 64]
+pub fn engine::Game::restore(&mut self, &[u8]) -> u32
+pub fn engine::Game::seat_capacity(&self) -> u32
+pub fn engine::Game::seat_event(&mut self, u32, u32, u32) -> u32
+pub fn engine::Game::snapshot(&self) -> alloc::vec::Vec<u8>
+pub fn engine::Game::step(&mut self, u32) -> u32
+pub fn engine::Game::trace(&mut self, &[u8]) -> core::result::Result<alloc::vec::Vec<u64>, u32>
+impl core::clone::Clone for engine::Game
+pub fn engine::Game::clone(&self) -> Self
+impl core::cmp::PartialEq for engine::Game
+pub fn engine::Game::eq(&self, &Self) -> bool
+impl core::fmt::Debug for engine::Game
+pub fn engine::Game::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for engine::Game
+impl core::marker::Forget for engine::Game
+impl core::marker::Freeze for engine::Game
+impl core::marker::Move for engine::Game
+impl core::marker::Send for engine::Game
+impl core::marker::Sync for engine::Game
+impl core::marker::Unpin for engine::Game
+impl core::marker::UnsafeUnpin for engine::Game
+impl core::panic::unwind_safe::RefUnwindSafe for engine::Game
+impl core::panic::unwind_safe::UnwindSafe for engine::Game
+impl<T, U> core::convert::Into<U> for engine::Game where U: core::convert::From<T>
+pub fn engine::Game::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for engine::Game where U: core::convert::Into<T>
+pub type engine::Game::Error = never
+pub fn engine::Game::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for engine::Game where U: core::convert::TryFrom<T>
+pub type engine::Game::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn engine::Game::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for engine::Game where T: core::clone::Clone
+pub type engine::Game::Owned = T
+pub fn engine::Game::clone_into(&self, &mut T)
+pub fn engine::Game::to_owned(&self) -> T
+impl<T> core::any::Any for engine::Game where T: 'static + ?core::marker::Sized
+pub fn engine::Game::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for engine::Game where T: ?core::marker::Sized
+pub fn engine::Game::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for engine::Game where T: ?core::marker::Sized
+pub fn engine::Game::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for engine::Game where T: core::clone::Clone
+pub unsafe fn engine::Game::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for engine::Game
+pub fn engine::Game::from(T) -> T
+pub struct engine::Loc
+pub engine::Loc::buffer: engine::Buffer
+pub engine::Loc::offset: usize
+impl core::clone::Clone for engine::Loc
+pub fn engine::Loc::clone(&self) -> Self
+impl core::cmp::Eq for engine::Loc
+impl core::cmp::PartialEq for engine::Loc
+pub fn engine::Loc::eq(&self, &Self) -> bool
+impl core::fmt::Debug for engine::Loc
+pub fn engine::Loc::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for engine::Loc
+impl core::marker::StructuralPartialEq for engine::Loc
+impl core::marker::Forget for engine::Loc
+impl core::marker::Freeze for engine::Loc
+impl core::marker::Move for engine::Loc
+impl core::marker::Send for engine::Loc
+impl core::marker::Sync for engine::Loc
+impl core::marker::Unpin for engine::Loc
+impl core::marker::UnsafeUnpin for engine::Loc
+impl core::panic::unwind_safe::RefUnwindSafe for engine::Loc
+impl core::panic::unwind_safe::UnwindSafe for engine::Loc
+impl<T, U> core::convert::Into<U> for engine::Loc where U: core::convert::From<T>
+pub fn engine::Loc::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for engine::Loc where U: core::convert::Into<T>
+pub type engine::Loc::Error = never
+pub fn engine::Loc::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for engine::Loc where U: core::convert::TryFrom<T>
+pub type engine::Loc::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn engine::Loc::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for engine::Loc where T: core::clone::Clone
+pub type engine::Loc::Owned = T
+pub fn engine::Loc::clone_into(&self, &mut T)
+pub fn engine::Loc::to_owned(&self) -> T
+impl<T> core::any::Any for engine::Loc where T: 'static + ?core::marker::Sized
+pub fn engine::Loc::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for engine::Loc where T: ?core::marker::Sized
+pub fn engine::Loc::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for engine::Loc where T: ?core::marker::Sized
+pub fn engine::Loc::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for engine::Loc where T: core::clone::Clone
+pub unsafe fn engine::Loc::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for engine::Loc
+pub fn engine::Loc::from(T) -> T
+pub struct engine::RenderHost
+impl engine::RenderHost
+pub fn engine::RenderHost::frame(&mut self, u32) -> u32
+pub fn engine::RenderHost::input(&mut self, u32) -> &mut [u8]
+pub fn engine::RenderHost::new(u32) -> engine::RenderHost
+pub fn engine::RenderHost::output(&self) -> &[u8]
+pub fn engine::RenderHost::pick(&self, i32, i32, u32, u32) -> u32
+pub fn engine::RenderHost::still(&mut self, u32, u32) -> u32
+impl core::clone::Clone for engine::RenderHost
+pub fn engine::RenderHost::clone(&self) -> Self
+impl core::cmp::PartialEq for engine::RenderHost
+pub fn engine::RenderHost::eq(&self, &Self) -> bool
+impl core::default::Default for engine::RenderHost
+pub fn engine::RenderHost::default() -> engine::RenderHost
+impl core::fmt::Debug for engine::RenderHost
+pub fn engine::RenderHost::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for engine::RenderHost
+impl core::marker::Forget for engine::RenderHost
+impl core::marker::Freeze for engine::RenderHost
+impl core::marker::Move for engine::RenderHost
+impl core::marker::Send for engine::RenderHost
+impl core::marker::Sync for engine::RenderHost
+impl core::marker::Unpin for engine::RenderHost
+impl core::marker::UnsafeUnpin for engine::RenderHost
+impl core::panic::unwind_safe::RefUnwindSafe for engine::RenderHost
+impl core::panic::unwind_safe::UnwindSafe for engine::RenderHost
+impl<T, U> core::convert::Into<U> for engine::RenderHost where U: core::convert::From<T>
+pub fn engine::RenderHost::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for engine::RenderHost where U: core::convert::Into<T>
+pub type engine::RenderHost::Error = never
+pub fn engine::RenderHost::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for engine::RenderHost where U: core::convert::TryFrom<T>
+pub type engine::RenderHost::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn engine::RenderHost::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for engine::RenderHost where T: core::clone::Clone
+pub type engine::RenderHost::Owned = T
+pub fn engine::RenderHost::clone_into(&self, &mut T)
+pub fn engine::RenderHost::to_owned(&self) -> T
+impl<T> core::any::Any for engine::RenderHost where T: 'static + ?core::marker::Sized
+pub fn engine::RenderHost::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for engine::RenderHost where T: ?core::marker::Sized
+pub fn engine::RenderHost::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for engine::RenderHost where T: ?core::marker::Sized
+pub fn engine::RenderHost::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for engine::RenderHost where T: core::clone::Clone
+pub unsafe fn engine::RenderHost::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for engine::RenderHost
+pub fn engine::RenderHost::from(T) -> T
+pub struct engine::ReviewHost
+pub engine::ReviewHost::sim: engine::SimHost
+impl engine::ReviewHost
+pub fn engine::ReviewHost::begin(&mut self, engine::Loc) -> u32
+pub fn engine::ReviewHost::load(&mut self, usize, usize, usize, u64) -> u32
+pub fn engine::ReviewHost::new() -> engine::ReviewHost
+pub fn engine::ReviewHost::poll(&mut self, u32) -> u32
+pub fn engine::ReviewHost::region(&self) -> &[u8]
+pub fn engine::ReviewHost::region_table(&self, usize) -> alloc::vec::Vec<u8>
+impl core::clone::Clone for engine::ReviewHost
+pub fn engine::ReviewHost::clone(&self) -> Self
+impl core::cmp::PartialEq for engine::ReviewHost
+pub fn engine::ReviewHost::eq(&self, &Self) -> bool
+impl core::default::Default for engine::ReviewHost
+pub fn engine::ReviewHost::default() -> Self
+impl core::fmt::Debug for engine::ReviewHost
+pub fn engine::ReviewHost::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for engine::ReviewHost
+impl core::marker::Forget for engine::ReviewHost
+impl core::marker::Freeze for engine::ReviewHost
+impl core::marker::Move for engine::ReviewHost
+impl core::marker::Send for engine::ReviewHost
+impl core::marker::Sync for engine::ReviewHost
+impl core::marker::Unpin for engine::ReviewHost
+impl core::marker::UnsafeUnpin for engine::ReviewHost
+impl core::panic::unwind_safe::RefUnwindSafe for engine::ReviewHost
+impl core::panic::unwind_safe::UnwindSafe for engine::ReviewHost
+impl<T, U> core::convert::Into<U> for engine::ReviewHost where U: core::convert::From<T>
+pub fn engine::ReviewHost::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for engine::ReviewHost where U: core::convert::Into<T>
+pub type engine::ReviewHost::Error = never
+pub fn engine::ReviewHost::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for engine::ReviewHost where U: core::convert::TryFrom<T>
+pub type engine::ReviewHost::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn engine::ReviewHost::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for engine::ReviewHost where T: core::clone::Clone
+pub type engine::ReviewHost::Owned = T
+pub fn engine::ReviewHost::clone_into(&self, &mut T)
+pub fn engine::ReviewHost::to_owned(&self) -> T
+impl<T> core::any::Any for engine::ReviewHost where T: 'static + ?core::marker::Sized
+pub fn engine::ReviewHost::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for engine::ReviewHost where T: ?core::marker::Sized
+pub fn engine::ReviewHost::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for engine::ReviewHost where T: ?core::marker::Sized
+pub fn engine::ReviewHost::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for engine::ReviewHost where T: core::clone::Clone
+pub unsafe fn engine::ReviewHost::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for engine::ReviewHost
+pub fn engine::ReviewHost::from(T) -> T
+pub struct engine::Reviewer
+impl engine::Reviewer
+pub fn engine::Reviewer::begin(&mut self, &[u8]) -> u32
+pub fn engine::Reviewer::load(&[u8], u64, u32) -> core::result::Result<engine::Reviewer, u32>
+pub fn engine::Reviewer::output(&self) -> &[u8]
+pub fn engine::Reviewer::poll(&mut self, u32) -> u32
+impl core::clone::Clone for engine::Reviewer
+pub fn engine::Reviewer::clone(&self) -> Self
+impl core::cmp::PartialEq for engine::Reviewer
+pub fn engine::Reviewer::eq(&self, &Self) -> bool
+impl core::fmt::Debug for engine::Reviewer
+pub fn engine::Reviewer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for engine::Reviewer
+impl core::marker::Forget for engine::Reviewer
+impl core::marker::Freeze for engine::Reviewer
+impl core::marker::Move for engine::Reviewer
+impl core::marker::Send for engine::Reviewer
+impl core::marker::Sync for engine::Reviewer
+impl core::marker::Unpin for engine::Reviewer
+impl core::marker::UnsafeUnpin for engine::Reviewer
+impl core::panic::unwind_safe::RefUnwindSafe for engine::Reviewer
+impl core::panic::unwind_safe::UnwindSafe for engine::Reviewer
+impl<T, U> core::convert::Into<U> for engine::Reviewer where U: core::convert::From<T>
+pub fn engine::Reviewer::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for engine::Reviewer where U: core::convert::Into<T>
+pub type engine::Reviewer::Error = never
+pub fn engine::Reviewer::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for engine::Reviewer where U: core::convert::TryFrom<T>
+pub type engine::Reviewer::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn engine::Reviewer::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for engine::Reviewer where T: core::clone::Clone
+pub type engine::Reviewer::Owned = T
+pub fn engine::Reviewer::clone_into(&self, &mut T)
+pub fn engine::Reviewer::to_owned(&self) -> T
+impl<T> core::any::Any for engine::Reviewer where T: 'static + ?core::marker::Sized
+pub fn engine::Reviewer::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for engine::Reviewer where T: ?core::marker::Sized
+pub fn engine::Reviewer::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for engine::Reviewer where T: ?core::marker::Sized
+pub fn engine::Reviewer::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for engine::Reviewer where T: core::clone::Clone
+pub unsafe fn engine::Reviewer::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for engine::Reviewer
+pub fn engine::Reviewer::from(T) -> T
+pub struct engine::SchemaHost
+impl engine::SchemaHost
+pub fn engine::SchemaHost::call(&mut self, u32) -> u32
+pub fn engine::SchemaHost::input(&mut self, u32) -> &mut [u8]
+pub fn engine::SchemaHost::new() -> engine::SchemaHost
+pub fn engine::SchemaHost::output(&self) -> &[u8]
+impl core::clone::Clone for engine::SchemaHost
+pub fn engine::SchemaHost::clone(&self) -> Self
+impl core::cmp::Eq for engine::SchemaHost
+impl core::cmp::PartialEq for engine::SchemaHost
+pub fn engine::SchemaHost::eq(&self, &Self) -> bool
+impl core::default::Default for engine::SchemaHost
+pub fn engine::SchemaHost::default() -> Self
+impl core::fmt::Debug for engine::SchemaHost
+pub fn engine::SchemaHost::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for engine::SchemaHost
+impl core::marker::Forget for engine::SchemaHost
+impl core::marker::Freeze for engine::SchemaHost
+impl core::marker::Move for engine::SchemaHost
+impl core::marker::Send for engine::SchemaHost
+impl core::marker::Sync for engine::SchemaHost
+impl core::marker::Unpin for engine::SchemaHost
+impl core::marker::UnsafeUnpin for engine::SchemaHost
+impl core::panic::unwind_safe::RefUnwindSafe for engine::SchemaHost
+impl core::panic::unwind_safe::UnwindSafe for engine::SchemaHost
+impl<T, U> core::convert::Into<U> for engine::SchemaHost where U: core::convert::From<T>
+pub fn engine::SchemaHost::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for engine::SchemaHost where U: core::convert::Into<T>
+pub type engine::SchemaHost::Error = never
+pub fn engine::SchemaHost::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for engine::SchemaHost where U: core::convert::TryFrom<T>
+pub type engine::SchemaHost::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn engine::SchemaHost::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for engine::SchemaHost where T: core::clone::Clone
+pub type engine::SchemaHost::Owned = T
+pub fn engine::SchemaHost::clone_into(&self, &mut T)
+pub fn engine::SchemaHost::to_owned(&self) -> T
+impl<T> core::any::Any for engine::SchemaHost where T: 'static + ?core::marker::Sized
+pub fn engine::SchemaHost::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for engine::SchemaHost where T: ?core::marker::Sized
+pub fn engine::SchemaHost::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for engine::SchemaHost where T: ?core::marker::Sized
+pub fn engine::SchemaHost::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for engine::SchemaHost where T: core::clone::Clone
+pub unsafe fn engine::SchemaHost::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for engine::SchemaHost
+pub fn engine::SchemaHost::from(T) -> T
+pub struct engine::SimHost
+impl engine::SimHost
+pub fn engine::SimHost::frame(&self) -> &[u8]
+pub fn engine::SimHost::hash256(&mut self, engine::Loc) -> u32
+pub fn engine::SimHost::hash64(&self) -> u64
+pub fn engine::SimHost::hash_groups(&mut self, engine::Loc) -> u32
+pub fn engine::SimHost::io(&self) -> &[u8]
+pub fn engine::SimHost::io_mut(&mut self) -> &mut [u8]
+pub fn engine::SimHost::load(&mut self, usize, usize, usize, u64) -> u32
+pub fn engine::SimHost::new() -> engine::SimHost
+pub fn engine::SimHost::pads_mut(&mut self) -> &mut [u8]
+pub fn engine::SimHost::prepare(&mut self, u32, u32, u32, u32) -> u32
+pub fn engine::SimHost::query(&mut self, u32, engine::Loc, engine::Loc) -> u32
+pub fn engine::SimHost::report(&self) -> &[u8; 64]
+pub fn engine::SimHost::restore_from(&mut self, engine::Loc, usize) -> u32
+pub fn engine::SimHost::seat_capacity(&self) -> u32
+pub fn engine::SimHost::seat_event(&mut self, u32, u32, u32) -> u32
+pub fn engine::SimHost::snapshot_into(&mut self, engine::Loc) -> u32
+pub fn engine::SimHost::snapshot_len(&self) -> u32
+pub fn engine::SimHost::snapshot_window(&self) -> &[u8]
+pub fn engine::SimHost::snapshot_window_mut(&mut self) -> &mut [u8]
+pub fn engine::SimHost::step(&mut self, u32) -> u32
+pub fn engine::SimHost::trace(&mut self, engine::Loc, usize, engine::Loc) -> u32
+impl core::clone::Clone for engine::SimHost
+pub fn engine::SimHost::clone(&self) -> Self
+impl core::cmp::PartialEq for engine::SimHost
+pub fn engine::SimHost::eq(&self, &Self) -> bool
+impl core::default::Default for engine::SimHost
+pub fn engine::SimHost::default() -> engine::SimHost
+impl core::fmt::Debug for engine::SimHost
+pub fn engine::SimHost::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for engine::SimHost
+impl core::marker::Forget for engine::SimHost
+impl core::marker::Freeze for engine::SimHost
+impl core::marker::Move for engine::SimHost
+impl core::marker::Send for engine::SimHost
+impl core::marker::Sync for engine::SimHost
+impl core::marker::Unpin for engine::SimHost
+impl core::marker::UnsafeUnpin for engine::SimHost
+impl core::panic::unwind_safe::RefUnwindSafe for engine::SimHost
+impl core::panic::unwind_safe::UnwindSafe for engine::SimHost
+impl<T, U> core::convert::Into<U> for engine::SimHost where U: core::convert::From<T>
+pub fn engine::SimHost::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for engine::SimHost where U: core::convert::Into<T>
+pub type engine::SimHost::Error = never
+pub fn engine::SimHost::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for engine::SimHost where U: core::convert::TryFrom<T>
+pub type engine::SimHost::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn engine::SimHost::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for engine::SimHost where T: core::clone::Clone
+pub type engine::SimHost::Owned = T
+pub fn engine::SimHost::clone_into(&self, &mut T)
+pub fn engine::SimHost::to_owned(&self) -> T
+impl<T> core::any::Any for engine::SimHost where T: 'static + ?core::marker::Sized
+pub fn engine::SimHost::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for engine::SimHost where T: ?core::marker::Sized
+pub fn engine::SimHost::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for engine::SimHost where T: ?core::marker::Sized
+pub fn engine::SimHost::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for engine::SimHost where T: core::clone::Clone
+pub unsafe fn engine::SimHost::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for engine::SimHost
+pub fn engine::SimHost::from(T) -> T
+pub const engine::BACKEND_CPU: u32
+pub const engine::BACKEND_WEBGL2: u32
+pub const engine::C_FUNCTIONS: [(&str, &str, &str); 21]
+pub const engine::DONE: u32
+pub const engine::FAILED: u32
+pub const engine::IDLE: u32
+pub const engine::RUNNING: u32
+pub fn engine::c_header() -> alloc::string::String
+pub fn engine::recipe_binary(&str) -> core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>

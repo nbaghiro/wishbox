@@ -1,0 +1,574 @@
+pub mod script
+pub enum script::DecodeError
+pub script::DecodeError::BadMagic
+pub script::DecodeError::BadNeed(usize)
+pub script::DecodeError::BadOp(usize)
+pub script::DecodeError::Truncated(usize)
+pub script::DecodeError::Version(u16)
+impl core::clone::Clone for script::DecodeError
+pub fn script::DecodeError::clone(&self) -> Self
+impl core::cmp::Eq for script::DecodeError
+impl core::cmp::PartialEq for script::DecodeError
+pub fn script::DecodeError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for script::DecodeError
+pub fn script::DecodeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for script::DecodeError
+impl core::marker::StructuralPartialEq for script::DecodeError
+impl core::marker::Forget for script::DecodeError
+impl core::marker::Freeze for script::DecodeError
+impl core::marker::Move for script::DecodeError
+impl core::marker::Send for script::DecodeError
+impl core::marker::Sync for script::DecodeError
+impl core::marker::Unpin for script::DecodeError
+impl core::marker::UnsafeUnpin for script::DecodeError
+impl core::panic::unwind_safe::RefUnwindSafe for script::DecodeError
+impl core::panic::unwind_safe::UnwindSafe for script::DecodeError
+impl<T, U> core::convert::Into<U> for script::DecodeError where U: core::convert::From<T>
+pub fn script::DecodeError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for script::DecodeError where U: core::convert::Into<T>
+pub type script::DecodeError::Error = never
+pub fn script::DecodeError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for script::DecodeError where U: core::convert::TryFrom<T>
+pub type script::DecodeError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn script::DecodeError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for script::DecodeError where T: core::clone::Clone
+pub type script::DecodeError::Owned = T
+pub fn script::DecodeError::clone_into(&self, &mut T)
+pub fn script::DecodeError::to_owned(&self) -> T
+impl<T> core::any::Any for script::DecodeError where T: 'static + ?core::marker::Sized
+pub fn script::DecodeError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for script::DecodeError where T: ?core::marker::Sized
+pub fn script::DecodeError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for script::DecodeError where T: ?core::marker::Sized
+pub fn script::DecodeError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for script::DecodeError where T: core::clone::Clone
+pub unsafe fn script::DecodeError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for script::DecodeError
+pub fn script::DecodeError::from(T) -> T
+pub enum script::NeedKind
+pub script::NeedKind::Event = 4
+pub script::NeedKind::Slot = 2
+pub script::NeedKind::Stat = 1
+pub script::NeedKind::State = 3
+impl script::NeedKind
+pub fn script::NeedKind::from_u8(u8) -> core::option::Option<script::NeedKind>
+impl core::clone::Clone for script::NeedKind
+pub fn script::NeedKind::clone(&self) -> Self
+impl core::cmp::Eq for script::NeedKind
+impl core::cmp::PartialEq for script::NeedKind
+pub fn script::NeedKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for script::NeedKind
+pub fn script::NeedKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for script::NeedKind
+impl core::marker::StructuralPartialEq for script::NeedKind
+impl core::marker::Forget for script::NeedKind
+impl core::marker::Freeze for script::NeedKind
+impl core::marker::Move for script::NeedKind
+impl core::marker::Send for script::NeedKind
+impl core::marker::Sync for script::NeedKind
+impl core::marker::Unpin for script::NeedKind
+impl core::marker::UnsafeUnpin for script::NeedKind
+impl core::panic::unwind_safe::RefUnwindSafe for script::NeedKind
+impl core::panic::unwind_safe::UnwindSafe for script::NeedKind
+impl<T, U> core::convert::Into<U> for script::NeedKind where U: core::convert::From<T>
+pub fn script::NeedKind::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for script::NeedKind where U: core::convert::Into<T>
+pub type script::NeedKind::Error = never
+pub fn script::NeedKind::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for script::NeedKind where U: core::convert::TryFrom<T>
+pub type script::NeedKind::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn script::NeedKind::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for script::NeedKind where T: core::clone::Clone
+pub type script::NeedKind::Owned = T
+pub fn script::NeedKind::clone_into(&self, &mut T)
+pub fn script::NeedKind::to_owned(&self) -> T
+impl<T> core::any::Any for script::NeedKind where T: 'static + ?core::marker::Sized
+pub fn script::NeedKind::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for script::NeedKind where T: ?core::marker::Sized
+pub fn script::NeedKind::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for script::NeedKind where T: ?core::marker::Sized
+pub fn script::NeedKind::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for script::NeedKind where T: core::clone::Clone
+pub unsafe fn script::NeedKind::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for script::NeedKind
+pub fn script::NeedKind::from(T) -> T
+pub enum script::NeedsError
+pub script::NeedsError::Unbound
+pub script::NeedsError::Unbound::kind: script::NeedKind
+pub script::NeedsError::Unbound::name: alloc::string::String
+impl core::clone::Clone for script::NeedsError
+pub fn script::NeedsError::clone(&self) -> Self
+impl core::cmp::Eq for script::NeedsError
+impl core::cmp::PartialEq for script::NeedsError
+pub fn script::NeedsError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for script::NeedsError
+pub fn script::NeedsError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for script::NeedsError
+impl core::marker::Forget for script::NeedsError
+impl core::marker::Freeze for script::NeedsError
+impl core::marker::Move for script::NeedsError
+impl core::marker::Send for script::NeedsError
+impl core::marker::Sync for script::NeedsError
+impl core::marker::Unpin for script::NeedsError
+impl core::marker::UnsafeUnpin for script::NeedsError
+impl core::panic::unwind_safe::RefUnwindSafe for script::NeedsError
+impl core::panic::unwind_safe::UnwindSafe for script::NeedsError
+impl<T, U> core::convert::Into<U> for script::NeedsError where U: core::convert::From<T>
+pub fn script::NeedsError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for script::NeedsError where U: core::convert::Into<T>
+pub type script::NeedsError::Error = never
+pub fn script::NeedsError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for script::NeedsError where U: core::convert::TryFrom<T>
+pub type script::NeedsError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn script::NeedsError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for script::NeedsError where T: core::clone::Clone
+pub type script::NeedsError::Owned = T
+pub fn script::NeedsError::clone_into(&self, &mut T)
+pub fn script::NeedsError::to_owned(&self) -> T
+impl<T> core::any::Any for script::NeedsError where T: 'static + ?core::marker::Sized
+pub fn script::NeedsError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for script::NeedsError where T: ?core::marker::Sized
+pub fn script::NeedsError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for script::NeedsError where T: ?core::marker::Sized
+pub fn script::NeedsError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for script::NeedsError where T: core::clone::Clone
+pub unsafe fn script::NeedsError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for script::NeedsError
+pub fn script::NeedsError::from(T) -> T
+pub enum script::Op
+pub script::Op::Add
+pub script::Op::Call(u16)
+pub script::Op::Eq
+pub script::Op::Jump(u16)
+pub script::Op::JumpIfZero(u16)
+pub script::Op::Load(u8)
+pub script::Op::Lt
+pub script::Op::Mul
+pub script::Op::Pop
+pub script::Op::Push(i32)
+pub script::Op::Return
+pub script::Op::Store(u8)
+pub script::Op::Sub
+impl script::Op
+pub fn script::Op::code(self) -> u8
+impl core::clone::Clone for script::Op
+pub fn script::Op::clone(&self) -> Self
+impl core::cmp::Eq for script::Op
+impl core::cmp::PartialEq for script::Op
+pub fn script::Op::eq(&self, &Self) -> bool
+impl core::fmt::Debug for script::Op
+pub fn script::Op::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for script::Op
+impl core::marker::StructuralPartialEq for script::Op
+impl core::marker::Forget for script::Op
+impl core::marker::Freeze for script::Op
+impl core::marker::Move for script::Op
+impl core::marker::Send for script::Op
+impl core::marker::Sync for script::Op
+impl core::marker::Unpin for script::Op
+impl core::marker::UnsafeUnpin for script::Op
+impl core::panic::unwind_safe::RefUnwindSafe for script::Op
+impl core::panic::unwind_safe::UnwindSafe for script::Op
+impl<T, U> core::convert::Into<U> for script::Op where U: core::convert::From<T>
+pub fn script::Op::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for script::Op where U: core::convert::Into<T>
+pub type script::Op::Error = never
+pub fn script::Op::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for script::Op where U: core::convert::TryFrom<T>
+pub type script::Op::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn script::Op::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for script::Op where T: core::clone::Clone
+pub type script::Op::Owned = T
+pub fn script::Op::clone_into(&self, &mut T)
+pub fn script::Op::to_owned(&self) -> T
+impl<T> core::any::Any for script::Op where T: 'static + ?core::marker::Sized
+pub fn script::Op::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for script::Op where T: ?core::marker::Sized
+pub fn script::Op::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for script::Op where T: ?core::marker::Sized
+pub fn script::Op::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for script::Op where T: core::clone::Clone
+pub unsafe fn script::Op::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for script::Op
+pub fn script::Op::from(T) -> T
+pub enum script::RunError
+pub script::RunError::Malformed
+pub script::RunError::Malformed::at: usize
+pub script::RunError::OutOfFuel
+pub script::RunError::OutOfFuel::used: u32
+impl core::clone::Clone for script::RunError
+pub fn script::RunError::clone(&self) -> Self
+impl core::cmp::Eq for script::RunError
+impl core::cmp::PartialEq for script::RunError
+pub fn script::RunError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for script::RunError
+pub fn script::RunError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for script::RunError
+impl core::marker::StructuralPartialEq for script::RunError
+impl core::marker::Forget for script::RunError
+impl core::marker::Freeze for script::RunError
+impl core::marker::Move for script::RunError
+impl core::marker::Send for script::RunError
+impl core::marker::Sync for script::RunError
+impl core::marker::Unpin for script::RunError
+impl core::marker::UnsafeUnpin for script::RunError
+impl core::panic::unwind_safe::RefUnwindSafe for script::RunError
+impl core::panic::unwind_safe::UnwindSafe for script::RunError
+impl<T, U> core::convert::Into<U> for script::RunError where U: core::convert::From<T>
+pub fn script::RunError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for script::RunError where U: core::convert::Into<T>
+pub type script::RunError::Error = never
+pub fn script::RunError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for script::RunError where U: core::convert::TryFrom<T>
+pub type script::RunError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn script::RunError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for script::RunError where T: core::clone::Clone
+pub type script::RunError::Owned = T
+pub fn script::RunError::clone_into(&self, &mut T)
+pub fn script::RunError::to_owned(&self) -> T
+impl<T> core::any::Any for script::RunError where T: 'static + ?core::marker::Sized
+pub fn script::RunError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for script::RunError where T: ?core::marker::Sized
+pub fn script::RunError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for script::RunError where T: ?core::marker::Sized
+pub fn script::RunError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for script::RunError where T: core::clone::Clone
+pub unsafe fn script::RunError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for script::RunError
+pub fn script::RunError::from(T) -> T
+pub enum script::VerifyError
+pub script::VerifyError::ApiMajor
+pub script::VerifyError::ApiMajor::host: u16
+pub script::VerifyError::ApiMajor::module: u16
+pub script::VerifyError::BadLocal
+pub script::VerifyError::BadLocal::at: usize
+pub script::VerifyError::BadTarget
+pub script::VerifyError::BadTarget::at: usize
+pub script::VerifyError::Decode(script::DecodeError)
+pub script::VerifyError::Depth
+pub script::VerifyError::Depth::at: usize
+pub script::VerifyError::FallsOff
+pub script::VerifyError::ReturnDepth
+pub script::VerifyError::ReturnDepth::at: usize
+pub script::VerifyError::Underflow
+pub script::VerifyError::Underflow::at: usize
+pub script::VerifyError::UnknownApi
+pub script::VerifyError::UnknownApi::at: usize
+impl core::clone::Clone for script::VerifyError
+pub fn script::VerifyError::clone(&self) -> Self
+impl core::cmp::Eq for script::VerifyError
+impl core::cmp::PartialEq for script::VerifyError
+pub fn script::VerifyError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for script::VerifyError
+pub fn script::VerifyError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for script::VerifyError
+impl core::marker::StructuralPartialEq for script::VerifyError
+impl core::marker::Forget for script::VerifyError
+impl core::marker::Freeze for script::VerifyError
+impl core::marker::Move for script::VerifyError
+impl core::marker::Send for script::VerifyError
+impl core::marker::Sync for script::VerifyError
+impl core::marker::Unpin for script::VerifyError
+impl core::marker::UnsafeUnpin for script::VerifyError
+impl core::panic::unwind_safe::RefUnwindSafe for script::VerifyError
+impl core::panic::unwind_safe::UnwindSafe for script::VerifyError
+impl<T, U> core::convert::Into<U> for script::VerifyError where U: core::convert::From<T>
+pub fn script::VerifyError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for script::VerifyError where U: core::convert::Into<T>
+pub type script::VerifyError::Error = never
+pub fn script::VerifyError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for script::VerifyError where U: core::convert::TryFrom<T>
+pub type script::VerifyError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn script::VerifyError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for script::VerifyError where T: core::clone::Clone
+pub type script::VerifyError::Owned = T
+pub fn script::VerifyError::clone_into(&self, &mut T)
+pub fn script::VerifyError::to_owned(&self) -> T
+impl<T> core::any::Any for script::VerifyError where T: 'static + ?core::marker::Sized
+pub fn script::VerifyError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for script::VerifyError where T: ?core::marker::Sized
+pub fn script::VerifyError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for script::VerifyError where T: ?core::marker::Sized
+pub fn script::VerifyError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for script::VerifyError where T: core::clone::Clone
+pub unsafe fn script::VerifyError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for script::VerifyError
+pub fn script::VerifyError::from(T) -> T
+pub struct script::ApiEntry
+pub script::ApiEntry::args: u8
+pub script::ApiEntry::cost: u32
+pub script::ApiEntry::id: u16
+pub script::ApiEntry::name: &'static str
+impl core::clone::Clone for script::ApiEntry
+pub fn script::ApiEntry::clone(&self) -> Self
+impl core::cmp::Eq for script::ApiEntry
+impl core::cmp::PartialEq for script::ApiEntry
+pub fn script::ApiEntry::eq(&self, &Self) -> bool
+impl core::fmt::Debug for script::ApiEntry
+pub fn script::ApiEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for script::ApiEntry
+impl core::marker::StructuralPartialEq for script::ApiEntry
+impl core::marker::Forget for script::ApiEntry
+impl core::marker::Freeze for script::ApiEntry
+impl core::marker::Move for script::ApiEntry
+impl core::marker::Send for script::ApiEntry
+impl core::marker::Sync for script::ApiEntry
+impl core::marker::Unpin for script::ApiEntry
+impl core::marker::UnsafeUnpin for script::ApiEntry
+impl core::panic::unwind_safe::RefUnwindSafe for script::ApiEntry
+impl core::panic::unwind_safe::UnwindSafe for script::ApiEntry
+impl<T, U> core::convert::Into<U> for script::ApiEntry where U: core::convert::From<T>
+pub fn script::ApiEntry::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for script::ApiEntry where U: core::convert::Into<T>
+pub type script::ApiEntry::Error = never
+pub fn script::ApiEntry::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for script::ApiEntry where U: core::convert::TryFrom<T>
+pub type script::ApiEntry::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn script::ApiEntry::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for script::ApiEntry where T: core::clone::Clone
+pub type script::ApiEntry::Owned = T
+pub fn script::ApiEntry::clone_into(&self, &mut T)
+pub fn script::ApiEntry::to_owned(&self) -> T
+impl<T> core::any::Any for script::ApiEntry where T: 'static + ?core::marker::Sized
+pub fn script::ApiEntry::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for script::ApiEntry where T: ?core::marker::Sized
+pub fn script::ApiEntry::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for script::ApiEntry where T: ?core::marker::Sized
+pub fn script::ApiEntry::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for script::ApiEntry where T: core::clone::Clone
+pub unsafe fn script::ApiEntry::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for script::ApiEntry
+pub fn script::ApiEntry::from(T) -> T
+pub struct script::BoundNeeds
+pub script::BoundNeeds::indices: alloc::vec::Vec<u16>
+impl core::clone::Clone for script::BoundNeeds
+pub fn script::BoundNeeds::clone(&self) -> Self
+impl core::cmp::Eq for script::BoundNeeds
+impl core::cmp::PartialEq for script::BoundNeeds
+pub fn script::BoundNeeds::eq(&self, &Self) -> bool
+impl core::default::Default for script::BoundNeeds
+pub fn script::BoundNeeds::default() -> Self
+impl core::fmt::Debug for script::BoundNeeds
+pub fn script::BoundNeeds::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for script::BoundNeeds
+impl core::marker::Forget for script::BoundNeeds
+impl core::marker::Freeze for script::BoundNeeds
+impl core::marker::Move for script::BoundNeeds
+impl core::marker::Send for script::BoundNeeds
+impl core::marker::Sync for script::BoundNeeds
+impl core::marker::Unpin for script::BoundNeeds
+impl core::marker::UnsafeUnpin for script::BoundNeeds
+impl core::panic::unwind_safe::RefUnwindSafe for script::BoundNeeds
+impl core::panic::unwind_safe::UnwindSafe for script::BoundNeeds
+impl<T, U> core::convert::Into<U> for script::BoundNeeds where U: core::convert::From<T>
+pub fn script::BoundNeeds::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for script::BoundNeeds where U: core::convert::Into<T>
+pub type script::BoundNeeds::Error = never
+pub fn script::BoundNeeds::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for script::BoundNeeds where U: core::convert::TryFrom<T>
+pub type script::BoundNeeds::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn script::BoundNeeds::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for script::BoundNeeds where T: core::clone::Clone
+pub type script::BoundNeeds::Owned = T
+pub fn script::BoundNeeds::clone_into(&self, &mut T)
+pub fn script::BoundNeeds::to_owned(&self) -> T
+impl<T> core::any::Any for script::BoundNeeds where T: 'static + ?core::marker::Sized
+pub fn script::BoundNeeds::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for script::BoundNeeds where T: ?core::marker::Sized
+pub fn script::BoundNeeds::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for script::BoundNeeds where T: ?core::marker::Sized
+pub fn script::BoundNeeds::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for script::BoundNeeds where T: core::clone::Clone
+pub unsafe fn script::BoundNeeds::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for script::BoundNeeds
+pub fn script::BoundNeeds::from(T) -> T
+pub struct script::Module
+pub script::Module::api_major: u16
+pub script::Module::code: alloc::vec::Vec<script::Op>
+pub script::Module::locals: u8
+pub script::Module::needs: alloc::vec::Vec<script::Need>
+impl core::clone::Clone for script::Module
+pub fn script::Module::clone(&self) -> Self
+impl core::cmp::Eq for script::Module
+impl core::cmp::PartialEq for script::Module
+pub fn script::Module::eq(&self, &Self) -> bool
+impl core::fmt::Debug for script::Module
+pub fn script::Module::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for script::Module
+impl core::marker::Forget for script::Module
+impl core::marker::Freeze for script::Module
+impl core::marker::Move for script::Module
+impl core::marker::Send for script::Module
+impl core::marker::Sync for script::Module
+impl core::marker::Unpin for script::Module
+impl core::marker::UnsafeUnpin for script::Module
+impl core::panic::unwind_safe::RefUnwindSafe for script::Module
+impl core::panic::unwind_safe::UnwindSafe for script::Module
+impl<T, U> core::convert::Into<U> for script::Module where U: core::convert::From<T>
+pub fn script::Module::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for script::Module where U: core::convert::Into<T>
+pub type script::Module::Error = never
+pub fn script::Module::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for script::Module where U: core::convert::TryFrom<T>
+pub type script::Module::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn script::Module::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for script::Module where T: core::clone::Clone
+pub type script::Module::Owned = T
+pub fn script::Module::clone_into(&self, &mut T)
+pub fn script::Module::to_owned(&self) -> T
+impl<T> core::any::Any for script::Module where T: 'static + ?core::marker::Sized
+pub fn script::Module::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for script::Module where T: ?core::marker::Sized
+pub fn script::Module::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for script::Module where T: ?core::marker::Sized
+pub fn script::Module::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for script::Module where T: core::clone::Clone
+pub unsafe fn script::Module::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for script::Module
+pub fn script::Module::from(T) -> T
+pub struct script::Need
+pub script::Need::kind: script::NeedKind
+pub script::Need::name: alloc::string::String
+impl core::clone::Clone for script::Need
+pub fn script::Need::clone(&self) -> Self
+impl core::cmp::Eq for script::Need
+impl core::cmp::PartialEq for script::Need
+pub fn script::Need::eq(&self, &Self) -> bool
+impl core::fmt::Debug for script::Need
+pub fn script::Need::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for script::Need
+impl core::marker::Forget for script::Need
+impl core::marker::Freeze for script::Need
+impl core::marker::Move for script::Need
+impl core::marker::Send for script::Need
+impl core::marker::Sync for script::Need
+impl core::marker::Unpin for script::Need
+impl core::marker::UnsafeUnpin for script::Need
+impl core::panic::unwind_safe::RefUnwindSafe for script::Need
+impl core::panic::unwind_safe::UnwindSafe for script::Need
+impl<T, U> core::convert::Into<U> for script::Need where U: core::convert::From<T>
+pub fn script::Need::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for script::Need where U: core::convert::Into<T>
+pub type script::Need::Error = never
+pub fn script::Need::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for script::Need where U: core::convert::TryFrom<T>
+pub type script::Need::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn script::Need::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for script::Need where T: core::clone::Clone
+pub type script::Need::Owned = T
+pub fn script::Need::clone_into(&self, &mut T)
+pub fn script::Need::to_owned(&self) -> T
+impl<T> core::any::Any for script::Need where T: 'static + ?core::marker::Sized
+pub fn script::Need::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for script::Need where T: ?core::marker::Sized
+pub fn script::Need::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for script::Need where T: ?core::marker::Sized
+pub fn script::Need::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for script::Need where T: core::clone::Clone
+pub unsafe fn script::Need::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for script::Need
+pub fn script::Need::from(T) -> T
+pub struct script::Registry
+pub script::Registry::entries: &'static [script::ApiEntry]
+pub script::Registry::major: u16
+impl script::Registry
+pub fn script::Registry::get(&self, u16) -> core::option::Option<&script::ApiEntry>
+impl core::clone::Clone for script::Registry
+pub fn script::Registry::clone(&self) -> Self
+impl core::cmp::Eq for script::Registry
+impl core::cmp::PartialEq for script::Registry
+pub fn script::Registry::eq(&self, &Self) -> bool
+impl core::fmt::Debug for script::Registry
+pub fn script::Registry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for script::Registry
+impl core::marker::StructuralPartialEq for script::Registry
+impl core::marker::Forget for script::Registry
+impl core::marker::Freeze for script::Registry
+impl core::marker::Move for script::Registry
+impl core::marker::Send for script::Registry
+impl core::marker::Sync for script::Registry
+impl core::marker::Unpin for script::Registry
+impl core::marker::UnsafeUnpin for script::Registry
+impl core::panic::unwind_safe::RefUnwindSafe for script::Registry
+impl core::panic::unwind_safe::UnwindSafe for script::Registry
+impl<T, U> core::convert::Into<U> for script::Registry where U: core::convert::From<T>
+pub fn script::Registry::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for script::Registry where U: core::convert::Into<T>
+pub type script::Registry::Error = never
+pub fn script::Registry::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for script::Registry where U: core::convert::TryFrom<T>
+pub type script::Registry::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn script::Registry::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for script::Registry where T: core::clone::Clone
+pub type script::Registry::Owned = T
+pub fn script::Registry::clone_into(&self, &mut T)
+pub fn script::Registry::to_owned(&self) -> T
+impl<T> core::any::Any for script::Registry where T: 'static + ?core::marker::Sized
+pub fn script::Registry::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for script::Registry where T: ?core::marker::Sized
+pub fn script::Registry::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for script::Registry where T: ?core::marker::Sized
+pub fn script::Registry::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for script::Registry where T: core::clone::Clone
+pub unsafe fn script::Registry::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for script::Registry
+pub fn script::Registry::from(T) -> T
+pub struct script::Scripts
+impl script::Scripts
+pub fn script::Scripts::load(&[script::Module], &[script::BoundNeeds]) -> core::result::Result<script::Scripts, sim::step::Fault>
+pub fn script::Scripts::values(&self) -> &[i64]
+impl core::clone::Clone for script::Scripts
+pub fn script::Scripts::clone(&self) -> Self
+impl core::cmp::Eq for script::Scripts
+impl core::cmp::PartialEq for script::Scripts
+pub fn script::Scripts::eq(&self, &Self) -> bool
+impl core::default::Default for script::Scripts
+pub fn script::Scripts::default() -> Self
+impl core::fmt::Debug for script::Scripts
+pub fn script::Scripts::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for script::Scripts
+impl sim::step::StepHooks for script::Scripts
+pub fn script::Scripts::module_pass(&mut self, sim::step::StepCtx) -> core::result::Result<u32, sim::step::Fault>
+pub fn script::Scripts::on_contact(&mut self, sim::step::StepCtx, u32, u32) -> core::result::Result<u32, sim::step::Fault>
+pub fn script::Scripts::on_input(&mut self, sim::step::StepCtx) -> core::result::Result<u32, sim::step::Fault>
+pub fn script::Scripts::on_steer(&mut self, sim::step::StepCtx, u32) -> core::result::Result<u32, sim::step::Fault>
+pub fn script::Scripts::on_step(&mut self, sim::step::StepCtx) -> core::result::Result<u32, sim::step::Fault>
+impl core::marker::Forget for script::Scripts
+impl core::marker::Freeze for script::Scripts
+impl core::marker::Move for script::Scripts
+impl core::marker::Send for script::Scripts
+impl core::marker::Sync for script::Scripts
+impl core::marker::Unpin for script::Scripts
+impl core::marker::UnsafeUnpin for script::Scripts
+impl core::panic::unwind_safe::RefUnwindSafe for script::Scripts
+impl core::panic::unwind_safe::UnwindSafe for script::Scripts
+impl<T, U> core::convert::Into<U> for script::Scripts where U: core::convert::From<T>
+pub fn script::Scripts::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for script::Scripts where U: core::convert::Into<T>
+pub type script::Scripts::Error = never
+pub fn script::Scripts::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for script::Scripts where U: core::convert::TryFrom<T>
+pub type script::Scripts::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn script::Scripts::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for script::Scripts where T: core::clone::Clone
+pub type script::Scripts::Owned = T
+pub fn script::Scripts::clone_into(&self, &mut T)
+pub fn script::Scripts::to_owned(&self) -> T
+impl<T> core::any::Any for script::Scripts where T: 'static + ?core::marker::Sized
+pub fn script::Scripts::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for script::Scripts where T: ?core::marker::Sized
+pub fn script::Scripts::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for script::Scripts where T: ?core::marker::Sized
+pub fn script::Scripts::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for script::Scripts where T: core::clone::Clone
+pub unsafe fn script::Scripts::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for script::Scripts
+pub fn script::Scripts::from(T) -> T
+pub const script::FUEL_PER_STEP: u32
+pub const script::MODULE_MAGIC: [u8; 4]
+pub const script::MODULE_VERSION: u16
+pub fn script::api_registry() -> &'static script::Registry
+pub fn script::bind(&[script::Need], impl core::ops::function::Fn(script::NeedKind) -> alloc::vec::Vec<alloc::string::String>) -> core::result::Result<script::BoundNeeds, script::NeedsError>
+pub fn script::encode(&script::Module) -> alloc::vec::Vec<u8>
+pub fn script::run(&script::Module, u32, u32) -> core::result::Result<(i64, u32), script::RunError>
+pub fn script::verify(&[u8], u16) -> core::result::Result<script::Module, script::VerifyError>

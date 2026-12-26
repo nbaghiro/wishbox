@@ -1,0 +1,17 @@
+[package]
+name = "cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "wbx"
+path = "src/main.rs"
+
+[dependencies]
+engine.workspace = true
+schema.workspace = true
+sim.workspace = true
+
+[lints]
+workspace = true
