@@ -574,6 +574,24 @@ describe("the founder-owned files (sections 6.8 and 7.2, G1, A8)", () => {
             expect(codeOwners(path), path).toContain("@nbaghiro");
         }
     });
+
+    // pnpm runs .pnpmfile.cjs on install, cargo runs build.rs before compiling, .gitattributes can
+    // mark a source file binary so the guard skips it, and .gitignore decides what the guard sees.
+    it("puts the files that rewrite installs, builds or what git tracks behind the founder", () => {
+        for (const path of [
+            ".pnpmfile.cjs",
+            "packages/client/.pnpmfile.cjs",
+            "crates/sim/build.rs",
+            "tools/guard/plants/build.rs",
+            ".gitattributes",
+            "crates/sim/.gitattributes",
+            ".gitignore",
+            "packages/client/.gitignore",
+            "packages/client/src/index.tsx",
+        ]) {
+            expect(codeOwners(path), path).toContain("@nbaghiro");
+        }
+    });
 });
 
 describe("hooks, agents and the local stack (D19, section 7.4, O16)", () => {
@@ -1057,6 +1075,41 @@ describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
         expect(gated.length).toBeGreaterThan(0);
     });
 
+    // A report anywhere else, committed under a folder whose name ends in coverage, would count
+    // as measured coverage.
+    it("reads coverage only from the reports the suite itself writes", () => {
+        const gated = inTier("commit").filter((s) => /--coverage\b/.test(s.command));
+        expect(gated.length).toBeGreaterThan(0);
+        for (const { name, command } of gated) {
+            expect(command, name).not.toMatch(/\*coverage\/|\*\/coverage\/\*\.json/);
+            expect(command, name).toContain("coverage/rust.json");
+            expect(command, name).toContain("coverage/coverage-final.json");
+        }
+    });
+
+    // The wasm build and cargo test --release compile code that a host dev-profile clippy never
+    // sees: cfg(target_arch = "wasm32"), cfg(not(debug_assertions)) and optional features (A8).
+    it("runs clippy in every profile, target and feature set the builds and tests compile", () => {
+        const clippy = ["quick", "commit"].map((tier) =>
+            inTier(tier)
+                .map((s) => s.command)
+                .join("\n")
+                .split(/&&|;|\n/)
+                .map((part) => part.trim())
+                .filter((part) => /^cargo clippy (-Z[\w-]+ )?--workspace\b/.test(part)),
+        );
+        for (const [n, commands] of clippy.entries()) {
+            const tier = n === 0 ? "quick" : "commit";
+            const has = (re: RegExp): boolean =>
+                commands.some(
+                    (c) => re.test(c) && /--all-features\b/.test(c) && /-D warnings/.test(c),
+                );
+            expect(has(/^(?!.*--release)(?!.*--target)/), `${tier}: dev profile`).toBe(true);
+            expect(has(/--release\b(?!.*--target)/), `${tier}: release profile`).toBe(true);
+            expect(has(/--target wasm32-unknown-unknown\b/), `${tier}: wasm32`).toBe(true);
+        }
+    });
+
     it("never reads V8 coverage from a turbo cache hit that does not restore it", () => {
         const test = table(table(json("turbo.json")["tasks"])["test"]);
         const outputs = Array.isArray(test["outputs"]) ? (test["outputs"] as string[]) : [];
@@ -1193,6 +1246,129 @@ describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
                 const triple = /^CARGO_TARGET_\w+_RUSTFLAGS$/.test(key);
                 expect(banned.includes(key) || triple, `${file}: ${key}`).toBe(false);
             }
+        }
+    });
+});
+
+// One branch carries every unit (7.6), so CODEOWNERS reviews no unit PR and the root configs are
+// held to their settings here (A8, D8, 7.2).
+describe("the root configs keep every check switched on (A8, D8, section 7.2)", () => {
+    const sources = [
+        "packages/engine/src/index.ts",
+        "packages/client/src/session.ts",
+        "packages/db/src/jobs.ts",
+        "apps/web/src/stage.tsx",
+        "apps/server/src/index.ts",
+        "tools/guard/src/scan.ts",
+        "harness/sessions/src/driver.ts",
+        "evals/src/run.ts",
+    ];
+
+    it("formats Rust with nothing switched off or skipped", () => {
+        const fmt = toml("rustfmt.toml");
+        for (const key of [
+            "disable_all_formatting",
+            "ignore",
+            "skip_children",
+            "format_generated_files",
+        ]) {
+            expect(fmt[key], key).toBeUndefined();
+        }
+    });
+
+    it("keeps every lint the workspace denies at the root", () => {
+        const lints = table(table(toml("Cargo.toml")["workspace"])["lints"]);
+        const rust = table(lints["rust"]);
+        for (const name of ["missing_debug_implementations", "unused_must_use"]) {
+            expect(level(rust[name]), name).toBe("deny");
+        }
+        const clippy = table(lints["clippy"]);
+        for (const name of [
+            "print_stderr",
+            "allow_attributes_without_reason",
+            "cast_possible_truncation",
+            "disallowed_types",
+            "disallowed_methods",
+            "rc_buffer",
+            "mem_forget",
+        ]) {
+            expect(level(clippy[name]), name).toBe("deny");
+        }
+        expect(table(clippy["pedantic"])["priority"]).toBe(-1);
+    });
+
+    // clippy.toml thresholds and allow lists raise the bar a lint fires at.
+    it("sets only the test allowances and the disallowed lists in clippy.toml", () => {
+        const allowed = [
+            "allow-unwrap-in-tests",
+            "allow-expect-in-tests",
+            "allow-panic-in-tests",
+            "allow-dbg-in-tests",
+            "allow-print-in-tests",
+            "disallowed-types",
+            "disallowed-methods",
+        ];
+        for (const key of Object.keys(toml("clippy.toml"))) {
+            expect(allowed, key).toContain(key);
+        }
+    });
+
+    it("runs the tests and every root check in Turborepo's check, over all of each package", () => {
+        const tasks = table(json("turbo.json")["tasks"]);
+        const check = table(tasks["check"]);
+        expect(check["dependsOn"]).toEqual(
+            expect.arrayContaining(["test", "//#lint", "//#typecheck", "//#format", "//#guard"]),
+        );
+        for (const name of ["test", "check"]) {
+            expect(table(tasks[name])["inputs"], name).toBeUndefined();
+        }
+    });
+
+    it("lints and formats every source folder", async () => {
+        const eslint = new ESLint({ cwd: root });
+        const ignorePath = join(root, "packages/config/prettierignore");
+        for (const path of sources) {
+            expect(await eslint.isPathIgnored(join(root, path)), path).toBe(false);
+            const info = await prettier.getFileInfo(join(root, path), { ignorePath });
+            expect(info.ignored, path).toBe(false);
+        }
+    });
+
+    it("breaks the mutation run at the budgets.toml floor", async () => {
+        const floor = Number(table(toml("budgets.toml")["coverage"])["mutation_changed"]);
+        expect(Number.isFinite(floor)).toBe(true);
+        for (const path of [
+            "packages/config/stryker.config.js",
+            "packages/config/stryker-cli.config.js",
+        ]) {
+            const config = (await import(join(root, path))) as { default: Table };
+            const thresholds = table(config.default["thresholds"]);
+            expect(thresholds["break"], path).toBe(Math.round(floor * 100));
+            expect(config.default["ignoreStatic"] ?? false, path).toBe(false);
+        }
+    });
+
+    it("denies yanked crates, ignores no advisory and bans the mocking crates", () => {
+        const deny = toml("deny.toml");
+        const advisories = table(deny["advisories"]);
+        expect(advisories["yanked"]).toBe("deny");
+        expect(advisories["ignore"] ?? []).toEqual([]);
+        const banned = (table(deny["bans"])["deny"] as unknown[]).map((entry) =>
+            typeof entry === "string" ? entry : String(table(entry)["name"]),
+        );
+        expect(banned).toEqual(expect.arrayContaining(["mockall", "mockito"]));
+    });
+
+    it("leaves knip's ignore list to docs", () => {
+        const knip = json("packages/config/knip.json");
+        expect(knip["ignore"] ?? []).toEqual(["docs/**"]);
+        for (const key of [
+            "ignoreDependencies",
+            "ignoreExportsUsedInFile",
+            "ignoreBinaries",
+            "ignoreFiles",
+        ]) {
+            expect(knip[key], key).toBeUndefined();
         }
     });
 });

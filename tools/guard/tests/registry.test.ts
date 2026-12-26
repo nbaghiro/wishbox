@@ -393,6 +393,79 @@ describe("the invariant registry (section 6.1 principle 2)", () => {
         );
     });
 
+    // A conditional skip, an attribute that always applies ignore, a cfg that is never true and a
+    // test registered inside a function nobody calls all report green without running.
+    it("counts no test that is skipped by a condition, compiled out or never registered", () => {
+        const dir = scratch();
+        write(
+            dir,
+            "a.test.ts",
+            [
+                'describe.skipIf(true)("off", () => {',
+                '    it("inside a conditional skip", () => {});',
+                "});",
+                "",
+                'it.skipIf(true)("skipped by a condition", () => {});',
+                'it.runIf(false)("run by no condition", () => {});',
+                "",
+                "function later(): void {",
+                '    it("inside an uncalled function", () => {});',
+                "}",
+                "",
+                'it("runs", () => {});',
+                "",
+            ].join("\n"),
+        );
+        write(
+            dir,
+            "b.rs",
+            [
+                "#[cfg_attr(all(), ignore)]",
+                "#[test]",
+                "fn ignored_by_cfg_attr() {}",
+                "",
+                "#[cfg(any())]",
+                "#[test]",
+                "fn compiled_out() {}",
+                "",
+                "#[cfg(any())]",
+                "mod hidden {",
+                "    #[test]",
+                "    fn inside_a_compiled_out_module() {}",
+                "}",
+                "",
+                "#[test]",
+                "fn runs() {}",
+                "",
+            ].join("\n"),
+        );
+        const entry = (id: string, test: string, name: string): string =>
+            `[[invariant]]\nid = "${id}"\nstatement = "s"\nsource = "D8"\ntest = "${test}"\nname = "${name}"\n`;
+        const toml = [
+            entry("ts-group", "a.test.ts", "inside a conditional skip"),
+            entry("ts-skip-if", "a.test.ts", "skipped by a condition"),
+            entry("ts-run-if", "a.test.ts", "run by no condition"),
+            entry("ts-uncalled", "a.test.ts", "inside an uncalled function"),
+            entry("ts-runs", "a.test.ts", "runs"),
+            entry("rs-cfg-attr", "b.rs", "ignored_by_cfg_attr"),
+            entry("rs-cfg", "b.rs", "compiled_out"),
+            entry("rs-module", "b.rs", "inside_a_compiled_out_module"),
+            entry("rs-runs", "b.rs", "runs"),
+        ].join("\n");
+        const problems = checkInvariants(dir, parseInvariants(toml));
+        expect(problems.map((p) => p.split(":")[0]).sort()).toEqual(
+            [
+                "rs-cfg",
+                "rs-cfg-attr",
+                "rs-module",
+                "ts-group",
+                "ts-run-if",
+                "ts-skip-if",
+                "ts-uncalled",
+            ].sort(),
+        );
+    });
+
     it("is complete in the repo", () => {
         const text = readFileSync(join(root, "harness/invariants.toml"), "utf8");
         const invariants = parseInvariants(text);

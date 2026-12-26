@@ -59,7 +59,7 @@ command = "node tools/guard/src/cli.ts --registry"
 [[suite]]
 name = "rust"
 tiers = ["quick", "commit"]
-command = "cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --release --locked"
+command = "cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features --locked -- -D warnings && cargo clippy --workspace --all-targets --all-features --release --locked -- -D warnings && cargo clippy -Zpanic-abort-tests --workspace --all-targets --all-features --target wasm32-unknown-unknown --release --locked -- -D warnings && cargo test --workspace --release --locked"
 
 [[suite]]
 name = "planted violations"
@@ -84,7 +84,7 @@ command = 'm=crates/engine/Cargo.toml; [ -f "$m" ] || m=tools/guard/plants/Cargo
 [[suite]]
 name = "line coverage"
 tiers = ["commit"]
-command = "pnpm turbo run test -- --coverage.enabled --coverage.provider=v8 --coverage.reporter=json '--coverage.include=src/**' && mkdir -p coverage && cargo llvm-cov --workspace --release --locked --json --output-path coverage/rust.json && node tools/guard/src/cli.ts --coverage $(find . -name node_modules -prune -o -path '*coverage/*.json' -print)"
+command = "pnpm turbo run test -- --coverage.enabled --coverage.provider=v8 --coverage.reporter=json '--coverage.include=src/**' && mkdir -p coverage && cargo llvm-cov --workspace --release --locked --json --output-path coverage/rust.json && node tools/guard/src/cli.ts --coverage $(find . -name node_modules -prune -o \\( -path ./coverage/rust.json -o -path './*/*/coverage/coverage-final.json' \\) -print)"
 
 [[suite]]
 name = "public API diffs"

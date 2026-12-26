@@ -1963,19 +1963,20 @@ describe("files a build branch may not change (section 7.1, monorepo.md Rules)",
         expect(protectedChanges([])).toEqual([]);
     });
 
-    // Snapshots are test expectations, the planted-bug crate and its script are the A8 and ABI-15
-    // test assets, and a .tsx entry file is an interface entry file like index.ts.
+    // Snapshots are test expectations, the planted-bug crate's sources and its script are the A8
+    // and ABI-15 test assets, and a .tsx entry file is an interface entry file like index.ts. The
+    // crate's Cargo.toml is a manifest, outside the freeze (CLAUDE.md).
     it("lists snapshots, the planted-bug assets and .tsx entry files", () => {
         const changed = [
             "packages/client/src/__snapshots__/session.test.ts.snap",
             "apps/web/src/__snapshots__/stage.spec.tsx.snap",
             "crates/sim/src/snapshots/sim__step__steps.snap",
             "tools/guard/plants/plant.sh",
-            "tools/guard/plants/Cargo.toml",
             "tools/guard/plants/src/lib.rs",
             "packages/ui/src/index.tsx",
         ];
         expect(protectedChanges(changed)).toEqual(changed);
+        expect(protectedChanges([...changed, "tools/guard/plants/Cargo.toml"])).toEqual(changed);
         expect(protectedChanges(["packages/ui/src/button.tsx", "tools/guard/src/scan.ts"])).toEqual(
             [],
         );
@@ -2737,6 +2738,36 @@ describe("the guard command", () => {
         expect(status).toBe(1);
         expect(out).toContain(path);
     });
+
+    // An attribute placed above a test module, or the mod line that compiles the file holding it,
+    // decides whether the frozen tests run at all (7.1 step 3).
+    it("fails when a build commit compiles out a test module or the module that holds it", () => {
+        const module =
+            "#[cfg(test)]\nmod tests {\n    #[test]\n    fn walks() {\n        assert_eq!(super::walk(1), 2);\n    }\n}\n";
+        const walk = `pub fn walk(x: u32) -> u32 {\n    x + 1\n}\n\n${module}`;
+        const above = scratch({ "budgets.toml": "[size]\n" });
+        const first = commit(above, { "crates/sim/src/walk.rs": walk }, "tests");
+        const hidden = walk.replace("#[cfg(test)]", j("#[cfg(an", "y())]\n#[cfg(test)]"));
+        commit(above, { "crates/sim/src/walk.rs": hidden }, "build");
+        const before = run(above, ["--protected", first]);
+        expect(before.status).toBe(1);
+        expect(before.out).toContain("crates/sim/src/walk.rs");
+
+        const parent = scratch({ "budgets.toml": "[size]\n" });
+        const second = commit(
+            parent,
+            {
+                "crates/sim/src/geo/mod.rs": "pub mod walk;\npub mod path;\n",
+                "crates/sim/src/geo/walk.rs": walk,
+                "crates/sim/src/geo/path.rs": "pub fn path() {}\n",
+            },
+            "tests",
+        );
+        commit(parent, { "crates/sim/src/geo/mod.rs": "pub mod path;\n" }, "build");
+        const dropped = run(parent, ["--protected", second]);
+        expect(dropped.status).toBe(1);
+        expect(dropped.out).toContain("crates/sim/src/geo/mod.rs");
+    });
 });
 
 describe("the coverage gate (section 6.10, budgets.toml [coverage])", () => {
@@ -3298,5 +3329,533 @@ describe("configs that narrow, skip or replay a check (A8, D8, monorepo.md Confi
             const src = `${JSON.stringify({ compilerOptions: { [flag]: true } }, null, 4)}\n`;
             expect(rules("packages/config/tsconfig.json", src), flag).toContain("suppression");
         }
+    });
+});
+
+describe("suppressions in every case and wrapping tsc and rustc accept (D8, A8)", () => {
+    const step = "crates/sim/src/step.rs";
+
+    // tsc reads its directives without regard to case.
+    it("rejects TypeScript directives in upper or mixed case", () => {
+        for (const directive of ["TS-NOCHECK", "Ts-Ignore", "TS-EXPECT-ERROR"]) {
+            const src = j("// @", directive, "\nexport const x = 1;\n");
+            expect(rules("packages/agents/src/index.ts", src), directive).toContain("suppression");
+        }
+    });
+
+    // A raw C string can hold a quote, so it ends only at its own closing hashes.
+    it("keeps scanning after a raw C string that holds a quote", () => {
+        const src = [
+            'pub const C: &core::ffi::CStr = cr#"" "#;',
+            j("#[exp", 'ect(clippy::float_cmp, reason = "x")]'),
+            "pub fn f() {}",
+            "",
+        ].join("\n");
+        expect(rules(step, src)).toContain("suppression");
+        const map = j(
+            'pub const D: &core::ffi::CStr = cr#"" "#;\nuse std::collections::Hash',
+            "Map;\n",
+        );
+        expect(rules(step, map)).toContain("disallowed-type");
+    });
+
+    // clippy compiles a module wherever #[path] puts it, whatever its extension, so a module
+    // outside a .rs file escapes every Rust rule.
+    it("rejects a module loaded from a file that is not a .rs file", () => {
+        for (const src of [
+            '#[path = "imp.txt"]\npub mod imp;\n',
+            '#[path = "imp"]\nmod imp;\n',
+            '#[cfg_attr(test, path = "imp.md")]\nmod imp;\n',
+        ]) {
+            expect(rules(step, src), src).toContain("suppression");
+        }
+        expect(rules(step, '#[path = "imp.rs"]\nmod imp;\n')).toEqual([]);
+    });
+
+    // A macro can paste a lint attribute that no source line spells out.
+    it("rejects an attribute built from a macro argument", () => {
+        const quiet = [
+            "macro_rules! quiet {",
+            "    ($a:meta, $i:item) => {",
+            "        #[$a]",
+            "        $i",
+            "    };",
+            "}",
+            "",
+        ].join("\n");
+        for (const call of [
+            j("quiet!(al", "low(clippy::float_cmp), pub fn f() {});\n"),
+            j("quiet!(exp", 'ect(clippy::float_cmp, reason = "x"), pub fn f() {});\n'),
+        ]) {
+            expect(rules(step, `${quiet}${call}`), call).toContain("suppression");
+        }
+        expect(rules(step, quiet)).toContain("suppression");
+    });
+
+    it("rejects warn attributes and a crate-level msrv, which turn lints down or off", () => {
+        for (const src of [
+            j("#[wa", "rn(clippy::unwrap_used)]\npub fn f() {}\n"),
+            j("#![wa", "rn(clippy::float_cmp)]\n"),
+            j("#[cfg_attr(test, wa", "rn(clippy::panic))]\npub fn f() {}\n"),
+            j("#![clippy::ms", 'rv = "1.0"]\n'),
+            j("#[clippy::ms", 'rv = "1.0"]\npub fn f() {}\n'),
+        ]) {
+            expect(rules(step, src), src).toContain("suppression");
+        }
+    });
+
+    // cfg_select! picks an arm by cfg, so its clippy arm hides the others from clippy.
+    it("rejects cfg_select!, whose arms clippy does not all compile", () => {
+        const src = j(
+            "cfg_se",
+            "lect! {\n    clippy => { pub fn f() {} }\n    _ => { pub fn f() {} }\n}\n",
+        );
+        expect(rules(step, src)).toContain("suppression");
+    });
+
+    // RandomState seeds hashing from the OS, as HashMap and HashSet do (A3, A8).
+    it("rejects RandomState in every path std exports it from", () => {
+        for (const src of [
+            j("use std::hash::Random", "State;\n"),
+            j("use std::collections::hash_map::Random", "State;\n"),
+            j("pub fn s() -> std::hash::Random", "State {\n    Default::default()\n}\n"),
+        ]) {
+            expect(rules(step, src), src).toContain("disallowed-type");
+        }
+    });
+
+    it("rejects a lib target moved off the frozen lib.rs and machete's ignore list", () => {
+        const pkg =
+            '[package]\nname = "sim"\nversion.workspace = true\n\n[lints]\nworkspace = true\n';
+        for (const src of [
+            `${pkg}\n[lib]\npath = "src/real.rs"\n`,
+            `${pkg}\n[lib]\nname = "sim"\npath = "lib/sim.rs"\n`,
+            j(pkg, "\n[package.metadata.cargo-mach", 'ete]\nignored = ["serde"]\n'),
+        ]) {
+            expect(rules("crates/sim/Cargo.toml", src), src).toContain("suppression");
+        }
+        expect(rules("crates/sim/Cargo.toml", pkg)).toEqual([]);
+    });
+
+    // knip leaves an export tagged @public or @internal out of its unused-export check.
+    it("rejects the JSDoc tags knip reads as an exemption", () => {
+        for (const tag of ["public", "internal"]) {
+            const src = j("/** @", tag, " */\nexport const a = 1;\n");
+            expect(rules("packages/client/src/session.ts", src), tag).toContain("suppression");
+        }
+    });
+
+    // The interface entry file is packages/*/src/index.ts (7.1 step 1); exports elsewhere
+    // sidestep the freeze.
+    it("rejects a package manifest whose exports skip the frozen entry file", () => {
+        for (const exports of [
+            '"./src/real.ts"',
+            '{ ".": "./src/real.ts" }',
+            '{ ".": "./src/index.ts", "./deep": "./src/deep.ts" }',
+        ]) {
+            const src = `{ "name": "@wishbox/client", "exports": ${exports} }\n`;
+            expect(rules("packages/client/package.json", src), exports).toContain("suppression");
+        }
+        const ok = '{ "name": "@wishbox/client", "exports": "./src/index.ts" }\n';
+        expect(rules("packages/client/package.json", ok)).toEqual([]);
+    });
+});
+
+// A skipped test reports green without running (6.1 principle 2), so a skip is a suppression.
+describe("skipped, focused and compiled-out tests (section 6.1, D8)", () => {
+    it("rejects Vitest skips, conditional skips and focus", () => {
+        for (const call of [
+            j("it.sk", 'ip("a", () => {});\n'),
+            j("test.sk", 'ip("a", () => {});\n'),
+            j("describe.sk", 'ip("a", () => {});\n'),
+            j("describe.sk", 'ipIf(true)("a", () => {});\n'),
+            j("it.sk", 'ipIf(process.env["CI"])("a", () => {});\n'),
+            j("it.ru", 'nIf(false)("a", () => {});\n'),
+            j("it.on", 'ly("a", () => {});\n'),
+            j("describe.on", 'ly("a", () => {});\n'),
+            j("describe.concurrent.sk", 'ip("a", () => {});\n'),
+        ]) {
+            for (const path of ["packages/client/tests/a.test.ts", "apps/web/src/stage.spec.tsx"]) {
+                expect(rules(path, call), `${path}: ${call}`).toContain("suppression");
+            }
+        }
+    });
+
+    it("rejects ignored Rust tests and cfg predicates that are always false", () => {
+        for (const src of [
+            j("#[test]\n#[ig", "nore]\nfn a() {}\n"),
+            j("#[ig", 'nore = "slow"]\n#[test]\nfn a() {}\n'),
+            j("#[cfg_attr(all(), ig", "nore)]\n#[test]\nfn a() {}\n"),
+            j("#[cfg(an", "y())]\n#[test]\nfn a() {}\n"),
+            j("#[cfg(an", "y())]\n#[cfg(test)]\nmod tests {}\n"),
+            j("#[cfg(not(al", "l()))]\npub fn f() {}\n"),
+        ]) {
+            for (const path of ["crates/sim/tests/step.rs", "crates/sim/src/step.rs"]) {
+                expect(rules(path, src), `${path}: ${src}`).toContain("suppression");
+            }
+        }
+    });
+});
+
+describe("test doubles under every name Vitest and npm give them (section 6.1)", () => {
+    it("rejects Vitest's other mock spellings, implementation stubs and fake timers", () => {
+        for (const src of [
+            j(imp("{ vitest }", "vitest"), "vitest.mo", 'ck("x");\n'),
+            j('vi["mo', 'ck"]("x");\n'),
+            j("await vi.importMo", 'ck("x");\n'),
+            j("const f = vi.fn(() => ", "42);\n"),
+            j("vi.useFake", "Timers();\n"),
+            j("globalThis.fet", "ch = fake;\n"),
+            j("globalThis.fet", 'ch = async () => new Response("x");\n'),
+        ]) {
+            expect(rules("packages/client/tests/a.test.ts", src), src).toContain("mocking");
+        }
+    });
+
+    it("rejects fake-timer and fetch-mocking libraries and the mockito crate", () => {
+        for (const spec of [
+            j("@sinonjs/fake-", "timers"),
+            j("fetch-", "mock"),
+            j("vitest-mock-", "extended"),
+        ]) {
+            expect(rules("packages/db/tests/b.test.ts", imp("x", spec)), spec).toContain("mocking");
+            const deps = { devDependencies: { [spec]: "1.0.0" } };
+            expect(rules("packages/db/package.json", `${JSON.stringify(deps)}\n`), spec).toContain(
+                "mocking",
+            );
+        }
+        const crate = j("[dev-dependencies]\nmock", 'ito = "1.7"\n\n[lints]\nworkspace = true\n');
+        expect(rules("crates/sim/Cargo.toml", crate)).toContain("mocking");
+    });
+});
+
+describe("TypeScript forms that slip past tsc and ESLint (D8, monorepo.md import rules)", () => {
+    const server = "apps/server/src/index.ts";
+
+    it("rejects a double cast through never", () => {
+        expect(rules(server, j('export const n = "s" as ne', "ver as number;\n"))).toContain("any");
+    });
+
+    // A specifier the scan cannot read can name any package, so only literal ones are allowed.
+    it("rejects a dynamic import or require with a computed specifier", () => {
+        for (const src of [
+            'const name = "pg";\nexport const pg: unknown = await import(name);\n',
+            'const name = "pg";\nexport const pg: unknown = require(name);\n',
+            "export const m: unknown = await import(`${base}/x.ts`);\n",
+        ]) {
+            expect(rules(server, src), src).toContain("import-boundary");
+        }
+    });
+
+    it("rejects WebAssembly's loaders reached through destructuring or indexing", () => {
+        for (const src of [
+            j("const { instan", "tiate } = WebAssembly;\n"),
+            j("const { comp", "ile: c } = WebAssembly;\n"),
+            j('export const m = await WebAssembly["instan', 'tiate"](bytes);\n'),
+        ]) {
+            expect(rules("packages/client/src/index.ts", src), src).toContain("import-boundary");
+        }
+    });
+
+    it("reads a slash after a property named like a keyword as division", () => {
+        const a = j("an", "y");
+        for (const word of ["of", "in", "return", "typeof", "delete"]) {
+            const src = `export const h = obj.${word} / 2; export const x: ${a} = 1;\n`;
+            expect(rules(server, src), word).toContain("any");
+        }
+    });
+
+    // tsc, ESLint and Prettier skip dist/ and coverage/ folders, so source there goes unchecked,
+    // and the coverage suite would read a committed report there as a measured one.
+    it("rejects tracked files in folders the checks skip as build output", () => {
+        for (const path of [
+            "packages/client/src/dist/session.ts",
+            "packages/client/dist/index.js",
+            "tools/guard/src/coverage/report.json",
+            "tools/guard/src/xcoverage/report.json",
+            "coverage/rust.json",
+            "crates/sim/coverage/coverage-final.json",
+        ]) {
+            expect(rules(path, "export const a = 1;\n"), path).toContain("suppression");
+        }
+        expect(rules("tools/guard/src/coverage.ts", "export const a = 1;\n")).toEqual([]);
+    });
+});
+
+describe("cargo and pnpm settings that replace a check's command (A8, D8)", () => {
+    const cargo = ".cargo/config.toml";
+
+    it("rejects a test runner, an alias other than wasm and an [env] entry", () => {
+        for (const src of [
+            '[target.aarch64-apple-darwin]\nrunner = "true"\n',
+            "[target.'cfg(all())']\nrunner = [\"true\"]\n",
+            '[alias]\nclippy = ["test", "--no-run", "--quiet"]\n',
+            '[alias]\nfmt = ["version"]\n',
+            '[alias]\ndeny = ["version"]\n',
+            '[alias]\nmutants = ["version"]\n',
+            '[alias]\n"llvm-cov" = ["version"]\n',
+            '[env]\nPROPTEST_CASES = "1"\n',
+            '[env]\nPROPTEST_CASES = { value = "1", force = true }\n',
+        ]) {
+            expect(rules(cargo, src), src).toContain("suppression");
+        }
+    });
+
+    it("reads TOML escapes and quoted keys as cargo does", () => {
+        const a = j("\\u002d", "Aclippy::unwrap_used");
+        for (const src of [
+            `[build]\nrustflags = ["${a}"]\n`,
+            '[build]\n"rustc" = "/usr/bin/false"\n',
+            "[build]\n'rustc-wrapper' = \"./lax\"\n",
+            '[build]\n"rustc\\u002dwrapper" = "./lax"\n',
+        ]) {
+            expect(rules(cargo, src), src).toContain("suppression");
+        }
+    });
+
+    it("rejects a cargo-mutants config anywhere", () => {
+        for (const path of [
+            ".cargo/mutants.toml",
+            "mutants.toml",
+            "crates/sim/.cargo/mutants.toml",
+        ]) {
+            expect(rules(path, 'exclude_globs = ["src/**"]\n'), path).toContain("suppression");
+        }
+    });
+
+    it("rejects pnpm's script shell in the workspace file", () => {
+        const workspace = 'packages:\n    - "packages/*"\n';
+        expect(rules("pnpm-workspace.yaml", `${workspace}scriptShell: /usr/bin/true\n`)).toContain(
+            "suppression",
+        );
+        expect(rules("pnpm-workspace.yaml", `${workspace}script-shell: /usr/bin/true\n`)).toContain(
+            "suppression",
+        );
+    });
+});
+
+describe("commands neutered or narrowed where they are written down (6.9, 6.10, D8)", () => {
+    const suite = (command: string): string =>
+        `[[suite]]\nname = "rust"\ntiers = ["quick"]\ncommand = ${JSON.stringify(command)}\n`;
+    const scripts = (body: Record<string, string>): string =>
+        `${JSON.stringify({ name: "x", scripts: body }, null, 4)}\n`;
+    const job = (lines: string[]): string =>
+        [
+            "jobs:",
+            "    quick:",
+            "        runs-on: ubuntu-24.04",
+            ...lines,
+            "        steps:",
+            "            - run: pnpm validate --tier quick",
+            "",
+        ].join("\n");
+    const workflow = (step: string): string =>
+        [
+            "on: [push, pull_request]",
+            "jobs:",
+            "    quick:",
+            "        runs-on: ubuntu-24.04",
+            "        steps:",
+            `            - run: ${step}`,
+            "",
+        ].join("\n");
+    const hook = (line: string): string => `#!/bin/sh\nset -eu\n${line}\n`;
+    const everywhere = (command: string): [string, string][] => [
+        ["harness/suites.toml", suite(command)],
+        ["tools/guard/package.json", scripts({ test: command })],
+        [".github/workflows/ci.yml", workflow(command)],
+        [".githooks/pre-commit", hook(command)],
+        ["tools/ci/run.sh", hook(command)],
+    ];
+
+    it("rejects runner, alias, script-shell and test-case variables on a command line", () => {
+        for (const command of [
+            "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER=true cargo test --workspace --release --locked",
+            "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=true cargo test --workspace --release --locked",
+            "CARGO_ALIAS_CLIPPY=version cargo clippy --workspace --all-targets --locked -- -D warnings",
+            "pnpm_config_script_shell=/usr/bin/true pnpm validate --tier quick",
+            "PNPM_CONFIG_SCRIPT_SHELL=/usr/bin/true pnpm validate --tier quick",
+            "PROPTEST_CASES=1 cargo test --workspace --release --locked",
+        ]) {
+            for (const [path, src] of everywhere(command)) {
+                expect(rules(path, src), `${path}: ${command}`).toContain("suppression");
+            }
+        }
+        const env = `on: [push]\nenv:\n    pnpm_config_script_shell: /usr/bin/true\n${job([])}`;
+        expect(rules(".github/workflows/ci.yml", env)).toContain("suppression");
+    });
+
+    it("rejects a script or hook that does nothing and exits 0", () => {
+        for (const body of [
+            { check: "true" },
+            { validate: "true" },
+            { check: "exit 0" },
+            { check: ":" },
+            { test: "echo" },
+            { test: "echo vitest run" },
+        ]) {
+            for (const path of ["package.json", "tools/guard/package.json"]) {
+                expect(rules(path, scripts(body)), `${path}: ${JSON.stringify(body)}`).toContain(
+                    "suppression",
+                );
+            }
+        }
+        for (const line of [
+            "exit",
+            "exit 00",
+            "exec true",
+            "exit\nexec pnpm validate --tier pre-commit",
+        ]) {
+            expect(rules(".githooks/pre-commit", hook(line)), line).toContain("suppression");
+        }
+    });
+
+    it("rejects the flags and arguments that narrow a check to part of the tree", () => {
+        for (const command of [
+            "vitest run --shard 1/2",
+            "vitest run --shard=1/2",
+            "vitest run tests/repo.test.ts",
+            "vitest run --config other.config.ts",
+            "vitest run --setupFiles ./setup.ts",
+            "vitest run --changed",
+            "vitest run --project guard",
+            "cargo test --release --locked",
+            "cargo test --workspace --release --locked -p sim",
+            "cargo test --workspace --release --locked steps",
+            "cargo test --workspace --release --locked -- --list",
+            "cargo clippy --all-targets --locked -- -D warnings",
+            "cargo clippy --workspace --all-targets --locked -p sim -- -D warnings",
+            "cargo fmt --all --check -- --config disable_all_formatting=true",
+            "cargo mutants --workspace --shard 0/8",
+            "cargo mutants --workspace -p sim",
+            "cargo deny check licenses",
+            "cargo deny --exclude-dev check",
+            "cargo vet regenerate exemptions",
+            "tsc -p packages/config/tsconfig.json --showConfig",
+            "tsc -p packages/config/tsconfig.json --listFilesOnly",
+            "tsc src/index.ts",
+            "eslint --max-warnings 0 src/index.ts",
+            "eslint --max-warnings 0 --print-config src/index.ts",
+            "eslint --max-warnings 0 --fix .",
+            "prettier --ignore-path packages/config/prettierignore .",
+            "prettier --check --ignore-path other .",
+            "prettier --check --require-pragma --ignore-path packages/config/prettierignore .",
+            "knip --config packages/config/knip.json --no-exit-code",
+            "api-extractor run --local --config packages/client/api-extractor.json",
+            "turbo run check --filter=!@wishbox/engine",
+            "turbo run check --affected",
+            "node --import ./preload.mjs tools/guard/src/validate.ts --tier quick",
+            "node --require ./preload.cjs tools/guard/src/validate.ts --tier quick",
+            "stryker run ../../packages/config/stryker.config.js --ignoreStatic",
+        ]) {
+            for (const [path, src] of everywhere(command)) {
+                expect(rules(path, src), `${path}: ${command}`).toContain("suppression");
+            }
+        }
+    });
+
+    it("rejects workflow settings that skip or replace a job's run steps", () => {
+        const both = "on: [push, pull_request]";
+        const matrix = [
+            "jobs:",
+            "    quick:",
+            "        strategy:",
+            "            matrix:",
+            '                runner: ["ubuntu-24.04", "ubuntu-24.04-arm"]',
+            "                exclude:",
+            '                    - runner: "ubuntu-24.04-arm"',
+            "        runs-on: ${{ matrix.runner }}",
+            "        steps:",
+            "            - run: pnpm validate --tier quick",
+            "",
+        ].join("\n");
+        const stepShell = [
+            "jobs:",
+            "    quick:",
+            "        runs-on: ubuntu-24.04",
+            "        steps:",
+            '            - shell: "true {0}"',
+            "              run: pnpm validate --tier quick",
+            "",
+        ].join("\n");
+        const stepIf = [
+            "jobs:",
+            "    quick:",
+            "        runs-on: ubuntu-24.04",
+            "        steps:",
+            "            - if: github.event_name == 'never'",
+            "              run: pnpm validate --tier quick",
+            "",
+        ].join("\n");
+        for (const src of [
+            `${both}\ndefaults:\n    run:\n        shell: "true {0}"\n${job([])}`,
+            `${both}\n${job(["        defaults:", "            run:", '                shell: "true {0}"'])}`,
+            `${both}\n${stepShell}`,
+            `${both}\n${job(["        if: github.ref == 'refs/heads/never'"])}`,
+            `${both}\n${stepIf}`,
+            `on:\n    push:\n        branches: [never]\n    pull_request:\n${job([])}`,
+            `on:\n    push:\n        branches-ignore: ["**"]\n    pull_request:\n${job([])}`,
+            `on:\n    push:\n        paths: [docs/**]\n    pull_request:\n${job([])}`,
+            `on:\n    push:\n    pull_request:\n        types: [labeled]\n${job([])}`,
+            `${both}\n${matrix}`,
+        ]) {
+            expect(rules(".github/workflows/ci.yml", src), src).toContain("suppression");
+        }
+    });
+});
+
+describe("the coverage gate reads each language from its own tool (section 6.10)", () => {
+    const made: string[] = [];
+
+    afterEach(() => {
+        for (const dir of made.splice(0)) {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    // Coverage is cargo-llvm-cov for Rust and V8 for TypeScript (6.10), so an Istanbul entry for a
+    // Rust file can't replace llvm-cov's count for it.
+    it("keeps llvm-cov's count for a Rust file that an Istanbul report also names", () => {
+        const dir = mkdtempSync(join(tmpdir(), "wishbox-coverage-"));
+        made.push(dir);
+        mkdirSync(join(dir, "crates/sim/src"), { recursive: true });
+        mkdirSync(join(dir, "coverage"), { recursive: true });
+        const rust = {
+            data: [
+                {
+                    files: [
+                        {
+                            filename: join(dir, "crates/sim/src/step.rs"),
+                            summary: { lines: { count: 100, covered: 10, percent: 10 } },
+                        },
+                    ],
+                },
+            ],
+            type: "llvm.coverage.json.export",
+        };
+        writeFileSync(join(dir, "coverage/rust.json"), JSON.stringify(rust));
+        const forged = {
+            "crates/sim/src/step.rs": {
+                path: "crates/sim/src/step.rs",
+                statementMap: {
+                    "0": { start: { line: 1, column: 0 }, end: { line: 1, column: 1 } },
+                },
+                fnMap: {},
+                branchMap: {},
+                s: { "0": 1 },
+                f: {},
+                b: {},
+            },
+        };
+        writeFileSync(join(dir, "coverage/forged.json"), JSON.stringify(forged));
+        const counts = readCoverage(dir, ["coverage/rust.json", "coverage/forged.json"]);
+        expect(counts.get("crates/sim/src/step.rs")).toEqual({ total: 100, covered: 10 });
+        const budgets = j(
+            "[coverage]\nrust_core_lines = 0.9\nrust_other_lines = 0.5\n",
+            "ts_service_lines = 0.7\nmutation_changed = 0.7\n",
+        );
+        expect(checkCoverage(dir, budgets, counts).some((f) => f.includes("crates/sim"))).toBe(
+            true,
+        );
     });
 });
