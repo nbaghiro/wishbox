@@ -1,0 +1,926 @@
+// The two new-game pipelines of releases-and-turns.md section 3, as the spike runs them.
+// Version 1: one Haiku call, no tools, picks a base and presets and writes set ops inside the
+// version 1 scope; the server builds and validates. Version 2: a Sonnet plan call, then a build
+// loop with `schema`, `catalog`, `example`, `spec_get`, `check`, `look` and `submit`, with at
+// most two repairs. Model calls go over HTTP with fetch, because only packages/agents may import
+// the Anthropic SDK. Every call is metered against the spend cap.
+
+import { readFileSync } from "node:fs";
+import { performance } from "node:perf_hooks";
+import type { Collection, Demo, Op, Recipe } from "./blocks.ts";
+import { COLLECTIONS } from "./blocks.ts";
+import { DEMOS, PRESETS } from "./demos.ts";
+import { nullPolicy, run } from "./interpret.ts";
+import {
+    ACTIONS,
+    BEHAVIOURS,
+    CONDITION_ATOMS,
+    EVENTS,
+    GENERATORS,
+    QUERIES,
+    SCHEMES,
+    WIDGETS,
+    registryIndex,
+} from "./registry.ts";
+import { describe, errorClasses, validate } from "./validate.ts";
+import type { Finding } from "./validate.ts";
+
+const HAIKU = "claude-haiku-5-5";
+const SONNET = "claude-sonnet-5-5";
+// US$ per million tokens: input, output, cache read, cache write (5-minute TTL is 1.25x input).
+const PRICE: Record<string, { input: number; output: number; read: number; write: number }> = {
+    [HAIKU]: { input: 0.1, output: 0.5, read: 0.01, write: 0.125 },
+    [SONNET]: { input: 2, output: 10, read: 0.1, write: 2.5 },
+};
+const CAP_USD = 150;
+const V1_DEADLINE_MS = 3500;
+const V2_DEADLINE_MS = 120000;
+const V2_TOOL_CALLS = 12;
+const V2_REPAIRS = 2;
+const K = 3;
+
+interface Prompt {
+    id: string;
+    text: string;
+    demo?: string;
+    kind?: string;
+}
+
+interface PromptFile {
+    demo: { id: string; demo: string; text: string }[];
+    open: { id: string; kind: string; text: string }[];
+}
+
+export function loadPrompts(): Prompt[] {
+    const file = JSON.parse(
+        readFileSync(new URL("../prompts.json", import.meta.url), "utf8"),
+    ) as PromptFile;
+    for (const d of file.demo) {
+        const demo = DEMOS.find((x) => x.id === d.demo);
+        if (demo?.prompt !== d.text) {
+            throw new Error(`prompts.json and demos.ts disagree on ${d.demo}`);
+        }
+    }
+    return [
+        ...file.demo.map((d) => ({ id: d.id, text: d.text, demo: d.demo })),
+        ...file.open.map((o) => ({ id: o.id, text: o.text, kind: o.kind })),
+    ];
+}
+
+// ---------- building a version from a base, presets and ops ----------
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+export interface ApplyResult {
+    recipe: Recipe;
+    findings: Finding[];
+}
+
+const V1_SET = [
+    /^things\.[a-z0-9-]+\.(look\.[a-z]+|body\.(speed|r|jump))$/,
+    /^stats\.[a-z0-9-]+\.(start|min|max|label|perSecond)$/,
+    /^spaces\.[a-z0-9-]+\.layout\.(seed|params\.[a-z]+)$/,
+    /^look\.(world|finish)$/,
+    /^meta\.title$/,
+    /^spawners\.[a-z0-9-]+\.count$/,
+];
+
+function setPath(r: Recipe, path: string, to: unknown): string | undefined {
+    const parts = path.split(".");
+    let cur: unknown = r;
+    for (let i = 0; i < parts.length - 1; i++) {
+        const key = parts[i] ?? "";
+        if (Array.isArray(cur)) {
+            cur = cur.find(
+                (x: unknown) =>
+                    typeof x === "object" && x !== null && (x as { id?: unknown }).id === key,
+            );
+        } else if (typeof cur === "object" && cur !== null) {
+            const obj = cur as Record<string, unknown>;
+            if (obj[key] === undefined && i < parts.length - 1) {
+                obj[key] = {};
+            }
+            cur = obj[key];
+        }
+        if (cur === undefined) {
+            return `no element "${key}" on the path ${path}`;
+        }
+    }
+    const last = parts[parts.length - 1] ?? "";
+    if (typeof cur !== "object" || cur === null || Array.isArray(cur)) {
+        return `the path ${path} doesn't name a field`;
+    }
+    (cur as Record<string, unknown>)[last] = to;
+    return undefined;
+}
+
+export function applyOps(base: Recipe, ops: Op[], scope: "v1" | "v2"): ApplyResult {
+    const r = clone(base);
+    const findings: Finding[] = [];
+    if (ops.length > 200) {
+        findings.push({ cls: "shape", path: "ops", message: "at most 200 ops per version" });
+    }
+    for (const [i, op] of ops.entries()) {
+        const at = `ops.${String(i)}`;
+        if (op.op === "set") {
+            if (scope === "v1" && !V1_SET.some((re) => re.test(op.path))) {
+                findings.push({
+                    cls: "domain",
+                    path: at,
+                    message: `${op.path} is outside the version 1 scope (releases-and-turns.md 2.3)`,
+                });
+                continue;
+            }
+            const err = setPath(r, op.path, op.to);
+            if (err !== undefined) {
+                findings.push({ cls: "reference", path: at, message: err });
+            }
+        } else if (scope === "v1") {
+            findings.push({
+                cls: "domain",
+                path: at,
+                message: "version 1 writes set ops only; insert presets to add blocks",
+            });
+        } else if (!(COLLECTIONS as readonly string[]).includes(op.collection)) {
+            findings.push({
+                cls: "shape",
+                path: at,
+                message: `no collection ${String(op.collection)}`,
+            });
+        } else {
+            const key = op.collection;
+            const list = (r[key] ?? []) as { id: string }[];
+            if (op.op === "add") {
+                list.push(op.value as { id: string });
+            } else {
+                const n = list.findIndex((x) => x.id === op.id);
+                if (n < 0) {
+                    findings.push({
+                        cls: "reference",
+                        path: at,
+                        message: `no ${key} element ${op.id}`,
+                    });
+                } else {
+                    list.splice(n, 1);
+                }
+            }
+            (r as unknown as Record<string, unknown>)[key] = list;
+        }
+    }
+    return { recipe: r, findings: [...findings, ...validate(r)] };
+}
+
+export function insertPresets(base: Recipe, ids: string[]): { recipe: Recipe; unknown: string[] } {
+    const r = clone(base);
+    const unknown: string[] = [];
+    for (const id of ids.slice(0, 2)) {
+        const p = PRESETS.find((x) => x.id === id);
+        if (p === undefined) {
+            unknown.push(id);
+            continue;
+        }
+        for (const key of [
+            "things",
+            "stats",
+            "rules",
+            "states",
+            "spawners",
+            "schedules",
+            "events",
+        ] as const) {
+            const have = (r[key] ?? []) as { id: string }[];
+            for (const block of (p.blocks[key] ?? []) as { id: string }[]) {
+                if (!have.some((h) => h.id === block.id)) {
+                    have.push(clone(block));
+                }
+            }
+            (r as unknown as Record<string, unknown>)[key] = have;
+        }
+    }
+    return { recipe: r, unknown };
+}
+
+function bases(exclude: string | undefined): Demo[] {
+    return DEMOS.filter((d) => d.id !== exclude);
+}
+
+// The timeout path of section 3.1: match the scrubbed words against the base index's facets.
+export function pickByWords(text: string, exclude: string | undefined): Demo {
+    const words = new Set(text.toLowerCase().split(/[^a-z0-9]+/));
+    let best: Demo | undefined;
+    let score = 0;
+    for (const d of bases(exclude)) {
+        const s =
+            d.facets.words.filter((w) => words.has(w)).length +
+            d.facets.verbs.filter((w) => words.has(w)).length;
+        if (s > score) {
+            score = s;
+            best = d;
+        }
+    }
+    return (
+        best ??
+        DEMOS.find((d) => d.id === "egg-garden" && d.id !== exclude) ??
+        DEMOS[0] ??
+        (() => {
+            throw new Error("no bases");
+        })()
+    );
+}
+
+export function wordFallback(): { id: string; base: string; valid: boolean; runs: boolean }[] {
+    return loadPrompts().map((p) => {
+        const base = pickByWords(p.text, p.demo);
+        const findings = validate(base.recipe);
+        const r = run(base.recipe, 1, nullPolicy, 60);
+        return {
+            id: p.id,
+            base: base.id,
+            valid: findings.length === 0,
+            runs: r.fault === undefined,
+        };
+    });
+}
+
+// ---------- the model calls ----------
+
+interface Usage {
+    input_tokens: number;
+    output_tokens: number;
+    cache_read_input_tokens?: number;
+    cache_creation_input_tokens?: number;
+}
+
+type Block =
+    | { type: "text"; text: string }
+    | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
+    | { type: string };
+
+interface Reply {
+    content: Block[];
+    stop_reason: string;
+    usage: Usage;
+}
+
+interface Call {
+    model: string;
+    ms: number;
+    usage: Usage;
+    usd: number;
+    toolResultChars: number;
+    timedOut: boolean;
+}
+
+class Meter {
+    spent = 0;
+    readonly calls: Call[] = [];
+
+    cost(model: string, u: Usage): number {
+        const p = PRICE[model] ?? { input: 0, output: 0, read: 0, write: 0 };
+        return (
+            (u.input_tokens * p.input +
+                u.output_tokens * p.output +
+                (u.cache_read_input_tokens ?? 0) * p.read +
+                (u.cache_creation_input_tokens ?? 0) * p.write) /
+            1e6
+        );
+    }
+
+    room(): boolean {
+        return this.spent < CAP_USD;
+    }
+}
+
+async function call(
+    meter: Meter,
+    key: string,
+    body: Record<string, unknown>,
+    deadlineMs: number,
+    toolResultChars: number,
+): Promise<Reply | undefined> {
+    const model = String(body["model"]);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+        ctrl.abort();
+    }, deadlineMs);
+    const t0 = performance.now();
+    try {
+        const res = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: {
+                "content-type": "application/json",
+                "x-api-key": key,
+                "anthropic-version": "2023-06-01",
+            },
+            body: JSON.stringify(body),
+            signal: ctrl.signal,
+        });
+        if (!res.ok) {
+            throw new Error(`HTTP ${String(res.status)}: ${await res.text()}`);
+        }
+        const reply = (await res.json()) as Reply;
+        const usd = meter.cost(model, reply.usage);
+        meter.spent += usd;
+        meter.calls.push({
+            model,
+            ms: performance.now() - t0,
+            usage: reply.usage,
+            usd,
+            toolResultChars,
+            timedOut: false,
+        });
+        return reply;
+    } catch (e) {
+        if (ctrl.signal.aborted) {
+            meter.calls.push({
+                model,
+                ms: performance.now() - t0,
+                usage: { input_tokens: 0, output_tokens: 0 },
+                usd: 0,
+                toolResultChars,
+                timedOut: true,
+            });
+            return undefined;
+        }
+        throw e;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function textOf(reply: Reply): string {
+    return reply.content
+        .flatMap((b) => (b.type === "text" && "text" in b ? [b.text] : []))
+        .join("");
+}
+
+function firstJson(text: string): unknown {
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+    if (start < 0 || end <= start) {
+        return undefined;
+    }
+    try {
+        return JSON.parse(text.slice(start, end + 1));
+    } catch {
+        return undefined;
+    }
+}
+
+function baseIndex(exclude: string | undefined): string {
+    const lines = bases(exclude).map(
+        (d) =>
+            `- ${d.id}: ${d.recipe.meta.title}; family ${d.facets.family}; space ${d.facets.space}; control ${d.facets.control}; verbs ${d.facets.verbs.join("/")}; goal ${d.facets.goal}; things ${d.recipe.things.map((t) => t.id).join(", ")}; stats ${d.recipe.stats.map((s) => s.id).join(", ")}`,
+    );
+    return lines.join("\n");
+}
+
+function presetIndex(): string {
+    return PRESETS.map(
+        (p) =>
+            `- ${p.id}: ${p.doc} (from ${p.from}; adds ${[...(p.blocks.things ?? []).map((t) => t.id), ...(p.blocks.rules ?? []).map((r) => `rule ${r.id}`)].join(", ")})`,
+    ).join("\n");
+}
+
+const V1_SYSTEM = (
+    exclude: string | undefined,
+): string => `You turn a child's game idea into version 1 of a game for Wishbox, a game maker for ages 7 to 12.
+You don't write a recipe. You pick the closest base game, at most two presets, and set ops that give it the child's cast, look and numbers.
+
+Reply with one JSON object and nothing else:
+{"intent": {"facets": {"family": string, "space": string, "control": string, "goal": string, "players": number}, "cast": string[], "mustHave": string[] (at most 3: the cast the child named and what they said happens), "niceToHave": string[], "avoid": string[]},
+ "base": "<base id>", "presets": ["<preset id>", ...], "ops": [{"op": "set", "path": "<collection>.<element id>.<field>...", "to": <value>}]}
+
+Version 1 may only set: things.<id>.look.character|part|prop|shape|tint, things.<id>.body.speed|r|jump, stats.<id>.start|min|max|label|perSecond, spaces.<id>.layout.seed|params.<name>, spawners.<id>.count, look.world, look.finish, meta.title.
+Lengths are world units (1 is about a metre). Speeds 0.5 to 12. Keep numbers near the base's own.
+
+Bases:
+${baseIndex(exclude)}
+
+Presets:
+${presetIndex()}
+
+Registry:
+${registryIndex()}`;
+
+export interface V1Run {
+    prompt: string;
+    k: number;
+    base: string | undefined;
+    presets: string[];
+    timedOut: boolean;
+    parsed: boolean;
+    valid: boolean;
+    classes: Record<string, number>;
+    ms: number;
+    mustHave: string[];
+    recipe: Recipe | undefined;
+}
+
+async function versionOne(meter: Meter, key: string, p: Prompt, k: number): Promise<V1Run> {
+    const exclude = p.demo;
+    const reply = await call(
+        meter,
+        key,
+        {
+            model: HAIKU,
+            max_tokens: 600,
+            thinking: { type: "disabled" },
+            output_config: { effort: "low" },
+            system: [
+                { type: "text", text: V1_SYSTEM(exclude), cache_control: { type: "ephemeral" } },
+            ],
+            messages: [{ role: "user", content: p.text }],
+        },
+        V1_DEADLINE_MS,
+        0,
+    );
+    const ms = meter.calls[meter.calls.length - 1]?.ms ?? 0;
+    const out =
+        reply === undefined
+            ? undefined
+            : (firstJson(textOf(reply)) as
+                  | {
+                        base?: string;
+                        presets?: string[];
+                        ops?: Op[];
+                        intent?: { mustHave?: string[] };
+                    }
+                  | undefined);
+    const fallbackBase = pickByWords(p.text, exclude);
+    const base =
+        bases(exclude).find((d) => d.id === out?.base) ??
+        (out === undefined ? fallbackBase : undefined);
+    if (base === undefined) {
+        return {
+            prompt: p.id,
+            k,
+            base: out?.base,
+            presets: [],
+            timedOut: false,
+            parsed: true,
+            valid: false,
+            classes: { reference: 1 },
+            ms,
+            mustHave: [],
+            recipe: undefined,
+        };
+    }
+    const inserted = insertPresets(base.recipe, out?.presets ?? []);
+    const applied = applyOps(inserted.recipe, out?.ops ?? [], "v1");
+    const findings = [
+        ...inserted.unknown.map((u) => ({
+            cls: "reference" as const,
+            path: "presets",
+            message: `no preset ${u}`,
+        })),
+        ...applied.findings,
+    ];
+    return {
+        prompt: p.id,
+        k,
+        base: base.id,
+        presets: out?.presets ?? [],
+        timedOut: reply === undefined,
+        parsed: out !== undefined,
+        valid: findings.length === 0,
+        classes: errorClasses(findings),
+        ms,
+        mustHave: out?.intent?.mustHave ?? [],
+        recipe: applied.recipe,
+    };
+}
+
+// ---------- version 2 ----------
+
+const TOOLS = [
+    {
+        name: "schema",
+        description: "The block schema as TypeScript types (stored and draft forms).",
+        input_schema: { type: "object", properties: {}, additionalProperties: false },
+    },
+    {
+        name: "catalog",
+        description: "Registry entries of one kind with parameters and docs.",
+        input_schema: {
+            type: "object",
+            properties: {
+                kind: {
+                    type: "string",
+                    enum: [
+                        "events",
+                        "conditions",
+                        "queries",
+                        "actions",
+                        "behaviours",
+                        "widgets",
+                        "schemes",
+                        "generators",
+                        "presets",
+                    ],
+                },
+            },
+            required: ["kind"],
+            additionalProperties: false,
+        },
+    },
+    {
+        name: "example",
+        description: "A golden game's full recipe by id.",
+        input_schema: {
+            type: "object",
+            properties: { id: { type: "string" } },
+            required: ["id"],
+            additionalProperties: false,
+        },
+    },
+    {
+        name: "spec_get",
+        description:
+            "A spec section: conditions (text grammar), stat-refs (stat reference defaults), selectors.",
+        input_schema: {
+            type: "object",
+            properties: {
+                topic: { type: "string", enum: ["conditions", "stat-refs", "selectors"] },
+            },
+            required: ["topic"],
+            additionalProperties: false,
+        },
+    },
+    {
+        name: "check",
+        description: "Apply ops to version 1 and validate. Returns the errors, or ok.",
+        input_schema: {
+            type: "object",
+            properties: { ops: { type: "array", items: { type: "object" } } },
+            required: ["ops"],
+            additionalProperties: false,
+        },
+    },
+    {
+        name: "look",
+        description:
+            "Text look checks on the draft: looks present, hero size, hazards distinct from pickups.",
+        input_schema: {
+            type: "object",
+            properties: { ops: { type: "array", items: { type: "object" } } },
+            required: ["ops"],
+            additionalProperties: false,
+        },
+    },
+    {
+        name: "submit",
+        description: "Submit the final ops for version 2.",
+        input_schema: {
+            type: "object",
+            properties: { ops: { type: "array", items: { type: "object" } } },
+            required: ["ops"],
+            additionalProperties: false,
+        },
+    },
+];
+
+function specSection(file: string, heading: string): string {
+    const text = readFileSync(new URL(`../../../docs/spec/${file}`, import.meta.url), "utf8");
+    const at = text.indexOf(heading);
+    if (at < 0) {
+        return "";
+    }
+    const next = text.indexOf("\n### ", at + heading.length);
+    return text.slice(at, next < 0 ? undefined : next);
+}
+
+function lookChecks(r: Recipe): string[] {
+    const out: string[] = [];
+    for (const t of r.things) {
+        if (Object.keys(t.look).length === 0) {
+            out.push(`${t.id} has no look`);
+        }
+    }
+    for (const seat of r.players.seats) {
+        const h = r.things.find((t) => t.id === seat.hero);
+        if (h !== undefined && (h.body.r ?? 0.4) < 0.3) {
+            out.push(`the hero ${h.id} is small on a phone (r below 0.3)`);
+        }
+    }
+    const looks = new Map<string, string>();
+    for (const t of r.things) {
+        const l = JSON.stringify(t.look);
+        const prev = looks.get(l);
+        if (prev !== undefined) {
+            out.push(`${t.id} and ${prev} look the same`);
+        }
+        looks.set(l, t.id);
+    }
+    return out.length === 0 ? ["ok"] : out;
+}
+
+function tool(
+    name: string,
+    input: Record<string, unknown>,
+    v1: Recipe,
+    exclude: string | undefined,
+): string {
+    const ops = (input["ops"] ?? []) as Op[];
+    switch (name) {
+        case "schema":
+            return readFileSync(new URL("./blocks.ts", import.meta.url), "utf8");
+        case "catalog": {
+            const lists: Record<string, unknown> = {
+                events: EVENTS,
+                conditions: CONDITION_ATOMS,
+                queries: QUERIES,
+                actions: ACTIONS,
+                behaviours: BEHAVIOURS,
+                widgets: WIDGETS,
+                schemes: SCHEMES,
+                generators: GENERATORS,
+                presets: PRESETS,
+            };
+            return JSON.stringify(lists[String(input["kind"])] ?? []);
+        }
+        case "example": {
+            const d = bases(exclude).find((x) => x.id === input["id"]);
+            return d === undefined
+                ? `no example ${String(input["id"])}; examples: ${bases(exclude)
+                      .map((x) => x.id)
+                      .join(", ")}`
+                : JSON.stringify(d.recipe);
+        }
+        case "spec_get":
+            return input["topic"] === "conditions"
+                ? specSection("rules.md", "### 2.2")
+                : input["topic"] === "stat-refs"
+                  ? specSection("rules.md", "### 1.2")
+                  : specSection("rules.md", "### 1.1");
+        case "check": {
+            const f = applyOps(v1, ops, "v2").findings;
+            return f.length === 0 ? "ok" : describe(f);
+        }
+        case "look":
+            return lookChecks(applyOps(v1, ops, "v2").recipe).join("\n");
+        default:
+            return `no tool ${name}`;
+    }
+}
+
+const RUNGS = [
+    "parameter",
+    "preset",
+    "combination",
+    "module",
+    "art",
+    "reinterpretation",
+    "not-yet",
+];
+
+export interface V2Run {
+    prompt: string;
+    k: number;
+    plan: { needs: { need: string; rung: string; mustHave?: string }[] } | undefined;
+    submits: { valid: boolean; classes: Record<string, number> }[];
+    validFirst: boolean;
+    validAfter1: boolean;
+    validAfter2: boolean;
+    toolCalls: number;
+    ms: number;
+    timedOut: boolean;
+    runs60: boolean | undefined;
+    idleWins: boolean | undefined;
+    recipe: Recipe | undefined;
+}
+
+async function versionTwo(
+    meter: Meter,
+    key: string,
+    p: Prompt,
+    k: number,
+    v1: Recipe,
+): Promise<V2Run> {
+    const t0 = performance.now();
+    const exclude = p.demo;
+    const result: V2Run = {
+        prompt: p.id,
+        k,
+        plan: undefined,
+        submits: [],
+        validFirst: false,
+        validAfter1: false,
+        validAfter2: false,
+        toolCalls: 0,
+        ms: 0,
+        timedOut: false,
+        runs60: undefined,
+        idleWins: undefined,
+        recipe: undefined,
+    };
+    const system = `You build version 2 of a child's game for Wishbox from version 1, by writing ops: {"op":"set","path":"<collection>.<id>.<field>","to":v}, {"op":"add","collection":"rules","value":{...}}, {"op":"remove","collection":"things","id":"..."}.
+Use the generic blocks; no field exists for one genre. Conditions may be written in the text form (spec_get conditions). Use check before submit. Submit once with the full op list.
+Registry:
+${registryIndex()}
+Presets:
+${presetIndex()}`;
+    const planReply = await call(
+        meter,
+        key,
+        {
+            model: SONNET,
+            max_tokens: 1500,
+            output_config: { effort: "low" },
+            system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+            messages: [
+                {
+                    role: "user",
+                    content: `Child's request: ${p.text}\n\nVersion 1 is this recipe:\n${JSON.stringify(v1)}\n\nList the needs as JSON {"needs":[{"need":"...","rung":"parameter|preset|combination|module|art|reinterpretation|not-yet","mustHave":"..."}]} and nothing else.`,
+                },
+            ],
+        },
+        V2_DEADLINE_MS,
+        0,
+    );
+    if (planReply !== undefined) {
+        const plan = firstJson(textOf(planReply)) as V2Run["plan"];
+        if (plan !== undefined && Array.isArray(plan.needs)) {
+            result.plan = { needs: plan.needs.filter((n) => RUNGS.includes(n.rung)) };
+        }
+    }
+    const messages: { role: "user" | "assistant"; content: unknown }[] = [
+        {
+            role: "user",
+            content: `Child's request: ${p.text}\nPlan: ${JSON.stringify(result.plan ?? {})}\nVersion 1:\n${JSON.stringify(v1)}\nBuild version 2 with the tools, then call submit.`,
+        },
+    ];
+    let repairs = 0;
+    while (result.toolCalls < V2_TOOL_CALLS && meter.room()) {
+        const left = V2_DEADLINE_MS - (performance.now() - t0);
+        if (left <= 0) {
+            result.timedOut = true;
+            break;
+        }
+        const reply = await call(
+            meter,
+            key,
+            {
+                model: SONNET,
+                max_tokens: 12000,
+                output_config: { effort: "medium" },
+                system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+                tools: TOOLS,
+                messages,
+            },
+            left,
+            0,
+        );
+        if (reply === undefined) {
+            result.timedOut = true;
+            break;
+        }
+        messages.push({ role: "assistant", content: reply.content });
+        const uses = reply.content.filter(
+            (
+                b,
+            ): b is {
+                type: "tool_use";
+                id: string;
+                name: string;
+                input: Record<string, unknown>;
+            } => b.type === "tool_use",
+        );
+        if (uses.length === 0) {
+            break;
+        }
+        const results: {
+            type: "tool_result";
+            tool_use_id: string;
+            content: string;
+            is_error?: boolean;
+        }[] = [];
+        let done = false;
+        for (const u of uses) {
+            result.toolCalls++;
+            if (u.name === "submit") {
+                const applied = applyOps(v1, (u.input["ops"] ?? []) as Op[], "v2");
+                const valid = applied.findings.length === 0;
+                result.submits.push({ valid, classes: errorClasses(applied.findings) });
+                if (valid || repairs >= V2_REPAIRS) {
+                    result.recipe = valid ? applied.recipe : undefined;
+                    done = true;
+                    results.push({
+                        type: "tool_result",
+                        tool_use_id: u.id,
+                        content: valid ? "accepted" : describe(applied.findings),
+                        is_error: !valid,
+                    });
+                } else {
+                    repairs++;
+                    results.push({
+                        type: "tool_result",
+                        tool_use_id: u.id,
+                        content: `rejected; fix and submit again:\n${describe(applied.findings)}`,
+                        is_error: true,
+                    });
+                }
+            } else {
+                results.push({
+                    type: "tool_result",
+                    tool_use_id: u.id,
+                    content: tool(u.name, u.input, v1, exclude),
+                });
+            }
+        }
+        const last = meter.calls[meter.calls.length - 1];
+        if (last !== undefined) {
+            last.toolResultChars = results.reduce((a, r) => a + r.content.length, 0);
+        }
+        messages.push({ role: "user", content: results });
+        if (done) {
+            break;
+        }
+    }
+    const firsts = result.submits;
+    result.validFirst = firsts[0]?.valid === true;
+    result.validAfter1 = result.validFirst || firsts[1]?.valid === true;
+    result.validAfter2 = result.validAfter1 || firsts[2]?.valid === true;
+    if (result.recipe !== undefined) {
+        const r60 = run(result.recipe, 1, nullPolicy, 60);
+        const idle = run(result.recipe, 1, nullPolicy, 300);
+        result.runs60 = r60.fault === undefined;
+        result.idleWins = idle.outcome === "won";
+    }
+    result.ms = performance.now() - t0;
+    return result;
+}
+
+async function review(
+    meter: Meter,
+    key: string,
+    p: Prompt,
+    recipe: Recipe,
+): Promise<number | undefined> {
+    const reply = await call(
+        meter,
+        key,
+        {
+            model: SONNET,
+            max_tokens: 300,
+            output_config: { effort: "low" },
+            messages: [
+                {
+                    role: "user",
+                    content: `A child asked for: "${p.text}". Here is the game recipe that was built:\n${JSON.stringify(recipe)}\nRate 1 to 5 how well it is what the child asked for (5 = exactly). Reply as JSON {"score": n, "why": "..."} only.`,
+                },
+            ],
+        },
+        60000,
+        0,
+    );
+    const out =
+        reply === undefined
+            ? undefined
+            : (firstJson(textOf(reply)) as { score?: number } | undefined);
+    return out?.score;
+}
+
+export async function runLive(machine: Record<string, string | number>): Promise<unknown> {
+    const key = process.env["ANTHROPIC_API_KEY"];
+    if (key === undefined || key === "") {
+        return { machine, ran: false, reason: "not run: no ANTHROPIC_API_KEY in the environment" };
+    }
+    const meter = new Meter();
+    const prompts = loadPrompts();
+    const v1: V1Run[] = [];
+    const v2: V2Run[] = [];
+    const reviews: { prompt: string; k: number; score: number | undefined }[] = [];
+    let stopped: string | undefined;
+    for (const p of prompts) {
+        for (let k = 1; k <= K; k++) {
+            if (!meter.room()) {
+                stopped = `spend cap of US$${String(CAP_USD)} reached at ${p.id} run ${String(k)}`;
+                break;
+            }
+            const one = await versionOne(meter, key, p, k);
+            v1.push(one);
+            const base = one.recipe ?? pickByWords(p.text, p.demo).recipe;
+            const two = await versionTwo(meter, key, p, k, base);
+            v2.push(two);
+            if (two.recipe !== undefined && meter.room()) {
+                reviews.push({ prompt: p.id, k, score: await review(meter, key, p, two.recipe) });
+            }
+            two.recipe = undefined;
+            one.recipe = undefined;
+        }
+        if (stopped !== undefined) {
+            break;
+        }
+    }
+    return {
+        machine,
+        ran: true,
+        stopped: stopped ?? null,
+        spentUsd: meter.spent,
+        calls: meter.calls,
+        v1,
+        v2,
+        reviews,
+    };
+}

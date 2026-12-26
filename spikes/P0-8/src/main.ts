@@ -1,0 +1,160 @@
+// The spike's entry. `node src/main.ts offline` runs every measurement that needs no model call
+// over the twenty hand-written demos; `node src/main.ts live` runs the two pipelines over the
+// prompt set when an API key is present, under the spend cap. Results go to results/*.json.
+
+import { mkdirSync, writeFileSync } from "node:fs";
+import { cpus, totalmem } from "node:os";
+import { performance } from "node:perf_hooks";
+import type { Recipe } from "./blocks.ts";
+import { DEMOS } from "./demos.ts";
+import { botPolicy, nullPolicy, run } from "./interpret.ts";
+import { runLive, wordFallback } from "./pipelines.ts";
+import { staticPass } from "./static-pass.ts";
+import { errorClasses, validate } from "./validate.ts";
+
+const RESULTS = new URL("../results/", import.meta.url);
+
+function machine(): Record<string, string | number> {
+    return {
+        cpu: cpus()[0]?.model ?? "unknown",
+        cores: cpus().length,
+        memoryGb: Math.round(totalmem() / 2 ** 30),
+        node: process.version,
+        platform: `${process.platform} ${process.arch}`,
+    };
+}
+
+function save(name: string, data: unknown): void {
+    mkdirSync(RESULTS, { recursive: true });
+    writeFileSync(new URL(name, RESULTS), `${JSON.stringify(data, null, 4)}\n`);
+}
+
+function median(xs: number[]): number {
+    const s = [...xs].sort((a, b) => a - b);
+    const m = Math.floor(s.length / 2);
+    return s.length % 2 === 1 ? (s[m] ?? 0) : ((s[m - 1] ?? 0) + (s[m] ?? 0)) / 2;
+}
+
+// Each demo is run on seeds 1 to 3: 60 s with the scripted bot for the fault check, then up to
+// 300 s with no input and with the bot for the outcome checks.
+function offline(): void {
+    const demos = DEMOS.map((d) => {
+        const findings = validate(d.recipe);
+        const seeds = [1, 2, 3].map((seed) => {
+            const sixty = run(d.recipe, seed, botPolicy(d.bot), 60);
+            const idle = run(d.recipe, seed, nullPolicy, 300);
+            const bot = run(d.recipe, seed, botPolicy(d.bot), 300);
+            return {
+                seed,
+                sixtyFault: sixty.fault ?? null,
+                idle: {
+                    outcome: idle.outcome,
+                    seconds: Math.round(idle.seconds),
+                    fault: idle.fault ?? null,
+                },
+                bot: {
+                    outcome: bot.outcome,
+                    winner: bot.winner ?? null,
+                    seconds: Math.round(bot.seconds),
+                    fault: bot.fault ?? null,
+                },
+            };
+        });
+        const report = staticPass(d.recipe);
+        const times: number[] = [];
+        for (let i = 0; i < 25; i++) {
+            staticPass(d.recipe);
+        }
+        for (let i = 0; i < 200; i++) {
+            const t0 = performance.now();
+            staticPass(d.recipe);
+            times.push(performance.now() - t0);
+        }
+        return {
+            id: d.id,
+            valid: findings.length === 0,
+            findings,
+            classes: errorClasses(findings),
+            seeds,
+            static: {
+                ...report,
+                medianMs: median(times),
+                p95Ms: [...times].sort((a, b) => a - b)[Math.floor(times.length * 0.95)] ?? 0,
+            },
+        };
+    });
+    const fallback = wordFallback();
+    save("offline.json", {
+        machine: machine(),
+        when: new Date().toISOString(),
+        demos,
+        fallback,
+        pressure: pressure(DEMOS.map((d) => d.recipe)),
+    });
+}
+
+// Schema pressure over the demos: fields only one game uses, and atoms only one game uses.
+function pressure(recipes: Recipe[]): {
+    fieldsUsedOnce: Record<string, string>;
+    atomsUsedOnce: Record<string, string>;
+} {
+    const fieldUse = new Map<string, Set<string>>();
+    const atomUse = new Map<string, Set<string>>();
+    const note = (m: Map<string, Set<string>>, k: string, game: string): void => {
+        const s = m.get(k) ?? new Set<string>();
+        s.add(game);
+        m.set(k, s);
+    };
+    const walk = (v: unknown, path: string, game: string): void => {
+        if (Array.isArray(v)) {
+            for (const x of v) {
+                walk(x, path, game);
+            }
+        } else if (typeof v === "object" && v !== null) {
+            for (const [k, x] of Object.entries(v)) {
+                if (path.startsWith("rules.do") && k === "act") {
+                    note(atomUse, `action:${String(x)}`, game);
+                }
+                if (k === "use") {
+                    note(atomUse, `behaviour:${String(x)}`, game);
+                }
+                if (k === "scheme") {
+                    note(atomUse, `scheme:${String(x)}`, game);
+                }
+                if (k === "widget") {
+                    note(atomUse, `widget:${String(x)}`, game);
+                }
+                if (k === "generator") {
+                    note(atomUse, `generator:${String(x)}`, game);
+                }
+                const p = path === "" ? k : `${path}.${k}`;
+                note(fieldUse, p, game);
+                walk(x, p, game);
+            }
+        }
+    };
+    for (const r of recipes) {
+        walk(r, "", r.meta.title);
+    }
+    const once = (m: Map<string, Set<string>>): Record<string, string> =>
+        Object.fromEntries(
+            [...m]
+                .filter(
+                    ([k, s]) =>
+                        s.size === 1 && !k.startsWith("rules.when.") && !k.includes(".params."),
+                )
+                .map(([k, s]) => [k, [...s][0] ?? ""]),
+        );
+    return { fieldsUsedOnce: once(fieldUse), atomsUsedOnce: once(atomUse) };
+}
+
+const mode = process.argv[2];
+if (mode === "offline") {
+    offline();
+} else if (mode === "live") {
+    const out = await runLive(machine());
+    save("live.json", out);
+} else {
+    process.stderr.write("usage: node src/main.ts offline | live\n");
+    process.exitCode = 2;
+}
