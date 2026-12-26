@@ -1,11 +1,13 @@
 import { fileURLToPath } from "node:url";
 import js from "@eslint/js";
+import { defineConfig } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
-const typescript = ["ts", "tsx", "mts", "cts"];
+// tsc type-checks the JavaScript as well, so every script gets the typed rules and boundaries.
+const scripts = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 
 const owned = [
     { names: ["drizzle-orm", "drizzle-kit", "pg"], owner: "packages/db" },
@@ -24,6 +26,7 @@ const forbidden = [
 ];
 
 // Each file matches one ownership block, since a later block replaces an earlier rule setting.
+/** @type {(except: string) => import("eslint").Linter.RuleEntry} */
 const ownershipRule = (except) => [
     "error",
     {
@@ -37,18 +40,19 @@ const ownershipRule = (except) => [
 
 const ownership = [
     {
-        files: typescript.map((ext) => `**/*.${ext}`),
+        files: scripts.map((ext) => `**/*.${ext}`),
         ignores: owned.map(({ owner }) => `${owner}/**`),
         rules: { "no-restricted-imports": ownershipRule("") },
     },
     ...owned.map(({ owner }) => ({
-        files: typescript.map((ext) => `${owner}/**/*.${ext}`),
+        files: scripts.map((ext) => `${owner}/**/*.${ext}`),
         rules: { "no-restricted-imports": ownershipRule(owner) },
     })),
 ];
 
+/** @type {import("eslint").Linter.Config[]} */
 const boundaries = forbidden.map(({ files, names }) => ({
-    files: files.flatMap((glob) => typescript.map((ext) => `${glob}/*.${ext}`)),
+    files: files.flatMap((glob) => scripts.map((ext) => `${glob}/*.${ext}`)),
     rules: {
         "@typescript-eslint/no-restricted-imports": [
             "error",
@@ -57,7 +61,7 @@ const boundaries = forbidden.map(({ files, names }) => ({
     },
 }));
 
-export default tseslint.config(
+export default defineConfig(
     {
         ignores: [
             "**/node_modules/**",
@@ -88,7 +92,7 @@ export default tseslint.config(
         languageOptions: { sourceType: "commonjs" },
     },
     {
-        files: typescript.map((ext) => `**/*.${ext}`),
+        files: scripts.map((ext) => `**/*.${ext}`),
         extends: [tseslint.configs.strictTypeChecked],
         languageOptions: {
             parserOptions: {

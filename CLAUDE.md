@@ -9,11 +9,16 @@ day to day; where it and the plan differ, the plan wins.
 
 These are owned by the founder through `CODEOWNERS`. On a unit branch, the tests agent reports
 the commit its work ends at, and the reviewer runs `guard --protected <that commit>` on the
-branch. It lists every file below that changed, moved or was deleted after that commit, and any
-listed file fails review, so a build agent stops and asks for an approved change instead. Inline
-Rust tests count as test files too: the `#[cfg(test)]` items, bare `#[test]` items, `tests`
-modules and doctests already in a `src/` file may not change after that commit, and neither may a
-file that one of those test modules loads by name or `#[path]`.
+branch. The branch's own `tools/guard/src` is build code it may have changed, so the reviewer runs
+the guard from that commit instead: `git worktree add <dir> <that commit>`, `pnpm install
+--offline` in `<dir>`, then `node <dir>/tools/guard/src/cli.ts --protected <that commit>` from the
+branch's checkout. It lists every file below that changed, moved or was deleted after that
+commit, and any listed file fails review, so a build agent stops and asks for an approved change
+instead. Inline Rust tests count as test files too: the `#[cfg(test)]` items with the attributes
+above them, bare `#[test]` items, `tests` modules and doctests already in a `src/` file may not
+change after that commit, and neither may a file that one of those test modules loads by name or
+`#[path]`, the `mod` line that compiles a file holding them, a package's `api-extractor.json` or
+a path a suite `needs`.
 
 - `budgets.toml`
 - `harness/corpus/known-failures.toml` and the rest of `harness/corpus/` (expected verdicts,
@@ -61,33 +66,54 @@ table and rejects a manifest that turns off a test target.
   `pnpm-workspace.yaml` or `.npmrc`, and an `api-extractor.json` that turns off or moves the
   API report.
 - Rustflags in any variable or Cargo config never lower a lint or add a crate attribute
-  (`-Zcrate-attr`), and nothing sets a rustc wrapper, `CLIPPY_CONF_DIR`, `RUSTUP_TOOLCHAIN` or
-  `NODE_OPTIONS`. The commands in `harness/suites.toml`, `package.json` scripts, workflows,
+  (`-Zcrate-attr`), and nothing sets a rustc wrapper, `CLIPPY_CONF_DIR`, `RUSTUP_TOOLCHAIN`,
+  `NODE_OPTIONS`, a test runner (`runner`, `CARGO_TARGET_<triple>_RUNNER`), a cargo alias other
+  than `wasm` (`CARGO_ALIAS_*` included), `[env]`, `PROPTEST_*` or pnpm's script shell
+  (`scriptShell`, `pnpm_config_script_shell`). The guard reads Cargo configs as Cargo parses them,
+  escapes and quoted keys included, and no `mutants.toml` exists. The commands in `harness/suites.toml`, `package.json` scripts, workflows,
   hooks, shell scripts with or without an extension, and the strings a script hands to `exec` or
   `spawn` never lower a lint, swallow a failure (`|| true`, `; exit 0`, a pipe into `cat` or
   `tee`, `if`, `!`, `&`, `set +e`, `continue-on-error`) or pass a flag that narrows a check
   (`--passWithNoTests`, `-t`, `--quiet`, `--noCheck`, `--dry`, `cargo test --lib`, clippy
-  without `--all-targets`, `cargo fmt` without `--check`, and the like); a workflow job never
-  has a constant `if: false` and a trigger never filters paths. The guard checks each.
+  without `--all-targets`, `cargo fmt` without `--check`, and the like), and each runs over the
+  whole tree: no file or test-name filters, `-p`, `--shard`, `--changed`, `--filter` other than a
+  git range, `cargo deny check <one>`, `knip --no-exit-code`, `api-extractor --local` or `node
+  --import`. A suite or script never starts with `true`, `:`, `exit` or `echo`, and a hook never
+  ends early with `exit` or `exec true`. A workflow job or step has no `if` other than `always()`
+  or a matrix switch, no `shell` other than `bash`, no matrix `exclude`, and a trigger never filters
+  paths, branches, tags or event types. The guard checks each.
 - Every crate and tool manifest has `[lints] workspace = true`, lowers no level in any TOML form
   and turns off no test target (`test = false`, `doctest = false`, `autotests = false`,
   `required-features` on a test); the guard fails one that does. The root table denies every
   lint A8 and abi-v1.md 2.4 name.
 - No code is compiled only for clippy, only outside it or only outside coverage (`cfg(clippy)`,
-  `cfg(not(coverage))`), and `include!` takes only a `.rs` file, so the guard sees all the Rust
-  that builds.
+  `cfg(not(coverage))`), no `cfg_select!`, no cfg that is never true (`cfg(any())`), no
+  attribute built from a macro argument, and `include!` and `#[path]` take only a `.rs` file, so
+  the guard sees all the Rust that builds. The rust suite runs clippy in the dev and release
+  profiles and for `wasm32-unknown-unknown`, with `--all-features`.
 - Comments only where the code can't say it.
-- No suppressions of any kind: no `#[allow]`, `#[expect]`, `eslint-disable`, `@ts-ignore`,
-  `@ts-expect-error`, `@ts-nocheck`, `any` or `as unknown as`, and no coverage or mutation
-  directives (Stryker, V8, c8 and Istanbul comments, `#[coverage(off)]`, `#[mutants::skip]`).
-  Fix the code instead. The guard has no override flag.
-- Rust: no `HashMap` or `HashSet` (use `BTreeMap` and `BTreeSet`), no float functions such as
+- No suppressions of any kind: no `#[allow]`, `#[expect]`, `#[warn]`, clippy tool attributes such
+  as `#![clippy::msrv]`, `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck` (in any
+  case), `any`, `as unknown as` or `as never as`, no coverage or mutation directives (Stryker, V8,
+  c8 and Istanbul comments, `#[coverage(off)]`, `#[mutants::skip]`), no knip `@public` or
+  `@internal` tags, no `[package.metadata.cargo-machete]`, and no skipped, conditional or focused
+  test (`it.skip`, `describe.skipIf`, `.only`, `#[ignore]`). Fix the code instead. The guard has
+  no override flag.
+- A crate's library is its `src/lib.rs` and a package exports only its `src/index.ts`, so `[lib]
+  path` and `exports` never move off the frozen entry file. Nothing is tracked in a `dist/` or
+  `*coverage/` folder, which the checks skip, and coverage counts Rust only from llvm-cov and
+  TypeScript only from V8.
+- Rust: no `HashMap`, `HashSet` or `RandomState` (use `BTreeMap` and `BTreeSet`), no float functions such as
   `f64::sin` outside `crates/sim/src/math.rs`, no `f32` in `sim`, `script` or `lumen` outside
   `math.rs`, no `unwrap`, `expect` or `panic` outside tests, and no `unsafe` outside
   `crates/engine/src/abi.rs`.
-- TypeScript: no `console` in app code, no mocking libraries or stand-ins (`vi.mock`,
-  `jest.mock`, `vi.stubGlobal`, `.mockReturnValue` and the other canned returns, node:test's
-  `mock`, `sinon`, `msw`, `nock`, undici's `MockAgent`, `mockall` in Rust).
+- TypeScript: no `console` in app code, no mocking libraries or stand-ins (`vi.mock` and
+  `vitest.mock`, `vi.importMock`, `jest.mock`, `vi.stubGlobal`, `vi.fn` with an implementation,
+  fake timers, assigning to `globalThis`, `.mockReturnValue` and the other canned returns,
+  node:test's `mock`, `sinon` and `@sinonjs/fake-timers`, `msw`, `nock`, `fetch-mock`,
+  `vitest-mock-extended`, undici's `MockAgent`, `mockall` and `mockito` in Rust). JavaScript files
+  are type-checked and linted with the typed rules like TypeScript, and an import or `require`
+  outside tests names its module with a literal.
 - Import rules are in monorepo.md under "Packages and apps", and the guard enforces them: only
   `engine` loads wasm, only `db` imports Drizzle and `pg`, only `agents` imports the Anthropic
   SDK, only `mechanics` imports `typescript`, `client` imports no business rules, `overlays`

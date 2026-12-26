@@ -1,7 +1,9 @@
 {
     "extends": "./tsconfig.base.json",
     "compilerOptions": {
-        "types": ["node"]
+        "types": ["node"],
+        "allowJs": true,
+        "checkJs": true
     },
     "include": [
         "../../packages/**/*.ts",
@@ -24,7 +26,38 @@
         "../../evals/**/*.cts",
         "../../fuzz/**/*.ts",
         "../../fuzz/**/*.mts",
-        "../../fuzz/**/*.cts"
+        "../../fuzz/**/*.cts",
+        "../../packages/**/*.js",
+        "../../packages/**/*.mjs",
+        "../../packages/**/*.cjs",
+        "../../packages/**/*.jsx",
+        "../../apps/**/*.js",
+        "../../apps/**/*.mjs",
+        "../../apps/**/*.cjs",
+        "../../apps/**/*.jsx",
+        "../../tools/**/*.js",
+        "../../tools/**/*.mjs",
+        "../../tools/**/*.cjs",
+        "../../tools/**/*.jsx",
+        "../../harness/**/*.js",
+        "../../harness/**/*.mjs",
+        "../../harness/**/*.cjs",
+        "../../harness/**/*.jsx",
+        "../../evals/**/*.js",
+        "../../evals/**/*.mjs",
+        "../../evals/**/*.cjs",
+        "../../evals/**/*.jsx",
+        "../../fuzz/**/*.js",
+        "../../fuzz/**/*.mjs",
+        "../../fuzz/**/*.cjs",
+        "../../fuzz/**/*.jsx",
+        "../../eslint.config.js"
     ],
-    "exclude": ["../../**/node_modules", "../../**/dist"]
+    "exclude": [
+        "../../**/node_modules",
+        "../../**/dist",
+        "../../**/coverage",
+        "../../**/.stryker-tmp",
+        "../../**/stryker-setup-*.js"
+    ]
 }
