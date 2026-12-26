@@ -30,6 +30,15 @@ export interface Compiled {
     // (undocumented)
     readonly header: {
         readonly apiMajor: number;
+        readonly name: string;
+        readonly attach: "instance" | "game";
+        readonly inputs: readonly string[];
+        readonly random: readonly string[];
+        readonly needs: readonly {
+            readonly id: string;
+            readonly kind: string;
+            readonly access: readonly string[];
+        }[];
     };
 }
 
