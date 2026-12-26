@@ -1,0 +1,18 @@
+{
+    "name": "@wishbox/budgets",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "budgets": "vitest run"
+    },
+    "dependencies": {
+        "@wishbox/engine": "workspace:*"
+    },
+    "devDependencies": {
+        "@types/node": "26.6.12",
+        "smol-toml": "1.9.1",
+        "vitest": "5.1.2",
+        "yaml": "2.9.1"
+    }
+}
