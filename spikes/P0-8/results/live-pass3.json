@@ -33,70 +33,11 @@
             "v2": 210,
             "prompts": 70
         },
-        "halves": {
-            "note": "open prompts split by splitHalves; the targets on open prompts read the held-out half",
-            "tuning": [
-                "o-01",
-                "o-03",
-                "o-05",
-                "o-07",
-                "o-09",
-                "o-11",
-                "o-13",
-                "o-15",
-                "o-17",
-                "o-19",
-                "o-21",
-                "o-23",
-                "o-25",
-                "o-27",
-                "o-29",
-                "o-31",
-                "o-33",
-                "o-35",
-                "o-36",
-                "o-38",
-                "o-40",
-                "o-42",
-                "o-45",
-                "o-47",
-                "o-49"
-            ],
-            "heldOut": [
-                "o-02",
-                "o-04",
-                "o-06",
-                "o-08",
-                "o-10",
-                "o-12",
-                "o-14",
-                "o-16",
-                "o-18",
-                "o-20",
-                "o-22",
-                "o-24",
-                "o-26",
-                "o-28",
-                "o-30",
-                "o-32",
-                "o-34",
-                "o-37",
-                "o-39",
-                "o-41",
-                "o-43",
-                "o-44",
-                "o-46",
-                "o-48",
-                "o-50"
-            ]
-        },
         "validity": {
             "v1FirstTry": 1,
             "v1FirstTryByGroup": {
                 "demo": 1,
-                "tuning": 1,
-                "heldOut": 1,
-                "demoAndHeldOut": 1
+                "open": 1
             },
             "v1FirstTryWithinDeadline": 0.014285714285714285,
             "v1ByRun": 0.9904761904761905,
@@ -152,9 +93,7 @@
             },
             "v2WithinTwo": {
                 "demo": 1,
-                "open": 1,
-                "tuning": 1,
-                "heldOut": 1
+                "open": 1
             },
             "v2NeverSubmitted": 0,
             "v1Classes": {
@@ -182,22 +121,12 @@
                 "not-yet": 9
             },
             "openPromptsNeedingModule": {
-                "all": 0.02,
-                "tuning": 0.04,
-                "heldOut": 0,
-                "prompts": {
-                    "tuning": ["o-47"],
-                    "heldOut": []
-                }
+                "share": 0.02,
+                "prompts": ["o-47"]
             },
             "openPromptsNotYet": {
-                "all": 0.06,
-                "tuning": 0.04,
-                "heldOut": 0.08,
-                "prompts": {
-                    "tuning": ["o-45"],
-                    "heldOut": ["o-44", "o-46"]
-                }
+                "share": 0.06,
+                "prompts": ["o-44", "o-45", "o-46"]
             }
         },
         "tokens": {

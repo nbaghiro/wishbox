@@ -12,6 +12,7 @@ import { DEMOS } from "./demos.ts";
 import { PROTOTYPE_FILES } from "./cores.ts";
 import { botPolicy, nullPolicy, run } from "./interpret.ts";
 import {
+    LIVE_PASS,
     QUANTILE_METHOD,
     presetFit,
     quantile,
@@ -161,7 +162,7 @@ if (mode === "offline") {
     offline();
 } else if (mode === "live") {
     const out = await runLive(machine());
-    save("live.json", out);
+    save(`${LIVE_PASS}.json`, out);
 } else if (mode === "resummarize") {
     resummarize();
 } else if (mode === "tools" && process.argv[3] !== undefined) {
