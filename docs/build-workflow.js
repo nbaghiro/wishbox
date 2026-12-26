@@ -20,6 +20,8 @@ const RUST_HOME = (args && args.rustHome) || "";
 const MAX_BATCHES = (args && args.maxBatches) || 40;
 // Units running at once. Each unit builds Rust in its own worktree, so memory, not CPU, sets the
 // limit on one machine; raise it with args.parallel on a bigger one.
+// Units the founder is holding back, for example until they approve a spend.
+const HELD = new Set((args && args.hold) || []);
 const PER_BATCH = (args && args.parallel) || 5;
 
 // Gates in order. "R0" is the R0 checks on Naib's devices after G3 (releases-and-turns.md 1.3);
@@ -643,7 +645,7 @@ function previousGateApproved(gate) {
 
 function readyUnits(gate, limit = PER_BATCH) {
     const ready = UNITS.filter(
-        (u) => u.m === gate.milestone && !done.has(u.id) && !BY_HAND.has(u.kind)
+        (u) => u.m === gate.milestone && !done.has(u.id) && !BY_HAND.has(u.kind) && !HELD.has(u.id)
             && u.deps.every((d) => done.has(d)) && adrsMissing(u).length === 0,
     );
     const picked = [];
