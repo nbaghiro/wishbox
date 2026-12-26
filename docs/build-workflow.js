@@ -156,7 +156,7 @@ const UNITS = [
     { id: "DAT-8", m: "M2", lane: "DAT", kind: "build", deps: ["DAT-4"] },
     { id: "APP-1", m: "M2", lane: "APP", kind: "build", deps: P0 },
     { id: "APP-2", m: "M2", lane: "APP", kind: "build", deps: ["DAT-2", "SIM-9"] },
-    { id: "HAR-13", m: "M2", lane: "HAR", kind: "build", deps: ["HAR-12", "TRN-11b"] },
+    { id: "HAR-13", m: "M3", lane: "HAR", kind: "build", deps: ["HAR-12", "TRN-11b"] },
     { id: "HAR-3", m: "M2", lane: "HAR", kind: "build", deps: ["HAR-1", "DAT-3"] },
     { id: "HAR-4", m: "M2", lane: "HAR", kind: "build", deps: ["HAR-1"] },
     { id: "HAR-7", m: "M2", lane: "HAR", kind: "build", deps: ["SIM-9"] },
