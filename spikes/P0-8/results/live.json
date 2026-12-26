@@ -6,6 +6,266 @@
         "node": "v24.22.3",
         "platform": "darwin arm64"
     },
-    "ran": false,
-    "reason": "not run: no ANTHROPIC_API_KEY in the environment"
+    "network": null,
+    "networkNote": "pending: SPIKE_NETWORK not named by Naib; latency is not representative in any case (D27)",
+    "transport": "claude -p and codex exec on the signed-in subscriptions (build-plan.md D27)",
+    "concurrency": 1,
+    "when": "2026-12-26T17:00:34.941Z",
+    "ran": true,
+    "complete": true,
+    "stopped": null,
+    "capUsd": 150,
+    "spentUsd": 20.205592900000013,
+    "summary": {
+        "runs": {
+            "v1": 210,
+            "v2": 210,
+            "prompts": 70
+        },
+        "validity": {
+            "v1FirstTry": 0.8714285714285714,
+            "v1FirstTryWithinDeadline": 0.04285714285714286,
+            "v1ByRun": 0.8428571428571429,
+            "v1PresetsUsed": 0.6095238095238096,
+            "v1ByRunWithPresets": 0.7734375,
+            "v1ByRunWithoutPresets": 0.9512195121951219,
+            "v1Errors": {
+                "reference: no anchor …; nearest is …": 20,
+                "reference: no tag …": 2,
+                "reference: no anchor …": 22,
+                "reference: no element … on the path spaces.track.layout.seed": 1,
+                "stat-ref: hp isn't an instance stat of ember, so it can't be overridden here": 2,
+                "stat-ref: hp isn't an instance stat of shell, so it can't be overridden here": 2,
+                "domain: start is outside min and max": 5,
+                "reference: no control …": 2,
+                "reference: no option …": 1,
+                "reference: no element … on the path spawners.egg.count": 2,
+                "reference: no element … on the path spawners.rival.count": 2,
+                "reference: no element … on the path stats.time.start": 1,
+                "reference: no element … on the path stats.time.label": 1,
+                "reference: no element … on the path spawners.marble.count": 1,
+                "reference: no world …; nearest is …": 1,
+                "reference: no thing …; nearest is …": 2,
+                "stat-ref: eggs is a player stat and self here has no owner; write eggs of owner(...) or of a player": 1
+            },
+            "v2FirstDraftErrors": {
+                "condition-parse: unexpected … at n": 6,
+                "domain: mode must be one of none, path, grid, platnd, freend, charnd, vehicle, forces, rigid, rope, ballistic": 1,
+                "reference: no anchor …; nearest is …": 27,
+                "condition-parse: unexpected character … at n": 3,
+                "reference: no anchor …": 7,
+                "reference: no element … on the path view.hud.n.outOf": 15,
+                "shape: the draft could not be read: TypeError: Cannot use 'in' operator to search for 'stat' in null": 1,
+                "shape: the draft could not be read: TypeError: Cannot read properties of undefined (reading 'among')": 2,
+                "domain: n is outside n to n": 6,
+                "shape: id … does not match ^[a-z][a-zn-n-]{n,n}$": 1,
+                "reference: no stat …": 3,
+                "stat-ref: time is a game stat, so it takes no of": 1,
+                "domain: only a choose control can be graded": 2,
+                "shape: no collection players.seats": 2,
+                "stat-ref: the HUD has no self, so got names its owner": 2,
+                "domain: gen:rooms makes rooms spaces, not free": 3,
+                "domain: gen:grid-room makes tiles spaces, not free": 2,
+                "shape: no collection view.hud": 12,
+                "shape: a … thing needs a start anchor": 1,
+                "domain: expected a number": 1,
+                "shape: no collection view/hud": 1,
+                "stat-ref: plates is a game stat, so it takes no of": 1,
+                "shape: a choose control needs at least two options": 1,
+                "reference: the path states.fox-mind doesn't name a field": 1,
+                "reference: the path rules.win doesn't name a field": 1,
+                "reference: no state …; nearest is …": 1,
+                "shape: rules.n.when must be an object": 3,
+                "shape: things.n.tags must be an array": 1,
+                "reference: the path graphs.story doesn't name a field": 1,
+                "reference: no node …": 5,
+                "stat-ref: hp isn't an instance stat of answer, so it can't be overridden here": 1,
+                "domain: start is outside min and max": 2,
+                "reference: no event …; nearest is …": 4,
+                "shape: no collection x": 1,
+                "reference: no element … on the path states.fox-mind.states.n.behaviours.n.params.speed": 6,
+                "reference: no element … on the path states.fox-mind.states.n.leaveAfter": 2,
+                "reference: no element … on the path states.fox-mind.transitions.n.if": 2,
+                "cardinality: target must select at most one; use nearest(..., from: self)": 2,
+                "stat-ref: open is a game stat, so it takes no of": 4,
+                "reference: the path things.pillow doesn't name a field": 1,
+                "reference: no seat ppn": 10,
+                "shape: hit needs by": 1,
+                "shape: rules.n.do must be an array": 1,
+                "stat-ref: got is a player stat and self here has no owner; write got of owner(...) or of a player": 2,
+                "reference: no thing …": 2,
+                "shape: no collection undefined": 1,
+                "stat-ref: eggs is a player stat and self here has no owner; write eggs of owner(...) or of a player": 1,
+                "reference: the path view.hud.n doesn't name a field": 1
+            },
+            "v2ByRun": {
+                "first": 0.6333333333333333,
+                "afterOne": 0.9666666666666667,
+                "afterTwo": 1,
+                "firstSubmit": 0.9952380952380953,
+                "accepted": 1,
+                "draftsP50": 2
+            },
+            "v2WithinTwo": {
+                "demo": 1,
+                "open": 1
+            },
+            "v2NeverSubmitted": 0,
+            "v1Classes": {
+                "reference": 123,
+                "stat-ref": 7,
+                "domain": 5
+            },
+            "v2FirstDraftClasses": {
+                "condition-parse": 10,
+                "domain": 17,
+                "reference": 113,
+                "shape": 32,
+                "stat-ref": 14,
+                "cardinality": 2
+            }
+        },
+        "rungs": {
+            "needs": {
+                "module": 10,
+                "parameter": 442,
+                "preset": 215,
+                "combination": 317,
+                "not-yet": 70,
+                "reinterpretation": 47,
+                "art": 25
+            },
+            "openPromptsNeedingModule": 0,
+            "openPromptsNotYet": 0.3
+        },
+        "tokens": {
+            "v1": {
+                "calls": 210,
+                "input": 422,
+                "cacheRead": 993920,
+                "cacheWrite": 187907,
+                "output": 212969,
+                "toolResultChars": 0,
+                "usd": 0.15404729999999994
+            },
+            "plan": {
+                "calls": 210,
+                "input": 420,
+                "cacheRead": 666823,
+                "cacheWrite": 399421,
+                "output": 133830,
+                "toolResultChars": 0,
+                "usd": 3.0035062999999997
+            },
+            "build": {
+                "calls": 210,
+                "input": 1556,
+                "cacheRead": 5151503,
+                "cacheWrite": 1123958,
+                "output": 347334,
+                "toolResultChars": 608072,
+                "usd": 8.487434299999999
+            },
+            "review": {
+                "calls": 210,
+                "input": 420,
+                "cacheRead": 107730,
+                "cacheWrite": 436224,
+                "output": 37012,
+                "toolResultChars": 0,
+                "usd": 2.1266289999999994
+            },
+            "judge": {
+                "calls": 70,
+                "input": 780236,
+                "cacheRead": 158720,
+                "cacheWrite": 0,
+                "output": 3215,
+                "toolResultChars": 0,
+                "usd": 6.433976000000001
+            }
+        },
+        "latencyMs": {
+            "note": "measured through the claude and codex CLIs, so not representative (D27); wall includes process start-up, api is the CLI's own model time",
+            "perCall": {
+                "v1": {
+                    "wallP50": 5542.817499999888,
+                    "wallP95": 7070.419916000217,
+                    "apiP50": 4986,
+                    "apiP95": 6568
+                },
+                "plan": {
+                    "wallP50": 5672.039582999423,
+                    "wallP95": 9461.23441600008,
+                    "apiP50": 5142,
+                    "apiP95": 8918
+                },
+                "build": {
+                    "wallP50": 8445.670125000179,
+                    "wallP95": 25744.402874999912,
+                    "apiP50": 7803,
+                    "apiP95": 25340
+                },
+                "review": {
+                    "wallP50": 2363.198958999943,
+                    "wallP95": 3340.692374999635,
+                    "apiP50": 1765,
+                    "apiP95": 2617
+                },
+                "judge": {
+                    "wallP50": 4809.490249999799,
+                    "wallP95": 6364.192665999755,
+                    "apiP50": 0,
+                    "apiP95": 0
+                }
+            },
+            "v1CallApiP95": 6568,
+            "v1OverDeadline": 201,
+            "v2RunP50": 14862.31954200007,
+            "v2RunP95": 33279.71462500002,
+            "v2ToolCallsP50": 3,
+            "retriedCalls": 0,
+            "timedOutCalls": 0
+        },
+        "running": {
+            "v1": {
+                "validRuns": 177,
+                "runs60WithoutFault": 1,
+                "idleWins": 0
+            },
+            "v2": {
+                "validRuns": 210,
+                "runs60WithoutFault": 1,
+                "idleWins": 0.047619047619047616
+            }
+        },
+        "intent": {
+            "reviewed": 210,
+            "meanScore": 3.3,
+            "scores": {
+                "1": 14,
+                "2": 19,
+                "3": 67,
+                "4": 110
+            },
+            "secondJudge": {
+                "model": "gpt-6.3-astra",
+                "pairs": 70,
+                "exact": 0.5571428571428572,
+                "withinOne": 0.9857142857142858,
+                "meanGap": 0.45714285714285713
+            },
+            "calibration": "pending: needs Naib's labels on a sample of 30 games"
+        },
+        "missingAtoms": {},
+        "targets": {
+            "v1FirstTry95": "missed",
+            "v2Demo85": "met",
+            "v2Open70": "met",
+            "modules20": "met",
+            "notYet15": "missed",
+            "v1CallP95Under2800ms": "missed",
+            "v2RunP50Under30s": "met"
+        }
+    }
 }
