@@ -5,7 +5,9 @@
 # applies to the std that build-std compiles.
 
 [alias]
-wasm = ["build", "--release", "--target", "wasm32-unknown-unknown", "-Zbuild-std=std,panic_abort"]
+# A string, not an array: Cargo joins arrays from every config up the tree, and agent worktrees
+# sit inside the repo, so an array alias would be read twice.
+wasm = "build --release --target wasm32-unknown-unknown -Zbuild-std=std,panic_abort"
 
 [target.wasm32-unknown-unknown]
 rustflags = ["-Zunstable-options", "-Cpanic=immediate-abort"]
