@@ -84,7 +84,7 @@ So adding two stored values without widening them doesn't compile, and every wri
 
 1. **Types** (2.3): stored values can't take part in arithmetic.
 2. **Clippy `disallowed_methods`**, in the root `clippy.toml`, for `f32::` and `f64::` methods outside `math.rs`:
-   - transcendental functions: `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `exp`, `exp2`, `exp_m1`, `ln`, `log`, `log2`, `log10`, `ln_1p`, `powf`, `powi`, `cbrt`, `hypot`;
+   - transcendental functions: `sin`, `cos`, `sin_cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `exp`, `exp2`, `exp_m1`, `ln`, `log`, `log2`, `log10`, `ln_1p`, `powf`, `powi`, `cbrt`, `hypot`;
    - `mul_add`, because a fused multiply-add rounds once and the rest of the code rounds twice, so mixing them changes results between call sites;
    - `min`, `max`, `clamp`, `signum`, `rem_euclid` and `div_euclid`, because their handling of signed zeros or their implementation isn't pinned across targets; `math.rs` provides `min`, `max`, `clamp`, `sign` (returning 0 for either zero) and `rem` (through `libm::fmod`) with fixed results;
    - float-to-integer `as` casts are already denied by `cast_possible_truncation` (A8); `math.rs` provides `to_i32_sat` and `to_u32_sat`, which saturate and send NaN to 0.

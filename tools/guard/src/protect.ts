@@ -6,6 +6,7 @@ const protectedPatterns: RegExp[] = [
     /^budgets\.toml$/,
     /^tools\/guard\/exceptions\.toml$/,
     /^harness\/invariants\.toml$/,
+    /^harness\/suites\.toml$/,
     /^harness\/corpus\//,
     /^harness\/cassettes\//,
     /^harness\/sessions\/(src\/)?oracles(\.ts$|\/)/,

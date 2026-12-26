@@ -21,9 +21,9 @@ tiers = ["pre-commit"]
 command = "s=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' ':!docs' ':!packages/spec'); [ -z \"$s\" ] || { printf '%s\\n' \"$s\" | xargs pnpm exec eslint --max-warnings 0 && pnpm run --silent typecheck; }"
 
 [[suite]]
-name = "rust format and clippy, staged crates"
+name = "rust format and clippy, staged members"
 tiers = ["pre-commit"]
-command = "r=$(git diff --cached --name-only --diff-filter=ACMR -- '*.rs' '*Cargo.toml'); [ -z \"$r\" ] && exit 0; cargo fmt --all --check || exit 1; for c in $(printf '%s\\n' \"$r\" | sed -n 's|^crates/\\([^/]*\\)/.*|\\1|p' | sort -u); do cargo clippy --manifest-path \"crates/$c/Cargo.toml\" --all-targets --locked -- -D warnings || exit 1; done"
+command = "r=$(git diff --cached --name-only --diff-filter=ACMRD -- '*.rs' '*Cargo.toml' Cargo.lock clippy.toml .cargo); [ -z \"$r\" ] && exit 0; cargo fmt --all --check || exit 1; for d in $(printf '%s\\n' \"$r\" | while read -r f; do d=$(dirname \"$f\"); while [ \"$d\" != . ] && [ ! -f \"$d/Cargo.toml\" ]; do d=$(dirname \"$d\"); done; echo \"$d\"; done | sort -u); do if [ \"$d\" = . ]; then cargo clippy --workspace --all-targets --locked -- -D warnings || exit 1; else cargo clippy --manifest-path \"$d/Cargo.toml\" --all-targets --locked -- -D warnings || exit 1; fi; done"
 
 [[suite]]
 name = "guard, staged"

@@ -75,6 +75,19 @@ const rustRules: { rule: string; pattern: RegExp; message: string }[] = [
     },
     {
         rule: "suppression",
+        pattern: new RegExp(
+            w(
+                "#\\s*!?\\s*\\[\\s*(cfg_attr\\s*\\([^\\]]*)?\\b(cover",
+                "age\\s*\\(|no_cover",
+                "age\\b|mut",
+                "ants\\s*::\\s*skip\\b)",
+            ),
+            "g",
+        ),
+        message: "coverage and mutation attributes are not allowed; test the code instead",
+    },
+    {
+        rule: "suppression",
         pattern: new RegExp(w("\\brust", "fmt\\s*::\\s*skip\\b"), "g"),
         message: "formatter skips are not allowed; let rustfmt format the code",
     },
@@ -119,6 +132,13 @@ const tsSuppressions: { pattern: RegExp; message: string }[] = [
     {
         pattern: new RegExp(w("@t", "s-(ignore|expect-error|nocheck)\\b"), "g"),
         message: "TypeScript directives are not allowed",
+    },
+    {
+        pattern: new RegExp(
+            w("(//|/\\*)\\s*(Stry", "ker\\s+(disable|restore)|(v8|c8|istanbul)\\s+ig", "nore)\\b"),
+            "gi",
+        ),
+        message: "coverage and mutation directives are not allowed; test the code instead",
     },
 ];
 
@@ -671,7 +691,7 @@ function scanPlacement(
     add: (index: number, rule: string, message: string) => void,
 ): void {
     const name = posix.basename(path);
-    const config = configNames.test(name) || path.endsWith(".cargo/config.toml");
+    const config = configNames.test(name) || cargoConfig.test(path);
     if (config && !configPlaces.has(path)) {
         add(0, "suppression", "configs live at the root and in packages/config, never deeper");
     }
@@ -682,8 +702,87 @@ function scanPlacement(
     }
 }
 
-// Lint levels lowered from the command line, which rustflags pass to every crate.
-const lintFlags = new RegExp(w("(?<=[\"'\\s])(-A|--al", "low(?=[\\s=\"']|$)|--cap-lints\\b)"), "g");
+// Cargo reads `.cargo/config` before `.cargo/config.toml` in the same folder, so only the root's
+// `config.toml` is allowed.
+const cargoConfig = /(^|\/)\.cargo\/config(\.toml)?$/;
+
+// Lint levels lowered from the command line, which rustflags and the cargo and rustc command lines
+// pass to every crate.
+const lintFlags = new RegExp(
+    w(
+        "(?<![\\w-])(-A|-W|--cap-lints(?![\\w-])|--(force-)?wa",
+        "rn(?![\\w-])|--al",
+        "low(?![\\w-]))",
+    ),
+    "g",
+);
+const rustContext =
+    /\bcargo\s+[\w-]|\brustc\b|\b(CARGO_ENCODED_RUSTFLAGS|RUSTFLAGS|RUSTDOCFLAGS)\b/;
+const clippyRun = /\bcargo\s+clippy\b/;
+const warningsDenied = /(?<![\w-])-D\s*warnings\b/;
+const swallowed = [
+    /\|\|\s*(true\b|:(?![^\s;&|)"'])|exit\s+0\b)/g,
+    /\bcontinue-on-error\s*:\s*(?!false\b)/g,
+];
+const eslintWarnings = /\beslint\b[^\n;&|]*--max-warnings(\s*=\s*|\s+)(?!0(?![\w.-]))/g;
+
+// harness/suites.toml is the one list of what CI and the hook run (build-plan.md 6.10); the package
+// scripts, workflows, hooks and shell scripts are the other places a command is written down.
+function commandFile(path: string): boolean {
+    return (
+        path === "harness/suites.toml" ||
+        posix.basename(path) === "package.json" ||
+        (inside(path, ".github") && /\.ya?ml$/.test(path)) ||
+        inside(path, ".githooks") ||
+        path.endsWith(".sh")
+    );
+}
+
+// The text with each whole-line comment blanked and each escaped unit separator, which
+// CARGO_ENCODED_RUSTFLAGS puts between flags, turned into spaces, keeping offsets.
+function withoutComments(text: string): string {
+    return text
+        .replace(/^\s*#.*/gm, blank)
+        .replace(/\\(u001[fF]|U0000001[fF]|x1[fF]|0?37)/g, (escape) => " ".repeat(escape.length));
+}
+
+// Each simple command, split at the shell's separators and at line ends, with its offset.
+function segments(text: string): { index: number; text: string }[] {
+    const found: { index: number; text: string }[] = [];
+    const separator = /&&|\|\||[;|\n]/g;
+    let start = 0;
+    for (const m of text.matchAll(separator)) {
+        found.push({ index: start, text: text.slice(start, m.index) });
+        start = m.index + m[0].length;
+    }
+    found.push({ index: start, text: text.slice(start) });
+    return found;
+}
+
+function scanCommands(
+    text: string,
+    add: (index: number, rule: string, message: string) => void,
+): void {
+    const code = withoutComments(text);
+    for (const segment of segments(code)) {
+        if (rustContext.test(segment.text)) {
+            for (const index of matches(lintFlags, segment.text)) {
+                add(segment.index + index, "suppression", "a command never lowers a lint level");
+            }
+        }
+        if (clippyRun.test(segment.text) && !warningsDenied.test(segment.text)) {
+            add(segment.index, "suppression", "clippy runs with -D warnings");
+        }
+    }
+    for (const pattern of swallowed) {
+        for (const index of matches(pattern, code)) {
+            add(index, "suppression", "a check's failure is never swallowed");
+        }
+    }
+    for (const index of matches(eslintWarnings, code)) {
+        add(index, "suppression", "ESLint runs with --max-warnings 0");
+    }
+}
 
 function scanManifest(
     path: string,
@@ -692,15 +791,17 @@ function scanManifest(
     add: (index: number, rule: string, message: string) => void,
 ): void {
     const name = posix.basename(path);
-    if (path === ".cargo/config.toml") {
-        const code = text.replace(/^\s*#.*/gm, blank);
-        for (const index of matches(lintFlags, code)) {
+    if (cargoConfig.test(path)) {
+        for (const index of matches(lintFlags, withoutComments(text))) {
             add(
                 index,
                 "suppression",
                 "rustflags never lower a lint level; lints are in Cargo.toml",
             );
         }
+    }
+    if (commandFile(path)) {
+        scanCommands(text, add);
     }
     if (name === "Cargo.toml") {
         const unsafeAllowed = path === engineManifest && exempt(abiFile, "unsafe_code", exceptions);

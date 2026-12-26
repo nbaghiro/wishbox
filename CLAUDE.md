@@ -18,6 +18,7 @@ change after that commit.
 - `harness/corpus/known-failures.toml` and the rest of `harness/corpus/` (expected verdicts,
   goldens, tapes)
 - `harness/cassettes/`
+- `harness/suites.toml`, the one list of what CI and the hook run
 - `tools/guard/exceptions.toml`
 - `harness/invariants.toml` and every test file (`tests/` folders, `tests.rs`, `*.test.ts`, `*.spec.ts`)
 - the harness oracles (`harness/sessions/oracles.ts`, `harness/sessions/oracles/`, and the same
@@ -28,9 +29,10 @@ change after that commit.
   approved interface PR
 
 `CODEOWNERS` also covers every config that can switch a check off: the Rust configs at the root,
-`.cargo/`, `turbo.json`, `packages/config/`, the root `eslint.config.js`, `.github/`,
-`.githooks/`, `infra/` and `tools/guard/`. The manifests stay outside the freeze: new crates and
-dependencies go to founder review (build-plan.md 7.2), and the guard checks every lint table.
+`.cargo/`, `turbo.json`, `packages/config/`, the root `eslint.config.js`, `harness/suites.toml`,
+`.github/`, `.githooks/`, `infra/` and `tools/guard/`. The manifests stay outside the freeze: new
+crates and dependencies go to founder review (build-plan.md 7.2), and the guard checks every lint
+table.
 
 ## Code
 
@@ -44,14 +46,19 @@ dependencies go to founder review (build-plan.md 7.2), and the guard checks ever
   each file's own folder upwards, so a config deeper in the tree would replace the shared one for
   the files beside it. The guard rejects any `eslint.config.*`, `.prettierrc*`,
   `prettier.config.*`, `.editorconfig`, `clippy.toml`, `rustfmt.toml` (dotted or not) or
-  `.cargo/config.toml` outside the root and `packages/config`, and any `tsconfig` that turns a
-  strict flag off.
+  `.cargo/config.toml` outside the root and `packages/config`, any `.cargo/config` (Cargo reads
+  it before `config.toml`), and any `tsconfig` that turns a strict flag off.
+- Rustflags, `RUSTFLAGS`, `RUSTDOCFLAGS` and `CARGO_ENCODED_RUSTFLAGS` never lower a lint, and the
+  commands in `harness/suites.toml`, `package.json` scripts, workflows, hooks and shell scripts
+  never lower one, swallow a failure (`|| true`, `continue-on-error`) or run clippy without
+  `-D warnings` or ESLint with warnings allowed; the guard checks each.
 - Every crate and tool manifest has `[lints] workspace = true` and lowers no level; the guard
   fails one without it.
 - Comments only where the code can't say it.
 - No suppressions of any kind: no `#[allow]`, `#[expect]`, `eslint-disable`, `@ts-ignore`,
-  `@ts-expect-error`, `@ts-nocheck`, `any` or `as unknown as`. Fix the code instead. The guard
-  has no override flag.
+  `@ts-expect-error`, `@ts-nocheck`, `any` or `as unknown as`, and no coverage or mutation
+  directives (Stryker, V8, c8 and Istanbul comments, `#[coverage(off)]`, `#[mutants::skip]`).
+  Fix the code instead. The guard has no override flag.
 - Rust: no `HashMap` or `HashSet` (use `BTreeMap` and `BTreeSet`), no float functions such as
   `f64::sin` outside `crates/sim/src/math.rs`, no `f32` in `sim`, `script` or `lumen` outside
   `math.rs`, no `unwrap`, `expect` or `panic` outside tests, and no `unsafe` outside

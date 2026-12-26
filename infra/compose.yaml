@@ -42,6 +42,13 @@ services:
         ports:
             - "127.0.0.1:8478:8474"
 
+    # Flow 22's latency, jitter and loss profiles (build-plan.md 6.3). The O16 block is full, so it
+    # publishes no host port and is configured from the compose network.
+    shaper:
+        image: ghcr.io/shopify/toxiproxy:2.13.0
+        expose:
+            - "8474"
+
 volumes:
     postgres:
     storage:
