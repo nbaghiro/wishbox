@@ -114,6 +114,7 @@ const UNITS = [
     { id: "HAR-6", m: "M1", lane: "HAR", kind: "build", deps: ["SIM-9"] },
     { id: "HAR-10", m: "M1", lane: "HAR", kind: "build", deps: P0 },
     { id: "OPS-1", m: "M1", lane: "OPS", kind: "build", deps: P0 },
+    { id: "OPS-7", m: "M1", lane: "OPS", kind: "build", deps: ["P0-2"] },
     { id: "CON-1", m: "M1", lane: "CON", kind: "build", deps: ["SCH-9"] },
     { id: "CON-5", m: "M1", lane: "CON", kind: "build", deps: ["SIM-6"] },
     // TRN-11 runs as two units: the server and web parts, then the last part that waits for the sim.
