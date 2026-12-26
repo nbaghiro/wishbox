@@ -338,38 +338,41 @@ pub fn verify(bytes: &[u8], api_major: u16) -> Result<Module, VerifyError> {
         }
         let (pops, pushes) = effect(op, at, module.locals, &l)?;
         let after = d.checked_sub(pops).ok_or(VerifyError::Underflow { at })? + pushes;
-        let target = |t: u16| {
-            let t = usize::from(t);
-            if t < len {
-                Ok(t)
-            } else {
-                Err(VerifyError::BadTarget { at })
-            }
-        };
-        match op {
-            Op::Return => {
-                if d != 1 {
-                    return Err(VerifyError::ReturnDepth { at });
-                }
-            }
-            Op::Jump(t) => work.push((target(t)?, after)),
-            Op::JumpIfZero(t) => {
-                work.push((at + 1, after));
-                work.push((target(t)?, after));
-            }
-            Op::Invoke(t, args) => {
-                let t = target(t)?;
-                if !enters(&module, t, args) {
+        if op == Op::Return && d != 1 {
+            return Err(VerifyError::ReturnDepth { at });
+        }
+        let (next, jump) = successors(op, at);
+        let jump = match jump.map(usize::from) {
+            Some(t) if t >= len => return Err(VerifyError::BadTarget { at }),
+            Some(t) => Some(match op {
+                Op::Invoke(_, args) if !enters(&module, t, args) => {
                     return Err(VerifyError::BadTarget { at });
                 }
-                work.push((t, 0));
-                work.push((at + 1, after));
-            }
-            _ => work.push((at + 1, after)),
-        }
+                Op::Invoke(..) => (t, 0),
+                _ => (t, after),
+            }),
+            None => None,
+        };
+        let next = next.map(|n| (n, after));
+        let order = if matches!(op, Op::Invoke(..)) {
+            [jump, next]
+        } else {
+            [next, jump]
+        };
+        work.extend(order.into_iter().flatten());
     }
     capabilities(&module, &l)?;
     Ok(module)
+}
+
+/// Where control can go after the op at `at`: the next op, and a jump or call target.
+fn successors(op: Op, at: usize) -> (Option<usize>, Option<u16>) {
+    match op {
+        Op::Return => (None, None),
+        Op::Jump(t) => (None, Some(t)),
+        Op::JumpIfZero(t) | Op::Invoke(t, _) => (Some(at + 1), Some(t)),
+        _ => (Some(at + 1), None),
+    }
 }
 
 /// The instructions reachable from an entry, following jumps and calls, in code order.
@@ -381,15 +384,8 @@ fn reachable(m: &Module, entry: usize) -> Vec<usize> {
         if std::mem::replace(&mut seen[at], true) {
             continue;
         }
-        match op {
-            Op::Return => {}
-            Op::Jump(t) => work.push(usize::from(t)),
-            Op::JumpIfZero(t) | Op::Invoke(t, _) => {
-                work.push(usize::from(t));
-                work.push(at + 1);
-            }
-            _ => work.push(at + 1),
-        }
+        let (next, jump) = successors(op, at);
+        work.extend(jump.map(usize::from).into_iter().chain(next));
     }
     (0..seen.len()).filter(|&at| seen[at]).collect()
 }
