@@ -449,16 +449,20 @@ impl Machine<'_, '_, '_> {
                 self.stack.push(i64::try_from(n).unwrap_or(0));
             }
             Op::TempGet(width) => {
-                let index = usize::try_from(self.pop(at)?).unwrap_or(usize::MAX);
+                let index = self.pop(at)?;
                 let handle = usize::try_from(self.pop(at)?).unwrap_or(usize::MAX);
                 let temp = self.temps.get(handle).ok_or(RunError::Malformed { at })?;
                 if temp.width != width {
                     return Err(RunError::Malformed { at });
                 }
-                let w = usize::from(width);
-                let item = temp
-                    .items
-                    .get(index * w..index * w + w)
+                let w = i64::from(width);
+                let item = index
+                    .checked_mul(w)
+                    .zip(index.checked_add(1).and_then(|n| n.checked_mul(w)))
+                    .and_then(|(from, to)| {
+                        Some(usize::try_from(from).ok()?..usize::try_from(to).ok()?)
+                    })
+                    .and_then(|range| temp.items.get(range))
                     .ok_or(RunError::Overflow { at })?;
                 self.stack.extend_from_slice(item);
             }
