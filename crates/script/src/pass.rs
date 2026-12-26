@@ -3,7 +3,7 @@
 //! owners in spawn key order, within a fixed fuel per module per step. A module with no handlers
 //! runs its code from the start once in the Rules phase.
 
-use crate::bytecode::Module;
+use crate::bytecode::{Module, Op};
 use crate::interp::{Host, RunError, exec, run};
 use crate::needs::BoundNeeds;
 use crate::verify::{CONTACT, INPUT, Layout, STEER, STEP, layout};
@@ -28,16 +28,24 @@ pub struct Scripts {
     spent: Vec<u32>,
 }
 
-fn fault(e: RunError, index: u32) -> Fault {
+/// The abi-v1.md 5.4 fault for a handler's error. `used` is the module's fuel in the step up to
+/// the error, an overrun included. A list read or write past its capacity has no API call, so it
+/// reports call id 0, which no call has.
+fn fault(e: RunError, module: &Module, index: u32, used: u32) -> Fault {
     match e {
         RunError::OutOfFuel { .. } | RunError::Depth { .. } => {
-            Fault::new(FaultKind::ModuleFuel, index, FUEL_PER_STEP)
+            Fault::new(FaultKind::ModuleFuel, index, used)
         }
-        RunError::Overflow { .. } => Fault::new(FaultKind::ModuleScope, index, 0),
+        RunError::Overflow { at } => {
+            let api = match module.code.get(at) {
+                Some(Op::Call(id)) => u32::from(*id),
+                _ => 0,
+            };
+            Fault::new(FaultKind::ModuleScope, index, api)
+        }
         RunError::Need { api, .. } => Fault::new(FaultKind::ModuleNeed, index, u32::from(api)),
-        RunError::Malformed { .. } | RunError::Exhausted { .. } => {
-            Fault::new(FaultKind::Internal, index, 0)
-        }
+        RunError::Exhausted { stream, .. } => Fault::new(FaultKind::RngExhausted, stream, index),
+        RunError::Malformed { .. } => Fault::new(FaultKind::Internal, index, 0),
     }
 }
 
@@ -107,7 +115,15 @@ impl Scripts {
         };
         let ran = exec(&loaded.module, &loaded.layout, &mut host, entry, args, left);
         let block = std::mem::take(&mut host.block);
-        let (_, used) = ran.map_err(|e| fault(e, u32::from(index)))?;
+        let spent = self.spent[n];
+        let (_, used) = ran.map_err(|(e, used)| {
+            fault(
+                e,
+                &loaded.module,
+                u32::from(index),
+                spent.saturating_add(used),
+            )
+        })?;
         if words > 0 {
             surface.set_block(index, owner, &block);
         }
@@ -157,7 +173,7 @@ impl StepHooks for Scripts {
                     spent += used;
                 }
                 Err(RunError::OutOfFuel { used }) => {
-                    return Err(Fault::new(FaultKind::BlockBudget, used, index));
+                    return Err(Fault::new(FaultKind::BlockBudget, used, FUEL_PER_STEP));
                 }
                 Err(_) => return Err(Fault::new(FaultKind::Internal, index, 0)),
             }
@@ -261,8 +277,16 @@ impl StepHooks for Scripts {
                 bound: &loaded.bound,
                 block,
             };
+            let spent = self.spent[n];
             let (value, used) = exec(&loaded.module, &loaded.layout, &mut host, 0, &[], left)
-                .map_err(|e| fault(e, u32::from(index)))?;
+                .map_err(|(e, used)| {
+                    fault(
+                        e,
+                        &loaded.module,
+                        u32::from(index),
+                        spent.saturating_add(used),
+                    )
+                })?;
             self.values[n] = value;
             self.spent[n] += used;
             fuel += used;

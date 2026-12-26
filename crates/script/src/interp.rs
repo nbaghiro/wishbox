@@ -32,6 +32,7 @@ pub enum RunError {
     /// A random stream with no draws left.
     Exhausted {
         at: usize,
+        stream: u32,
     },
 }
 
@@ -252,11 +253,11 @@ pub fn run(m: &Module, fuel: u32, step: u32) -> Result<(i64, u32), RunError> {
         bound: &[],
         block: vec![0; layout.words],
     };
-    exec(m, &layout, &mut host, 0, &[], fuel)
+    exec(m, &layout, &mut host, 0, &[], fuel).map_err(|(e, _)| e)
 }
 
 /// Runs the function at `entry` with `args` in its first locals, and returns its value and the
-/// fuel it spent.
+/// fuel it spent, or the error and the fuel spent up to it, an overrun's included.
 pub(crate) fn exec(
     module: &Module,
     layout: &Layout,
@@ -264,7 +265,7 @@ pub(crate) fn exec(
     entry: usize,
     args: &[i64],
     fuel: u32,
-) -> Result<(i64, u32), RunError> {
+) -> Result<(i64, u32), (RunError, u32)> {
     let width = usize::from(module.locals);
     let mut locals = vec![0i64; width];
     for (slot, v) in locals.iter_mut().zip(args) {
@@ -284,8 +285,10 @@ pub(crate) fn exec(
         at: entry,
     };
     loop {
-        if let Some(value) = m.next()? {
-            return Ok((value, m.used));
+        match m.next() {
+            Ok(Some(value)) => return Ok((value, m.used)),
+            Ok(None) => {}
+            Err(e) => return Err((e, m.used)),
         }
     }
 }
@@ -742,7 +745,9 @@ impl Machine<'_, '_, '_> {
                     .and_then(|i| self.layout.random.get(i))
                     .copied()
                     .ok_or(RunError::Need { at, api: entry.id })?;
-                let draw = s.draw(module, stream).ok_or(RunError::Exhausted { at })?;
+                let draw = s
+                    .draw(module, stream)
+                    .ok_or(RunError::Exhausted { at, stream })?;
                 self.stack.push(if entry.id == 59 {
                     let (lo, hi) = (int(arg(1)), int(arg(2)));
                     let span = u64::try_from(hi - lo + 1).unwrap_or(1).max(1);

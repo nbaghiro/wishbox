@@ -8,6 +8,7 @@ pub sim::FaultKind::ModuleFuel = 4
 pub sim::FaultKind::ModuleNeed = 6
 pub sim::FaultKind::ModuleScope = 5
 pub sim::FaultKind::NonFinite = 7
+pub sim::FaultKind::RngExhausted = 11
 pub sim::FaultKind::WaveDepth = 3
 impl core::clone::Clone for sim::FaultKind
 pub fn sim::FaultKind::clone(&self) -> Self

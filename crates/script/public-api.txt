@@ -235,6 +235,7 @@ pub script::RunError::Depth
 pub script::RunError::Depth::at: usize
 pub script::RunError::Exhausted
 pub script::RunError::Exhausted::at: usize
+pub script::RunError::Exhausted::stream: u32
 pub script::RunError::Malformed
 pub script::RunError::Malformed::at: usize
 pub script::RunError::Need

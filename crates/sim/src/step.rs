@@ -29,6 +29,7 @@ pub enum FaultKind {
     ModuleNeed = 6,
     NonFinite = 7,
     EntityCap = 8,
+    RngExhausted = 11,
     Internal = 12,
 }
 
