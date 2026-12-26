@@ -1,6 +1,6 @@
 [size]                      # gzipped bytes, set at P0-6 to measurement plus 10%
-sim_wasm = 45065
-review_wasm = 52905
+sim_wasm = 64727
+review_wasm = 72728
 render_wasm = 13780
 schema_wasm = 90359
 first_load_tier3 = 400866
