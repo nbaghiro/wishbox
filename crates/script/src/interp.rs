@@ -651,22 +651,26 @@ impl Machine<'_, '_, '_> {
     }
 
     /// The block needs this build doesn't bind to recipe blocks yet: slots, machines, events,
-    /// things, selectors, tags and anchors read as empty and their writes do nothing, after
-    /// the need check. `say` checks its key.
+    /// things, selectors, tags and anchors read as empty, a call that returns a key returns
+    /// none (-1), and writes do nothing, after the need check. `say` checks its key.
     fn blocks(&mut self, entry: &ApiEntry, args: &[i64], at: usize) -> Result<u32, RunError> {
-        match entry.id {
-            14 | 24 => return self.hand_back(1, Vec::new(), at),
-            30 => return self.hand_back(3, Vec::new(), at),
-            15 | 16 | 17 | 20 | 25 => self.stack.push(0),
-            18 | 26 | 28 | 29 => self.stack.push(-1),
-            21 => self.stack.push(of_num(0.0)),
-            31 => {
-                let key = args.first().copied().unwrap_or(-1);
-                if usize::try_from(key).map_or(true, |k| k >= self.layout.says.len()) {
-                    return Err(RunError::Need { at, api: entry.id });
-                }
+        if entry.id == 31 {
+            let key = args.first().copied().unwrap_or(-1);
+            if usize::try_from(key).map_or(true, |k| k >= self.layout.says.len()) {
+                return Err(RunError::Need { at, api: entry.id });
             }
-            _ => {}
+            return Ok(0);
+        }
+        if entry.list > 0 {
+            return self.hand_back(entry.list, Vec::new(), at);
+        }
+        let empty = if matches!(entry.id, 18 | 26 | 28 | 29) {
+            -1
+        } else {
+            0
+        };
+        for _ in 0..entry.rets {
+            self.stack.push(empty);
         }
         Ok(0)
     }
