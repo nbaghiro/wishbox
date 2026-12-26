@@ -385,3 +385,185 @@ statement = "The invariant registry counts only tests that run, not skipped or t
 source = "build-plan.md 6.1 principle 2"
 test = "tools/guard/tests/registry.test.ts"
 name = "counts only tests that run, not skipped or todo tests or plain functions"
+
+[[invariant]]
+id = "P0-3.scaffold"
+statement = "Every crate of the first scaffold exists with its entry file and its concept files"
+source = "build-plan.md 4.1 P0-3, monorepo.md Layout"
+test = "tools/guard/tests/layout.test.ts"
+name = "has every crate of the first scaffold with its entry file and concept files"
+
+[[invariant]]
+id = "P0-3.workspace-crates"
+statement = "The crates are members of the Rust workspace"
+source = "build-plan.md 4.1 P0-3"
+test = "tools/guard/tests/layout.test.ts"
+name = "makes the crates workspace members"
+
+[[invariant]]
+id = "P0-3.packages"
+statement = "Every package and app exists with its one entry file"
+source = "build-plan.md 4.1 P0-3, monorepo.md Packages and apps"
+test = "tools/guard/tests/layout.test.ts"
+name = "has every package and app with its one entry file"
+
+[[invariant]]
+id = "monorepo.crate-graph"
+statement = "Crate dependencies point one way, render never depends on sim, and engine depends on every library crate"
+source = "monorepo.md Crates"
+test = "tools/guard/tests/layout.test.ts"
+name = "points crate dependencies one way"
+
+[[invariant]]
+id = "P0-3.public-api-snapshots"
+statement = "Every library crate has a committed cargo public-api snapshot"
+source = "build-plan.md 4.1 P0-3, 7.1 step 1, ADR 019"
+test = "tools/guard/tests/layout.test.ts"
+name = "commits a cargo public-api snapshot for every library crate"
+
+[[invariant]]
+id = "P0-3.api-extractor-reports"
+statement = "Every package has an api-extractor config and a committed API report"
+source = "build-plan.md 4.1 P0-3, 7.1 step 1, ADR 019"
+test = "tools/guard/tests/layout.test.ts"
+name = "commits an api-extractor report for every package"
+
+[[invariant]]
+id = "P0-3.native-c-header"
+statement = "The native host's generated C header is committed and declares every ABI v1 function"
+source = "build-plan.md 4.1 P0-3, ADR 011 as amended, abi-v1.md 4.1"
+test = "tools/guard/tests/layout.test.ts"
+name = "commits the generated C header of the native host with every ABI function"
+
+[[invariant]]
+id = "ADR-011.native-api"
+statement = "The engine crate's native Rust API carries Game and Reviewer in its public API snapshot"
+source = "ADR 011 as amended, console-release.md 6 item 1"
+test = "tools/guard/tests/layout.test.ts"
+name = "keeps the Rust public API of engine's native host in its snapshot"
+
+[[invariant]]
+id = "B3.no-shared-state"
+statement = "No RefCell, Rc or trait object appears in the sim and lumen sources"
+source = "B3, ADR 010, ADR 005"
+test = "tools/guard/tests/layout.test.ts"
+name = "finds none in the sim and lumen sources"
+
+[[invariant]]
+id = "G4.engine-interface"
+statement = "@wishbox/engine exports the loaders, Schema and the pool monorepo.md names"
+source = "G4, monorepo.md Packages and apps"
+test = "packages/engine/tests/engine.test.ts"
+name = "exports the loaders, Schema and the pool monorepo.md names"
+
+[[invariant]]
+id = "P0-3.load"
+statement = "The skeleton recipe loads into sim.wasm with ABI 1 and one seat"
+source = "build-plan.md 4.1 P0-3, abi-v1.md 4.4"
+test = "packages/engine/tests/engine.test.ts"
+name = "loads with ABI 1 and one seat"
+
+[[invariant]]
+id = "ABI-22.skeleton-seat-events"
+statement = "Malformed seat events return their status codes and leave the state hash unchanged"
+source = "abi-v1.md 5.1, 6.2"
+test = "packages/engine/tests/engine.test.ts"
+name = "rejects malformed seat events with their status codes"
+
+[[invariant]]
+id = "ABI-22.already-joined"
+statement = "A join on a seat that has joined is refused"
+source = "abi-v1.md 5.1"
+test = "packages/engine/tests/engine.test.ts"
+name = "refuses a second join once the seat has joined"
+
+[[invariant]]
+id = "ABI-23.skeleton-step-result"
+statement = "step(n) packs steps run and the stop reason as abi-v1.md 5.2 fixes, and refuses n over 65,535"
+source = "abi-v1.md 5.2, 4.4"
+test = "packages/engine/tests/engine.test.ts"
+name = "steps and reports steps run in the StepResult"
+
+[[invariant]]
+id = "P0-3.hash"
+statement = "hash64 is a u64 that changes as the skeleton's stat changes"
+source = "build-plan.md 4.1 P0-3, abi-v1.md 4.4"
+test = "packages/engine/tests/engine.test.ts"
+name = "hashes the state as a u64 that changes as the stat runs down"
+
+[[invariant]]
+id = "P0-3.determinism"
+statement = "Equal recipes and seeds give equal per-step hashes"
+source = "build-plan.md 4.1 P0-3, A1"
+test = "packages/engine/tests/engine.test.ts"
+name = "gives equal per-step hashes from equal recipes and seeds"
+
+[[invariant]]
+id = "3.1.rename-keeps-state-hash"
+statement = "Renaming a rule leaves every per-step state hash unchanged"
+source = "build-plan.md 3.1, things-and-players.md 7.6 step 6"
+test = "packages/engine/tests/engine.test.ts"
+name = "keeps a rename out of the state hash"
+
+[[invariant]]
+id = "P0-3.rule-outcome"
+statement = "The skeleton's one rule fires and ends the solo round at the step its stat reaches zero"
+source = "build-plan.md 4.1 P0-3, rules.md 4.1, things-and-players.md 6.3"
+test = "packages/engine/tests/engine.test.ts"
+name = "ends the round when the one rule fires"
+
+[[invariant]]
+id = "ABI-4.snapshot-header"
+statement = "A snapshot carries the header abi-v1.md 10.1 fixes, with the seed, the step and hash64"
+source = "abi-v1.md 10.1"
+test = "packages/engine/tests/engine.test.ts"
+name = "writes a snapshot with the header spec/abi-v1.md 10.1 fixes"
+
+[[invariant]]
+id = "ABI-12.skeleton-restore"
+statement = "Restoring a snapshot gives the snapshot's hash and then the straight run's hashes, in the same and in a fresh instance"
+source = "abi-v1.md 10.5, B4"
+test = "packages/engine/tests/engine.test.ts"
+name = "restores a snapshot and then runs equal to the straight run"
+
+[[invariant]]
+id = "abi-v1.restore-rejects"
+statement = "A damaged or foreign snapshot is rejected with its status and changes nothing"
+source = "abi-v1.md 10.2, 10.5"
+test = "packages/engine/tests/engine.test.ts"
+name = "rejects a damaged or foreign snapshot and changes nothing"
+
+[[invariant]]
+id = "P0-3.win-outcome"
+statement = "The one-step win rule ends the round at the first step"
+source = "build-plan.md 4.1 P0-3"
+test = "packages/engine/tests/engine.test.ts"
+name = "reaches the one-step win rule's outcome at the first step"
+
+[[invariant]]
+id = "P0-3.render-rectangle"
+statement = "render.wasm draws the skeleton's frame on the CPU backend"
+source = "build-plan.md 4.1 P0-3"
+test = "packages/engine/tests/engine.test.ts"
+name = "draws the skeleton's frame on the CPU backend"
+
+[[invariant]]
+id = "P0-3.trivial-proved"
+statement = "review.wasm returns Proved for the one-step win rule, in a complete WBRV output"
+source = "build-plan.md 4.1 P0-3, 3.6, abi-v1.md 12"
+test = "packages/engine/tests/engine.test.ts"
+name = "proves the one-step win rule"
+
+[[invariant]]
+id = "O11.skeleton-native-equals-wasm"
+statement = "The skeleton recipes give equal hashes through the native host and sim.wasm"
+source = "build-plan.md 4.1 P0-3, A1, 6.2 O11"
+test = "packages/engine/tests/native.test.ts"
+name = "gives the skeleton recipes equal hashes through the native host and sim.wasm"
+
+[[invariant]]
+id = "P0-3.end-to-end"
+statement = "One end-to-end test drives web, server, worker and wasm and back with no mocks"
+source = "build-plan.md 4.1 P0-3, ADR 011 Tests and gates"
+test = "harness/flows/tests/skeleton.spec.ts"
+name = "drives web, server, worker and wasm and back with no mocks"

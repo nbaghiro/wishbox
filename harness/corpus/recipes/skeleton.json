@@ -1,0 +1,65 @@
+{
+    "format": "wishbox/1",
+    "pins": { "schema": 1, "engineAbi": 1, "api": 1, "compiler": "none" },
+    "meta": { "title": "title", "band": "7-8" },
+    "players": {
+        "seats": [{ "id": "p1", "hero": "box" }],
+        "outcome": { "sides": "solo" }
+    },
+    "spaces": [
+        {
+            "id": "yard",
+            "kind": "free",
+            "resolved": { "anchors": [{ "id": "seat-starts", "at": [0, 0, 0] }] }
+        }
+    ],
+    "things": [
+        {
+            "id": "box",
+            "rank": "a0",
+            "count": "per-seat",
+            "start": { "anchor": "seat-starts" },
+            "tags": ["box"],
+            "body": { "mode": "free2d", "r": 0.5, "speed": 4 },
+            "look": { "shape": "box" }
+        }
+    ],
+    "stats": [
+        {
+            "id": "time",
+            "rank": "a0",
+            "on": { "kind": "game" },
+            "start": 1000,
+            "min": 0,
+            "perSecond": -60
+        }
+    ],
+    "rules": [
+        {
+            "id": "out-of-time",
+            "rank": "a0",
+            "when": { "event": "stat-zero", "stat": "time" },
+            "do": [{ "id": "lose", "rank": "a0", "act": "lose" }]
+        }
+    ],
+    "states": [],
+    "schedules": [],
+    "spawners": [],
+    "slots": [],
+    "graphs": [],
+    "controls": [{ "id": "move", "rank": "a0", "scheme": "character", "player": "each" }],
+    "view": {
+        "camera": {
+            "kind": "topDown",
+            "follow": { "sel": "hero", "of": { "sel": "viewer" } },
+            "angle": 0
+        },
+        "hud": [],
+        "overlays": [],
+        "panels": []
+    },
+    "events": [],
+    "modules": [],
+    "look": { "world": "world:plain" },
+    "text": [{ "id": "title", "text": "Skeleton" }]
+}
