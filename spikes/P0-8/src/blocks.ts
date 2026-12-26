@@ -39,7 +39,7 @@ export type Cond =
     | { or: Cond[] }
     | { not: Cond };
 
-export type Param = Cond | Selector | Id | number | boolean;
+export type Param = Cond | Selector | Id;
 
 // Draft inputs: the text a model or a hand-written recipe may use in place of a tree.
 export type SelectorInput = Selector | string;
@@ -232,7 +232,8 @@ export type Scheme =
 export interface Control {
     id: Id;
     scheme: Scheme;
-    player: "each" | Id;
+    // "each", or one seat id.
+    player: Id;
     options?: { id: Id; text: string }[];
     length?: number;
     alphabet?: number;
@@ -353,5 +354,7 @@ export interface BotPlan {
         option: Id | number[];
     }[];
     jumpEvery?: number;
+    // A slide puzzle: the bot searches for pushes that leave a `block` on every `onto`.
+    slide?: { block: Id; onto: Id };
     expect: "win" | "lose" | "end";
 }

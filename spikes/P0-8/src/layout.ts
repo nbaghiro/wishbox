@@ -189,10 +189,11 @@ export function resolveSpace(space: Space): Resolved {
                     y: Math.floor(p.y) + 0.5,
                 })),
             );
+            // On the edge, so a block slid along a row or column can stop on each.
             put("targets", [
-                { x: 9.5, y: 8.5 },
-                { x: 10.5, y: 1.5 },
-                { x: 5.5, y: 8.5 },
+                { x: 11.5, y: 8.5 },
+                { x: 10.5, y: 0.5 },
+                { x: 5.5, y: 9.5 },
             ]);
             put("entry", [{ x: 0.5, y: 5.5 }]);
             put("exit", [{ x: 11.5, y: 5.5 }]);

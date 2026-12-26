@@ -230,6 +230,15 @@ const stormKite = demo(
             { id: "charge", on: { kind: "player" }, start: 0, min: 0, max: 3, label: "Ribbons" },
             { id: "shield", on: { kind: "player" }, start: 0, min: 0, max: 1, label: "Shield" },
             {
+                id: "lift",
+                on: { kind: "player" },
+                start: 8,
+                min: 0,
+                max: 8,
+                perSecond: -0.5,
+                label: "Wind",
+            },
+            {
                 id: "distance",
                 on: { kind: "game" },
                 start: 0,
@@ -257,6 +266,7 @@ const stormKite = demo(
                 when: { event: "touch", a: "kite", b: "tag:ribbon" },
                 do: [
                     { act: "change-stat", stat: "charge", by: 1 },
+                    { act: "change-stat", stat: "lift", by: 2 },
                     { act: "remove", target: "other" },
                 ],
             },
@@ -292,6 +302,7 @@ const stormKite = demo(
                 do: [{ act: "win", who: "player:1" }],
             },
             { id: "down", when: { event: "stat-zero", stat: "hearts" }, do: [{ act: "lose" }] },
+            { id: "becalmed", when: { event: "stat-zero", stat: "lift" }, do: [{ act: "lose" }] },
         ],
         controls: character,
         view: {
@@ -510,7 +521,7 @@ const icePush = demo(
     {
         meta: { title: "Ice Push" },
         players: solo("penguin"),
-        spaces: [space("tiles", "gen:grid-room", 2)],
+        spaces: [space("tiles", "gen:grid-room", 5)],
         things: [
             hero("penguin", "grid", 4, "penguin"),
             {
@@ -572,7 +583,7 @@ const icePush = demo(
         view: topDown([{ widget: "counter", stat: { stat: "placed" }, outOf: 3 }]),
         look: { world: "ice-cave", finish: "pixel" },
     },
-    { seek: ["ice"], expect: "win" },
+    { seek: [], slide: { block: "ice", onto: "spot" }, expect: "win" },
 );
 
 const duneLoop = demo(

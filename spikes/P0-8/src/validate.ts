@@ -48,6 +48,64 @@ export interface Finding {
 
 const ID = /^[a-z][a-z0-9-]{0,31}$/;
 
+// A draft's values come from model output, so a field typed as a string may hold anything.
+const shown = (v: unknown): string => String(v);
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+    typeof v === "object" && v !== null && !Array.isArray(v);
+
+// The containers the checker walks, each as a path and the shape it must have. A draft missing
+// one is reported before any check reads it.
+const CONTAINERS: { at: string[]; kind: "object" | "array" }[] = [
+    { at: ["meta"], kind: "object" },
+    { at: ["players"], kind: "object" },
+    { at: ["players", "seats"], kind: "array" },
+    { at: ["players", "outcome"], kind: "object" },
+    { at: ["spaces"], kind: "array" },
+    { at: ["spaces", "*", "layout"], kind: "object" },
+    { at: ["things"], kind: "array" },
+    { at: ["things", "*", "tags"], kind: "array" },
+    { at: ["things", "*", "body"], kind: "object" },
+    { at: ["things", "*", "look"], kind: "object" },
+    { at: ["stats"], kind: "array" },
+    { at: ["stats", "*", "on"], kind: "object" },
+    { at: ["rules"], kind: "array" },
+    { at: ["rules", "*", "when"], kind: "object" },
+    { at: ["rules", "*", "do"], kind: "array" },
+    { at: ["states", "*", "states"], kind: "array" },
+    { at: ["states", "*", "transitions"], kind: "array" },
+    { at: ["schedules", "*", "rows"], kind: "array" },
+    { at: ["graphs", "*", "nodes"], kind: "array" },
+    { at: ["graphs", "*", "edges"], kind: "array" },
+    { at: ["controls"], kind: "array" },
+    { at: ["view"], kind: "object" },
+    { at: ["view", "camera"], kind: "object" },
+    { at: ["view", "hud"], kind: "array" },
+    { at: ["look"], kind: "object" },
+];
+
+function unreadable(draft: unknown): Finding[] {
+    const out: Finding[] = [];
+    const walk = (v: unknown, rest: string[], path: string, kind: "object" | "array"): void => {
+        const [head, ...tail] = rest;
+        if (head === undefined) {
+            if (kind === "array" ? !Array.isArray(v) : !isObject(v)) {
+                out.push({ cls: "shape", path, message: `${path} must be an ${kind}` });
+            }
+        } else if (head === "*") {
+            for (const [i, x] of (Array.isArray(v) ? v : []).entries()) {
+                walk(x, tail, `${path}.${String(i)}`, kind);
+            }
+        } else if (isObject(v)) {
+            walk(v[head], tail, path === "" ? head : `${path}.${head}`, kind);
+        }
+    };
+    for (const c of CONTAINERS) {
+        walk(draft, c.at, "", c.kind);
+    }
+    return out;
+}
+
 // What `self` can be at a point in a rule: the game, a player, or instances of these templates.
 type SelfSet = { game: boolean; player: boolean; things: Set<string>; unknown: boolean };
 
@@ -68,28 +126,26 @@ class Checker {
 
     constructor(r: Recipe) {
         this.r = r;
-        this.things = new Map((r.things ?? []).map((t) => [t.id, t]));
-        this.tags = new Set((r.things ?? []).flatMap((t) => t.tags ?? []));
-        this.stats = new Map((r.stats ?? []).map((s) => [s.id, s.on]));
+        this.things = new Map(r.things.map((t) => [t.id, t]));
+        this.tags = new Set(r.things.flatMap((t) => t.tags));
+        this.stats = new Map(r.stats.map((s) => [s.id, s.on]));
         this.events = new Set([...EVENTS.map((e) => e.name), ...(r.events ?? []).map((e) => e.id)]);
         this.machines = new Map(
-            (r.states ?? []).map((m) => [m.id, new Set((m.states ?? []).map((s) => s.id))]),
+            (r.states ?? []).map((m) => [m.id, new Set(m.states.map((s) => s.id))]),
         );
         this.anchors = new Set(
-            (r.spaces ?? []).flatMap(
-                (s) => generatorNamed(s.layout?.generator ?? "")?.anchors ?? [],
-            ),
+            r.spaces.flatMap((s) => generatorNamed(s.layout.generator)?.anchors ?? []),
         );
         this.options = new Set(
-            (r.controls ?? []).flatMap((c) => [
+            r.controls.flatMap((c) => [
                 ...(c.options ?? []).map((o) => o.id),
                 ...(c.palette ?? []).map((p) => p.id),
             ]),
         );
         this.nodes = new Map(
-            (r.graphs ?? []).map((g) => [g.id, new Set((g.nodes ?? []).map((n) => n.id))]),
+            (r.graphs ?? []).map((g) => [g.id, new Set(g.nodes.map((n) => n.id))]),
         );
-        this.seats = (r.players?.seats ?? []).length;
+        this.seats = r.players.seats.length;
     }
 
     add(cls: ErrorClass, path: string, message: string): void {
@@ -98,24 +154,6 @@ class Checker {
 
     run(): void {
         const r = this.r;
-        for (const key of [
-            "meta",
-            "players",
-            "spaces",
-            "things",
-            "stats",
-            "rules",
-            "controls",
-            "view",
-            "look",
-        ] as const) {
-            if (r[key] === undefined) {
-                this.add("shape", key, `missing ${key}`);
-            }
-        }
-        if (this.out.length > 0) {
-            return;
-        }
         this.ids();
         this.players();
         this.spaces();
@@ -155,8 +193,8 @@ class Checker {
                 if (typeof item.id !== "string" || !ID.test(item.id)) {
                     this.add(
                         "shape",
-                        `${name}.${String(item.id)}`,
-                        `id "${String(item.id)}" does not match ^[a-z][a-z0-9-]{0,31}$`,
+                        `${name}.${shown(item.id)}`,
+                        `id "${shown(item.id)}" does not match ^[a-z][a-z0-9-]{0,31}$`,
                     );
                 } else if (seen.has(item.id)) {
                     this.add("shape", `${name}.${item.id}`, `duplicate id "${item.id}" in ${name}`);
@@ -188,12 +226,12 @@ class Checker {
 
     private spaces(): void {
         for (const s of this.r.spaces) {
-            const gen = generatorNamed(s.layout?.generator ?? "");
+            const gen = generatorNamed(s.layout.generator);
             if (gen === undefined) {
                 this.add(
                     "missing-atom",
                     `spaces.${s.id}.layout.generator`,
-                    `no generator "${String(s.layout?.generator)}"`,
+                    `no generator "${shown(s.layout.generator)}"`,
                 );
             } else if (!gen.kinds.includes(s.kind)) {
                 this.add(
@@ -202,7 +240,7 @@ class Checker {
                     `${gen.name} makes ${gen.kinds.join(" or ")} spaces, not ${s.kind}`,
                 );
             }
-            if (typeof s.layout?.seed !== "number") {
+            if (typeof s.layout.seed !== "number") {
                 this.add("shape", `spaces.${s.id}.layout.seed`, "a layout needs a numeric seed");
             }
         }
@@ -384,7 +422,7 @@ class Checker {
                 }
                 break;
             case "player":
-                if (!(this.r.players.seats ?? []).some((x) => x.id === s.seat)) {
+                if (!this.r.players.seats.some((x) => x.id === s.seat)) {
                     this.add("reference", path, `no seat ${s.seat}`);
                 }
                 break;
@@ -731,7 +769,7 @@ class Checker {
     private behaviour(b: BehaviourEntry, path: string, self: SelfSet): void {
         const a = atomNamed(BEHAVIOURS, b.use);
         if (a === undefined) {
-            this.add("missing-atom", `${path}.${b.use}`, `no behaviour "${String(b.use)}"`);
+            this.add("missing-atom", `${path}.${b.use}`, `no behaviour "${shown(b.use)}"`);
             return;
         }
         this.params(a, b.params ?? {}, `${path}.${b.use}`, self);
@@ -846,7 +884,7 @@ class Checker {
     private action(a: Action, path: string, self: SelfSet): void {
         const spec = atomNamed(ACTIONS, a.act);
         if (spec === undefined) {
-            this.add("missing-atom", path, `no action "${String(a.act)}"`);
+            this.add("missing-atom", path, `no action "${shown(a.act)}"`);
             return;
         }
         if (spec.name === "change-stat" || spec.name === "set-stat") {
@@ -878,17 +916,17 @@ class Checker {
     private statesBlocks(): void {
         for (const m of this.r.states ?? []) {
             const p = `states.${m.id}`;
-            const names = new Set((m.states ?? []).map((s) => s.id));
+            const names = new Set(m.states.map((s) => s.id));
             if (!names.has(m.start)) {
                 this.add("reference", `${p}.start`, this.near("state", m.start, [...names]));
             }
             const self = this.ownerSelf(m.on);
-            for (const s of m.states ?? []) {
+            for (const s of m.states) {
                 for (const b of s.behaviours ?? []) {
                     this.behaviour(b, `${p}.states.${s.id}.behaviours`, self);
                 }
             }
-            for (const [i, t] of (m.transitions ?? []).entries()) {
+            for (const [i, t] of m.transitions.entries()) {
                 const tp = `${p}.transitions.${String(i)}`;
                 for (const end of [t.from, t.to]) {
                     if (!names.has(end)) {
@@ -940,7 +978,7 @@ class Checker {
                     this.near("event", s.clock.on, [...this.events]),
                 );
             }
-            for (const [i, row] of (s.rows ?? []).entries()) {
+            for (const [i, row] of s.rows.entries()) {
                 const rp = `${p}.rows.${String(i)}`;
                 if (row.emit !== undefined && !this.events.has(row.emit)) {
                     this.add(
@@ -991,7 +1029,7 @@ class Checker {
             if (!names.has(g.start)) {
                 this.add("reference", `${p}.start`, this.near("node", g.start, [...names]));
             }
-            for (const [i, e] of (g.edges ?? []).entries()) {
+            for (const [i, e] of g.edges.entries()) {
                 for (const end of [e.from, e.to]) {
                     if (!names.has(end)) {
                         this.add(
@@ -1029,7 +1067,7 @@ class Checker {
         for (const c of this.r.controls) {
             const p = `controls.${c.id}`;
             if (!SCHEMES.includes(c.scheme)) {
-                this.add("missing-atom", `${p}.scheme`, `no control scheme "${String(c.scheme)}"`);
+                this.add("missing-atom", `${p}.scheme`, `no control scheme "${shown(c.scheme)}"`);
             }
             if (c.scheme === "choose" && (c.options ?? []).length < 2) {
                 this.add("shape", `${p}.options`, "a choose control needs at least two options");
@@ -1063,7 +1101,7 @@ class Checker {
         for (const [i, h] of view.hud.entries()) {
             const p = `view.hud.${String(i)}`;
             if (!WIDGETS.includes(h.widget)) {
-                this.add("missing-atom", p, `no widget "${String(h.widget)}"`);
+                this.add("missing-atom", p, `no widget "${shown(h.widget)}"`);
             }
             if (h.stat !== undefined) {
                 const of =
@@ -1113,6 +1151,10 @@ class Checker {
 }
 
 export function validate(recipe: Recipe): Finding[] {
+    const broken = unreadable(recipe);
+    if (broken.length > 0) {
+        return broken;
+    }
     const c = new Checker(recipe);
     try {
         c.run();

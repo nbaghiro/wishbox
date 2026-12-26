@@ -4,7 +4,7 @@
 // check. Stocks are kept per stat rather than per owner, which over-approximates for games with
 // several seats. Its cost per recipe is the spike's measurement 8.
 
-import type { Action, Cond, CondInput, Recipe, Rule, SelectorInput } from "./blocks.ts";
+import type { Action, Cond, CondInput, Recipe, Rule } from "./blocks.ts";
 import { parseCond, parseNum, parseSelector } from "./conditions.ts";
 
 type Bound = number | "unbounded";
@@ -98,7 +98,7 @@ function statOf(v: unknown): string | undefined {
         return typeof c === "object" && "stat" in c ? c.stat : undefined;
     }
     if (typeof v === "object" && v !== null && "stat" in v) {
-        return String((v).stat);
+        return String(v.stat);
     }
     return undefined;
 }

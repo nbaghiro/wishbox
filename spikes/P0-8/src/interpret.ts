@@ -367,8 +367,8 @@ export class World {
                 return [{ kind: "game" }];
             case "instigator":
             case "owner": {
-                const base =
-                    "of" in sel && sel.of !== undefined ? this.select(sel.of, ctx) : [ctx.self];
+                const of = "of" in sel ? sel.of : undefined;
+                const base = of !== undefined ? this.select(of, ctx) : [ctx.self];
                 return base.flatMap((p) => {
                     const o = this.ownerOf(p);
                     return o === undefined ? [] : [o];
@@ -376,7 +376,7 @@ export class World {
             }
             case "hero": {
                 const seats =
-                    "of" in sel && sel.of !== undefined
+                    sel.of !== undefined
                         ? this.select(sel.of, ctx)
                         : this.recipe.players.seats.map((x) => ({
                               kind: "player" as const,
@@ -412,9 +412,7 @@ export class World {
                 }
                 const d = (p: Party): number =>
                     p.kind === "inst" ? Math.hypot(p.inst.x - from.x, p.inst.y - from.y) : 1e9;
-                const sorted = among
-                    .filter((p) => p.kind === "inst" && p.inst !== from)
-                    .sort((a, b) => d(a) - d(b));
+                const sorted = among.filter((p) => p.inst !== from).sort((a, b) => d(a) - d(b));
                 if (sel.query === "nearest") {
                     return sorted.slice(0, 1);
                 }
@@ -773,7 +771,10 @@ export class World {
                     const p =
                         near !== undefined
                             ? { x: near.x, y: near.y }
-                            : this.anchorPoint(String(a["at"] ?? "open-ground"), "even");
+                            : this.anchorPoint(
+                                  typeof a["at"] === "string" ? a["at"] : "open-ground",
+                                  "even",
+                              );
                     const inst = this.spawnAt(t, p, undefined);
                     raise.push({
                         type: "spawned",
@@ -1143,9 +1144,7 @@ export class World {
                     }
                     const mine = (e: Ev): boolean =>
                         owner.kind === "game" ||
-                        (e.self.kind === "inst" &&
-                            owner.kind === "inst" &&
-                            e.self.inst === owner.inst);
+                        (e.self.kind === "inst" && e.self.inst === owner.inst);
                     const ev: Ev | undefined = wave.find(
                         (e) =>
                             e.type === t.on &&
@@ -1930,6 +1929,7 @@ export const nullPolicy: Policy = () => ({ pads: new Map(), choices: [] });
 // beat in side-view games, and make the demo's timed choices.
 export function botPolicy(plan: BotPlan): Policy {
     const made = new Set<number>();
+    const slider = plan.slide === undefined ? undefined : slidePilot(plan.slide);
     return (w, t) => {
         const pads = new Map<string, SeatInput>();
         for (const seat of w.recipe.players.seats) {
@@ -1938,6 +1938,10 @@ export function botPolicy(plan: BotPlan): Policy {
             }
             const h = w.hero(seat.id);
             if (h === undefined) {
+                continue;
+            }
+            if (slider !== undefined) {
+                pads.set(seat.id, slider(w, h));
                 continue;
             }
             const want = plan.seek.find((s) =>
@@ -1993,5 +1997,169 @@ export function botPolicy(plan: BotPlan): Policy {
             }
         }
         return { pads, choices };
+    };
+}
+
+const DIRS: readonly (readonly [number, number])[] = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+];
+
+interface Grid {
+    w: number;
+    h: number;
+    walls: boolean[];
+}
+
+interface Push {
+    from: number;
+    dir: number;
+}
+
+function stepCell(g: Grid, c: number, dir: number): number {
+    const d = DIRS[dir] ?? [0, 0];
+    const x = (c % g.w) + d[0];
+    const y = Math.floor(c / g.w) + d[1];
+    return x < 0 || y < 0 || x >= g.w || y >= g.h ? -1 : y * g.w + x;
+}
+
+// The cells the hero can walk to, each with the cell it was reached from.
+function walkable(g: Grid, start: number, blocks: Set<number>): Map<number, number> {
+    const seen = new Map<number, number>([[start, start]]);
+    const queue = [start];
+    for (let q = 0; q < queue.length; q++) {
+        const c = queue[q] ?? start;
+        for (let dir = 0; dir < DIRS.length; dir++) {
+            const n = stepCell(g, c, dir);
+            if (n >= 0 && g.walls[n] !== true && !blocks.has(n) && !seen.has(n)) {
+                seen.set(n, c);
+                queue.push(n);
+            }
+        }
+    }
+    return seen;
+}
+
+// Breadth-first search over block layouts: a push slides a block until a wall, the edge or
+// another block stops it, and a block that stops on a spot covers it.
+function solveSlides(g: Grid, blocks: number[], spots: number[], hero: number): Push[] | undefined {
+    const seen = new Set<string>();
+    const queue: { blocks: number[]; spots: number[]; hero: number; path: Push[] }[] = [
+        { blocks, spots, hero, path: [] },
+    ];
+    for (let q = 0; q < queue.length && q < 200000; q++) {
+        const s = queue[q];
+        if (s === undefined) {
+            break;
+        }
+        if (s.spots.length === 0) {
+            return s.path;
+        }
+        const taken = new Set(s.blocks);
+        const reach = walkable(g, s.hero, taken);
+        const layout = [...s.blocks].sort((a, b) => a - b).join(",");
+        const key = `${layout}|${s.spots.join(",")}|${String(Math.min(...reach.keys()))}`;
+        if (seen.has(key)) {
+            continue;
+        }
+        seen.add(key);
+        for (const [j, b] of s.blocks.entries()) {
+            for (let dir = 0; dir < DIRS.length; dir++) {
+                const from = stepCell(g, b, dir ^ 1);
+                if (from < 0 || !reach.has(from)) {
+                    continue;
+                }
+                let c = b;
+                for (let n = stepCell(g, c, dir); n >= 0 && g.walls[n] !== true && !taken.has(n);) {
+                    c = n;
+                    n = stepCell(g, c, dir);
+                }
+                if (c === b) {
+                    continue;
+                }
+                queue.push({
+                    blocks: s.blocks.map((x, k) => (k === j ? c : x)),
+                    spots: s.spots.filter((x) => x !== c),
+                    hero: b,
+                    path: [...s.path, { from: b, dir }],
+                });
+            }
+        }
+    }
+    return undefined;
+}
+
+// Plays a slide puzzle: plans from the live layout, walks cell centre to cell centre to the
+// cell behind the block, shoves, and plans again once the block has moved.
+function slidePilot(slide: { block: string; onto: string }): (w: World, h: Inst) => SeatInput {
+    let push: (Push & { key: number }) | undefined;
+    let route: number[] = [];
+    let unsolved: string | undefined;
+    const idle = { dx: 0, dy: 0, jump: false };
+    return (w, h) => {
+        const g: Grid = { w: Math.ceil(w.space.w), h: Math.ceil(w.space.h), walls: [] };
+        const cellOf = (x: number, y: number): number => Math.floor(y) * g.w + Math.floor(x);
+        const named = (i: Inst, id: string): boolean =>
+            i.thing.id === id || i.thing.tags.includes(id);
+        const blocks = w.live().filter((i) => named(i, slide.block));
+        if (push !== undefined) {
+            const key = push.key;
+            const b = blocks.find((i) => i.key === key);
+            if (b === undefined || cellOf(b.x, b.y) !== push.from) {
+                push = undefined;
+            }
+        }
+        if (push === undefined) {
+            for (let c = 0; c < g.w * g.h; c++) {
+                const x = (c % g.w) + 0.5;
+                const y = Math.floor(c / g.w) + 0.5;
+                g.walls.push(
+                    w.space.solids.some(
+                        (s) => x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h,
+                    ),
+                );
+            }
+            const cells = blocks.map((i) => cellOf(i.x, i.y));
+            const spots = w
+                .live()
+                .filter((i) => named(i, slide.onto))
+                .map((i) => cellOf(i.x, i.y))
+                .sort((a, b) => a - b);
+            const start = cellOf(h.x, h.y);
+            const layout = `${cells.join(",")}|${spots.join(",")}`;
+            if (layout === unsolved) {
+                return idle;
+            }
+            const first = solveSlides(g, cells, spots, start)?.[0];
+            const block = blocks.find((i) => cellOf(i.x, i.y) === first?.from);
+            if (first === undefined || block === undefined) {
+                unsolved = layout;
+                return idle;
+            }
+            push = { ...first, key: block.key };
+            const parents = walkable(g, start, new Set(cells));
+            route = [];
+            for (let c = stepCell(g, first.from, first.dir ^ 1); c !== start;) {
+                route.unshift(c);
+                c = parents.get(c) ?? start;
+            }
+            route.unshift(start);
+        }
+        const next = route[0];
+        if (next === undefined) {
+            const d = DIRS[push.dir] ?? [0, 0];
+            return { dx: d[0], dy: d[1], jump: false };
+        }
+        const tx = (next % g.w) + 0.5 - h.x;
+        const ty = Math.floor(next / g.w) + 0.5 - h.y;
+        const dist = Math.hypot(tx, ty);
+        if (dist < 1e-6) {
+            route.shift();
+            return idle;
+        }
+        const k = 1 / Math.max(dist, (h.thing.body.speed ?? 4) * DT);
+        return { dx: tx * k, dy: ty * k, jump: false };
     };
 }

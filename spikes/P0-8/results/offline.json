@@ -6,7 +6,7 @@
         "node": "v24.22.3",
         "platform": "darwin arm64"
     },
-    "when": "2026-12-26T04:45:51.603Z",
+    "when": "2026-12-26T06:32:44.692Z",
     "demos": [
         {
             "id": "day-and-night",
@@ -83,8 +83,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.01075050000000033,
-                "p95Ms": 0.02204100000000153
+                "medianMs": 0.01012500000000216,
+                "p95Ms": 0.025666000000001077
             }
         },
         {
@@ -98,7 +98,7 @@
                     "sixtyFault": null,
                     "idle": {
                         "outcome": "lost",
-                        "seconds": 36,
+                        "seconds": 32,
                         "fault": null
                     },
                     "bot": {
@@ -112,8 +112,8 @@
                     "seed": 2,
                     "sixtyFault": null,
                     "idle": {
-                        "outcome": "won",
-                        "seconds": 45,
+                        "outcome": "lost",
+                        "seconds": 16,
                         "fault": null
                     },
                     "bot": {
@@ -127,8 +127,8 @@
                     "seed": 3,
                     "sixtyFault": null,
                     "idle": {
-                        "outcome": "won",
-                        "seconds": 45,
+                        "outcome": "lost",
+                        "seconds": 36,
                         "fault": null
                     },
                     "bot": {
@@ -140,8 +140,8 @@
                 }
             ],
             "static": {
-                "nodes": 7,
-                "edges": 14,
+                "nodes": 8,
+                "edges": 16,
                 "goals": [
                     {
                         "rule": "far",
@@ -160,10 +160,19 @@
                         "reason": "lose-or-end goal",
                         "refuted": false,
                         "staticNoTrap": false
+                    },
+                    {
+                        "rule": "becalmed",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.009687499999998295,
-                "p95Ms": 0.02329199999999787
+                "medianMs": 0.010458499999998594,
+                "p95Ms": 0.018374999999991815
             }
         },
         {
@@ -252,8 +261,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.009000000000014552,
-                "p95Ms": 0.020083999999997104
+                "medianMs": 0.009062499999998863,
+                "p95Ms": 0.015332999999998265
             }
         },
         {
@@ -333,8 +342,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.0044170000000463006,
-                "p95Ms": 0.009624999999971351
+                "medianMs": 0.00454199999995808,
+                "p95Ms": 0.007124999999973625
             }
         },
         {
@@ -352,9 +361,9 @@
                         "fault": null
                     },
                     "bot": {
-                        "outcome": "lost",
-                        "winner": null,
-                        "seconds": 120,
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 16,
                         "fault": null
                     }
                 },
@@ -367,9 +376,9 @@
                         "fault": null
                     },
                     "bot": {
-                        "outcome": "lost",
-                        "winner": null,
-                        "seconds": 120,
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 16,
                         "fault": null
                     }
                 },
@@ -382,9 +391,9 @@
                         "fault": null
                     },
                     "bot": {
-                        "outcome": "lost",
-                        "winner": null,
-                        "seconds": 120,
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 16,
                         "fault": null
                     }
                 }
@@ -414,8 +423,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.007083000000022821,
-                "p95Ms": 0.010499999999979082
+                "medianMs": 0.00687500000003638,
+                "p95Ms": 0.01020799999969313
             }
         },
         {
@@ -495,8 +504,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.0055414999999925385,
-                "p95Ms": 0.00987499999996544
+                "medianMs": 0.005916999999953987,
+                "p95Ms": 0.008333000000220636
             }
         },
         {
@@ -574,8 +583,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.013270499999975982,
-                "p95Ms": 0.02045799999996234
+                "medianMs": 0.014458500000046115,
+                "p95Ms": 0.018250000000080036
             }
         },
         {
@@ -653,8 +662,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.004457999999999629,
-                "p95Ms": 0.008000000000038199
+                "medianMs": 0.004208000000289758,
+                "p95Ms": 0.006083000000216998
             }
         },
         {
@@ -732,8 +741,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.013916999999992186,
-                "p95Ms": 0.02158299999996416
+                "medianMs": 0.0137080000001788,
+                "p95Ms": 0.020500000000083674
             }
         },
         {
@@ -804,8 +813,8 @@
                         "staticNoTrap": true
                     }
                 ],
-                "medianMs": 0.004166000000054737,
-                "p95Ms": 0.00537500000007185
+                "medianMs": 0.004333999999744265,
+                "p95Ms": 0.005292000000281405
             }
         },
         {
@@ -894,8 +903,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.00620800000001509,
-                "p95Ms": 0.01462499999990996
+                "medianMs": 0.006750000000010914,
+                "p95Ms": 0.007625000000189175
             }
         },
         {
@@ -984,8 +993,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.0068124999999668034,
-                "p95Ms": 0.012375000000020009
+                "medianMs": 0.007292000000234111,
+                "p95Ms": 0.008084000000053493
             }
         },
         {
@@ -1074,8 +1083,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.0049170000000913205,
-                "p95Ms": 0.007083999999963453
+                "medianMs": 0.00537499999973079,
+                "p95Ms": 0.0075410000004012545
             }
         },
         {
@@ -1164,8 +1173,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.0051249999999072315,
-                "p95Ms": 0.006790999999907399
+                "medianMs": 0.005666500000188535,
+                "p95Ms": 0.007500000000163709
             }
         },
         {
@@ -1254,8 +1263,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.004415999999991982,
-                "p95Ms": 0.004750000000058208
+                "medianMs": 0.00537499999973079,
+                "p95Ms": 0.006999999999607098
             }
         },
         {
@@ -1335,8 +1344,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.005750000000034561,
-                "p95Ms": 0.008000000000038199
+                "medianMs": 0.0060840000001007866,
+                "p95Ms": 0.007750000000214641
             }
         },
         {
@@ -1416,8 +1425,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.006624999999985448,
-                "p95Ms": 0.00874999999996362
+                "medianMs": 0.0069589999998243,
+                "p95Ms": 0.007583000000067841
             }
         },
         {
@@ -1437,7 +1446,7 @@
                     "bot": {
                         "outcome": "won",
                         "winner": "p1",
-                        "seconds": 6,
+                        "seconds": 8,
                         "fault": null
                     }
                 },
@@ -1452,7 +1461,7 @@
                     "bot": {
                         "outcome": "won",
                         "winner": "p1",
-                        "seconds": 6,
+                        "seconds": 7,
                         "fault": null
                     }
                 },
@@ -1467,7 +1476,7 @@
                     "bot": {
                         "outcome": "won",
                         "winner": "p1",
-                        "seconds": 6,
+                        "seconds": 8,
                         "fault": null
                     }
                 }
@@ -1504,8 +1513,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.005583499999943342,
-                "p95Ms": 0.006125000000110958
+                "medianMs": 0.005957999999736785,
+                "p95Ms": 0.00641700000005585
             }
         },
         {
@@ -1583,8 +1592,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.009125000000040018,
-                "p95Ms": 0.012709000000086235
+                "medianMs": 0.009166999999706604,
+                "p95Ms": 0.012457999999696767
             }
         },
         {
@@ -1664,8 +1673,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.011249999999904503,
-                "p95Ms": 0.017959000000018932
+                "medianMs": 0.011292000000139524,
+                "p95Ms": 0.016625000000203727
             }
         }
     ],

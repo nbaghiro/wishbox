@@ -7,7 +7,7 @@
 
 import { readFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
-import type { Collection, Demo, Op, Recipe } from "./blocks.ts";
+import type { Demo, Op, Recipe } from "./blocks.ts";
 import { COLLECTIONS } from "./blocks.ts";
 import { DEMOS, PRESETS } from "./demos.ts";
 import { nullPolicy, run } from "./interpret.ts";
@@ -32,7 +32,7 @@ const PRICE: Record<string, { input: number; output: number; read: number; write
     [HAIKU]: { input: 0.1, output: 0.5, read: 0.01, write: 0.125 },
     [SONNET]: { input: 2, output: 10, read: 0.1, write: 2.5 },
 };
-const CAP_USD = 150;
+const CAP_USD = spikeCap();
 const V1_DEADLINE_MS = 3500;
 const V2_DEADLINE_MS = 120000;
 const V2_TOOL_CALLS = 12;
@@ -49,6 +49,21 @@ interface Prompt {
 interface PromptFile {
     demo: { id: string; demo: string; text: string }[];
     open: { id: string; kind: string; text: string }[];
+}
+
+// The cap is `blocks_spike_cap` in budgets.toml's [cost_usd] table, so it has one source.
+function spikeCap(): number {
+    const text = readFileSync(new URL("../../../budgets.toml", import.meta.url), "utf8");
+    const start = text.search(/^\[cost_usd\]\s*$/m);
+    const rest = start < 0 ? "" : text.slice(start).split("\n").slice(1).join("\n");
+    const next = rest.search(/^\[/m);
+    const table = next < 0 ? rest : rest.slice(0, next);
+    const value = /^blocks_spike_cap\s*=\s*([0-9.]+)/m.exec(table)?.[1];
+    const cap = Number(value);
+    if (value === undefined || !Number.isFinite(cap) || cap <= 0) {
+        throw new Error("budgets.toml has no [cost_usd] blocks_spike_cap");
+    }
+    return cap;
 }
 
 export function loadPrompts(): Prompt[] {
@@ -145,7 +160,7 @@ export function applyOps(base: Recipe, ops: Op[], scope: "v1" | "v2"): ApplyResu
             findings.push({
                 cls: "shape",
                 path: at,
-                message: `no collection ${String(op.collection)}`,
+                message: `no collection ${op.collection}`,
             });
         } else {
             const key = op.collection;
@@ -164,7 +179,7 @@ export function applyOps(base: Recipe, ops: Op[], scope: "v1" | "v2"): ApplyResu
                     list.splice(n, 1);
                 }
             }
-            (r as unknown as Record<string, unknown>)[key] = list;
+            Object.assign(r, { [key]: list });
         }
     }
     return { recipe: r, findings: [...findings, ...validate(r)] };
@@ -194,7 +209,7 @@ export function insertPresets(base: Recipe, ids: string[]): { recipe: Recipe; un
                     have.push(clone(block));
                 }
             }
-            (r as unknown as Record<string, unknown>)[key] = have;
+            Object.assign(r, { [key]: have });
         }
     }
     return { recipe: r, unknown };
@@ -271,12 +286,27 @@ interface Call {
     timedOut: boolean;
 }
 
+function price(model: string): { input: number; output: number; read: number; write: number } {
+    const p = PRICE[model];
+    if (p === undefined) {
+        throw new Error(`no price for ${model}`);
+    }
+    return p;
+}
+
 class Meter {
     spent = 0;
+    capped = false;
     readonly calls: Call[] = [];
 
+    readonly cap: number;
+
+    constructor(cap: number) {
+        this.cap = cap;
+    }
+
     cost(model: string, u: Usage): number {
-        const p = PRICE[model] ?? { input: 0, output: 0, read: 0, write: 0 };
+        const p = price(model);
         return (
             (u.input_tokens * p.input +
                 u.output_tokens * p.output +
@@ -286,8 +316,25 @@ class Meter {
         );
     }
 
+    // The most a request can cost: every byte of the body as its own input token at the
+    // cache-write price, and every allowed output token.
+    worst(model: string, body: Record<string, unknown>): number {
+        const p = price(model);
+        const bytes = Buffer.byteLength(JSON.stringify(body));
+        const maxOut = typeof body["max_tokens"] === "number" ? body["max_tokens"] : 0;
+        return (bytes * Math.max(p.input, p.write) + maxOut * p.output) / 1e6;
+    }
+
+    // Reserves a request's worst case before it is sent, so no call can take spend past the cap.
+    admit(model: string, body: Record<string, unknown>): boolean {
+        if (this.spent + this.worst(model, body) > this.cap) {
+            this.capped = true;
+        }
+        return !this.capped;
+    }
+
     room(): boolean {
-        return this.spent < CAP_USD;
+        return !this.capped && this.spent < this.cap;
     }
 }
 
@@ -299,6 +346,9 @@ async function call(
     toolResultChars: number,
 ): Promise<Reply | undefined> {
     const model = String(body["model"]);
+    if (!meter.admit(model, body)) {
+        return undefined;
+    }
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
         ctrl.abort();
@@ -886,31 +936,31 @@ export async function runLive(machine: Record<string, string | number>): Promise
     if (key === undefined || key === "") {
         return { machine, ran: false, reason: "not run: no ANTHROPIC_API_KEY in the environment" };
     }
-    const meter = new Meter();
+    const meter = new Meter(CAP_USD);
     const prompts = loadPrompts();
     const v1: V1Run[] = [];
     const v2: V2Run[] = [];
     const reviews: { prompt: string; k: number; score: number | undefined }[] = [];
     let stopped: string | undefined;
     for (const p of prompts) {
-        for (let k = 1; k <= K; k++) {
-            if (!meter.room()) {
-                stopped = `spend cap of US$${String(CAP_USD)} reached at ${p.id} run ${String(k)}`;
-                break;
-            }
+        for (let k = 1; k <= K && stopped === undefined; k++) {
             const one = await versionOne(meter, key, p, k);
-            v1.push(one);
             const base = one.recipe ?? pickByWords(p.text, p.demo).recipe;
             const two = await versionTwo(meter, key, p, k, base);
-            v2.push(two);
-            if (two.recipe !== undefined && meter.room()) {
-                reviews.push({ prompt: p.id, k, score: await review(meter, key, p, two.recipe) });
+            const score =
+                two.recipe === undefined ? undefined : await review(meter, key, p, two.recipe);
+            // A run the cap cut short is left out, so no partial run counts as a miss.
+            if (meter.capped) {
+                stopped = `spend cap of US$${String(CAP_USD)} reached at ${p.id} run ${String(k)}`;
+            } else {
+                v1.push(one);
+                v2.push(two);
+                if (two.recipe !== undefined) {
+                    reviews.push({ prompt: p.id, k, score });
+                }
             }
             two.recipe = undefined;
             one.recipe = undefined;
-        }
-        if (stopped !== undefined) {
-            break;
         }
     }
     return {
