@@ -1,9 +1,10 @@
 // The throwaway block interpreter. It runs a validated recipe at 60 Hz in the step order of
 // rules.md section 4.1: input, clocks, states, behaviours, movement, contacts, the rule cascade
-// in waves, the `becomes` wave and outcome resolution. Movement runs on the prototype cores in
-// cores.ts: platformer and planar bodies on the 2D core in pixels, converted at 48 px per unit
-// (kernel-contracts.md 1.6), and characters, vehicles, forces, rigid boxes, ropes and thrown
-// things on the 3D core in units. It is evidence that recipes run, not Lumen's finishability.
+// in waves, the `becomes` wave and outcome resolution. Movement runs on the prototype's own cores,
+// loaded by cores.ts: platformer and planar bodies on engine.js's step in pixels, converted at 48
+// px per unit (kernel-contracts.md 1.6), and characters, vehicles, forces, rigid boxes, ropes and
+// thrown things on core.js's modes in units. It is evidence that recipes run, not Lumen's
+// finishability.
 
 import type {
     Action,
@@ -18,8 +19,8 @@ import type {
     Thing,
 } from "./blocks.ts";
 import { parseCond, parseNum, parseSelector } from "./conditions.ts";
-import { DT, PX_PER_UNIT, physStep, planarStep, stepPhysics } from "./cores.ts";
-import type { Body3d, Ent3d, Vec3, World3d } from "./cores.ts";
+import { DT, PX_PER_UNIT, step2d, stepPhysics } from "./cores.ts";
+import type { Body2d, Body3d, Ent3d, Vec3, World3d } from "./cores.ts";
 import { resolveSpace, rng } from "./layout.ts";
 import type { Box, Resolved } from "./layout.ts";
 
@@ -1782,11 +1783,11 @@ class World {
         }
     }
 
-    // The 2D core's platformer step in pixels. The instance's y is its middle, the core's its feet.
+    // engine.js's platformer step in pixels. The instance's y is its middle, the core's its feet.
     private platformStep(i: Inst): void {
         const k = PX_PER_UNIT;
         const r = i.thing.body.r ?? 0.4;
-        const b = {
+        const b: Body2d = {
             x: i.x * k,
             y: (i.y + r) * k,
             vx: 0,
@@ -1795,11 +1796,14 @@ class World {
             plat: null,
         };
         const plats = this.space.solids.map((s) => ({ x: s.x * k, y: s.y * k, w: s.w * k }));
-        const spec = {
-            hero: { speed: Math.abs(i.vx) * k, jump: 0 },
-            world: { gravity: this.space.gravity * k, width: this.space.w * k },
-        };
-        physStep(b, Math.sign(i.vx), false, spec, plats, r * k);
+        step2d(
+            b,
+            Math.sign(i.vx),
+            Math.abs(i.vx) * k,
+            this.space.gravity * k,
+            this.space.w * k,
+            plats,
+        );
         i.x = b.x / k;
         i.y = Math.min(b.y / k - r, this.space.h - r);
         i.vx = b.vx / k;
@@ -1807,13 +1811,21 @@ class World {
         i.onGround = b.onGround;
     }
 
-    // The 2D core's planar move in pixels, then the spike's own push out of solids, since the
-    // prototype's top-down game has no walls.
+    // The same step with gravity off and no platforms, which moves a body at its velocity on both
+    // axes, then the spike's own push out of solids, since the prototype's top-down game has no
+    // walls.
     private planar(i: Inst): void {
         const k = PX_PER_UNIT;
         const r = i.thing.body.r ?? 0.4;
-        const b = { x: i.x * k, y: i.y * k };
-        planarStep(b, i.vx * k, i.vy * k, this.space.w * k, this.space.h * k, r * k);
+        const b: Body2d = {
+            x: i.x * k,
+            y: i.y * k,
+            vx: 0,
+            vy: i.vy * k,
+            onGround: false,
+            plat: null,
+        };
+        step2d(b, Math.sign(i.vx), Math.abs(i.vx) * k, 0, this.space.w * k, []);
         i.x = b.x / k;
         i.y = b.y / k;
         i.onGround = false;
@@ -2140,6 +2152,41 @@ export function run(recipe: Recipe, seed: number, policy: Policy, seconds: numbe
 }
 
 export const nullPolicy: Policy = () => ({ pads: new Map(), choices: [] });
+
+// What a still shows: the space, and each live thing where it stands after `seconds` with no input.
+export interface Still {
+    space: Resolved;
+    things: { id: string; tags: string[]; x: number; y: number; r: number }[];
+    stats: Record<string, number>;
+}
+
+export function still(recipe: Recipe, seed: number, seconds: number): Still {
+    const w = new World(recipe, seed);
+    for (let s = 0; s < Math.round(seconds / DT) && w.outcome() === undefined; s++) {
+        w.step(nullPolicy(w, w.t));
+    }
+    const stats: Record<string, number> = Object.fromEntries(w.game);
+    for (const [stat, v] of w.players.values().next().value ?? []) {
+        stats[stat] = v;
+    }
+    return {
+        space: w.space,
+        things: w.live().flatMap((i) =>
+            i.hidden
+                ? []
+                : [
+                      {
+                          id: i.thing.id,
+                          tags: i.thing.tags,
+                          x: i.x,
+                          y: i.y,
+                          r: i.thing.body.r ?? 0.4,
+                      },
+                  ],
+        ),
+        stats,
+    };
+}
 
 // A scripted bot: walk to the nearest thing of the first kind it seeks that is still there, step away from what it avoids, jump on a
 // beat in side-view games, and make the demo's timed choices.

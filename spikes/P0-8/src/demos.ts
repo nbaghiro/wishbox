@@ -1974,15 +1974,22 @@ export const DEMOS: Demo[] = [
     lanternCanal,
 ];
 
-// A dozen presets cut from the demos (releases-and-turns.md section 7.1, proposed there): each is
-// a bundle of blocks the model may insert whole.
+// Presets cut from the demos (releases-and-turns.md section 7.1, proposed there): each is a bundle
+// of blocks the model may insert whole, with the controls its rules answer to.
+export type PresetBlocks = Partial<
+    Pick<
+        Recipe,
+        "things" | "stats" | "rules" | "states" | "spawners" | "schedules" | "events" | "controls"
+    >
+>;
+
+// `needs` names presets inserted with this one because its rules act on their things.
 export interface Preset {
     id: string;
     doc: string;
     from: string;
-    blocks: Partial<
-        Pick<Recipe, "things" | "stats" | "rules" | "states" | "spawners" | "schedules" | "events">
-    >;
+    needs: string[];
+    blocks: PresetBlocks;
 }
 
 function cut(
@@ -1992,13 +1999,15 @@ function cut(
     things: string[],
     stats: string[],
     rules: string[],
-    extra: Partial<Pick<Recipe, "states" | "spawners" | "schedules" | "events">> = {},
+    extra: Omit<PresetBlocks, "things" | "stats" | "rules"> = {},
+    needs: string[] = [],
 ): Preset {
     const r = from.recipe;
     return {
         id,
         doc,
         from: from.id,
+        needs,
         blocks: {
             things: r.things.filter((t) => things.includes(t.id)),
             stats: r.stats.filter((s) => stats.includes(s.id)),
@@ -2041,17 +2050,23 @@ export const PRESETS: Preset[] = [
         "waves of walkers on a turn clock, called by the player",
         emberHill,
         ["ember", "shell", "spring"],
-        ["hp", "bounty", "hearts"],
+        ["hp", "bounty", "hearts", "coins"],
         ["call", "bite", "down"],
-        { schedules: emberHill.recipe.schedules ?? [], events: emberHill.recipe.events ?? [] },
+        {
+            schedules: emberHill.recipe.schedules ?? [],
+            events: emberHill.recipe.events ?? [],
+            controls: emberHill.recipe.controls.filter((c) => c.id === "call-wave"),
+        },
     ),
     cut(
         "shooter-tower",
         "a placeable tower that throws at the nearest walker in range",
         emberHill,
         ["fern", "seed"],
-        ["coins"],
+        ["coins", "hp"],
         ["pay", "sting"],
+        { controls: emberHill.recipe.controls.filter((c) => c.id === "plant") },
+        ["wave-row"],
     ),
     cut(
         "falling-lane",
@@ -2069,6 +2084,8 @@ export const PRESETS: Preset[] = [
         [],
         ["charge", "shield"],
         ["shield-up", "block"],
+        {},
+        ["falling-lane"],
     ),
     cut(
         "lap-gates",
@@ -2097,5 +2114,44 @@ export const PRESETS: Preset[] = [
         ["meter", "combo"],
         ["hit", "miss", "boo"],
         { schedules: rooftopBeat.recipe.schedules ?? [] },
+    ),
+    cut(
+        "hazard-hurts",
+        "hazards that cost the hero a heart, and the round is lost at zero",
+        runner3d,
+        ["hazard"],
+        ["hearts"],
+        ["ouch", "out"],
+        { spawners: (runner3d.recipe.spawners ?? []).filter((s) => s.id === "hazards") },
+    ),
+    cut(
+        "push-to-spots",
+        "blocks the hero pushes onto spots, won when every spot is filled",
+        icePush,
+        ["ice", "spot"],
+        ["placed"],
+        ["shove", "land", "solved"],
+        { spawners: icePush.recipe.spawners ?? [] },
+    ),
+    cut(
+        "throw-at-targets",
+        "the hero scoops ammo and throws at targets until none are left",
+        snowballFort,
+        ["pile", "sprite", "snowball"],
+        ["ammo", "hp"],
+        ["scoop", "throw", "splat", "melt", "clear"],
+        {
+            spawners: snowballFort.recipe.spawners ?? [],
+            controls: snowballFort.recipe.controls.filter((c) => c.id === "aim"),
+        },
+    ),
+    cut(
+        "pressure-plates",
+        "plates the hero steps on, counted toward a goal",
+        volcanoTemple,
+        ["plate"],
+        ["plates"],
+        ["step"],
+        { spawners: (volcanoTemple.recipe.spawners ?? []).filter((s) => s.id === "plates") },
     ),
 ];

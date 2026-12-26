@@ -1,5 +1,5 @@
 {
-    "note": "P0-8 prompt set, the start of the open-ended eval (engine-flexibility.md section 7.5). Demo prompts are one sentence per demo game; open prompts were drafted by an agent and wait for Naib's labels (O14). `kind` and `family` are the drafter's guesses, not labels. `label` stays null until Naib labels it.",
+    "note": "P0-8 prompt set, the start of the open-ended eval (engine-flexibility.md section 7.5). Demo prompts are one sentence per demo game; open prompts were drafted by an agent and wait for Naib's labels (O14). `kind` and `family` are the drafter's guesses, not labels. `label` stays null until Naib labels it. `edits` are the follow-up requests of walkthrough-goose.md section 9, word for word, each run as an edit of the first accepted game of the open prompt `of` (the goose prompt); section 9.6 holds two requests, so there are seven.",
     "demo": [
         {
             "id": "d-day-and-night",
@@ -447,5 +447,22 @@
             "text": "the owl falls asleep if you're quiet and you have to get past it",
             "label": null
         }
+    ],
+    "edits": [
+        { "id": "e-9.1", "of": "o-49", "text": "make the goose faster" },
+        { "id": "e-9.2", "of": "o-49", "text": "add a dog that scares the goose away" },
+        {
+            "id": "e-9.3",
+            "of": "o-49",
+            "text": "when I get all the apples a giant pie appears and the goose wants it too"
+        },
+        {
+            "id": "e-9.4",
+            "of": "o-49",
+            "text": "the goose should remember where I usually go and wait there"
+        },
+        { "id": "e-9.5", "of": "o-49", "text": "make the garden out of candy" },
+        { "id": "e-9.6a", "of": "o-49", "text": "make it 3D" },
+        { "id": "e-9.6b", "of": "o-49", "text": "play with my friend" }
     ]
 }

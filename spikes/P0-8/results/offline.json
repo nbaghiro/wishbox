@@ -6,7 +6,17 @@
         "node": "v24.22.3",
         "platform": "darwin arm64"
     },
-    "when": "2026-12-26T09:23:36.126Z",
+    "prototype": [
+        {
+            "file": "engine.js",
+            "sha256": "15fe7a12d9cac8c41c89295b75ddd9900ca15cfb70d862ce2126bd6bbe17d3bf"
+        },
+        {
+            "file": "options/d3-spike/core.js",
+            "sha256": "7f41b567a13065025d092c594b981d05f64ab78f82e0bc72bca3d830d744a3d5"
+        }
+    ],
+    "when": "2026-12-26T17:39:35.753Z",
     "demos": [
         {
             "id": "day-and-night",
@@ -83,8 +93,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.00970800000000338,
-                "p95Ms": 0.02512500000000273
+                "medianMs": 0.009917000000001508,
+                "p95Ms": 0.020875000000017963
             }
         },
         {
@@ -171,8 +181,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.010208000000005768,
-                "p95Ms": 0.017749999999978172
+                "medianMs": 0.011687500000022055,
+                "p95Ms": 0.02087499999998954
             }
         },
         {
@@ -261,8 +271,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.008541999999977179,
-                "p95Ms": 0.014208999999993921
+                "medianMs": 0.008791000000002214,
+                "p95Ms": 0.013958999999999833
             }
         },
         {
@@ -342,8 +352,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.004250000000013188,
-                "p95Ms": 0.007665999999971973
+                "medianMs": 0.004458999999997104,
+                "p95Ms": 0.00908300000003237
             }
         },
         {
@@ -423,8 +433,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.007625000000189175,
-                "p95Ms": 0.011083999999982552
+                "medianMs": 0.007583500000009735,
+                "p95Ms": 0.009417000000212283
             }
         },
         {
@@ -504,8 +514,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.005791999999928521,
-                "p95Ms": 0.008417000000008557
+                "medianMs": 0.006604499999866675,
+                "p95Ms": 0.008583000000271568
             }
         },
         {
@@ -583,8 +593,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.014834000000064407,
-                "p95Ms": 0.027250000000094587
+                "medianMs": 0.013792000000194093,
+                "p95Ms": 0.0183750000001055
             }
         },
         {
@@ -662,8 +672,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.004166499999882944,
-                "p95Ms": 0.006957999999940512
+                "medianMs": 0.0044589999997697305,
+                "p95Ms": 0.0071250000000873115
             }
         },
         {
@@ -741,8 +751,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.013458500000069762,
-                "p95Ms": 0.018291999999746622
+                "medianMs": 0.014333000000078755,
+                "p95Ms": 0.020958000000064203
             }
         },
         {
@@ -813,8 +823,8 @@
                         "staticNoTrap": true
                     }
                 ],
-                "medianMs": 0.004334000000199012,
-                "p95Ms": 0.00491699999975026
+                "medianMs": 0.004374999999527063,
+                "p95Ms": 0.005707999999685853
             }
         },
         {
@@ -903,8 +913,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.006624999999985448,
-                "p95Ms": 0.00716599999987011
+                "medianMs": 0.007292000000234111,
+                "p95Ms": 0.00795899999957328
             }
         },
         {
@@ -993,8 +1003,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.007375000000138243,
-                "p95Ms": 0.008542000000034022
+                "medianMs": 0.00724999999965803,
+                "p95Ms": 0.008249999999861757
             }
         },
         {
@@ -1083,8 +1093,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.005312500000172804,
-                "p95Ms": 0.008082999999714957
+                "medianMs": 0.0058750000002874,
+                "p95Ms": 0.007874999999330612
             }
         },
         {
@@ -1173,8 +1183,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.005582999999660387,
-                "p95Ms": 0.007166999999753898
+                "medianMs": 0.005709000000024389,
+                "p95Ms": 0.006957999999940512
             }
         },
         {
@@ -1263,8 +1273,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.004833999999846128,
-                "p95Ms": 0.006915999999819178
+                "medianMs": 0.0054164999996828556,
+                "p95Ms": 0.007499999999708962
             }
         },
         {
@@ -1344,8 +1354,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.005542000000332337,
-                "p95Ms": 0.00658400000020265
+                "medianMs": 0.006124999999883585,
+                "p95Ms": 0.01595800000086456
             }
         },
         {
@@ -1425,8 +1435,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.006854499999690233,
-                "p95Ms": 0.009082999999918684
+                "medianMs": 0.007000000000516593,
+                "p95Ms": 0.010708999999224034
             }
         },
         {
@@ -1513,8 +1523,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.005417000000306871,
-                "p95Ms": 0.006083999999646039
+                "medianMs": 0.006207999999787717,
+                "p95Ms": 0.006916000000273925
             }
         },
         {
@@ -1592,8 +1602,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.009167000000161352,
-                "p95Ms": 0.012833000000227912
+                "medianMs": 0.009208000000398897,
+                "p95Ms": 0.012749999999869033
             }
         },
         {
@@ -1673,8 +1683,8 @@
                         "staticNoTrap": false
                     }
                 ],
-                "medianMs": 0.011520500000187894,
-                "p95Ms": 0.01724999999987631
+                "medianMs": 0.012208999999529624,
+                "p95Ms": 0.01900000000023283
             }
         }
     ],
@@ -2100,6 +2110,297 @@
             "runs": true
         }
     ],
+    "presetFit": {
+        "pairs": 304,
+        "valid": 259,
+        "byPreset": {
+            "pickup-counter": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.pick.when.a: no thing \"chick\"; nearest is \"block\"",
+                        "reference at rules.pick.when.a: no thing \"chick\"; nearest is \"block\"",
+                        "stat-ref at rules.pick.do.0.stat: eggs is a player stat and self here has no owner; write eggs of owner(...) or of a player"
+                    ],
+                    "ember-hill": [
+                        "reference at rules.pick.when.a: no thing \"chick\"; nearest is \"ember\"",
+                        "reference at rules.pick.when.a: no thing \"chick\"; nearest is \"ember\"",
+                        "stat-ref at rules.pick.do.0.stat: eggs is a player stat and self here has no owner; write eggs of owner(...) or of a player"
+                    ],
+                    "sky-crane": [
+                        "reference at rules.pick.when.a: no thing \"chick\"; nearest is \"crate\"",
+                        "reference at rules.pick.when.a: no thing \"chick\"; nearest is \"crate\"",
+                        "stat-ref at rules.pick.do.0.stat: eggs is a player stat and self here has no owner; write eggs of owner(...) or of a player"
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.pick.when.a: no thing \"chick\"",
+                        "reference at rules.pick.when.a: no thing \"chick\"",
+                        "stat-ref at rules.pick.do.0.stat: eggs is a player stat and self here has no owner; write eggs of owner(...) or of a player"
+                    ]
+                }
+            },
+            "patrol-chaser": {
+                "valid": 14,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.caught.when.b: no thing \"chick\"; nearest is \"block\""
+                    ],
+                    "ember-hill": [
+                        "reference at rules.caught.when.b: no thing \"chick\"; nearest is \"ember\""
+                    ],
+                    "pillow-fight": [
+                        "cardinality at states.fox-mind.states.chase.behaviours.chase.target: target must select at most one; use nearest(..., from: self)",
+                        "cardinality at states.fox-mind.transitions.0.if.to: to must select at most one; use nearest(..., from: self)"
+                    ],
+                    "sky-crane": [
+                        "reference at rules.caught.when.b: no thing \"chick\"; nearest is \"crate\""
+                    ],
+                    "lantern-canal": ["reference at rules.caught.when.b: no thing \"chick\""]
+                }
+            },
+            "countdown": {
+                "valid": 19,
+                "of": 19,
+                "failing": {}
+            },
+            "hearts": {
+                "valid": 19,
+                "of": 19,
+                "failing": {}
+            },
+            "wave-row": {
+                "valid": 19,
+                "of": 19,
+                "failing": {}
+            },
+            "shooter-tower": {
+                "valid": 19,
+                "of": 19,
+                "failing": {}
+            },
+            "falling-lane": {
+                "valid": 19,
+                "of": 19,
+                "failing": {}
+            },
+            "shield-charge": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.block.when.a: no thing \"kite\"",
+                        "reference at rules.block.when.a: no thing \"kite\"",
+                        "stat-ref at rules.block.if: shield is a player stat and self here has no owner; write shield of owner(...) or of a player"
+                    ],
+                    "ember-hill": [
+                        "reference at rules.block.when.a: no thing \"kite\"; nearest is \"fern\"",
+                        "reference at rules.block.when.a: no thing \"kite\"; nearest is \"fern\"",
+                        "stat-ref at rules.block.if: shield is a player stat and self here has no owner; write shield of owner(...) or of a player"
+                    ],
+                    "sky-crane": [
+                        "reference at rules.block.when.a: no thing \"kite\"",
+                        "reference at rules.block.when.a: no thing \"kite\"",
+                        "stat-ref at rules.block.if: shield is a player stat and self here has no owner; write shield of owner(...) or of a player"
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.block.when.a: no thing \"kite\"; nearest is \"dock\"",
+                        "reference at rules.block.when.a: no thing \"kite\"; nearest is \"dock\"",
+                        "stat-ref at rules.block.if: shield is a player stat and self here has no owner; write shield of owner(...) or of a player"
+                    ]
+                }
+            },
+            "lap-gates": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.gate.when.a: no thing \"buggy\"; nearest is \"block\"",
+                        "reference at rules.gate.when.a: no thing \"buggy\"; nearest is \"block\""
+                    ],
+                    "ember-hill": [
+                        "reference at rules.gate.when.a: no thing \"buggy\"; nearest is \"ember\"",
+                        "reference at rules.gate.when.a: no thing \"buggy\"; nearest is \"ember\""
+                    ],
+                    "sky-crane": [
+                        "reference at rules.gate.when.a: no thing \"buggy\"; nearest is \"crate\"",
+                        "reference at rules.gate.when.a: no thing \"buggy\"; nearest is \"crate\""
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.gate.when.a: no thing \"buggy\"",
+                        "reference at rules.gate.when.a: no thing \"buggy\""
+                    ]
+                }
+            },
+            "boost-pad": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.boost.when.a: no thing \"buggy\"; nearest is \"block\"",
+                        "reference at rules.boost.when.a: no thing \"buggy\"; nearest is \"block\""
+                    ],
+                    "ember-hill": [
+                        "reference at rules.boost.when.a: no thing \"buggy\"; nearest is \"ember\"",
+                        "reference at rules.boost.when.a: no thing \"buggy\"; nearest is \"ember\""
+                    ],
+                    "sky-crane": [
+                        "reference at rules.boost.when.a: no thing \"buggy\"; nearest is \"crate\"",
+                        "reference at rules.boost.when.a: no thing \"buggy\"; nearest is \"crate\""
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.boost.when.a: no thing \"buggy\"",
+                        "reference at rules.boost.when.a: no thing \"buggy\""
+                    ]
+                }
+            },
+            "day-night-switch": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.flip.when.a: no thing \"kid\"",
+                        "reference at rules.flip.when.a: no thing \"kid\""
+                    ],
+                    "ember-hill": [
+                        "reference at rules.flip.when.a: no thing \"kid\"",
+                        "reference at rules.flip.when.a: no thing \"kid\""
+                    ],
+                    "sky-crane": [
+                        "reference at rules.flip.when.a: no thing \"kid\"",
+                        "reference at rules.flip.when.a: no thing \"kid\""
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.flip-day-night-switch.when.a: no thing \"kid\"",
+                        "reference at rules.flip-day-night-switch.when.a: no thing \"kid\""
+                    ]
+                }
+            },
+            "beat-chart": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.hit.when.a: no thing \"catcher\"",
+                        "reference at rules.hit.when.a: no thing \"catcher\"",
+                        "stat-ref at rules.hit.do.0.stat: combo is a player stat and self here has no owner; write combo of owner(...) or of a player"
+                    ],
+                    "ember-hill": [
+                        "reference at rules.hit.when.a: no thing \"catcher\"",
+                        "reference at rules.hit.when.a: no thing \"catcher\"",
+                        "stat-ref at rules.hit.do.0.stat: combo is a player stat and self here has no owner; write combo of owner(...) or of a player"
+                    ],
+                    "sky-crane": [
+                        "reference at rules.hit.when.a: no thing \"catcher\"; nearest is \"crate\"",
+                        "reference at rules.hit.when.a: no thing \"catcher\"; nearest is \"crate\"",
+                        "stat-ref at rules.hit.do.0.stat: combo is a player stat and self here has no owner; write combo of owner(...) or of a player"
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.hit.when.a: no thing \"catcher\"",
+                        "reference at rules.hit.when.a: no thing \"catcher\"",
+                        "stat-ref at rules.hit.do.0.stat: combo is a player stat and self here has no owner; write combo of owner(...) or of a player"
+                    ]
+                }
+            },
+            "hazard-hurts": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"hazard\"",
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"hazard\"",
+                        "stat-ref at rules.ouch.do.0.stat: hearts is a player stat and self here has no owner; write hearts of owner(...) or of a player"
+                    ],
+                    "ember-hill": [
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"spring\"",
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"spring\"",
+                        "stat-ref at rules.ouch.do.0.stat: hearts-hazard-hurts is a player stat and self here has no owner; write hearts-hazard-hurts of owner(...) or of a player"
+                    ],
+                    "sky-crane": [
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"hazard\"",
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"hazard\"",
+                        "stat-ref at rules.ouch.do.0.stat: hearts is a player stat and self here has no owner; write hearts of owner(...) or of a player"
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"red-boat\"",
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"red-boat\"",
+                        "stat-ref at rules.ouch.do.0.stat: hearts is a player stat and self here has no owner; write hearts of owner(...) or of a player"
+                    ]
+                }
+            },
+            "push-to-spots": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.shove.when.a: no thing \"penguin\"",
+                        "reference at rules.shove.when.a: no thing \"penguin\""
+                    ],
+                    "ember-hill": [
+                        "reference at rules.shove.when.a: no thing \"penguin\"",
+                        "reference at rules.shove.when.a: no thing \"penguin\""
+                    ],
+                    "sky-crane": [
+                        "reference at rules.shove.when.a: no thing \"penguin\"",
+                        "reference at rules.shove.when.a: no thing \"penguin\""
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.shove.when.a: no thing \"penguin\"",
+                        "reference at rules.shove.when.a: no thing \"penguin\""
+                    ]
+                }
+            },
+            "throw-at-targets": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "stat-ref at rules.scoop.do.0.stat: ammo is a player stat and self here has no owner; write ammo of owner(...) or of a player"
+                    ],
+                    "ember-hill": [
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "stat-ref at rules.scoop.do.0.stat: ammo is a player stat and self here has no owner; write ammo of owner(...) or of a player"
+                    ],
+                    "sky-crane": [
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "stat-ref at rules.scoop.do.0.stat: ammo is a player stat and self here has no owner; write ammo of owner(...) or of a player"
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "stat-ref at rules.scoop.do.0.stat: ammo is a player stat and self here has no owner; write ammo of owner(...) or of a player"
+                    ]
+                }
+            },
+            "pressure-plates": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.step.when.a: no thing \"explorer\"",
+                        "reference at rules.step.when.a: no thing \"explorer\""
+                    ],
+                    "ember-hill": [
+                        "reference at rules.step.when.a: no thing \"explorer\"",
+                        "reference at rules.step.when.a: no thing \"explorer\""
+                    ],
+                    "sky-crane": [
+                        "reference at rules.step.when.a: no thing \"explorer\"",
+                        "reference at rules.step.when.a: no thing \"explorer\""
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.step.when.a: no thing \"explorer\"; nearest is \"red-boat\"",
+                        "reference at rules.step.when.a: no thing \"explorer\"; nearest is \"red-boat\""
+                    ]
+                }
+            }
+        }
+    },
     "pressure": {
         "fieldsUsedOnce": {
             "things.body.jump": "Day and Night",

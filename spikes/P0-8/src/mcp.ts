@@ -12,6 +12,8 @@ export interface ToolDef {
 export interface ToolReply {
     text: string;
     isError: boolean;
+    // A PNG sent beside the text, base64.
+    png?: string;
 }
 
 interface Request {
@@ -27,7 +29,7 @@ function send(message: Record<string, unknown>): void {
 
 export async function serve(
     tools: ToolDef[],
-    call: (name: string, input: Record<string, unknown>) => ToolReply,
+    call: (name: string, input: Record<string, unknown>) => ToolReply | Promise<ToolReply>,
 ): Promise<void> {
     const lines = createInterface({ input: process.stdin });
     for await (const line of lines) {
@@ -62,11 +64,12 @@ export async function serve(
             const args = req.params?.["arguments"];
             const input =
                 typeof args === "object" && args !== null ? (args as Record<string, unknown>) : {};
-            const reply = call(name, input);
-            send({
-                id: req.id,
-                result: { content: [{ type: "text", text: reply.text }], isError: reply.isError },
-            });
+            const reply = await call(name, input);
+            const content: Record<string, string>[] = [{ type: "text", text: reply.text }];
+            if (reply.png !== undefined) {
+                content.push({ type: "image", data: reply.png, mimeType: "image/png" });
+            }
+            send({ id: req.id, result: { content, isError: reply.isError } });
         } else if (req.method === "ping") {
             send({ id: req.id, result: {} });
         } else {

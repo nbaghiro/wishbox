@@ -8,8 +8,9 @@ import { cpus, totalmem } from "node:os";
 import { performance } from "node:perf_hooks";
 import type { Recipe } from "./blocks.ts";
 import { DEMOS } from "./demos.ts";
+import { PROTOTYPE_FILES } from "./cores.ts";
 import { botPolicy, nullPolicy, run } from "./interpret.ts";
-import { runLive, serveBuildTools, wordFallback } from "./pipelines.ts";
+import { presetFit, runLive, serveBuildTools, wordFallback } from "./pipelines.ts";
 import { staticPass } from "./static-pass.ts";
 import { errorClasses, validate } from "./validate.ts";
 
@@ -87,9 +88,11 @@ function offline(): void {
     const fallback = wordFallback();
     save("offline.json", {
         machine: machine(),
+        prototype: PROTOTYPE_FILES,
         when: new Date().toISOString(),
         demos,
         fallback,
+        presetFit: presetFit(),
         pressure: pressure(DEMOS.map((d) => d.recipe)),
     });
 }

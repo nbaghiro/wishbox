@@ -579,6 +579,42 @@ export const GENERATORS: GeneratorSpec[] = [
     },
 ];
 
+// What each anchor is for, so a preset cut from one demo binds to another base's layout: where
+// seats start, an area things spread over, one spot, or where things come in.
+export type AnchorRole = "start" | "area" | "spot" | "entry";
+
+export const ANCHOR_ROLES: Record<string, AnchorRole> = {
+    "seat-starts": "start",
+    "open-ground": "area",
+    ground: "area",
+    ledges: "area",
+    cells: "area",
+    "build-cells": "area",
+    grid: "area",
+    props: "area",
+    hiding: "area",
+    "track-side": "area",
+    "lane-bottom": "area",
+    docks: "spot",
+    "switch-spot": "spot",
+    "nest-spot": "spot",
+    pond: "spot",
+    centre: "spot",
+    goal: "spot",
+    finish: "spot",
+    exit: "spot",
+    pad: "spot",
+    "far-end": "spot",
+    targets: "spot",
+    checkpoints: "spot",
+    gates: "spot",
+    edge: "entry",
+    entry: "entry",
+    "lane-tops": "entry",
+    "lane-ahead": "entry",
+    "sky-top": "entry",
+};
+
 export const LIBRARY = {
     worlds: [
         "garden",
@@ -632,8 +668,11 @@ export function registryIndex(): string {
         ...BEHAVIOURS.map(line),
         `Widgets: ${WIDGETS.join(", ")}`,
         `Control schemes: ${SCHEMES.join(", ")}`,
-        "Layout generators (kinds; anchors):",
-        ...GENERATORS.map((g) => `- ${g.name} (${g.kinds.join("/")}; ${g.anchors.join(", ")})`),
+        "Layout generators (kinds; anchors with their role):",
+        ...GENERATORS.map(
+            (g) =>
+                `- ${g.name} (${g.kinds.join("/")}; ${g.anchors.map((a) => `${a} ${ANCHOR_ROLES[a] ?? "area"}`).join(", ")})`,
+        ),
         `Worlds: ${LIBRARY.worlds.join(", ")}`,
         `Finishes: ${LIBRARY.finishes.join(", ")}`,
     ].join("\n");

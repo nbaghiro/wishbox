@@ -17,14 +17,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
-import type { Demo, Op, Recipe } from "./blocks.ts";
+import type { Demo, Op, Recipe, Stat } from "./blocks.ts";
 import { COLLECTIONS } from "./blocks.ts";
 import { DEMOS, PRESETS } from "./demos.ts";
+import type { Preset, PresetBlocks } from "./demos.ts";
+import { PROTOTYPE_FILES } from "./cores.ts";
 import { nullPolicy, run } from "./interpret.ts";
 import { serve } from "./mcp.ts";
+import { renderStill } from "./still.ts";
 import type { ToolDef, ToolReply } from "./mcp.ts";
 import {
     ACTIONS,
+    ANCHOR_ROLES,
     BEHAVIOURS,
     CONDITION_ATOMS,
     EVENTS,
@@ -32,8 +36,11 @@ import {
     QUERIES,
     SCHEMES,
     WIDGETS,
+    atomNamed,
+    generatorNamed,
     registryIndex,
 } from "./registry.ts";
+import type { AnchorRole, AtomSpec } from "./registry.ts";
 import { CODEX_RESERVE_USD, askClaude, askCodex } from "./transport.ts";
 import type { Answer, Usage } from "./transport.ts";
 import { describe, errorClasses, validate } from "./validate.ts";
@@ -53,7 +60,7 @@ const V2_REPAIRS = 2;
 const V2_TURNS = 16;
 const K = 3;
 // The most each call may spend (`--max-budget-usd`), reserved against the cap before it is sent.
-const RESERVE = { v1: 0.1, plan: 0.5, build: 3, review: 0.3 };
+const RESERVE = { v1: 0.1, plan: 0.5, build: 3, review: 0.3, count: 0.2 };
 
 interface Prompt {
     id: string;
@@ -62,9 +69,24 @@ interface Prompt {
     kind?: string;
 }
 
+// An edit follows the open prompt `of` and changes that prompt's first accepted game.
+interface Edit {
+    id: string;
+    of: string;
+    text: string;
+}
+
 interface PromptFile {
     demo: { id: string; demo: string; text: string }[];
     open: { id: string; kind: string; text: string }[];
+    edits: Edit[];
+}
+
+function loadEdits(): Edit[] {
+    const file = JSON.parse(
+        readFileSync(new URL("../prompts.json", import.meta.url), "utf8"),
+    ) as PromptFile;
+    return file.edits;
 }
 
 // The cap is `blocks_spike_cap` in budgets.toml's [cost_usd] table, so it has one source.
@@ -201,49 +223,149 @@ function applyOps(base: Recipe, ops: Op[], scope: "v1" | "v2"): ApplyResult {
     return { recipe: r, findings: [...findings, ...validate(r)] };
 }
 
-// A preset is cut from a demo, so its blocks name that demo's heroes; inserted into another base
-// they are bound to the base's first hero, in ids and in condition and selector text alike.
-function rebind(v: unknown, from: string[], to: string): unknown {
+const PRESET_KEYS = [
+    "things",
+    "stats",
+    "rules",
+    "states",
+    "spawners",
+    "schedules",
+    "events",
+    "controls",
+] as const;
+
+// Renames whole ids, in id fields and in condition and selector text alike.
+function rename(v: unknown, names: Map<string, string>): unknown {
     if (typeof v === "string") {
-        return from.reduce((s, h) => s.replace(new RegExp(`\\b${h}\\b`, "g"), to), v);
+        let s = v;
+        for (const [from, to] of names) {
+            s = s.replace(new RegExp(`(?<![a-z0-9-])${from}(?![a-z0-9-])`, "g"), to);
+        }
+        return s;
     }
     if (Array.isArray(v)) {
-        return v.map((x) => rebind(x, from, to));
+        return v.map((x) => rename(x, names));
     }
     if (typeof v === "object" && v !== null) {
-        return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, rebind(x, from, to)]));
+        return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, rename(x, names)]));
     }
     return v;
+}
+
+function mapAnchorParams(
+    atom: AtomSpec | undefined,
+    params: Record<string, unknown>,
+    to: (anchor: string) => string,
+): Record<string, unknown> {
+    const ps = { ...params };
+    for (const spec of atom?.params ?? []) {
+        const x = ps[spec.name];
+        if (spec.domain.kind === "ref" && spec.domain.of === "anchor" && typeof x === "string") {
+            ps[spec.name] = to(x);
+        }
+    }
+    return ps;
+}
+
+// Maps every anchor a block names: `anchor` fields, and action and behaviour parameters typed as
+// anchors.
+function mapAnchors(v: unknown, to: (anchor: string) => string): unknown {
+    if (Array.isArray(v)) {
+        return v.map((x) => mapAnchors(x, to));
+    }
+    if (typeof v !== "object" || v === null) {
+        return v;
+    }
+    let obj = Object.fromEntries(
+        Object.entries(v).map(([k, x]) => [
+            k,
+            k === "anchor" && typeof x === "string" ? to(x) : mapAnchors(x, to),
+        ]),
+    );
+    const act = obj["act"];
+    if (typeof act === "string") {
+        obj = mapAnchorParams(atomNamed(ACTIONS, act), obj, to);
+    }
+    const use = obj["use"];
+    const params = obj["params"];
+    if (typeof use === "string" && typeof params === "object" && params !== null) {
+        obj["params"] = mapAnchorParams(
+            atomNamed(BEHAVIOURS, use),
+            params as Record<string, unknown>,
+            to,
+        );
+    }
+    return obj;
+}
+
+const roleOf = (anchor: string): AnchorRole => ANCHOR_ROLES[anchor] ?? "area";
+
+// The base's anchor that stands in for one its layout lacks: the same role, else an area.
+function anchorFor(anchor: string, have: string[]): string {
+    if (have.includes(anchor)) {
+        return anchor;
+    }
+    const open = have.filter((a) => roleOf(a) !== "start");
+    return (
+        open.find((a) => roleOf(a) === roleOf(anchor)) ??
+        open.find((a) => roleOf(a) === "area") ??
+        open[0] ??
+        anchor
+    );
+}
+
+const anchorsOf = (r: Recipe): string[] =>
+    r.spaces.flatMap((s) => generatorNamed(s.layout.generator)?.anchors ?? []);
+
+// A preset is cut from a demo, so its blocks name that demo's heroes, anchors and ids. Bound to a
+// base, the source's heroes become the base's first hero, each anchor the base's layout lacks
+// becomes the base's anchor of the same role, an id the base already uses for something else is
+// renamed, and a stat the base has on the same owner is shared.
+function bindPreset(base: Recipe, preset: Preset): PresetBlocks {
+    const hero = base.players.seats[0]?.hero;
+    const source = DEMOS.find((d) => d.id === preset.from)?.recipe;
+    const names = new Map<string, string>();
+    for (const s of source?.players.seats ?? []) {
+        if (hero !== undefined && s.hero !== undefined && s.hero !== hero) {
+            names.set(s.hero, hero);
+        }
+    }
+    for (const key of PRESET_KEYS) {
+        const have = (base[key] ?? []) as { id: string; on?: unknown }[];
+        for (const block of (preset.blocks[key] ?? []) as { id: string; on?: unknown }[]) {
+            const same = have.find((h) => h.id === block.id);
+            const shared =
+                same === undefined ||
+                JSON.stringify(same) === JSON.stringify(block) ||
+                (key === "stats" && JSON.stringify(same.on) === JSON.stringify(block.on));
+            if (!shared && !names.has(block.id)) {
+                names.set(block.id, `${block.id}-${preset.id}`);
+            }
+        }
+    }
+    const have = anchorsOf(base);
+    return mapAnchors(rename(preset.blocks, names), (a) => anchorFor(a, have)) as PresetBlocks;
 }
 
 function insertPresets(base: Recipe, ids: string[]): { recipe: Recipe; unknown: string[] } {
     const r = clone(base);
     const unknown: string[] = [];
-    const hero = base.players.seats[0]?.hero;
-    for (const id of ids.slice(0, 2)) {
+    const picked = ids.slice(0, 2);
+    const order = [
+        ...new Set(
+            picked.flatMap((id) => [...(PRESETS.find((x) => x.id === id)?.needs ?? []), id]),
+        ),
+    ];
+    for (const id of order) {
         const found = PRESETS.find((x) => x.id === id);
         if (found === undefined) {
             unknown.push(id);
             continue;
         }
-        const heroes = (DEMOS.find((d) => d.id === found.from)?.recipe.players.seats ?? []).flatMap(
-            (s) => (s.hero === undefined || s.hero === hero ? [] : [s.hero]),
-        );
-        const p =
-            hero === undefined || heroes.length === 0
-                ? found
-                : { ...found, blocks: rebind(found.blocks, heroes, hero) as typeof found.blocks };
-        for (const key of [
-            "things",
-            "stats",
-            "rules",
-            "states",
-            "spawners",
-            "schedules",
-            "events",
-        ] as const) {
+        const blocks = bindPreset(r, found);
+        for (const key of PRESET_KEYS) {
             const have = (r[key] ?? []) as { id: string }[];
-            for (const block of (p.blocks[key] ?? []) as { id: string }[]) {
+            for (const block of (blocks[key] ?? []) as { id: string }[]) {
                 if (!have.some((h) => h.id === block.id)) {
                     have.push(clone(block));
                 }
@@ -252,6 +374,38 @@ function insertPresets(base: Recipe, ids: string[]): { recipe: Recipe; unknown: 
         }
     }
     return { recipe: r, unknown };
+}
+
+// Every preset inserted alone into every base but its own source, validated with no ops: how
+// often a preset binds to a base it wasn't cut from.
+interface FitRow {
+    valid: number;
+    of: number;
+    failing: Record<string, string[]>;
+}
+
+export function presetFit(): { pairs: number; valid: number; byPreset: Record<string, FitRow> } {
+    const byPreset: Record<string, FitRow> = {};
+    let pairs = 0;
+    let valid = 0;
+    for (const p of PRESETS) {
+        const row: FitRow = { valid: 0, of: 0, failing: {} };
+        for (const d of DEMOS.filter((x) => x.id !== p.from)) {
+            const findings = validate(insertPresets(d.recipe, [p.id]).recipe);
+            row.of++;
+            pairs++;
+            if (findings.length === 0) {
+                row.valid++;
+                valid++;
+            } else {
+                row.failing[d.id] = findings
+                    .slice(0, 3)
+                    .map((f) => `${f.cls} at ${f.path}: ${f.message}`);
+            }
+        }
+        byPreset[p.id] = row;
+    }
+    return { pairs, valid, byPreset };
 }
 
 function bases(exclude: string | undefined): Demo[] {
@@ -298,15 +452,18 @@ export function wordFallback(): { id: string; base: string; valid: boolean; runs
 
 // ---------- the meter ----------
 
+// `count` is the token count of a build loop's tool results (measurement 3), not a pipeline call.
 interface Call {
     model: string;
-    role: "v1" | "plan" | "build" | "review" | "judge";
+    role: "v1" | "plan" | "build" | "review" | "judge" | "count";
     wallMs: number;
     apiMs: number;
     usage: Usage;
     usd: number;
     turns: number;
     toolResultChars: number;
+    toolResultTokens: number;
+    stills: number;
     timedOut: boolean;
     retries: number;
     error: string | null;
@@ -368,25 +525,88 @@ function callOf(model: string, role: Call["role"], a: Answer): Call {
         usd: a.usd,
         turns: a.turns,
         toolResultChars: 0,
+        toolResultTokens: 0,
+        stills: 0,
         timedOut: a.timedOut,
         retries: a.retries,
         error: a.error ?? null,
     };
 }
 
+// Anthropic's image token estimate, width times height over 750, for one 800 by 450 still.
+const STILL_TOKENS = Math.round((800 * 450) / 750);
+
+const COUNT_SYSTEM = "Reply with the single word ok.";
+let countBaseline: number | undefined;
+
+const inputOf = (a: Answer): number => a.usage.input + a.usage.cacheRead + a.usage.cacheWrite;
+
+// The CLI has no token count, so a build loop's tool-result text is counted by sending it to the
+// same model as one prompt and taking the input tokens above an empty prompt's, measured once.
+async function countTokens(meter: Meter, ledger: Ledger, texts: string[]): Promise<number> {
+    const text = texts.filter((t) => t !== "").join("\n\n");
+    if (text === "") {
+        return 0;
+    }
+    const ask = (prompt: string): Promise<Answer | undefined> =>
+        meter.metered(ledger, SONNET, "count", RESERVE.count, () =>
+            askClaude({
+                model: SONNET,
+                system: COUNT_SYSTEM,
+                prompt,
+                effort: "low",
+                maxTurns: 1,
+                maxUsd: RESERVE.count,
+                deadlineMs: 60000,
+            }),
+        );
+    if (countBaseline === undefined) {
+        const base = await ask(".");
+        countBaseline = base?.ok === true ? inputOf(base) : undefined;
+    }
+    const a = await ask(text);
+    return a?.ok === true && countBaseline !== undefined
+        ? Math.max(0, inputOf(a) - countBaseline)
+        : 0;
+}
+
+const range = (s: Stat): string =>
+    `${s.id} ${String(s.min ?? "")}..${String(s.max ?? "")} from ${String(s.start)}`;
+
+// Each base with what version 1's set ops may name: its hero, things, stats with their ranges,
+// spawners and anchors.
 function baseIndex(exclude: string | undefined): string {
-    const lines = bases(exclude).map(
-        (d) =>
-            `- ${d.id}: ${d.recipe.meta.title}; family ${d.facets.family}; space ${d.facets.space}; control ${d.facets.control}; verbs ${d.facets.verbs.join("/")}; goal ${d.facets.goal}; things ${d.recipe.things.map((t) => t.id).join(", ")}; stats ${d.recipe.stats.map((s) => s.id).join(", ")}`,
-    );
+    const lines = bases(exclude).map((d) => {
+        const r = d.recipe;
+        const spawners = (r.spawners ?? []).map((s) => s.id);
+        return `- ${d.id}: ${r.meta.title}; family ${d.facets.family}; space ${d.facets.space}; control ${d.facets.control}; verbs ${d.facets.verbs.join("/")}; goal ${d.facets.goal}; hero ${r.players.seats[0]?.hero ?? "none"}; things ${r.things.map((t) => t.id).join(", ")}; stats ${r.stats.map(range).join(", ")}; spawners ${spawners.length === 0 ? "none" : spawners.join(", ")}; anchors ${anchorsOf(r).join(", ")}`;
+    });
     return lines.join("\n");
 }
 
+// A preset whose rules name its source's hero only binds to a base with a hero.
+function needsHero(p: Preset): boolean {
+    const source = DEMOS.find((d) => d.id === p.from)?.recipe;
+    const heroes = (source?.players.seats ?? []).flatMap((s) =>
+        s.hero === undefined ? [] : [s.hero],
+    );
+    const text = JSON.stringify(p.blocks);
+    return heroes.some((h) => new RegExp(`(?<![a-z0-9-])${h}(?![a-z0-9-])`).test(text));
+}
+
 function presetIndex(): string {
-    return PRESETS.map(
-        (p) =>
-            `- ${p.id}: ${p.doc} (from ${p.from}; adds ${[...(p.blocks.things ?? []).map((t) => t.id), ...(p.blocks.rules ?? []).map((r) => `rule ${r.id}`)].join(", ")})`,
-    ).join("\n");
+    return PRESETS.map((p) => {
+        const adds = [
+            ...(p.blocks.things ?? []).map((t) => t.id),
+            ...(p.blocks.stats ?? []).map((s) => `stat ${s.id}`),
+            ...(p.blocks.rules ?? []).map((r) => `rule ${r.id}`),
+        ];
+        const notes = [
+            ...(needsHero(p) ? ["needs a base with a hero"] : []),
+            ...(p.needs.length > 0 ? [`brings ${p.needs.join(", ")}`] : []),
+        ];
+        return `- ${p.id}: ${p.doc} (adds ${adds.join(", ")}${notes.length > 0 ? `; ${notes.join("; ")}` : ""})`;
+    }).join("\n");
 }
 
 const V1_SYSTEM = (
@@ -397,8 +617,11 @@ You don't write a recipe. You pick the closest base game, at most two presets, a
 Reply with one JSON object and nothing else:
 {"intent": {"facets": {"family": string, "space": string, "control": string, "goal": string, "players": number}, "cast": string[], "mustHave": string[] (at most 3: the cast the child named and what they said happens), "niceToHave": string[], "avoid": string[]},
  "base": "<base id>", "presets": ["<preset id>", ...], "ops": [{"op": "set", "path": "<collection>.<element id>.<field>...", "to": <value>}]}
+Keep it short: one to three words per intent entry, and at most 8 ops, only for the cast's looks and names, the world, the title and numbers the child asked for.
 
 Version 1 may only set: things.<id>.look.character|part|prop|shape|tint, things.<id>.body.speed|r|jump, stats.<id>.start|min|max|label|perSecond, spaces.<id>.layout.seed|params.<name>, spawners.<id>.count, look.world, look.finish, meta.title.
+Only name ids the chosen base lists (or a preset adds). A stat's start stays inside its range; change min or max with it if needed.
+A preset that needs a hero only goes on a base with a hero.
 Lengths are world units (1 is about a metre). Speeds 0.5 to 12. Keep numbers near the base's own.
 
 Bases:
@@ -437,6 +660,7 @@ const V1_SCHEMA = {
         presets: { type: "array", items: { type: "string" }, maxItems: 2 },
         ops: {
             type: "array",
+            maxItems: 8,
             items: {
                 type: "object",
                 properties: {
@@ -648,7 +872,7 @@ const TOOLS: ToolDef[] = [
     {
         name: "look",
         description:
-            "Text look checks on the draft: looks present, hero size, hazards distinct from pickups.",
+            "A still of the draft drawn by the prototype's renderer, with a caption and the look checks (looks present, hero size, things that look alike).",
         inputSchema: {
             type: "object",
             properties: { ops: { type: "array", items: { type: "object" } } },
@@ -703,13 +927,7 @@ function lookChecks(r: Recipe): string[] {
     return out.length === 0 ? ["ok"] : out;
 }
 
-function tool(
-    name: string,
-    input: Record<string, unknown>,
-    v1: Recipe,
-    exclude: string | undefined,
-): string {
-    const ops = (input["ops"] ?? []) as Op[];
+function tool(name: string, input: Record<string, unknown>, exclude: string | undefined): string {
     switch (name) {
         case "schema":
             return readFileSync(new URL("./blocks.ts", import.meta.url), "utf8");
@@ -741,8 +959,6 @@ function tool(
                 : input["topic"] === "stat-refs"
                   ? specSection("rules.md", "### 1.2")
                   : specSection("rules.md", "### 1.1");
-        case "look":
-            return lookChecks(applyOps(v1, ops, "v2").recipe).join("\n");
         default:
             return `no tool ${name}`;
     }
@@ -768,6 +984,9 @@ interface Submit {
 interface ToolLog {
     name: string;
     chars: number;
+    // The result text, kept so the parent can count its tokens.
+    text?: string;
+    still?: boolean;
     submit?: Submit;
     draft?: Submit;
     final?: boolean;
@@ -795,10 +1014,10 @@ export async function serveBuildTools(dir: string): Promise<void> {
         isError: boolean,
         extra: Partial<ToolLog>,
     ): ToolReply => {
-        log({ name, chars: text.length, ...extra });
+        log({ name, chars: text.length, text, ...extra });
         return { text, isError };
     };
-    await serve(TOOLS, (name, args) => {
+    await serve(TOOLS, async (name, args) => {
         if (done) {
             return reply(name, "Version 2 is already submitted. Stop now.", true, {});
         }
@@ -807,8 +1026,22 @@ export async function serveBuildTools(dir: string): Promise<void> {
             done = true;
             return reply(name, "The tool-call limit is reached. Stop now.", true, {});
         }
+        if (name === "look") {
+            const draft = applyOps(input.v1, (args["ops"] ?? []) as Op[], "v2").recipe;
+            const checks = `Checks: ${lookChecks(draft).join("; ")}`;
+            try {
+                const s = await renderStill(draft);
+                return {
+                    ...reply(name, `${s.caption}\n${checks}`, false, { still: true }),
+                    png: s.png,
+                };
+            } catch (e) {
+                const why = e instanceof Error ? e.message : String(e);
+                return reply(name, `No still: ${why}\n${checks}`, false, { still: false });
+            }
+        }
         if (name !== "submit" && name !== "check") {
-            return reply(name, tool(name, args, input.v1, exclude), false, {});
+            return reply(name, tool(name, args, exclude), false, {});
         }
         const applied = applyOps(input.v1, (args["ops"] ?? []) as Op[], "v2");
         const valid = applied.findings.length === 0;
@@ -882,9 +1115,24 @@ const PLAN_SCHEMA = {
     required: ["needs"],
 };
 
-function v2System(): string {
+// The ladder of engine-flexibility.md section 7.2, as the plan step reads it.
+const LADDER = `Rungs, cheapest first:
+- parameter: a number or setting ("faster", "more beetles", "make it night").
+- preset: a preset's blocks copied in.
+- combination: blocks combined in a new way ("the owl falls asleep if you're quiet": a states block and a noise stat).
+- module: code, only for behaviour no block can express ("the goose copies your last three moves").
+- art: a look the library doesn't have ("a castle made of jelly").
+- reinterpretation: the nearest game the blocks make that keeps the child's picture and feeling, said plainly ("my dog eats the moon" becomes collecting moon pieces with a big final bite).
+- not-yet: only when no rung above gives the child something they would recognise as their idea (live voice chat, the child's own photos).
+Before marking a need not-yet, check the bases: flying, swimming, driving, rolling, stacking, throwing, walking in 3D, two players and playing to a beat already have bases or body modes, so a need like that is a combination or a reinterpretation.
+Body modes: none, path, grid, plat2d, free2d, char3d, vehicle, forces (rolling), rigid (stacking), rope, ballistic (throwing, bouncing balls).`;
+
+function v2System(exclude: string | undefined): string {
     return `You build version 2 of a child's game for Wishbox from version 1, by writing ops: {"op":"set","path":"<collection>.<id>.<field>","to":v}, {"op":"add","collection":"rules","value":{...}}, {"op":"remove","collection":"things","id":"..."}.
 Use the generic blocks; no field exists for one genre. Conditions may be written in the text form (spec_get conditions). Use check before submit. Submit once with the full op list. When submit answers, stop and reply with one word.
+${LADDER}
+Bases (golden games; the example tool returns any of them):
+${baseIndex(exclude)}
 Registry:
 ${registryIndex()}
 Presets:
@@ -917,7 +1165,7 @@ async function versionTwo(
         check: undefined,
         recipe: undefined,
     };
-    const system = v2System();
+    const system = v2System(p.demo);
     const plan = await meter.metered(ledger, SONNET, "plan", RESERVE.plan, () =>
         askClaude({
             model: SONNET,
@@ -938,6 +1186,8 @@ async function versionTwo(
     }
     const left = V2_DEADLINE_MS - (performance.now() - t0);
     const dir = mkdtempSync(join(tmpdir(), "p0-8-tools-"));
+    let buildCall: Call | undefined;
+    let toolTexts: string[] = [];
     try {
         writeFileSync(join(dir, "input.json"), JSON.stringify({ v1, exclude: p.demo ?? null }));
         const build =
@@ -966,6 +1216,9 @@ async function versionTwo(
             const last = ledger.calls[ledger.calls.length - 1];
             if (last !== undefined) {
                 last.toolResultChars = log.reduce((n, e) => n + e.chars, 0);
+                last.stills = log.filter((e) => e.still === true).length;
+                buildCall = last;
+                toolTexts = log.map((e) => e.text ?? "");
             }
             result.timedOut = build.timedOut;
             result.stopReason = build.error ?? null;
@@ -993,6 +1246,11 @@ async function versionTwo(
         result.check = runCheck(result.recipe);
     }
     result.ms = performance.now() - t0;
+    // Counted after the run's clock stops, so the count call adds nothing to its latency.
+    if (buildCall !== undefined) {
+        buildCall.toolResultTokens =
+            (await countTokens(meter, ledger, toolTexts)) + buildCall.stills * STILL_TOKENS;
+    }
     return result;
 }
 
@@ -1103,18 +1361,39 @@ interface JudgeRecord {
     calls: Call[];
 }
 
-type LiveRecord = RunRecord | JudgeRecord;
+// A follow-up request of walkthrough-goose.md section 9, built by version 2's loop as an edit of
+// the first accepted game of the prompt it follows.
+interface EditRecord {
+    kind: "edit";
+    prompt: string;
+    k: number;
+    of: string;
+    v2: V2Run;
+    calls: Call[];
+}
+
+type LiveRecord = RunRecord | JudgeRecord | EditRecord;
 
 const CHECKPOINT = new URL("../results/live-runs.jsonl", import.meta.url);
 
-function loadCheckpoint(): LiveRecord[] {
-    return existsSync(CHECKPOINT)
-        ? readFileSync(CHECKPOINT, "utf8")
+// Earlier full passes, kept beside the current one; their spend counts against the same cap.
+const EARLIER_PASSES = ["live-pass1.jsonl", "live-pass2.jsonl"].map(
+    (f) => new URL(`../results/${f}`, import.meta.url),
+);
+
+function loadRecords(file: URL): LiveRecord[] {
+    return existsSync(file)
+        ? readFileSync(file, "utf8")
               .split("\n")
               .filter((l) => l !== "")
               .map((l) => JSON.parse(l) as LiveRecord)
         : [];
 }
+
+const loadCheckpoint = (): LiveRecord[] => loadRecords(CHECKPOINT);
+
+const spendOf = (records: LiveRecord[]): number =>
+    records.flatMap((r) => r.calls).reduce((a, c) => a + c.usd, 0);
 
 // Measurements 1 to 7 of releases-and-turns.md section 7.2 over the runs that finished, and the
 // four targets of section 7.3. A prompt counts as valid when its runs are valid on a majority of k.
@@ -1123,7 +1402,8 @@ function summarize(prompts: Prompt[], records: LiveRecord[]): Record<string, unk
     const judged = records.filter((r): r is JudgeRecord => r.kind === "judge");
     const v1 = runs.map((r) => r.v1);
     const v2 = runs.map((r) => r.v2);
-    const calls = records.flatMap((r) => r.calls);
+    const edits = records.filter((r): r is EditRecord => r.kind === "edit");
+    const calls = [...runs, ...judged].flatMap((r) => r.calls);
     const isDemo = new Set(prompts.filter((p) => p.demo !== undefined).map((p) => p.id));
     const perPrompt = <T>(xs: T[], id: (r: T) => string, ok: (r: T) => boolean): string[] => {
         const by = new Map<string, boolean[]>();
@@ -1171,9 +1451,11 @@ function summarize(prompts: Prompt[], records: LiveRecord[]): Record<string, unk
         cacheWrite: cs.reduce((a, c) => a + c.usage.cacheWrite, 0),
         output: cs.reduce((a, c) => a + c.usage.output, 0),
         toolResultChars: cs.reduce((a, c) => a + c.toolResultChars, 0),
+        toolResultTokens: cs.reduce((a, c) => a + c.toolResultTokens, 0),
+        stills: cs.reduce((a, c) => a + c.stills, 0),
         usd: cs.reduce((a, c) => a + c.usd, 0),
     });
-    const roles = ["v1", "plan", "build", "review", "judge"] as const;
+    const roles = ["v1", "plan", "build", "review", "judge", "count"] as const;
     const byRole = (role: Call["role"]): Call[] => calls.filter((c) => c.role === role);
     const latency = (cs: Call[]): Record<string, number | null> => {
         const done = cs.filter((c) => !c.timedOut);
@@ -1320,6 +1602,27 @@ function summarize(prompts: Prompt[], records: LiveRecord[]): Record<string, unk
             calibration: "pending: needs Naib's labels on a sample of 30 games",
         },
         missingAtoms: Object.fromEntries(missing),
+        edits: {
+            runs: edits.length,
+            validWithinTwo: share(edits.map((e) => e.v2.validAfter2)),
+            validFirst: share(edits.map((e) => e.v2.validFirst)),
+            byEdit: Object.fromEntries(
+                [...new Set(edits.map((e) => e.prompt))].map((id) => {
+                    const es = edits.filter((e) => e.prompt === id);
+                    return [
+                        id,
+                        {
+                            validWithinTwo: es.filter((e) => e.v2.validAfter2).length,
+                            of: es.length,
+                            rungs: tally(
+                                es.flatMap((e) => (e.v2.plan?.needs ?? []).map((n) => n.rung)),
+                            ),
+                        },
+                    ];
+                }),
+            ),
+            usd: edits.flatMap((e) => e.calls).reduce((a, c) => a + c.usd, 0),
+        },
         targets: {
             v1FirstTry95: met(v1First, (v) => v >= 0.95),
             v2Demo85: met(v2Demo, (v) => v >= 0.85),
@@ -1374,7 +1677,8 @@ export async function runLive(machine: Record<string, string | number>): Promise
     const prompts = loadPrompts();
     const records = loadCheckpoint();
     const meter = new Meter(CAP_USD);
-    meter.spent = records.flatMap((r) => r.calls).reduce((a, c) => a + c.usd, 0);
+    const earlierUsd = EARLIER_PASSES.reduce((a, f) => a + spendOf(loadRecords(f)), 0);
+    meter.spent = earlierUsd + spendOf(records);
     const key = (kind: string, prompt: string, k: number): string =>
         `${kind}|${prompt}|${String(k)}`;
     const have = new Set(records.map((r) => key(r.kind, r.prompt, r.k)));
@@ -1449,8 +1753,39 @@ export async function runLive(machine: Record<string, string | number>): Promise
             });
         });
     }
+    const editJobs = loadEdits().flatMap((e) => {
+        const game = records
+            .filter((r): r is RunRecord => r.kind === "run" && r.prompt === e.of)
+            .filter((r) => r.v2.recipe !== undefined)
+            .sort((a, b) => a.k - b.k)[0]?.v2.recipe;
+        return game === undefined
+            ? []
+            : Array.from({ length: K }, (_, i) => ({ e, k: i + 1, game })).filter(
+                  (j) => !have.has(key("edit", e.id, j.k)),
+              );
+    });
+    if (stopped === undefined) {
+        await pool(editJobs, async ({ e, k, game }) => {
+            const ledger: Ledger = { calls: [], cut: false };
+            const two = await versionTwo(
+                meter,
+                ledger,
+                { id: e.id, text: `Change the current game: ${e.text}` },
+                k,
+                game,
+            );
+            if (ledger.cut) {
+                throw new Error(`spend cap of US$${String(CAP_USD)} reached at ${e.id}`);
+            }
+            save({ kind: "edit", prompt: e.id, k, of: e.of, v2: two, calls: ledger.calls });
+            process.stderr.write(
+                `${e.id} ${String(k)}: ${two.validAfter2 ? "valid" : "invalid"}, US$${meter.spent.toFixed(2)}\n`,
+            );
+        });
+    }
     return {
         machine,
+        prototype: PROTOTYPE_FILES,
         network: network === "" ? null : network,
         networkNote:
             network === ""
@@ -1465,7 +1800,8 @@ export async function runLive(machine: Record<string, string | number>): Promise
             records.filter((r) => r.kind === "run").length === prompts.length * K,
         stopped: stopped ?? null,
         capUsd: CAP_USD,
-        spentUsd: meter.spent,
+        spentUsd: meter.spent - earlierUsd,
+        spentAllPassesUsd: meter.spent,
         summary: summarize(prompts, records),
     };
 }
