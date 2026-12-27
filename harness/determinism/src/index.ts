@@ -1,6 +1,9 @@
 // The determinism matrix's trace runners (build-plan.md 6.7, spec/abi-v1.md 11.6, ABI-8).
 
+import { loadSim } from "@wishbox/engine";
 import type { Recipe } from "@wishbox/spec";
+import { traceInBrowser } from "./browser.ts";
+import { traceNative } from "./native.ts";
 
 export type Target =
     | "native-x86_64"
@@ -37,8 +40,41 @@ export interface TraceRun {
     readonly results: readonly TraceResult[];
 }
 
-export function trace(target: Target, jobs: readonly TraceJob[]): Promise<TraceRun> {
-    return Promise.reject(
-        new Error(`no runner for ${target} yet, for ${String(jobs.length)} jobs (P0-5)`),
-    );
+async function traceInNode(jobs: readonly TraceJob[]): Promise<TraceResult[]> {
+    const results: TraceResult[] = [];
+    for (const job of jobs) {
+        const game = await loadSim(job.recipe, job.seed);
+        results.push(game.trace(job.tape));
+    }
+    return results;
+}
+
+async function run(
+    target: Target,
+    jobs: readonly TraceJob[],
+): Promise<{ runtime: string; results: readonly TraceResult[] }> {
+    switch (target) {
+        case "node":
+            return { runtime: `node v${process.versions.node}`, results: await traceInNode(jobs) };
+        case "native-x86_64":
+            return traceNative("x86_64", jobs);
+        case "native-aarch64":
+            return traceNative("aarch64", jobs);
+        case "chromium":
+        case "firefox":
+        case "webkit":
+            return traceInBrowser(target, jobs);
+        case "workerd":
+            throw new Error(
+                "workerd refuses WebAssembly.compile on bytes, and @wishbox/engine has no way to take a compiled module yet",
+            );
+        case "ios-wkwebview":
+        case "android-webview":
+            throw new Error(`the ${target} app isn't built yet`);
+    }
+}
+
+export async function trace(target: Target, jobs: readonly TraceJob[]): Promise<TraceRun> {
+    const { runtime, results } = await run(target, jobs);
+    return { target, runtime, results };
 }
