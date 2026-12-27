@@ -438,8 +438,8 @@ its oracles, the e2e flows, unit and integration policy, the determinism matrix,
 (live-play.md section 6.3) and the native host library on x86-64 and aarch64, which runs the
 golden tapes per commit and must give the same hashes as the wasm (build-plan 6.7, oracle O11), and `budgets.toml` gains the combined `sim.wasm` size line, the
 `live_worker_bundle` line and the `pack_sim` row. The other per-tier 3D and pack lines in
-world-packs.md section 7.3 join it only once the P0-7 devices have measured them (build-plan.md
-sections 3.8 and 6.8).
+world-packs.md section 7.3 join it only once the resource profiles have measured them (build-plan.md
+sections 3.8, 6.8 and 6.10).
 
 ## Open decisions
 
