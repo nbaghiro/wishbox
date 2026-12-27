@@ -3,7 +3,9 @@
 //! snapshots and restore (abi-v1.md 8 and 9).
 
 use crate::blocks::outcome::{Outcome, Side, Status};
+use crate::blocks::rules::Fired;
 use crate::blocks::schedules::{Cursor, Cursors};
+use crate::blocks::stats::Raised;
 use crate::blocks::{behaviours, controls, graphs, rules, slots, spawners, states, stats, view};
 use crate::cost::Budget;
 use crate::math::{Finite, S32, SVec3, Site, Vec3};
@@ -488,15 +490,85 @@ impl Game {
         self.seats.latch(&pads, self.step, self.accepted);
         let ctx = self.ctx();
         let mut fuel = u64::from(hooks.on_input_in(ctx, &mut self.surface())?);
-        let mut wave = self.stats.tick(&mut self.finite);
+        let wave = self.stats.tick(&mut self.finite);
         let ctx = self.ctx();
         fuel += u64::from(hooks.on_step_in(ctx, &mut self.surface())?);
-        fuel += self.movement(hooks)?;
+        let ctx = self.ctx();
+        for n in 0..self.world.slots.len() {
+            let inst = self.world.slots[n];
+            if !inst.alive {
+                continue;
+            }
+            if inst.mode != ModeId::None {
+                self.budget.charge(1)?;
+                fuel += u64::from(hooks.on_steer_in(ctx, &mut self.surface(), inst.key)?);
+            }
+            self.move_body(n)?;
+        }
         self.modules.end_movement(&self.world);
         for (a, b) in self.contacts() {
             let ctx = self.ctx();
             fuel += u64::from(hooks.on_contact_in(ctx, &mut self.surface(), a, b)?);
         }
+        let fired = self.cascade(wave)?;
+        let ctx = self.ctx();
+        fuel += u64::from(hooks.module_pass_in(ctx, &mut self.surface())?);
+        self.finish(fired, fuel)
+    }
+
+    /// Movement for one live body: it takes its movement commands first, then a moving body
+    /// takes its mode's movement from where the commands put it, steered by this step's
+    /// Behaviours, unless an override replaced that movement.
+    fn move_body(&mut self, n: usize) -> Result<(), Fault> {
+        let inst = self.world.slots[n];
+        let site = Site {
+            section: 3,
+            index: u32::try_from(n).unwrap_or(u32::MAX),
+        };
+        let command = self.modules.commands(inst.key, site.index, inst.pos.load());
+        if inst.mode == ModeId::None {
+            if let Some((at, _)) = command {
+                self.world.slots[n].pos = SVec3::store(at, site, &mut self.finite);
+            }
+            return Ok(());
+        }
+        let speed = self
+            .recipe
+            .templates
+            .get(usize::from(inst.template))
+            .map_or(0.0, |t| S32::from_bits(t.speed).load());
+        let intent = match self.modules.steer_of(inst.key) {
+            None | Some(Steer::None) => behaviours::steer(inst.owner, &self.seats.seats),
+            Some(Steer::Hold) => Vec3::ZERO,
+            Some(Steer::Towards(p)) => unit(p - inst.pos.load()),
+            Some(Steer::Away(p)) => unit(inst.pos.load() - p),
+        };
+        let (start, over) = command.unwrap_or((inst.pos.load(), false));
+        let motion = Motion {
+            pos: start,
+            vel: inst.vel.load(),
+            intent,
+            speed,
+        };
+        let m = if over {
+            Motion {
+                vel: start - inst.pos.load(),
+                ..motion
+            }
+        } else {
+            self.modes.advance(inst.mode, motion)?
+        };
+        let body = &mut self.world.slots[n];
+        body.prev = body.pos;
+        body.pos = SVec3::store(m.pos, site, &mut self.finite);
+        body.vel = SVec3::store(m.vel, Site { section: 4, ..site }, &mut self.finite);
+        Ok(())
+    }
+
+    /// The Rules phase up to the module pass: wave 0 is the Clocks phase's events and then
+    /// the stat events module writes raised before it, each kind and stat once, and the
+    /// cascade runs from it. Its events are left pending for the module pass.
+    fn cascade(&mut self, mut wave: Vec<Raised>) -> Result<Vec<Fired>, Fault> {
         wave.extend(self.modules.take_raised(&self.stats));
         let mut seen = Vec::new();
         wave.retain(|e| {
@@ -504,10 +576,14 @@ impl Game {
             seen.push(*e);
             first
         });
-        let mut fired = rules::cascade(&self.recipe.rules, &wave, &mut self.budget)?;
+        let fired = rules::cascade(&self.recipe.rules, &wave, &mut self.budget)?;
         self.modules.set_pending(wave);
-        let ctx = self.ctx();
-        fuel += u64::from(hooks.module_pass_in(ctx, &mut self.surface())?);
+        Ok(fired)
+    }
+
+    /// The rest of the step after the module pass: the cascade resumes from the events the
+    /// pass raised, then Outcome and Frame.
+    fn finish(&mut self, mut fired: Vec<Fired>, fuel: u64) -> Result<bool, Fault> {
         self.modules.set_pending(Vec::new());
         let late = self.modules.take_raised(&self.stats);
         fired.extend(rules::cascade(&self.recipe.rules, &late, &mut self.budget)?);
@@ -529,65 +605,6 @@ impl Game {
         }
         self.write_frame();
         Ok(ended)
-    }
-
-    /// Behaviours and Movement: each live body takes its movement commands first, then each
-    /// moving body's steering, then its mode's movement from where the commands put it, unless
-    /// an override replaced that movement. Returns the fuel `onSteer` spent.
-    fn movement<H: StepHooks>(&mut self, hooks: &mut H) -> Result<u64, Fault> {
-        let ctx = self.ctx();
-        let mut fuel = 0;
-        for n in 0..self.world.slots.len() {
-            let inst = self.world.slots[n];
-            if !inst.alive {
-                continue;
-            }
-            let site = Site {
-                section: 3,
-                index: u32::try_from(n).unwrap_or(u32::MAX),
-            };
-            let slot = u32::try_from(n).unwrap_or(u32::MAX);
-            let command = self.modules.commands(inst.key, slot, inst.pos.load());
-            if inst.mode == ModeId::None {
-                if let Some((at, _)) = command {
-                    self.world.slots[n].pos = SVec3::store(at, site, &mut self.finite);
-                }
-                continue;
-            }
-            self.budget.charge(1)?;
-            fuel += u64::from(hooks.on_steer_in(ctx, &mut self.surface(), inst.key)?);
-            let speed = self
-                .recipe
-                .templates
-                .get(usize::from(inst.template))
-                .map_or(0.0, |t| S32::from_bits(t.speed).load());
-            let intent = match self.modules.steer_of(inst.key) {
-                None | Some(Steer::None) => behaviours::steer(inst.owner, &self.seats.seats),
-                Some(Steer::Hold) => Vec3::ZERO,
-                Some(Steer::Towards(p)) => unit(p - inst.pos.load()),
-                Some(Steer::Away(p)) => unit(inst.pos.load() - p),
-            };
-            let (start, over) = command.unwrap_or((inst.pos.load(), false));
-            let motion = Motion {
-                pos: start,
-                vel: inst.vel.load(),
-                intent,
-                speed,
-            };
-            let m = if over {
-                Motion {
-                    vel: start - inst.pos.load(),
-                    ..motion
-                }
-            } else {
-                self.modes.advance(inst.mode, motion)?
-            };
-            let body = &mut self.world.slots[n];
-            body.prev = body.pos;
-            body.pos = SVec3::store(m.pos, site, &mut self.finite);
-            body.vel = SVec3::store(m.vel, Site { section: 4, ..site }, &mut self.finite);
-        }
-        Ok(fuel)
     }
 
     /// The Contacts phase: each pair of live bodies in one space whose boxes overlap, by key.

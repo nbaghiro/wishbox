@@ -455,8 +455,8 @@ impl Surface<'_> {
             index: slot,
         };
         let delta = SVec3::store(total * (1.0 / f64::from(steps)), site, self.finite);
-        self.modules.glides.push(Glide { slot, steps, delta });
-        self.modules.glides.sort_unstable_by_key(|g| g.slot);
+        let at = self.modules.glides.partition_point(|g| g.slot < slot);
+        self.modules.glides.insert(at, Glide { slot, steps, delta });
     }
 
     /// Whether a body is in a glide.
