@@ -1333,4 +1333,100 @@ mod modules {
         assert_eq!(hero_x(&over), hero_x(&walked));
         assert_eq!(over.state(), walked.state());
     }
+
+    /// The hero and crate game after one step whose first onContact gave `kick` to the hero,
+    /// and the step's stop.
+    fn contacted_with(kick: Kick) -> (Game, Stop) {
+        let mut g = game(1, true);
+        let mut kicked = false;
+        let mut h = With::new(|at, _, s| {
+            if let At::Contact(..) = at
+                && !kicked
+            {
+                kicked = true;
+                s.kick(s.live()[0], kick);
+            }
+            0
+        });
+        let out = g.step_with(1, &mut h);
+        drop(h);
+        assert!(kicked, "the hero and the crate touch");
+        (g, out.stop)
+    }
+
+    #[test]
+    fn every_kind_of_kick_given_in_on_contact_survives_a_snapshot_and_restore() {
+        // C1: each queued command is game state until the Movement that takes it, so a game
+        // restored between the steps moves as the one that queued it, and each kind moves the
+        // hero its own way.
+        let v = Vec3::new(3.0 * f64::from(schema::STEPS_PER_SECOND), 0.0, 0.0);
+        let kicks = [
+            Kick::Impulse(v),
+            Kick::Override(v),
+            Kick::Teleport(Vec3::new(5.0, -2.0, 0.0)),
+        ];
+        let mut plain = game(1, true);
+        step(&mut plain, &mut NoModules);
+        step(&mut plain, &mut NoModules);
+        let mut ends = Vec::new();
+        for kick in kicks {
+            let (contacted, stop) = contacted_with(kick);
+            assert_eq!(stop, Stop::Completed, "{kick:?}: {:?}", contacted.fault());
+            let mut fresh = game(1, true);
+            assert_eq!(fresh.restore(&contacted.snapshot()), Ok(()), "{kick:?}");
+            assert_eq!(fresh.state(), contacted.state(), "{kick:?}");
+            let mut straight = contacted.clone();
+            step(&mut straight, &mut NoModules);
+            step(&mut fresh, &mut NoModules);
+            assert_eq!(fresh.state(), straight.state(), "{kick:?}");
+            assert_ne!(straight.state(), plain.state(), "{kick:?} moved the hero");
+            ends.push(straight.state());
+        }
+        assert_ne!(
+            ends[0], ends[2],
+            "an impulse and a teleport move the hero apart"
+        );
+        assert_ne!(
+            ends[1], ends[2],
+            "an override and a teleport move the hero apart"
+        );
+    }
+
+    #[test]
+    fn a_queued_kick_is_stored_as_binary32() {
+        // build-plan.md 3.5 and abi-v1.md 2 and 9.2: state holds a float only as the binary32
+        // that store wrote, so two kicks that round to the same binary32 leave the same state.
+        let a = Vec3::new(0.1, -2.7, 0.0);
+        let b = Vec3::new(0.1 + 1e-12, -2.7 - 1e-12, 0.0);
+        for (ka, kb) in [
+            (Kick::Impulse(a), Kick::Impulse(b)),
+            (Kick::Override(a), Kick::Override(b)),
+            (Kick::Teleport(a), Kick::Teleport(b)),
+        ] {
+            let (ga, _) = contacted_with(ka);
+            let (gb, _) = contacted_with(kb);
+            assert_eq!(ga.state(), gb.state(), "{ka:?}");
+            assert_eq!(ga.hash64(), gb.hash64(), "{ka:?}");
+        }
+    }
+
+    #[test]
+    fn a_non_finite_kick_faults_the_step_that_gave_it() {
+        // abi-v1.md 2.5: store never lets a non-finite value into state, and the step that
+        // wrote one stops with NonFinite.
+        for kick in [
+            Kick::Impulse(Vec3::new(f64::NAN, 0.0, 0.0)),
+            Kick::Override(Vec3::new(0.0, f64::INFINITY, 0.0)),
+            Kick::Teleport(Vec3::new(0.0, 0.0, f64::NEG_INFINITY)),
+            Kick::Impulse(Vec3::new(1e300, 0.0, 0.0)),
+        ] {
+            let (g, stop) = contacted_with(kick);
+            assert_eq!(stop, Stop::Fault, "{kick:?}");
+            assert_eq!(
+                g.fault().map(|f| f.kind),
+                Some(FaultKind::NonFinite),
+                "{kick:?}"
+            );
+        }
+    }
 }
