@@ -154,7 +154,7 @@ type Record<K extends string, T> = { [P in K]: T };
 `;
 
 // wishbox-mechanics.d.ts for API major 1: what the model writes against.
-export const DECLARATIONS = `declare module "@wishbox/mechanics" {
+export const DECLARATIONS: string = `declare module "@wishbox/mechanics" {
     /** An instance of a thing, or the game for a module on the game. */
     export type Entity = number & { readonly __entity: unique symbol };
     /** A player seat, or nobody. */

@@ -59,10 +59,11 @@ interface Out {
     diagnostics: { line: number; message: string }[];
 }
 
-// Runs a script in a child process that imports the compiler, so the spike imports no package
-// by path.
+// Runs a script in a child process inside packages/mechanics, where it imports the compiler as
+// @wishbox/mechanics, so the spike imports no package by path.
 function child(script: string, input: string): string {
     const run = spawnSync("node", ["--input-type=module", "-e", script], {
+        cwd: `${root}packages/mechanics`,
         input,
         encoding: "utf8",
     });
@@ -73,16 +74,14 @@ function child(script: string, input: string): string {
 }
 
 function declarations(): string {
-    const api = `${root}packages/mechanics/src/api.ts`;
     return child(
-        `const m = await import("file://${api}"); process.stdout.write(m.DECLARATIONS);`,
+        `const { DECLARATIONS } = await import("@wishbox/mechanics"); process.stdout.write(DECLARATIONS);`,
         "",
     );
 }
 
 function compiled(source: string): Out {
-    const entry = `${root}packages/mechanics/src/index.ts`;
-    const script = `const { compile, API_MAJOR } = await import("file://${entry}");
+    const script = `const { compile, API_MAJOR } = await import("@wishbox/mechanics");
 const { readFileSync } = await import("node:fs");
 const out = compile(readFileSync(0, "utf8"), API_MAJOR);
 process.stdout.write(JSON.stringify({ diagnostics: out.diagnostics }));`;
