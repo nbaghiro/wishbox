@@ -80,11 +80,15 @@ pub(crate) struct ModuleState {
 
 impl ModuleState {
     fn is_empty(&self) -> bool {
-        self.blocks.is_empty() && self.draws.is_empty() && self.glides.is_empty()
+        self.blocks.is_empty()
+            && self.draws.is_empty()
+            && self.glides.is_empty()
+            && self.kicks.is_empty()
     }
 
     /// Section 18: each block in module and slot order, then the stream counters, then the
-    /// glides. A game no module has touched writes no section.
+    /// glides, then the kicks queued for the next Movement in queue order. A game no module has
+    /// touched writes no section.
     pub(crate) fn write(&self, s: &mut Stream) {
         if self.is_empty() {
             return;
@@ -113,6 +117,19 @@ impl ModuleState {
             s.u32(g.steps);
             for b in g.delta.bits() {
                 s.u32(b);
+            }
+        }
+        s.u32(u32::try_from(self.kicks.len()).unwrap_or(u32::MAX));
+        for (key, kick) in &self.kicks {
+            let (kind, v) = match *kick {
+                Kick::Impulse(v) => (0, v),
+                Kick::Override(v) => (1, v),
+                Kick::Teleport(v) => (2, v),
+            };
+            s.u32(*key);
+            s.u32(kind);
+            for c in [v.x, v.y, v.z] {
+                s.u64(c.to_bits());
             }
         }
     }
@@ -153,6 +170,18 @@ impl ModuleState {
                 steps: r.u32()?,
                 delta: SVec3::from_bits([r.u32()?, r.u32()?, r.u32()?]),
             });
+        }
+        for _ in 0..r.u32()? {
+            let key = r.u32()?;
+            let kind = r.u32()?;
+            let v = Vec3::new(r.f64()?, r.f64()?, r.f64()?);
+            let kick = match kind {
+                0 => Kick::Impulse(v),
+                1 => Kick::Override(v),
+                2 => Kick::Teleport(v),
+                _ => return None,
+            };
+            out.kicks.push((key, kick));
         }
         Some(out)
     }
@@ -239,6 +268,9 @@ impl Words<'_> {
     }
     fn u32(&mut self) -> Option<u32> {
         self.take().map(u32::from_le_bytes)
+    }
+    fn f64(&mut self) -> Option<f64> {
+        self.take().map(|b| f64::from_bits(u64::from_le_bytes(b)))
     }
 }
 
