@@ -6,6 +6,7 @@
 
 #[cfg(test)]
 mod modules {
+    use schema::EventKind;
     use sim::{
         CHARACTER_LAYOUT, Fault, FaultKind, GAME_OWNER, Game, JOIN, Kick, NoModules, Steer,
         StepCtx, StepHooks, Stop, Surface, Vec3,
@@ -1117,5 +1118,219 @@ mod modules {
         };
         assert_eq!(trace(3), trace(3));
         assert_ne!(trace(3), trace(4));
+    }
+
+    #[test]
+    fn a_kick_given_in_on_contact_survives_a_snapshot_and_restore() {
+        // C1: commands an onContact queues for the next step's Movement are game state, so
+        // the hash sees them and a snapshot between the steps keeps them.
+        let g = game(1, true);
+        let v = Vec3::new(3.0 * f64::from(schema::STEPS_PER_SECOND), 0.0, 0.0);
+        let mut kicked = 0;
+        let mut contacted = g.clone();
+        let mut h = With::new(|at, _, s| {
+            if let At::Contact(me, _) = at
+                && kicked == 0
+            {
+                kicked = me + 1;
+                s.kick(me, Kick::Impulse(v));
+            }
+            0
+        });
+        step(&mut contacted, &mut h);
+        drop(h);
+        assert!(kicked > 0, "the hero and the crate touch");
+        let mut plain = g.clone();
+        step(&mut plain, &mut NoModules);
+        assert_ne!(
+            contacted.hash64(),
+            plain.hash64(),
+            "the queued impulse is in the state"
+        );
+        let mut fresh = game(1, true);
+        fresh.restore(&contacted.snapshot()).unwrap();
+        assert_eq!(fresh.hash64(), contacted.hash64());
+        let mut straight = contacted.clone();
+        step(&mut straight, &mut NoModules);
+        step(&mut fresh, &mut NoModules);
+        assert_eq!(fresh.hash64(), straight.hash64());
+        step(&mut plain, &mut NoModules);
+        assert_ne!(
+            straight.hash64(),
+            plain.hash64(),
+            "the impulse moved a body"
+        );
+    }
+
+    /// The skeleton with its clock stopped, `time` free to go below zero, no rule on it, and
+    /// seat 0 joined.
+    fn free_time() -> Game {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../harness/corpus/recipes/skeleton.json");
+        let json = std::fs::read_to_string(path).unwrap();
+        let rules = json.find("\"rules\": [").unwrap();
+        let end = rules + json[rules..].find("\n    ],").unwrap() + "\n    ],".len();
+        let json = format!("{}\"rules\": [],{}", &json[..rules], &json[end..])
+            .replace("\"perSecond\": -60", "\"perSecond\": 0")
+            .replace("\"min\": 0", "\"min\": -1000000");
+        let recipe = schema::Recipe::from_json(&json).unwrap();
+        let mut g = Game::load(&schema::to_binary(&recipe).unwrap(), 1).unwrap();
+        g.seat_event(0, JOIN, 0).unwrap();
+        g
+    }
+
+    type Seen = (Vec<(EventKind, u16)>, Vec<(EventKind, u16)>);
+
+    /// What `onStep` and then the module pass see of each step's events, when `onStep` of step
+    /// `n` sets `time` to each value of `sets[n]` in turn.
+    fn seen(sets: &[&[f64]]) -> Vec<Seen> {
+        let mut g = free_time();
+        let mut out: Vec<Seen> = Vec::new();
+        let mut h = With::new(|at, ctx, s| {
+            let n = usize::try_from(ctx.step).unwrap();
+            match at {
+                At::Step => {
+                    out.push((s.events(), Vec::new()));
+                    for v in sets[n] {
+                        s.set_stat(0, GAME_OWNER, *v);
+                    }
+                }
+                At::Pass => out[n].1 = s.events(),
+                At::Input | At::Steer(_) | At::Contact(..) => {}
+            }
+            0
+        });
+        for _ in sets {
+            step(&mut g, &mut h);
+        }
+        drop(h);
+        out
+    }
+
+    #[test]
+    fn the_module_pass_sees_the_stat_events_module_writes_raised() {
+        // rules.md 4.1: stat-changed, then stat-zero on the crossing from above zero, in raise
+        // order and coalesced per stat in a wave; modules-and-blocks.md 4.2: the pass sees them.
+        use EventKind::{StatChanged, StatZero};
+        let got = seen(&[&[0.0], &[-5.0], &[5.0, 0.0], &[3.0, 3.0], &[]]);
+        assert_eq!(got[0], (vec![], vec![(StatChanged, 0), (StatZero, 0)]));
+        assert_eq!(
+            got[1],
+            (vec![], vec![(StatChanged, 0)]),
+            "zero to below zero is no crossing"
+        );
+        assert_eq!(
+            got[2],
+            (vec![], vec![(StatChanged, 0)]),
+            "-5 to 5 to 0 in one wave is one change from -5 to 0, which crosses nothing"
+        );
+        assert_eq!(got[3], (vec![], vec![(StatChanged, 0)]));
+        assert_eq!(got[4], (vec![], vec![]), "no write, no event");
+    }
+
+    #[test]
+    fn a_player_stat_is_read_and_set_for_its_own_seat() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../harness/corpus/recipes/skeleton.json");
+        let one = "\"seats\": [{ \"id\": \"p1\", \"hero\": \"box\" }]";
+        let two = "\"seats\": [{ \"id\": \"p1\", \"hero\": \"box\" }, { \"id\": \"p2\", \"hero\": \"box\" }]";
+        let stats = "\"stats\": [";
+        let coins = "\"stats\": [{ \"id\": \"coins\", \"rank\": \"a1\", \"on\": { \"kind\": \"player\" }, \"start\": 2 },";
+        let json = std::fs::read_to_string(path).unwrap();
+        assert!(json.contains(one) && json.contains(stats));
+        let json = json
+            .replace(one, two)
+            .replace(stats, coins)
+            .replace("\"perSecond\": -60", "\"perSecond\": 0");
+        let recipe = schema::Recipe::from_json(&json).unwrap();
+        let g = Game::load(&schema::to_binary(&recipe).unwrap(), 1).unwrap();
+        let coins = (0..2u16)
+            .find(|&n| g.stat_value(n, 0) == Some(2.0))
+            .unwrap();
+        let time = 1 - coins;
+        let mut out: Vec<Vec<Option<f64>>> = Vec::new();
+        let after = once(&g, At::Step, |_, s| {
+            s.set_stat(coins, 1, 7.0);
+            out.push(vec![s.stat(coins, 0), s.stat(coins, 1), s.stat(time, 1)]);
+            s.set_stat(coins, 0, 4.0);
+            out.push(vec![s.stat(coins, 0), s.stat(coins, 1), s.stat(time, 0)]);
+        });
+        assert_eq!(out[0], [Some(2.0), Some(7.0), Some(1000.0)]);
+        assert_eq!(out[1], [Some(4.0), Some(7.0), Some(1000.0)]);
+        assert_eq!(after.stat_value(coins, 1), Some(7.0));
+    }
+
+    #[test]
+    fn a_glide_moves_only_its_own_body() {
+        let g = game(1, true);
+        let live = keys(&mut g.clone());
+        let started = once(&g, At::Step, |_, s| {
+            s.glide(live[1], Vec3::new(4.0, 0.0, 0.0), 4);
+        });
+        let both = once(&started, At::Step, |_, s| {
+            assert!(s.busy(live[1]));
+            assert!(!s.busy(live[0]));
+            s.glide(live[0], Vec3::new(0.0, 2.0, 0.0), 2);
+            assert!(s.busy(live[1]), "a glide on another body leaves this one's");
+        });
+        let mut at: Vec<(Vec3, Vec3)> = Vec::new();
+        once(&both, At::Step, |_, s| {
+            at.push((s.pos(live[0]).unwrap(), s.pos(live[1]).unwrap()));
+        });
+        assert_eq!(at[0], (Vec3::new(0.0, 1.0, 0.0), Vec3::new(2.0, 0.0, 0.0)));
+    }
+
+    #[test]
+    fn glides_given_in_either_order_hash_the_same() {
+        let g = game(1, true);
+        let live = keys(&mut g.clone());
+        let glide = |first: usize| {
+            once(&g, At::Step, |_, s| {
+                for n in [first, 1 - first] {
+                    let up = if n == 0 { 1.0 } else { -1.0 };
+                    s.glide(live[n], Vec3::new(4.0, up, 0.0), 4);
+                }
+            })
+        };
+        assert_eq!(glide(0).state(), glide(1).state());
+    }
+
+    #[test]
+    fn towards_and_away_head_from_where_the_body_is() {
+        let g = game(1, false);
+        let moved = once(&g, At::Step, |_, s| {
+            s.kick(s.live()[0], Kick::Teleport(Vec3::new(5.0, 0.0, 0.0)));
+        });
+        let mut walk = moved.clone();
+        pad(&mut walk, 127, 0, 0);
+        let heading =
+            |steer: Steer| hero_x(&once(&walk, At::Steer(0), |_, s| s.steer(0, steer))) - 5.0;
+        let towards = heading(Steer::Towards(Vec3::new(3.0, 0.0, 0.0)));
+        let away = heading(Steer::Away(Vec3::new(7.0, 0.0, 0.0)));
+        assert!(towards < 0.0, "towards a point left of the body: {towards}");
+        assert!(away < 0.0, "away from a point right of the body: {away}");
+    }
+
+    #[test]
+    fn an_override_leaves_the_body_with_the_velocity_it_moved_at() {
+        // A mode keeps a body's velocity as the distance it moved in the step, so an override
+        // that moves the body as far as the stick would leaves the same state.
+        let g = game(1, false);
+        let moved = once(&g, At::Step, |_, s| {
+            s.kick(s.live()[0], Kick::Teleport(Vec3::new(5.0, -2.0, 0.0)));
+        });
+        let mut walk = moved.clone();
+        pad(&mut walk, 127, 0, 0);
+        let mut walked = walk.clone();
+        step(&mut walked, &mut NoModules);
+        let mut from_origin = g.clone();
+        pad(&mut from_origin, 127, 0, 0);
+        step(&mut from_origin, &mut NoModules);
+        let per_step = hero_x(&from_origin);
+        assert!(per_step > 0.0);
+        let v = Vec3::new(per_step * f64::from(schema::STEPS_PER_SECOND), 0.0, 0.0);
+        let over = once(&walk, At::Step, |_, s| s.kick(0, Kick::Override(v)));
+        assert_eq!(hero_x(&over), hero_x(&walked));
+        assert_eq!(over.state(), walked.state());
     }
 }
