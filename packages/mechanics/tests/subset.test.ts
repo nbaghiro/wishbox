@@ -284,6 +284,7 @@ describe("the subset compiles", () => {
             mech({
                 inputs: `"left", "jump"`,
                 state: STATE,
+                needs: `rang: need.event({ dir: "on" }),`,
                 reads: `{ field: "position", of: "self" }, { field: "grid", of: "self" }`,
                 handlers: `    onInput(ctx, self, action) {
         const dir = ctx.grid.dirOf(action);
@@ -304,8 +305,14 @@ describe("the subset compiles", () => {
         return ctx.steer.none();
     },
 
-    onContact(ctx, self, other) {
-        if (other !== self) self.state.who = other;
+    onContact(ctx, self, contacts) {
+        for (const other of contacts) {
+            if (other !== self) self.state.who = other;
+        }
+    },
+
+    onEvent(ctx, self, events) {
+        self.state.n = self.state.n + 1;
     },`,
             }),
         );

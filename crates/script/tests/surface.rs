@@ -7,36 +7,56 @@
 #[cfg(test)]
 mod surface {
     use script::{BoundNeeds, FUEL_PER_STEP, Module, Op, Scripts, api_registry, encode, verify};
-    use sim::{CHARACTER_LAYOUT, FaultKind, Game, JOIN, StepCtx, StepHooks, Stop};
+    use sim::{CHARACTER_LAYOUT, FaultKind, Game, JOIN, Status, StepCtx, StepHooks, Stop};
     use std::path::Path;
 
     const START: f64 = 1000.0;
 
-    /// The skeleton game with its clock stopped and `time` free to go below zero, seat 0
-    /// joined, and with `crate_too` a second body standing on the hero.
+    /// The skeleton's rule that loses when `time` reaches zero.
+    const OUT_OF_TIME: &str = "    \"rules\": [
+        {
+            \"id\": \"out-of-time\",
+            \"rank\": \"a0\",
+            \"when\": { \"event\": \"stat-zero\", \"stat\": \"time\" },
+            \"do\": [{ \"id\": \"lose\", \"rank\": \"a0\", \"act\": \"lose\" }]
+        }
+    ],";
+
+    /// The skeleton game with its clock stopped, `time` free to go below zero and no rule on
+    /// it, seat 0 joined, and with `crate_too` a second body standing on the hero. The
+    /// modules below report through `time`, so a report through zero must not end the round.
     fn game(seed: u64, crate_too: bool) -> Game {
+        skeleton(seed, u32::from(crate_too), false)
+    }
+
+    /// As `game`, with `crates` bodies standing on the hero and, with `out_of_time`, the
+    /// skeleton's rule that loses when `time` reaches zero.
+    fn skeleton(seed: u64, crates: u32, out_of_time: bool) -> Game {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../harness/corpus/recipes/skeleton.json");
         let mut json = std::fs::read_to_string(path)
             .unwrap()
             .replace("\"perSecond\": -60", "\"perSecond\": 0")
             .replace("\"min\": 0", "\"min\": -1000000");
-        if crate_too {
+        assert!(json.contains(OUT_OF_TIME));
+        if !out_of_time {
+            json = json.replace(OUT_OF_TIME, "    \"rules\": [],");
+        }
+        if crates > 0 {
             let hero = "\"look\": { \"shape\": \"box\" }\n        }\n    ],";
             assert!(json.contains(hero));
-            json = json.replace(
-                hero,
-                "\"look\": { \"shape\": \"box\" }\n        },\n        {
+            let crate_thing = "\"look\": { \"shape\": \"box\" }\n        },\n        {
             \"id\": \"crate\",
             \"rank\": \"a1\",
-            \"count\": 1,
+            \"count\": CRATES,
             \"start\": { \"anchor\": \"seat-starts\" },
             \"tags\": [\"crate\"],
             \"body\": { \"mode\": \"free2d\", \"r\": 0.5, \"speed\": 4 },
             \"look\": { \"shape\": \"box\" }
         }
-    ],",
-            );
+    ],"
+            .replace("CRATES", &crates.to_string());
+            json = json.replace(hero, &crate_thing);
         }
         let recipe = schema::Recipe::from_json(&json).unwrap();
         let mut g = Game::load(&schema::to_binary(&recipe).unwrap(), seed).unwrap();
@@ -239,7 +259,9 @@ mod surface {
     }
 
     #[test]
-    fn on_contact_runs_once_for_each_side_of_a_touching_pair() {
+    fn on_contact_runs_once_a_step_for_each_instance_with_a_contact() {
+        // Each call adds 1 and then 100 for each body touching `self`, so a call per touching
+        // pair and side, rather than one per instance, shows in both figures.
         let module = |instance: bool| {
             handler(instance, 4, 2, &[TIME], |_| {
                 vec![
@@ -249,9 +271,9 @@ mod surface {
                     Op::Call(11),
                     Op::Push(0),
                     Op::Load(0),
-                    Op::Load(1),
                     Op::Load(0),
-                    Op::Eq,
+                    Op::Call(56),
+                    Op::TempLen,
                     Op::ToNum,
                     num(100.0),
                     Op::NumMul,
@@ -261,10 +283,21 @@ mod surface {
         };
         let mut g = game(1, true);
         let mut s = scripts(&[module(true)]);
-        assert_eq!(last(&mut g, &mut s, 1), START + 2.0);
+        assert_eq!(
+            last(&mut g, &mut s, 1),
+            START + 2.0 + 200.0,
+            "the hero and the crate, each touching one body"
+        );
+        let mut g = skeleton(1, 2, false);
+        let mut s = scripts(&[module(true)]);
+        assert_eq!(
+            last(&mut g, &mut s, 1),
+            START + 3.0 + 600.0,
+            "three bodies on one spot: three calls, each seeing two contacts"
+        );
         let mut g = game(1, false);
         let mut s = scripts(&[module(true)]);
-        assert_eq!(last(&mut g, &mut s, 1), START, "no pair, no call");
+        assert_eq!(last(&mut g, &mut s, 1), START, "no contact, no call");
         let mut g = game(1, true);
         let mut s = scripts(&[module(false)]);
         assert_eq!(
@@ -425,6 +458,37 @@ mod surface {
         assert_eq!(
             times(&mut g, &mut s, 3),
             [START + 1.0, START + 2.0, START + 3.0]
+        );
+    }
+
+    #[test]
+    fn stat_calls_raise_the_stat_events_the_stat_actions_do() {
+        // build-plan.md 3.5: a call that equals change-stat raises the same events, so taking
+        // `time` to zero fires the skeleton's stat-zero rule and the round is lost that step.
+        let call = |args: &[Op], id: u16| {
+            let mut body = vec![Op::Push(0)];
+            body.extend_from_slice(args);
+            body.push(Op::Call(id));
+            let m = handler(true, 2, 1, &[TIME], |_| body);
+            let mut g = skeleton(1, 0, true);
+            let mut s = scripts(&[m]);
+            let run = g.step_with(1, &mut s);
+            (run.stop, g.status(), time(&g))
+        };
+        assert_eq!(
+            call(&[Op::Load(0), num(-START)], 11),
+            (Stop::Outcome, Status::Lost, 0.0),
+            "a change down to zero"
+        );
+        assert_eq!(
+            call(&[Op::Load(0), num(0.0)], 12),
+            (Stop::Outcome, Status::Lost, 0.0),
+            "a set to zero"
+        );
+        assert_eq!(
+            call(&[Op::Load(0), num(5.0)], 12),
+            (Stop::Completed, Status::Playing, 5.0),
+            "a set that stays above zero raises no stat-zero"
         );
     }
 

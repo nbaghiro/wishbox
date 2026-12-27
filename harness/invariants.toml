@@ -822,10 +822,31 @@ name = "a_call_outside_a_declared_need_faults_with_its_api_id"
 
 [[invariant]]
 id = "4.1.handlers-per-instance"
-statement = "onContact runs once for each side of a touching pair, and onInput only for a declared action a seat holds"
-source = "modules-and-blocks.md 4.1, build-plan.md 3.5 Handlers"
+statement = "onContact is called at most once per step for each attached instance with at least one contact, never once per touching pair"
+source = "modules-and-blocks.md 4.1, build-plan.md 3.5 Handlers, C7"
 test = "crates/script/tests/surface.rs"
-name = "on_contact_runs_once_for_each_side_of_a_touching_pair"
+name = "on_contact_runs_once_a_step_for_each_instance_with_a_contact"
+
+[[invariant]]
+id = "3.5.stat-calls-raise-stat-events"
+statement = "A module's stat call that takes a stat to zero raises stat-zero as change-stat does, so a rule on it fires in the same step"
+source = "build-plan.md 3.5 Same semantics as actions, rules.md 4.1"
+test = "crates/script/tests/surface.rs"
+name = "stat_calls_raise_the_stat_events_the_stat_actions_do"
+
+[[invariant]]
+id = "3.5.commands-at-start-of-movement"
+statement = "A movement command applies at the start of the Movement phase, so the step's own movement starts from where the command put the body"
+source = "build-plan.md 3.5 Movement, modules-and-blocks.md 4.1"
+test = "crates/sim/tests/modules.rs"
+name = "a_teleport_applies_at_the_start_of_movement"
+
+[[invariant]]
+id = "3.5.on-event-handler"
+statement = "onEvent is a handler of the subset beside onInput, onStep, onSteer and onContact, and onContact takes the instance's contacts"
+source = "build-plan.md 3.5 Handlers, modules-and-blocks.md 4.1 and 4.2"
+test = "packages/mechanics/tests/lowering.test.ts"
+name = "compiles onEvent and onContact with the arguments of modules-and-blocks.md 4.1"
 
 [[invariant]]
 id = "3.5.subset-constructs-compile"

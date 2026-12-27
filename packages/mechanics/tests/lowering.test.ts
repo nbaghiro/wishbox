@@ -1505,17 +1505,32 @@ describe("calls into the API", () => {
         ]);
     });
 
-    it("onContact gets the other body", () => {
+    // modules-and-blocks.md 4.1: onContact(ctx, self, contacts) is called once per instance
+    // with every body touching it, and onEvent(ctx, self, events) runs in the module pass.
+    it("compiles onEvent and onContact with the arguments of modules-and-blocks.md 4.1", () => {
         const mod = build(
             mech({
-                handlers: `    onContact(ctx, self, other) {
+                needs: `rang: need.event({ dir: "on" }),`,
+                handlers: `    onContact(ctx, self, contacts) {
 ${VALUE}
-        if (other !== self) value(other);
-    },`,
+        value(contacts.length);
+        for (const other of contacts) {
+            if (other !== self) value(1);
+        }
+    },
+    onEvent(ctx, self, events) {},
+    onStep(ctx, self) {},
+    onInput(ctx, self, action) {},
+    onSteer(ctx, self) { return ctx.steer.none(); },`,
             }),
         );
-        expect(run(mod, { kind: 4, third: 12n }).values).toEqual([12]);
-        expect(run(mod, { kind: 4, third: SELF }).values).toEqual([]);
+        expect(mod.p.handlers.size, "one entry for each of the five handlers").toBe(5);
+        const targets = new Set(mod.p.handlers.values());
+        expect(targets.size, "each handler has its own entry").toBe(5);
+        for (const target of targets) {
+            expect(mod.m.code[target]?.code).toBe(23);
+        }
+        expect(mod.m.code[mod.p.handlers.get(4) ?? 0]?.args, "self and the contacts").toEqual([2]);
     });
 });
 

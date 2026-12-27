@@ -678,8 +678,25 @@ mod modules {
     }
 
     #[test]
-    fn a_teleport_puts_the_body_at_the_point_after_movement() {
+    fn a_teleport_applies_at_the_start_of_movement() {
         let g = game(1, false);
+        let mut walk = g.clone();
+        pad(&mut walk, 127, 0, 0);
+        let mut plain = walk.clone();
+        step(&mut plain, &mut NoModules);
+        let walked = hero_x(&plain);
+        assert!(walked > 0.0, "the stick moves the hero");
+        let jumped = once(&walk, At::Step, |_, s| {
+            let hero = s.live()[0];
+            s.kick(hero, Kick::Teleport(Vec3::new(3.0, -2.0, 0.0)));
+        });
+        let near = |a: f64, b: f64| (a - b).abs() < 1e-5;
+        assert!(
+            near(hero_x(&jumped), 3.0 + walked),
+            "a command applies at the start of Movement, so this step's walk starts from the \
+             point: {}",
+            hero_x(&jumped)
+        );
         let moved = once(&g, At::Step, |_, s| {
             let hero = s.live()[0];
             s.kick(hero, Kick::Teleport(Vec3::new(3.0, -2.0, 0.0)));
