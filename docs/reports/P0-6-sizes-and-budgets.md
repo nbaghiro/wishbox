@@ -21,15 +21,24 @@ for `schema.wasm`.
 
 | Line | Measured | Ceiling |
 |---|---:|---:|
-| `sim_wasm` | 40,968 | 45,065 |
-| `review_wasm` | 48,095 | 52,905 |
+| `sim_wasm` | 58,842 | 64,727 |
+| `review_wasm` | 66,116 | 72,728 |
 | `render_wasm` | 12,527 | 13,780 |
 | `schema_wasm` | 82,144 | 90,359 |
-| `first_load_tier3` | 364,423 | 400,866 |
-| `live_worker_bundle` | 81,936 | 90,130 |
+| `first_load_tier3` | 427,779 | 470,557 |
+| `live_worker_bundle` | 124,750 | 137,225 |
 
 `node harness/budgets/measure.ts <first-load bytes>` prints these rows again after an engine
 build.
+
+### Re-baseline at P0-4
+
+P0-4 added the module interpreter to the simulation build, which took four lines past their P0-6
+ceilings. On 2026-12-27 the founder re-baselined those four at P0-4's measurements plus 10%, and
+SIM-9 in M1 works `sim.wasm` and first load back down toward the P0-6 lines. The table above holds
+the re-baselined rows; P0-4's report gives how each was measured. The P0-6 measurements were
+`sim_wasm` 40,968, `review_wasm` 48,095, `first_load_tier3` 364,423 and `live_worker_bundle`
+81,936, with ceilings of 45,065, 52,905, 400,866 and 90,130.
 
 ## How each line was measured
 
