@@ -22,6 +22,10 @@ const MAX_BATCHES = (args && args.maxBatches) || 40;
 // limit on one machine; raise it with args.parallel on a bigger one.
 // Units the founder is holding back, for example until they approve a spend.
 const HELD = new Set((args && args.hold) || []);
+// Founder actions a gate may pass without. build-plan.md 4.1 lets P0-7 finish late: G0 then runs
+// on the throttled profiles and its report names each number to repeat on the devices (decided
+// 2026-12-27). Units that depend on P0-7 still wait for it.
+const LATE = new Set(["P0-7"]);
 const PER_BATCH = (args && args.parallel) || 5;
 
 // Gates in order. "R0" is the R0 checks on Naib's devices after G3 (releases-and-turns.md 1.3);
@@ -567,6 +571,15 @@ fix/${gate.id} and push main to origin. ${CLEAN_WORKTREES} Return the branch mer
 main is green.`;
 }
 
+function lateNote(gate) {
+    const late = UNITS.filter((u) => u.m === gate.milestone && LATE.has(u.id) && !done.has(u.id)).map((u) => u.id);
+    return late.length === 0
+        ? ""
+        : `\n\n${late.join(", ")} is still open: the founder hasn't recorded it, and the devices it
+orders may not have arrived. Say so in the report, mark every measurement taken on a throttled
+profile instead of a device, and list them as the ones to repeat when ${late.join(", ")} is recorded.`;
+}
+
 function gatePrompt(gate) {
     const units = UNITS.filter((u) => u.m === gate.milestone).map((u) => u.id);
     return `${CONTEXT}
@@ -578,7 +591,7 @@ section 6.9 by hand before HAR-10 has landed, and report what it measured, namin
 what each gate criterion measured, what failed and was fixed, what is still open, and which
 decisions in section 1.3 are now due. Link a preview deployment if one exists. Keep claims
 inside the evidence. Commit the report.${BLOCKING_GATES.has(gate.id) ? "" : ` This gate doesn't block: also add "${gate.id}" to "reported" in docs/plan-status.json (create the key if it's missing), commit, and push main.`}
-Don't approve the gate; only the founder does that in docs/plan-status.json.`;
+Don't approve the gate; only the founder does that in docs/plan-status.json.${lateNote(gate)}`;
 }
 
 phase("Sync");
@@ -652,7 +665,7 @@ function adrsMissing(u) {
 
 function currentGate() {
     for (const gate of GATES) {
-        const open = UNITS.filter((u) => u.m === gate.milestone && !done.has(u.id));
+        const open = UNITS.filter((u) => u.m === gate.milestone && !done.has(u.id) && !LATE.has(u.id));
         if (open.length > 0 || !(approved.has(gate.id) || reported.has(gate.id))) {
             return gate;
         }
@@ -792,7 +805,7 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
         return { waitingFor: "approval", history };
     }
 
-    const open = UNITS.filter((u) => u.m === gate.milestone && !done.has(u.id));
+    const open = UNITS.filter((u) => u.m === gate.milestone && !done.has(u.id) && !LATE.has(u.id));
     if (open.length === 0) {
         phase("Gate report");
         let full = await agent(fullRunPrompt(gate, 1), { label: `${gate.id} full run`, schema: FULL_SCHEMA });
