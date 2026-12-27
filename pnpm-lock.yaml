@@ -254,6 +254,22 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
 
+  harness/determinism:
+    dependencies:
+      '@wishbox/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@wishbox/spec':
+        specifier: workspace:*
+        version: link:../../packages/spec
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
+
   harness/flows:
     devDependencies:
       '@playwright/test':

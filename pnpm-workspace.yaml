@@ -3,4 +3,5 @@ packages:
     - "apps/*"
     - "tools/*"
     - "harness/budgets"
+    - "harness/determinism"
     - "harness/flows"

@@ -917,3 +917,80 @@ statement = "The play page's first load on the throttled profile fetches sim.was
 source = "build-plan.md 4.1 P0-6, 7.6 risks (throttled profiles stand in)"
 test = "harness/flows/tests/first-load.spec.ts"
 name = "loads the play page within the first-load line on the throttled profile"
+
+[[invariant]]
+id = "P0-5.targets-on-their-runtimes"
+statement = "Every target of the tier's determinism matrix runs its traces on the runtime it names: both native architectures, Node, Chromium, Firefox, WebKit and workerd per commit, plus the iOS WKWebView and Android WebView apps nightly"
+source = "build-plan.md 4.1 P0-5, A1, A5, 6.7, live-play.md 6.3"
+test = "harness/determinism/tests/matrix.test.ts"
+name = "runs every target of its tier on the runtime it names"
+
+[[invariant]]
+id = "P0-5.trace-equals-stepping"
+statement = "trace of a Tape v1 on Node gives the hash64 that stepping the same seat events and Pads through the exports gives, and stops where stepping stops"
+source = "build-plan.md 4.1 P0-5, spec/abi-v1.md 11.6, ABI-27"
+test = "harness/determinism/tests/matrix.test.ts"
+name = "traces a tape on Node to the hashes stepping the same inputs gives"
+
+[[invariant]]
+id = "P0-5.trace-out-layout"
+statement = "trace writes the 56-byte TraceOut header and one hash64 per step run, with the stop, flags, fault fields, zero reserved bytes and final hash in place"
+source = "spec/abi-v1.md 11.6"
+test = "harness/determinism/tests/matrix.test.ts"
+name = "writes the TraceOut header spec/abi-v1.md 11.6 lays out"
+
+[[invariant]]
+id = "ABI-8.p0-3-recipes"
+statement = "The P0-3 recipes give equal per-step hashes on every target, every step for 600 steps and every 60th after"
+source = "build-plan.md 4.1 P0-5, 6.7, spec/abi-v1.md 15 ABI-8"
+test = "harness/determinism/tests/matrix.test.ts"
+name = "gives the P0-3 recipes equal per-step hashes on every target"
+
+[[invariant]]
+id = "ABI-8.two-seat-tape"
+statement = "A two-seat tape with a join and a leave mid-round gives equal per-step hashes on every target"
+source = "build-plan.md 4.1 P0-5, 6.7, ADR 011, kernel-contracts.md 4.4"
+test = "harness/determinism/tests/matrix.test.ts"
+name = "gives a two-seat tape with a join and a leave mid-round equal hashes on every target"
+
+[[invariant]]
+id = "P0-5.spike-modules"
+statement = "The spike's eight modules run in sim.wasm and the native host without a fault for 10,000 steps, their state blocks are hashed, and their per-step hashes are equal on every target, workerd included"
+source = "build-plan.md 4.1 P0-5, P0-4 gate (a), ADR 005, monorepo.md decision 6"
+test = "harness/determinism/tests/matrix.test.ts"
+name = "runs the spike's eight modules without a fault and with equal hashes on every target"
+
+[[invariant]]
+id = "A3.libm-extreme-arguments"
+statement = "The pinned libm functions give equal results on every target over arguments from 2^-1074 to 2^1023, as the state hash carries them"
+source = "build-plan.md 4.1 P0-5 (the libm bit tables), A3, 6.7"
+test = "harness/determinism/tests/matrix.test.ts"
+name = "gives the libm extreme-argument table equal hashes on every target"
+
+[[invariant]]
+id = "P0-5.long-session"
+statement = "A 100,000-step session gives equal per-step hashes on every target"
+source = "build-plan.md 4.1 P0-5, 6.7"
+test = "harness/determinism/tests/matrix.test.ts"
+name = "keeps a 100,000-step session equal on every target"
+
+[[invariant]]
+id = "ABI-10.final-hash-checked"
+statement = "trace checks a tape's final hash and sets flag bit 0 on every target, and on a wrong final hash returns TapeFinalHash with every step's hash still written"
+source = "spec/abi-v1.md 11.6, 15 ABI-10"
+test = "harness/determinism/tests/matrix.test.ts"
+name = "checks a tape's final hash, and on a wrong one still writes every step's hash"
+
+[[invariant]]
+id = "P0-5.tape-rejects-everywhere"
+statement = "trace rejects a bad magic, an unknown version, another seed, another recipe's sim hash, a non-canonical tape, a truncated tape and trailing bytes with the same status on every target"
+source = "spec/abi-v1.md 5.1, 11.3, 11.6"
+test = "harness/determinism/tests/matrix.test.ts"
+name = "rejects a malformed tape with the same status on every target"
+
+[[invariant]]
+id = "P0-5.reproducible-build"
+statement = "Two clean builds of each release wasm build give the same bytes, which are the bytes @wishbox/engine ships"
+source = "build-plan.md 4.1 P0-5, 6.7"
+test = "harness/determinism/tests/reproducible.test.ts"
+name = "builds each wasm build twice from clean to the same bytes it ships"
