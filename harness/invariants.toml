@@ -954,20 +954,6 @@ test = "harness/determinism/tests/matrix.test.ts"
 name = "gives a two-seat tape with a join and a leave mid-round equal hashes on every target"
 
 [[invariant]]
-id = "P0-5.spike-modules"
-statement = "The spike's eight modules run in sim.wasm and the native host without a fault for 10,000 steps, their state blocks are hashed, and their per-step hashes are equal on every target, workerd included"
-source = "build-plan.md 4.1 P0-5, P0-4 gate (a), ADR 005, monorepo.md decision 6"
-test = "harness/determinism/tests/matrix.test.ts"
-name = "runs the spike's eight modules without a fault and with equal hashes on every target"
-
-[[invariant]]
-id = "A3.libm-extreme-arguments"
-statement = "The pinned libm functions give equal results on every target over arguments from 2^-1074 to 2^1023, as the state hash carries them"
-source = "build-plan.md 4.1 P0-5 (the libm bit tables), A3, 6.7"
-test = "harness/determinism/tests/matrix.test.ts"
-name = "gives the libm extreme-argument table equal hashes on every target"
-
-[[invariant]]
 id = "P0-5.long-session"
 statement = "A 100,000-step session gives equal per-step hashes on every target"
 source = "build-plan.md 4.1 P0-5, 6.7"
@@ -983,7 +969,7 @@ name = "checks a tape's final hash, and on a wrong one still writes every step's
 
 [[invariant]]
 id = "P0-5.tape-rejects-everywhere"
-statement = "trace rejects a bad magic, an unknown version, another seed, another recipe's sim hash, a non-canonical tape, a truncated tape and trailing bytes with the same status on every target"
+statement = "trace rejects a bad magic, an unknown version, another seed, another seat capacity, another recipe's sim hash, a non-canonical tape, a truncated tape and trailing bytes with the same status on every target"
 source = "spec/abi-v1.md 5.1, 11.3, 11.6"
 test = "harness/determinism/tests/matrix.test.ts"
 name = "rejects a malformed tape with the same status on every target"
@@ -994,3 +980,10 @@ statement = "Two clean builds of each release wasm build give the same bytes, wh
 source = "build-plan.md 4.1 P0-5, 6.7"
 test = "harness/determinism/tests/reproducible.test.ts"
 name = "builds each wasm build twice from clean to the same bytes it ships"
+
+[[invariant]]
+id = "P0-5.outcome-checked"
+statement = "trace compares a tape's outcome with the replay's on every target, and on a wrong one returns TapeOutcome with every step's hash still written"
+source = "spec/abi-v1.md 5.1, 11.1, 11.6"
+test = "harness/determinism/tests/matrix.test.ts"
+name = "checks a tape's outcome, and on a wrong one still writes every step's hash"

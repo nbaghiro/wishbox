@@ -13,13 +13,12 @@ export type Target =
     | "ios-wkwebview"
     | "android-webview";
 
-// One tape to trace: the runner loads `recipe` with `seed` on a fresh instance, compiles and loads
-// each mechanic source in `modules` in order, and calls `trace` on the tape.
+// One tape to trace: the runner loads `recipe` with `seed` on a fresh instance and calls `trace`
+// on the tape.
 export interface TraceJob {
     readonly id: string;
     readonly recipe: Recipe;
     readonly seed: bigint;
-    readonly modules: readonly string[];
     readonly tape: Uint8Array;
 }
 

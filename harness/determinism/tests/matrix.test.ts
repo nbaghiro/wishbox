@@ -19,9 +19,10 @@ import {
 } from "./tape.ts";
 
 // The determinism matrix of P0-5 (build-plan.md 4.1, A1, A5, 6.7; spec/abi-v1.md 11.6, ABI-8;
-// ADR 011): the P0-3 recipe, the spike's eight modules and a two-seat tape give equal per-step
-// hashes on every target, and 100,000-step sessions stay equal. Node is the reference every
-// other target is compared with, and Node itself is checked against stepping the same inputs.
+// ADR 011): the P0-3 recipes and a two-seat tape give equal per-step hashes on every target, and
+// 100,000-step sessions stay equal. Node is the reference every other target is compared with,
+// and Node itself is checked against stepping the same inputs. The spike's eight modules run on
+// every target in HAR-6, once SIM-9 adds the module load export (build-plan.md 5.2).
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
@@ -77,41 +78,17 @@ const Status = {
     TapeTruncated: 0x0506,
     TapeTrailing: 0x0507,
     TapeFinalHash: 0x0509,
+    TapeOutcome: 0x050a,
 } as const;
 
 const SEED = 7n;
-const MODULE_STEPS = 10_000;
+const STOPPED_STEPS = 10_000;
 const LONG_STEPS = 100_000;
 
-const MODULES = [
-    "harness/corpus/modules/ice-slide.mech",
-    "harness/corpus/modules/owl-sleep-chase-bored.mech",
-    "harness/corpus/modules/tower-support.mech",
-    "spikes/P0-4/modules/conveyor.mech",
-    "spikes/P0-4/modules/magnet.mech",
-    "spikes/P0-4/modules/tower-shooter.mech",
-    "spikes/P0-4/modules/hungry-pet.mech",
-    "spikes/P0-4/modules/switch-door.mech",
-] as const;
-
-// The modules whose header declares state: abi-v1.md 9.2 section 18 puts their blocks in the
-// state stream, so a game with one hashes differently from the same game without it.
-const STATEFUL = [
-    "harness/corpus/modules/tower-support.mech",
-    "spikes/P0-4/modules/tower-shooter.mech",
-    "spikes/P0-4/modules/switch-door.mech",
-];
-
-function text(path: string): string {
-    return readFileSync(join(root, path), "utf8");
-}
-
 function corpus(name: string): Recipe {
-    return JSON.parse(text(`harness/corpus/recipes/${name}.json`)) as Recipe;
-}
-
-function name(path: string): string {
-    return path.replace(/^.*\//, "").replace(/\.mech$/, "");
+    return JSON.parse(
+        readFileSync(join(root, `harness/corpus/recipes/${name}.json`), "utf8"),
+    ) as Recipe;
 }
 
 interface Case {
@@ -138,8 +115,8 @@ async function oneSeat(recipe: Recipe, steps: number, every: number, seed = 1): 
     };
 }
 
-function job(id: string, recipe: Recipe, tape: Tape, modules: readonly string[] = []): Case {
-    return { job: { id, recipe, seed: tape.seed, modules, tape: encodeTape(tape) }, tape };
+function job(id: string, recipe: Recipe, tape: Tape): Case {
+    return { job: { id, recipe, seed: tape.seed, tape: encodeTape(tape) }, tape };
 }
 
 interface Fixtures {
@@ -151,8 +128,7 @@ interface Fixtures {
 let fixtures: Promise<Fixtures> | undefined;
 
 // The trace set: the P0-3 recipes as committed, the skeleton with its clock stopped so a round
-// lasts as long as the tape, a two-seat game, each spike module on the stopped skeleton, the
-// libm table, and a 100,000-step session.
+// lasts as long as the tape, a two-seat game, and a 100,000-step session.
 function build(): Promise<Fixtures> {
     fixtures ??= (async () => {
         const skeleton = corpus("skeleton");
@@ -180,7 +156,6 @@ function build(): Promise<Fixtures> {
                 },
             ],
         };
-        const moduleTape = await oneSeat(stopped, MODULE_STEPS, 9, 21);
         const cases: Case[] = [
             job("skeleton", skeleton, await oneSeat(skeleton, 1_200, 13, 2)),
             job(
@@ -188,14 +163,8 @@ function build(): Promise<Fixtures> {
                 corpus("skeleton-win"),
                 await oneSeat(corpus("skeleton-win"), 60, 3),
             ),
-            job("stopped", stopped, moduleTape),
+            job("stopped", stopped, await oneSeat(stopped, STOPPED_STEPS, 9, 21)),
             job("two-seat", twoSeat, twoSeatTape),
-            ...MODULES.map((path) =>
-                job(`module:${name(path)}`, stopped, moduleTape, [text(path)]),
-            ),
-            job("libm-table", stopped, await oneSeat(stopped, 8_800, 101, 31), [
-                text("harness/determinism/tests/libm-table.mech"),
-            ]),
             job("long", stopped, await oneSeat(stopped, LONG_STEPS, 97, 41)),
         ];
         return { stopped, twoSeat, cases };
@@ -352,7 +321,7 @@ describe("the determinism matrix (P0-5, ABI-8, build-plan.md 6.7)", () => {
             expect(win.stepsRun).toBeLessThan(60);
             expect([Stop.Outcome, Stop.Ended]).toContain(win.stop);
             const stopped = traced(found, "stopped");
-            expect(stopped.stepsRun).toBe(MODULE_STEPS);
+            expect(stopped.stepsRun).toBe(STOPPED_STEPS);
             expect(stopped.stop).toBe(Stop.Completed);
             expect(stopped.flags).toBe(0);
             for (const out of [skeleton, win, stopped]) {
@@ -383,42 +352,6 @@ describe("the determinism matrix (P0-5, ABI-8, build-plan.md 6.7)", () => {
             expect(two.stepsRun).toBe(3_000);
             expect(two.stop).toBe(Stop.Completed);
             await expectEqualOnEveryTarget(["two-seat"]);
-        },
-        LONG,
-    );
-
-    it(
-        "runs the spike's eight modules without a fault and with equal hashes on every target",
-        async () => {
-            const found = await outputs("node");
-            const plain = traced(found, "stopped");
-            for (const path of MODULES) {
-                const out = traced(found, `module:${name(path)}`);
-                expect(out.stop, `${name(path)} stopped with ${String(out.stop)}`).not.toBe(
-                    Stop.Fault,
-                );
-                expect(out.faultKind, `${name(path)} faulted`).toBe(0);
-                expect(out.stepsRun, `${name(path)}: steps run`).toBe(MODULE_STEPS);
-                if (STATEFUL.includes(path)) {
-                    expect(
-                        firstDifference(plain.hashes, out.hashes),
-                        `${name(path)}'s state block is hashed`,
-                    ).not.toBeNull();
-                }
-            }
-            await expectEqualOnEveryTarget(MODULES.map((path) => `module:${name(path)}`));
-        },
-        LONG,
-    );
-
-    it(
-        "gives the libm extreme-argument table equal hashes on every target",
-        async () => {
-            const found = await outputs("node");
-            const table = traced(found, "libm-table");
-            expect(table.stop).not.toBe(Stop.Fault);
-            expect(table.stepsRun).toBe(8_800);
-            await expectEqualOnEveryTarget(["libm-table"]);
         },
         LONG,
     );
@@ -477,6 +410,36 @@ describe("trace's end checks and rejections, the same on every target (abi-v1.md
     );
 
     it(
+        "checks a tape's outcome, and on a wrong one still writes every step's hash",
+        async () => {
+            const win = corpus("skeleton-win");
+            const base = await oneSeat(win, 60, 3, 71);
+            const plain = await trace("node", [job("plain", win, base).job]);
+            const reference = plain.results[0];
+            if (reference === undefined) {
+                throw new Error("no reference trace");
+            }
+            const good = readTraceOut(reference.out);
+            expect([Stop.Outcome, Stop.Ended]).toContain(good.stop);
+            const draw = { ...base, outcome: [{ result: 3, place: 0, side: 0, step: 0 }] };
+            for (const target of targets) {
+                const run = await trace(target, [job("draw", win, draw).job]);
+                const result = run.results[0];
+                if (result === undefined) {
+                    throw new Error(`${target} returned no result`);
+                }
+                expect(result.status & 0xffff, target).toBe(Status.TapeOutcome);
+                const out = readTraceOut(result.out);
+                expect(out.status & 0xffff, target).toBe(Status.TapeOutcome);
+                expect(out.flags & 2, `${target}: outcome not equal`).toBe(0);
+                expect(out.stepsRun, target).toBe(good.stepsRun);
+                expect(firstDifference(out.hashes, good.hashes), target).toBeNull();
+            }
+        },
+        LONG,
+    );
+
+    it(
         "rejects a malformed tape with the same status on every target",
         async () => {
             const { stopped, twoSeat } = await build();
@@ -488,6 +451,10 @@ describe("trace's end checks and rejections, the same on every target (abi-v1.md
             badVersion[4] = 9;
             const otherSeed = encodeTape({ ...base, seed: SEED + 1n });
             const otherRecipe = encodeTape({ ...base, simHash: await simHash(twoSeat) });
+            const twoSeats = encodeTape({
+                ...base,
+                seats: [...base.seats, { events: [], pads: [] }],
+            });
             const firstPad = base.seats[0]?.pads[0];
             if (firstPad === undefined) {
                 throw new Error("the base tape has no Pad record");
@@ -507,18 +474,13 @@ describe("trace's end checks and rejections, the same on every target (abi-v1.md
                 ["bad magic", badMagic, Status.TapeBadMagic],
                 ["unknown version", badVersion, Status.TapeVersion],
                 ["another seed", otherSeed, Status.TapeHeader],
+                ["another seat capacity", twoSeats, Status.TapeHeader],
                 ["another recipe's sim hash", otherRecipe, Status.TapeSimHash],
                 ["a repeated Pad", repeated, Status.TapeNotCanonical],
                 ["truncated", bytes.slice(0, bytes.length - 5), Status.TapeTruncated],
                 ["trailing bytes", trailing, Status.TapeTrailing],
             ];
-            const jobs = cases.map(([id, tape]) => ({
-                id,
-                recipe: stopped,
-                seed: SEED,
-                modules: [],
-                tape,
-            }));
+            const jobs = cases.map(([id, tape]) => ({ id, recipe: stopped, seed: SEED, tape }));
             for (const target of targets) {
                 const run = await trace(target, jobs);
                 cases.forEach(([id, , status], n) => {

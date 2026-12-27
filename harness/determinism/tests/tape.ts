@@ -17,12 +17,21 @@ interface SeatStream {
     readonly pads: readonly PadRecord[];
 }
 
+// A seat's result in the tape's outcome: 1 won, 2 lost, 3 draw, 4 left.
+interface SeatOutcome {
+    readonly result: number;
+    readonly place: number;
+    readonly side: number;
+    readonly step: number;
+}
+
 export interface Tape {
     readonly simHash: Uint8Array;
     readonly seed: bigint;
     readonly steps: number;
     readonly seats: readonly SeatStream[];
     readonly finalHash?: Uint8Array;
+    readonly outcome?: readonly SeatOutcome[];
 }
 
 // spec/abi-v1.md 6.2.
@@ -33,6 +42,7 @@ const HEADER = 55;
 
 export function encodeTape(tape: Tape): Uint8Array {
     let length = HEADER + 1 + (tape.finalHash === undefined ? 0 : 32);
+    length += tape.outcome === undefined ? 0 : 8 * tape.outcome.length;
     for (const seat of tape.seats) {
         length += 4 + 9 * seat.events.length + 4 + 20 * seat.pads.length;
     }
@@ -63,11 +73,21 @@ export function encodeTape(tape: Tape): Uint8Array {
             at += 20;
         }
     }
-    if (tape.finalHash === undefined) {
-        view.setUint8(at, 0);
-    } else {
-        view.setUint8(at, 1);
-        out.set(tape.finalHash, at + 1);
+    view.setUint8(
+        at,
+        (tape.finalHash === undefined ? 0 : 1) | (tape.outcome === undefined ? 0 : 2),
+    );
+    at += 1;
+    if (tape.finalHash !== undefined) {
+        out.set(tape.finalHash, at);
+        at += 32;
+    }
+    for (const seat of tape.outcome ?? []) {
+        view.setUint8(at, seat.result);
+        view.setUint8(at + 1, seat.place);
+        view.setUint8(at + 2, seat.side);
+        view.setUint32(at + 4, seat.step, true);
+        at += 8;
     }
     return out;
 }
