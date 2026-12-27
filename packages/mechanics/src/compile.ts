@@ -418,10 +418,20 @@ interface Decls {
     readonly fields: readonly FieldDecl[];
     readonly needs: readonly NeedDecl[];
     readonly says: readonly string[];
+    readonly reads: ReadonlySet<string>;
     readonly handlers: ReadonlyMap<string, ts.MethodDeclaration>;
 }
 
 const HANDLERS = ["onInput", "onStep", "onSteer", "onContact"];
+
+// The kernel field each reading call needs in the header's reads (build-plan.md 3.5).
+const READS: Readonly<Record<string, string>> = {
+    pos: "position",
+    "contacts.on": "contacts",
+    "grid.cellOf": "grid",
+    "grid.step": "grid",
+    "grid.open": "grid",
+};
 const HEADER_KEYS = [
     "name",
     "about",
@@ -564,10 +574,11 @@ class Reader {
         if (reads === undefined || !ts.isArrayLiteralExpression(reads)) {
             return this.refuse(reads ?? def, "reads is an array literal");
         }
+        const read = new Set<string>();
         for (const r of reads.elements) {
-            for (const v of this.object(r, "a read", reads).values()) {
-                this.string(v, "a read's field", r);
-            }
+            const parts = this.object(r, "a read", reads);
+            this.string(parts.get("of"), "a read's of", r);
+            read.add(this.string(parts.get("field"), "a read's field", r));
         }
         for (const v of this.object(get("moves"), "moves", def).values()) {
             this.string(v, "a move", def);
@@ -599,6 +610,7 @@ class Reader {
             fields: state,
             needs,
             says,
+            reads: read,
             handlers,
         };
     }
@@ -2104,6 +2116,10 @@ class Lowering {
             const call = CALLS[api];
             if (call === undefined || PROPERTIES.has(api)) {
                 return this.refuse(node, `ctx.${api} isn't in API major ${String(API_MAJOR)}`);
+            }
+            const read = READS[api];
+            if (read !== undefined && !this.decls.reads.has(read)) {
+                this.refuse(node, `ctx.${api} reads ${read}, which the header's reads don't list`);
             }
             this.apiArgs(call, node);
             this.emit(OP.Call, call.id);
