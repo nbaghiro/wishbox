@@ -1,0 +1,468 @@
+{
+    "note": "P0-8 prompt set, the start of the open-ended eval (engine-flexibility.md section 7.5). Demo prompts are one sentence per demo game; open prompts were drafted by an agent and wait for Naib's labels (O14). `kind` and `family` are the drafter's guesses, not labels. `label` stays null until Naib labels it. `edits` are the follow-up requests of walkthrough-goose.md section 9, word for word, each run as an edit of the first accepted game of the open prompt `of` (the goose prompt); section 9.6 holds two requests, so there are seven.",
+    "demo": [
+        {
+            "id": "d-day-and-night",
+            "demo": "day-and-night",
+            "text": "a game where you jump around collecting stars and you have to make it night to open the door"
+        },
+        {
+            "id": "d-storm-kite",
+            "demo": "storm-kite",
+            "text": "fly a kite through a storm and grab ribbons to get a shield and dodge the clouds"
+        },
+        {
+            "id": "d-egg-garden",
+            "demo": "egg-garden",
+            "text": "sneak around the garden and collect the eggs without the fox seeing you"
+        },
+        {
+            "id": "d-moon-tower",
+            "demo": "moon-tower",
+            "text": "build the tallest tower on the moon but the wind keeps knocking blocks off"
+        },
+        {
+            "id": "d-ice-push",
+            "demo": "ice-push",
+            "text": "a penguin pushes ice blocks that slide until they hit something and you have to get them on the spots"
+        },
+        {
+            "id": "d-dune-loop",
+            "demo": "dune-loop",
+            "text": "a desert race with three laps where you drift around and hit boost pads to beat the others"
+        },
+        {
+            "id": "d-ember-hill",
+            "demo": "ember-hill",
+            "text": "beetles march up the hill in waves and you plant ferns that shoot seeds to stop them reaching the spring"
+        },
+        {
+            "id": "d-night-library",
+            "demo": "night-library",
+            "text": "a spooky library at night where you find two halves of a key, pick a door and crack the code before the candle burns out"
+        },
+        {
+            "id": "d-rooftop-beat",
+            "demo": "rooftop-beat",
+            "text": "a music game on the rooftops where notes fall down and you catch them on the beat"
+        },
+        {
+            "id": "d-pillow-fight",
+            "demo": "pillow-fight",
+            "text": "a pillow fight with my sister where we both run for the pillows and first to five wins"
+        },
+        {
+            "id": "d-runner",
+            "demo": "runner",
+            "text": "a 3d runner where you run along and grab coins and jump over the rolling barrels"
+        },
+        {
+            "id": "d-marble",
+            "demo": "marble",
+            "text": "roll a marble around a maze and pick up gems but don't fall in the holes"
+        },
+        {
+            "id": "d-planet",
+            "demo": "planet",
+            "text": "walk around a tiny planet collecting stars while meteors roll about"
+        },
+        {
+            "id": "d-glider",
+            "demo": "glider",
+            "text": "glide through the sky and fly through the rings and ride the updrafts"
+        },
+        {
+            "id": "d-pond",
+            "demo": "pond",
+            "text": "swim around the pond as a little fish eating bubbles and hide from the big pike"
+        },
+        {
+            "id": "d-toy-kart-race",
+            "demo": "toy-kart-race",
+            "text": "a toy kart race where your kart runs on a wind up spring and you grab keys to wind it up and dodge marbles"
+        },
+        {
+            "id": "d-sky-crane",
+            "demo": "sky-crane",
+            "text": "you drive a crane and drop boxes onto airships when they dock and the wind gets stronger"
+        },
+        {
+            "id": "d-volcano-temple",
+            "demo": "volcano-temple",
+            "text": "explore a volcano temple, step on the stone plates to open the door and dodge the fire jets"
+        },
+        {
+            "id": "d-snowball-fort",
+            "demo": "snowball-fort",
+            "text": "a snowball fight from a snow fort where you scoop snow and throw snowballs at the sprites before the sun comes up"
+        },
+        {
+            "id": "d-lantern-canal",
+            "demo": "lantern-canal",
+            "text": "lantern boats float down the canal and you flip the gate so each colour goes to the right dock"
+        }
+    ],
+    "open": [
+        {
+            "id": "o-01",
+            "kind": "family",
+            "family": "jump-and-run",
+            "text": "a frog that hops on lily pads to get to the other side of the river",
+            "label": null
+        },
+        {
+            "id": "o-02",
+            "kind": "family",
+            "family": "jump-and-run",
+            "text": "my cat jumping on the roofs to catch the moon",
+            "label": null
+        },
+        {
+            "id": "o-03",
+            "kind": "family",
+            "family": "fly-and-float",
+            "text": "a balloon floating up through the clouds without popping on the birds",
+            "label": null
+        },
+        {
+            "id": "o-04",
+            "kind": "family",
+            "family": "fly-and-float",
+            "text": "a bee flying around the garden collecting pollen from all the flowers",
+            "label": null
+        },
+        {
+            "id": "o-05",
+            "kind": "family",
+            "family": "sneak-and-escape",
+            "text": "a mouse sneaking cheese out of the kitchen while the cat is asleep",
+            "label": null
+        },
+        {
+            "id": "o-06",
+            "kind": "family",
+            "family": "sneak-and-escape",
+            "text": "escape from the haunted house before the ghosts find you",
+            "label": null
+        },
+        {
+            "id": "o-07",
+            "kind": "family",
+            "family": "build-and-stack",
+            "text": "stack pancakes as high as you can without them falling over",
+            "label": null
+        },
+        {
+            "id": "o-08",
+            "kind": "family",
+            "family": "build-and-stack",
+            "text": "build a sandcastle before the waves wash it away",
+            "label": null
+        },
+        {
+            "id": "o-09",
+            "kind": "family",
+            "family": "puzzle",
+            "text": "slide the tiles to make a picture of my dog",
+            "label": null
+        },
+        {
+            "id": "o-10",
+            "kind": "family",
+            "family": "puzzle",
+            "text": "a robot that has to get to the battery but you have to move the boxes out of the way",
+            "label": null
+        },
+        {
+            "id": "o-11",
+            "kind": "family",
+            "family": "race",
+            "text": "a snail race where you can eat lettuce to go faster",
+            "label": null
+        },
+        {
+            "id": "o-12",
+            "kind": "family",
+            "family": "race",
+            "text": "race boats around an island and don't hit the rocks",
+            "label": null
+        },
+        {
+            "id": "o-13",
+            "kind": "family",
+            "family": "defend",
+            "text": "protect the cake from the ants by putting down sugar traps",
+            "label": null
+        },
+        {
+            "id": "o-14",
+            "kind": "family",
+            "family": "defend",
+            "text": "aliens are coming to the farm and the cows have to stop them",
+            "label": null
+        },
+        {
+            "id": "o-15",
+            "kind": "family",
+            "family": "story-and-puzzle",
+            "text": "a dragon who lost his treasure and you help him find it by asking the villagers",
+            "label": null
+        },
+        {
+            "id": "o-16",
+            "kind": "family",
+            "family": "story-and-puzzle",
+            "text": "a mystery where someone stole the school hamster and you find clues",
+            "label": null
+        },
+        {
+            "id": "o-17",
+            "kind": "family",
+            "family": "music",
+            "text": "play the drums along with the song and don't miss any beats",
+            "label": null
+        },
+        {
+            "id": "o-18",
+            "kind": "family",
+            "family": "quiz",
+            "text": "a quiz about dinosaurs with ten questions",
+            "label": null
+        },
+        {
+            "id": "o-19",
+            "kind": "family",
+            "family": "quiz",
+            "text": "times tables but it's a game where you shoot the right answer",
+            "label": null
+        },
+        {
+            "id": "o-20",
+            "kind": "family",
+            "family": "pet",
+            "text": "look after a baby dragon and feed it so it grows up",
+            "label": null
+        },
+        {
+            "id": "o-21",
+            "kind": "family",
+            "family": "sort",
+            "text": "sort the recycling into the right bins before the truck comes",
+            "label": null
+        },
+        {
+            "id": "o-22",
+            "kind": "family",
+            "family": "catch",
+            "text": "catch the falling apples in a basket but not the rotten ones",
+            "label": null
+        },
+        {
+            "id": "o-23",
+            "kind": "family",
+            "family": "blast-and-battle",
+            "text": "a water balloon fight in the back yard",
+            "label": null
+        },
+        {
+            "id": "o-24",
+            "kind": "family",
+            "family": "maze",
+            "text": "find your way out of a hedge maze before it gets dark",
+            "label": null
+        },
+        {
+            "id": "o-25",
+            "kind": "feeling",
+            "family": null,
+            "text": "a super happy game with rainbows",
+            "label": null
+        },
+        {
+            "id": "o-26",
+            "kind": "feeling",
+            "family": null,
+            "text": "something really calm and sleepy with stars",
+            "label": null
+        },
+        { "id": "o-27", "kind": "feeling", "family": null, "text": "make me laugh", "label": null },
+        {
+            "id": "o-28",
+            "kind": "feeling",
+            "family": null,
+            "text": "a spooky but not too scary one",
+            "label": null
+        },
+        {
+            "id": "o-29",
+            "kind": "feeling",
+            "family": null,
+            "text": "the most exciting game ever",
+            "label": null
+        },
+        {
+            "id": "o-30",
+            "kind": "mashup",
+            "family": null,
+            "text": "a race where you solve puzzles to open the gates and it rains marshmallows",
+            "label": null
+        },
+        {
+            "id": "o-31",
+            "kind": "mashup",
+            "family": null,
+            "text": "minecraft but with unicorns and a racing track",
+            "label": null
+        },
+        {
+            "id": "o-32",
+            "kind": "mashup",
+            "family": null,
+            "text": "a football game but the ball is a sleepy hedgehog",
+            "label": null
+        },
+        {
+            "id": "o-33",
+            "kind": "mashup",
+            "family": null,
+            "text": "a cooking game where the vegetables run away and you have to catch them",
+            "label": null
+        },
+        {
+            "id": "o-34",
+            "kind": "mashup",
+            "family": null,
+            "text": "a pirate ship that defends against sea monsters and also you can go fishing",
+            "label": null
+        },
+        {
+            "id": "o-35",
+            "kind": "mashup",
+            "family": null,
+            "text": "my dog eats the moon",
+            "label": null
+        },
+        {
+            "id": "o-36",
+            "kind": "two-player",
+            "family": null,
+            "text": "me and my brother both are penguins and whoever gets the most fish wins",
+            "label": null
+        },
+        {
+            "id": "o-37",
+            "kind": "two-player",
+            "family": null,
+            "text": "two players tennis but with frying pans",
+            "label": null
+        },
+        {
+            "id": "o-38",
+            "kind": "two-player",
+            "family": null,
+            "text": "a game for me and my friend where we work together to build a bridge",
+            "label": null
+        },
+        {
+            "id": "o-39",
+            "kind": "two-player",
+            "family": null,
+            "text": "tag where one is it and the other runs away",
+            "label": null
+        },
+        {
+            "id": "o-40",
+            "kind": "3d",
+            "family": null,
+            "text": "a 3d world where you ride a horse and collect golden apples",
+            "label": null
+        },
+        {
+            "id": "o-41",
+            "kind": "3d",
+            "family": null,
+            "text": "fly a spaceship in 3d through the asteroids",
+            "label": null
+        },
+        {
+            "id": "o-42",
+            "kind": "3d",
+            "family": null,
+            "text": "a 3d skate park where you do tricks to get points",
+            "label": null
+        },
+        {
+            "id": "o-43",
+            "kind": "3d",
+            "family": null,
+            "text": "be a shark swimming in the ocean in 3d eating little fish",
+            "label": null
+        },
+        {
+            "id": "o-44",
+            "kind": "not-yet",
+            "family": null,
+            "text": "talk to my friend with my voice while we play",
+            "label": null
+        },
+        {
+            "id": "o-45",
+            "kind": "not-yet",
+            "family": null,
+            "text": "a game that uses the camera to see my face and copy it",
+            "label": null
+        },
+        {
+            "id": "o-46",
+            "kind": "not-yet",
+            "family": null,
+            "text": "a real minecraft server where everyone at school can join",
+            "label": null
+        },
+        {
+            "id": "o-47",
+            "kind": "not-yet",
+            "family": null,
+            "text": "the goose copies my last three moves",
+            "label": null
+        },
+        {
+            "id": "o-48",
+            "kind": "not-yet",
+            "family": null,
+            "text": "a game where you draw a car and then it drives the way you drew it",
+            "label": null
+        },
+        {
+            "id": "o-49",
+            "kind": "family",
+            "family": "jump-and-run",
+            "text": "a hedgehog collecting apples in a garden but a naughty goose keeps stealing them",
+            "label": null
+        },
+        {
+            "id": "o-50",
+            "kind": "family",
+            "family": "sneak-and-escape",
+            "text": "the owl falls asleep if you're quiet and you have to get past it",
+            "label": null
+        }
+    ],
+    "edits": [
+        { "id": "e-9.1", "of": "o-49", "text": "make the goose faster" },
+        { "id": "e-9.2", "of": "o-49", "text": "add a dog that scares the goose away" },
+        {
+            "id": "e-9.3",
+            "of": "o-49",
+            "text": "when I get all the apples a giant pie appears and the goose wants it too"
+        },
+        {
+            "id": "e-9.4",
+            "of": "o-49",
+            "text": "the goose should remember where I usually go and wait there"
+        },
+        { "id": "e-9.5", "of": "o-49", "text": "make the garden out of candy" },
+        { "id": "e-9.6a", "of": "o-49", "text": "make it 3D" },
+        { "id": "e-9.6b", "of": "o-49", "text": "play with my friend" }
+    ]
+}

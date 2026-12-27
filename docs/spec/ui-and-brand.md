@@ -43,6 +43,8 @@ Before this spec, engine-flexibility.md section 5.3 put choice panels, the tool 
 
 ### 2.2 Interactive and decorative widgets
 
+**Amended (Naib, 2026-12-26, ADR 012).** The renderer draws every widget below in Rust, interactive ones included; where the table says "DOM overlay", read "drawn in Rust, with a hidden DOM mirror". `packages/overlays` builds that mirror from the same frame data for screen readers and switch access, keeps its focus in step with the renderer's, and sends the same `choice` events. The split into interactive and decorative still decides which widgets the mirror carries and what input they return.
+
 **Contract.** Every widget atom in the registry (engine-flexibility.md section 5.4) is marked `interactive` or `decorative`, and the mark decides who draws it.
 
 | Widget | Kind | Drawn by | Input it returns |

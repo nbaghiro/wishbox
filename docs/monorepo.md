@@ -338,7 +338,7 @@ Each package exposes its interface from `src/index.ts` only.
 | `apps/site` | Marketing and legal, created by APP-8 | Static build |
 
 Import rules, enforced by the guard and ESLint `no-restricted-imports`: only `engine` loads
-wasm; only `db` imports Drizzle and `pg`; only `agents` imports the Anthropic SDK; only
+wasm; only `db` imports Drizzle and `pg`; only `agents` imports the Anthropic SDK or starts the `claude` and `codex` CLIs (D27); only
 `mechanics` imports `typescript`; only `images` calls image providers; `client` never imports
 the DOM; `overlays` imports neither `@wishbox/ui` nor `@wishbox/brand`, since `ui` exports
 the Wishbox tokens and `overlays` → `ui` → `brand` would get around the rule, and the renderer

@@ -1,0 +1,2494 @@
+{
+    "machine": {
+        "cpu": "Apple M3 Pro",
+        "cores": 12,
+        "memoryGb": 18,
+        "node": "v24.22.3",
+        "platform": "darwin arm64"
+    },
+    "prototype": [
+        {
+            "file": "engine.js",
+            "sha256": "15fe7a12d9cac8c41c89295b75ddd9900ca15cfb70d862ce2126bd6bbe17d3bf"
+        },
+        {
+            "file": "options/d3-spike/core.js",
+            "sha256": "7f41b567a13065025d092c594b981d05f64ab78f82e0bc72bca3d830d744a3d5"
+        }
+    ],
+    "when": "2026-12-26T22:13:51.359Z",
+    "percentiles": "linear interpolation between closest ranks at rank q * (n - 1) from 0 (Hyndman and Fan type 7)",
+    "demos": [
+        {
+            "id": "day-and-night",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 90,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 11,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 90,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 11,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 90,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 11,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 6,
+                "edges": 7,
+                "goals": [
+                    {
+                        "rule": "open",
+                        "claim": "win",
+                        "shape": "contact",
+                        "inSubset": false,
+                        "reason": "contact goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "time-up",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.009874999999993861,
+                "p95Ms": 0.02684340000000986
+            }
+        },
+        {
+            "id": "storm-kite",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 32,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 45,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 16,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 45,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 36,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 45,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 8,
+                "edges": 16,
+                "goals": [
+                    {
+                        "rule": "far",
+                        "claim": "win",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "survive goal: the threshold reads only a stat clock",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "down",
+                        "claim": "lose",
+                        "shape": "threshold",
+                        "inSubset": false,
+                        "reason": "lose-or-end goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "becalmed",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.011374999999986812,
+                "p95Ms": 0.018129150000052618
+            }
+        },
+        {
+            "id": "egg-garden",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 120,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 5,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 120,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 5,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 120,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 5,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 7,
+                "edges": 7,
+                "goals": [
+                    {
+                        "rule": "win",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset",
+                        "potential": 6,
+                        "target": 6,
+                        "refuted": false,
+                        "staticNoTrap": true
+                    },
+                    {
+                        "rule": "lose",
+                        "claim": "lose",
+                        "shape": "threshold",
+                        "inSubset": false,
+                        "reason": "lose-or-end goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "time-up",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.008915999999999258,
+                "p95Ms": 0.0141437500000336
+            }
+        },
+        {
+            "id": "moon-tower",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 60,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 15,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 60,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 15,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 60,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 15,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 2,
+                "edges": 3,
+                "goals": [
+                    {
+                        "rule": "tall",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset",
+                        "potential": "unbounded",
+                        "target": 8,
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "time-up",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.0043330000000310065,
+                "p95Ms": 0.0071250000000873115
+            }
+        },
+        {
+            "id": "ice-push",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 120,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 16,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 120,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 16,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 120,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 16,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 5,
+                "edges": 5,
+                "goals": [
+                    {
+                        "rule": "solved",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset",
+                        "potential": 3,
+                        "target": 3,
+                        "refuted": false,
+                        "staticNoTrap": true
+                    },
+                    {
+                        "rule": "time-up",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.007708999999977095,
+                "p95Ms": 0.009466049999878106
+            }
+        },
+        {
+            "id": "dune-loop",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 150,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 24,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 150,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 23,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 150,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 24,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 6,
+                "edges": 8,
+                "goals": [
+                    {
+                        "rule": "finish",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset",
+                        "potential": "unbounded",
+                        "target": 3,
+                        "refuted": false,
+                        "staticNoTrap": true
+                    },
+                    {
+                        "rule": "time-up",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.006374999999934516,
+                "p95Ms": 0.007337200000006304
+            }
+        },
+        {
+            "id": "ember-hill",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 53,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 33,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 73,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 32,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 53,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 32,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 7,
+                "edges": 15,
+                "goals": [
+                    {
+                        "rule": "win",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset; downward threshold, whose floor the spike doesn't compute",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "lose",
+                        "claim": "lose",
+                        "shape": "threshold",
+                        "inSubset": false,
+                        "reason": "lose-or-end goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.014166500000101223,
+                "p95Ms": 0.01776220000028841
+            }
+        },
+        {
+            "id": "night-library",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 120,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 27,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 120,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 27,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 120,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 27,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 4,
+                "edges": 4,
+                "goals": [
+                    {
+                        "rule": "found",
+                        "claim": "win",
+                        "shape": "node",
+                        "inSubset": false,
+                        "reason": "node goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "dark",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.004667000000154076,
+                "p95Ms": 0.0059704999997393276
+            }
+        },
+        {
+            "id": "rooftop-beat",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 8,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 25,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 8,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 25,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 8,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 25,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 5,
+                "edges": 32,
+                "goals": [
+                    {
+                        "rule": "encore",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset; downward threshold, whose floor the spike doesn't compute",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "boo",
+                        "claim": "lose",
+                        "shape": "threshold",
+                        "inSubset": false,
+                        "reason": "lose-or-end goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.01433400000041729,
+                "p95Ms": 0.020503850000386535
+            }
+        },
+        {
+            "id": "pillow-fight",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 11,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 9,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 11,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 12,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 13,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 10,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 3,
+                "edges": 3,
+                "goals": [
+                    {
+                        "rule": "first",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset",
+                        "potential": "unbounded",
+                        "target": 5,
+                        "refuted": false,
+                        "staticNoTrap": true
+                    }
+                ],
+                "medianMs": 0.004415999999764608,
+                "p95Ms": 0.01050209999943945
+            }
+        },
+        {
+            "id": "runner",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 28,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 6,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 90,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 6,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 90,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 6,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 6,
+                "edges": 6,
+                "goals": [
+                    {
+                        "rule": "done",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset",
+                        "potential": 8,
+                        "target": 8,
+                        "refuted": false,
+                        "staticNoTrap": true
+                    },
+                    {
+                        "rule": "out",
+                        "claim": "lose",
+                        "shape": "threshold",
+                        "inSubset": false,
+                        "reason": "lose-or-end goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "time-up",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.0075839999999516294,
+                "p95Ms": 0.008127100000274367
+            }
+        },
+        {
+            "id": "marble",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 28,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 8,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 90,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 8,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 90,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 8,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 6,
+                "edges": 6,
+                "goals": [
+                    {
+                        "rule": "done",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset",
+                        "potential": 8,
+                        "target": 8,
+                        "refuted": false,
+                        "staticNoTrap": true
+                    },
+                    {
+                        "rule": "out",
+                        "claim": "lose",
+                        "shape": "threshold",
+                        "inSubset": false,
+                        "reason": "lose-or-end goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "time-up",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.007375000000138243,
+                "p95Ms": 0.00795805000011569
+            }
+        },
+        {
+            "id": "planet",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 28,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 6,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 90,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 6,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 90,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 6,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 6,
+                "edges": 6,
+                "goals": [
+                    {
+                        "rule": "done",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset",
+                        "potential": 8,
+                        "target": 8,
+                        "refuted": false,
+                        "staticNoTrap": true
+                    },
+                    {
+                        "rule": "out",
+                        "claim": "lose",
+                        "shape": "threshold",
+                        "inSubset": false,
+                        "reason": "lose-or-end goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "time-up",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.005875000000742148,
+                "p95Ms": 0.007548250000263577
+            }
+        },
+        {
+            "id": "glider",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 28,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 8,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 90,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 8,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 90,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 8,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 6,
+                "edges": 6,
+                "goals": [
+                    {
+                        "rule": "done",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset",
+                        "potential": 8,
+                        "target": 8,
+                        "refuted": false,
+                        "staticNoTrap": true
+                    },
+                    {
+                        "rule": "out",
+                        "claim": "lose",
+                        "shape": "threshold",
+                        "inSubset": false,
+                        "reason": "lose-or-end goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "time-up",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.0057500000002619345,
+                "p95Ms": 0.007208050000008371
+            }
+        },
+        {
+            "id": "pond",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 90,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 9,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 90,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 9,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 90,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 9,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 6,
+                "edges": 6,
+                "goals": [
+                    {
+                        "rule": "done",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset",
+                        "potential": 8,
+                        "target": 8,
+                        "refuted": false,
+                        "staticNoTrap": true
+                    },
+                    {
+                        "rule": "out",
+                        "claim": "lose",
+                        "shape": "threshold",
+                        "inSubset": false,
+                        "reason": "lose-or-end goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "time-up",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.005375000000640284,
+                "p95Ms": 0.00737115000024457
+            }
+        },
+        {
+            "id": "toy-kart-race",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 38,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 22,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 30,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 21,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 30,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 21,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 6,
+                "edges": 10,
+                "goals": [
+                    {
+                        "rule": "finish",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset",
+                        "potential": "unbounded",
+                        "target": 2,
+                        "refuted": false,
+                        "staticNoTrap": true
+                    },
+                    {
+                        "rule": "unwound",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.006041999999979453,
+                "p95Ms": 0.006752050000432063
+            }
+        },
+        {
+            "id": "sky-crane",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 75,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 49,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 75,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 49,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 75,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 49,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 4,
+                "edges": 11,
+                "goals": [
+                    {
+                        "rule": "done",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset",
+                        "potential": "unbounded",
+                        "target": 6,
+                        "refuted": false,
+                        "staticNoTrap": true
+                    },
+                    {
+                        "rule": "time-up",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.00687500000003638,
+                "p95Ms": 0.008379150000337175
+            }
+        },
+        {
+            "id": "volcano-temple",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 120,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 8,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 120,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 7,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 120,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 8,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 8,
+                "edges": 9,
+                "goals": [
+                    {
+                        "rule": "out",
+                        "claim": "win",
+                        "shape": "contact",
+                        "inSubset": false,
+                        "reason": "contact goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "lose",
+                        "claim": "lose",
+                        "shape": "threshold",
+                        "inSubset": false,
+                        "reason": "lose-or-end goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "time-up",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.006083999999646039,
+                "p95Ms": 0.006499999999505235
+            }
+        },
+        {
+            "id": "snowball-fort",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 100,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 23,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 100,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 23,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 100,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 23,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 7,
+                "edges": 10,
+                "goals": [
+                    {
+                        "rule": "clear",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset; downward threshold, whose floor the spike doesn't compute",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "dawn",
+                        "claim": "lose",
+                        "shape": "time",
+                        "inSubset": false,
+                        "reason": "time goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.009583999999904336,
+                "p95Ms": 0.014172899999675775
+            }
+        },
+        {
+            "id": "lantern-canal",
+            "valid": true,
+            "findings": [],
+            "classes": {},
+            "seeds": [
+                {
+                    "seed": 1,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 40,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 40,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 2,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 40,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 40,
+                        "fault": null
+                    }
+                },
+                {
+                    "seed": 3,
+                    "sixtyFault": null,
+                    "idle": {
+                        "outcome": "lost",
+                        "seconds": 40,
+                        "fault": null
+                    },
+                    "bot": {
+                        "outcome": "won",
+                        "winner": "p1",
+                        "seconds": 40,
+                        "fault": null
+                    }
+                }
+            ],
+            "static": {
+                "nodes": 5,
+                "edges": 12,
+                "goals": [
+                    {
+                        "rule": "calm",
+                        "claim": "win",
+                        "shape": "threshold",
+                        "inSubset": true,
+                        "reason": "in subset",
+                        "potential": 3,
+                        "target": 1,
+                        "refuted": false,
+                        "staticNoTrap": false
+                    },
+                    {
+                        "rule": "muddle",
+                        "claim": "lose",
+                        "shape": "threshold",
+                        "inSubset": false,
+                        "reason": "lose-or-end goal",
+                        "refuted": false,
+                        "staticNoTrap": false
+                    }
+                ],
+                "medianMs": 0.014959000000089873,
+                "p95Ms": 0.01790000000046347
+            }
+        }
+    ],
+    "fallback": [
+        {
+            "id": "d-day-and-night",
+            "base": "night-library",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-storm-kite",
+            "base": "glider",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-egg-garden",
+            "base": "day-and-night",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-moon-tower",
+            "base": "storm-kite",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-ice-push",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-dune-loop",
+            "base": "rooftop-beat",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-ember-hill",
+            "base": "toy-kart-race",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-night-library",
+            "base": "day-and-night",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-rooftop-beat",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-pillow-fight",
+            "base": "runner",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-runner",
+            "base": "day-and-night",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-marble",
+            "base": "toy-kart-race",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-planet",
+            "base": "marble",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-glider",
+            "base": "storm-kite",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-pond",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-toy-kart-race",
+            "base": "storm-kite",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-sky-crane",
+            "base": "toy-kart-race",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-volcano-temple",
+            "base": "night-library",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-snowball-fort",
+            "base": "pillow-fight",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "d-lantern-canal",
+            "base": "sky-crane",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-01",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-02",
+            "base": "moon-tower",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-03",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-04",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-05",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-06",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-07",
+            "base": "moon-tower",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-08",
+            "base": "moon-tower",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-09",
+            "base": "ice-push",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-10",
+            "base": "runner",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-11",
+            "base": "dune-loop",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-12",
+            "base": "dune-loop",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-13",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-14",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-15",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-16",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-17",
+            "base": "rooftop-beat",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-18",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-19",
+            "base": "ember-hill",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-20",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-21",
+            "base": "lantern-canal",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-22",
+            "base": "rooftop-beat",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-23",
+            "base": "pillow-fight",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-24",
+            "base": "marble",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-25",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-26",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-27",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-28",
+            "base": "night-library",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-29",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-30",
+            "base": "dune-loop",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-31",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-32",
+            "base": "marble",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-33",
+            "base": "rooftop-beat",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-34",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-35",
+            "base": "moon-tower",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-36",
+            "base": "pillow-fight",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-37",
+            "base": "pillow-fight",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-38",
+            "base": "moon-tower",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-39",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-40",
+            "base": "runner",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-41",
+            "base": "storm-kite",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-42",
+            "base": "runner",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-43",
+            "base": "runner",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-44",
+            "base": "pillow-fight",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-45",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-46",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-47",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-48",
+            "base": "dune-loop",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-49",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        },
+        {
+            "id": "o-50",
+            "base": "egg-garden",
+            "valid": true,
+            "runs": true
+        }
+    ],
+    "presetFit": {
+        "pairs": 304,
+        "valid": 259,
+        "byPreset": {
+            "pickup-counter": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.pick.when.a: no thing \"chick\"; nearest is \"block\"",
+                        "reference at rules.pick.when.a: no thing \"chick\"; nearest is \"block\"",
+                        "stat-ref at rules.pick.do.0.stat: eggs is a player stat and self here has no owner; write eggs of owner(...) or of a player"
+                    ],
+                    "ember-hill": [
+                        "reference at rules.pick.when.a: no thing \"chick\"; nearest is \"ember\"",
+                        "reference at rules.pick.when.a: no thing \"chick\"; nearest is \"ember\"",
+                        "stat-ref at rules.pick.do.0.stat: eggs is a player stat and self here has no owner; write eggs of owner(...) or of a player"
+                    ],
+                    "sky-crane": [
+                        "reference at rules.pick.when.a: no thing \"chick\"; nearest is \"crate\"",
+                        "reference at rules.pick.when.a: no thing \"chick\"; nearest is \"crate\"",
+                        "stat-ref at rules.pick.do.0.stat: eggs is a player stat and self here has no owner; write eggs of owner(...) or of a player"
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.pick.when.a: no thing \"chick\"",
+                        "reference at rules.pick.when.a: no thing \"chick\"",
+                        "stat-ref at rules.pick.do.0.stat: eggs is a player stat and self here has no owner; write eggs of owner(...) or of a player"
+                    ]
+                }
+            },
+            "patrol-chaser": {
+                "valid": 14,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.caught.when.b: no thing \"chick\"; nearest is \"block\""
+                    ],
+                    "ember-hill": [
+                        "reference at rules.caught.when.b: no thing \"chick\"; nearest is \"ember\""
+                    ],
+                    "pillow-fight": [
+                        "cardinality at states.fox-mind.states.chase.behaviours.chase.target: target must select at most one; use nearest(..., from: self)",
+                        "cardinality at states.fox-mind.transitions.0.if.to: to must select at most one; use nearest(..., from: self)"
+                    ],
+                    "sky-crane": [
+                        "reference at rules.caught.when.b: no thing \"chick\"; nearest is \"crate\""
+                    ],
+                    "lantern-canal": ["reference at rules.caught.when.b: no thing \"chick\""]
+                }
+            },
+            "countdown": {
+                "valid": 19,
+                "of": 19,
+                "failing": {}
+            },
+            "hearts": {
+                "valid": 19,
+                "of": 19,
+                "failing": {}
+            },
+            "wave-row": {
+                "valid": 19,
+                "of": 19,
+                "failing": {}
+            },
+            "shooter-tower": {
+                "valid": 19,
+                "of": 19,
+                "failing": {}
+            },
+            "falling-lane": {
+                "valid": 19,
+                "of": 19,
+                "failing": {}
+            },
+            "shield-charge": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.block.when.a: no thing \"kite\"",
+                        "reference at rules.block.when.a: no thing \"kite\"",
+                        "stat-ref at rules.block.if: shield is a player stat and self here has no owner; write shield of owner(...) or of a player"
+                    ],
+                    "ember-hill": [
+                        "reference at rules.block.when.a: no thing \"kite\"; nearest is \"fern\"",
+                        "reference at rules.block.when.a: no thing \"kite\"; nearest is \"fern\"",
+                        "stat-ref at rules.block.if: shield is a player stat and self here has no owner; write shield of owner(...) or of a player"
+                    ],
+                    "sky-crane": [
+                        "reference at rules.block.when.a: no thing \"kite\"",
+                        "reference at rules.block.when.a: no thing \"kite\"",
+                        "stat-ref at rules.block.if: shield is a player stat and self here has no owner; write shield of owner(...) or of a player"
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.block.when.a: no thing \"kite\"; nearest is \"dock\"",
+                        "reference at rules.block.when.a: no thing \"kite\"; nearest is \"dock\"",
+                        "stat-ref at rules.block.if: shield is a player stat and self here has no owner; write shield of owner(...) or of a player"
+                    ]
+                }
+            },
+            "lap-gates": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.gate.when.a: no thing \"buggy\"; nearest is \"block\"",
+                        "reference at rules.gate.when.a: no thing \"buggy\"; nearest is \"block\""
+                    ],
+                    "ember-hill": [
+                        "reference at rules.gate.when.a: no thing \"buggy\"; nearest is \"ember\"",
+                        "reference at rules.gate.when.a: no thing \"buggy\"; nearest is \"ember\""
+                    ],
+                    "sky-crane": [
+                        "reference at rules.gate.when.a: no thing \"buggy\"; nearest is \"crate\"",
+                        "reference at rules.gate.when.a: no thing \"buggy\"; nearest is \"crate\""
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.gate.when.a: no thing \"buggy\"",
+                        "reference at rules.gate.when.a: no thing \"buggy\""
+                    ]
+                }
+            },
+            "boost-pad": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.boost.when.a: no thing \"buggy\"; nearest is \"block\"",
+                        "reference at rules.boost.when.a: no thing \"buggy\"; nearest is \"block\""
+                    ],
+                    "ember-hill": [
+                        "reference at rules.boost.when.a: no thing \"buggy\"; nearest is \"ember\"",
+                        "reference at rules.boost.when.a: no thing \"buggy\"; nearest is \"ember\""
+                    ],
+                    "sky-crane": [
+                        "reference at rules.boost.when.a: no thing \"buggy\"; nearest is \"crate\"",
+                        "reference at rules.boost.when.a: no thing \"buggy\"; nearest is \"crate\""
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.boost.when.a: no thing \"buggy\"",
+                        "reference at rules.boost.when.a: no thing \"buggy\""
+                    ]
+                }
+            },
+            "day-night-switch": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.flip.when.a: no thing \"kid\"",
+                        "reference at rules.flip.when.a: no thing \"kid\""
+                    ],
+                    "ember-hill": [
+                        "reference at rules.flip.when.a: no thing \"kid\"",
+                        "reference at rules.flip.when.a: no thing \"kid\""
+                    ],
+                    "sky-crane": [
+                        "reference at rules.flip.when.a: no thing \"kid\"",
+                        "reference at rules.flip.when.a: no thing \"kid\""
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.flip-day-night-switch.when.a: no thing \"kid\"",
+                        "reference at rules.flip-day-night-switch.when.a: no thing \"kid\""
+                    ]
+                }
+            },
+            "beat-chart": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.hit.when.a: no thing \"catcher\"",
+                        "reference at rules.hit.when.a: no thing \"catcher\"",
+                        "stat-ref at rules.hit.do.0.stat: combo is a player stat and self here has no owner; write combo of owner(...) or of a player"
+                    ],
+                    "ember-hill": [
+                        "reference at rules.hit.when.a: no thing \"catcher\"",
+                        "reference at rules.hit.when.a: no thing \"catcher\"",
+                        "stat-ref at rules.hit.do.0.stat: combo is a player stat and self here has no owner; write combo of owner(...) or of a player"
+                    ],
+                    "sky-crane": [
+                        "reference at rules.hit.when.a: no thing \"catcher\"; nearest is \"crate\"",
+                        "reference at rules.hit.when.a: no thing \"catcher\"; nearest is \"crate\"",
+                        "stat-ref at rules.hit.do.0.stat: combo is a player stat and self here has no owner; write combo of owner(...) or of a player"
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.hit.when.a: no thing \"catcher\"",
+                        "reference at rules.hit.when.a: no thing \"catcher\"",
+                        "stat-ref at rules.hit.do.0.stat: combo is a player stat and self here has no owner; write combo of owner(...) or of a player"
+                    ]
+                }
+            },
+            "hazard-hurts": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"hazard\"",
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"hazard\"",
+                        "stat-ref at rules.ouch.do.0.stat: hearts is a player stat and self here has no owner; write hearts of owner(...) or of a player"
+                    ],
+                    "ember-hill": [
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"spring\"",
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"spring\"",
+                        "stat-ref at rules.ouch.do.0.stat: hearts-hazard-hurts is a player stat and self here has no owner; write hearts-hazard-hurts of owner(...) or of a player"
+                    ],
+                    "sky-crane": [
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"hazard\"",
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"hazard\"",
+                        "stat-ref at rules.ouch.do.0.stat: hearts is a player stat and self here has no owner; write hearts of owner(...) or of a player"
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"red-boat\"",
+                        "reference at rules.ouch.when.a: no thing \"runner\"; nearest is \"red-boat\"",
+                        "stat-ref at rules.ouch.do.0.stat: hearts is a player stat and self here has no owner; write hearts of owner(...) or of a player"
+                    ]
+                }
+            },
+            "push-to-spots": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.shove.when.a: no thing \"penguin\"",
+                        "reference at rules.shove.when.a: no thing \"penguin\""
+                    ],
+                    "ember-hill": [
+                        "reference at rules.shove.when.a: no thing \"penguin\"",
+                        "reference at rules.shove.when.a: no thing \"penguin\""
+                    ],
+                    "sky-crane": [
+                        "reference at rules.shove.when.a: no thing \"penguin\"",
+                        "reference at rules.shove.when.a: no thing \"penguin\""
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.shove.when.a: no thing \"penguin\"",
+                        "reference at rules.shove.when.a: no thing \"penguin\""
+                    ]
+                }
+            },
+            "throw-at-targets": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "stat-ref at rules.scoop.do.0.stat: ammo is a player stat and self here has no owner; write ammo of owner(...) or of a player"
+                    ],
+                    "ember-hill": [
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "stat-ref at rules.scoop.do.0.stat: ammo is a player stat and self here has no owner; write ammo of owner(...) or of a player"
+                    ],
+                    "sky-crane": [
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "stat-ref at rules.scoop.do.0.stat: ammo is a player stat and self here has no owner; write ammo of owner(...) or of a player"
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "reference at rules.scoop.when.a: no thing \"kid\"",
+                        "stat-ref at rules.scoop.do.0.stat: ammo is a player stat and self here has no owner; write ammo of owner(...) or of a player"
+                    ]
+                }
+            },
+            "pressure-plates": {
+                "valid": 15,
+                "of": 19,
+                "failing": {
+                    "moon-tower": [
+                        "reference at rules.step.when.a: no thing \"explorer\"",
+                        "reference at rules.step.when.a: no thing \"explorer\""
+                    ],
+                    "ember-hill": [
+                        "reference at rules.step.when.a: no thing \"explorer\"",
+                        "reference at rules.step.when.a: no thing \"explorer\""
+                    ],
+                    "sky-crane": [
+                        "reference at rules.step.when.a: no thing \"explorer\"",
+                        "reference at rules.step.when.a: no thing \"explorer\""
+                    ],
+                    "lantern-canal": [
+                        "reference at rules.step.when.a: no thing \"explorer\"; nearest is \"red-boat\"",
+                        "reference at rules.step.when.a: no thing \"explorer\"; nearest is \"red-boat\""
+                    ]
+                }
+            }
+        }
+    },
+    "pressure": {
+        "fieldsUsedOnce": {
+            "things.body.jump": "Day and Night",
+            "states.on.thing": "Egg Garden",
+            "states.states.behaviours": "Egg Garden",
+            "states.states.behaviours.use": "Egg Garden",
+            "states.states.behaviours.params": "Egg Garden",
+            "states.states.leaveAfter": "Egg Garden",
+            "states.transitions.from": "Egg Garden",
+            "states.transitions.to": "Egg Garden",
+            "states.transitions.if": "Egg Garden",
+            "states.transitions.on": "Egg Garden",
+            "rules.do.text": "Moon Tower",
+            "rules.do.from": "Ice Push",
+            "rules.do.until": "Ice Push",
+            "rules.do.seconds": "Dune Loop",
+            "stats.on.tag": "Ember Hill",
+            "schedules.clock.on": "Ember Hill",
+            "schedules.vary": "Ember Hill",
+            "schedules.rows.spawn.bag": "Ember Hill",
+            "schedules.rows.spawn.bag.make": "Ember Hill",
+            "schedules.rows.spawn.bag.count": "Ember Hill",
+            "schedules.rows.spawn.bag.gap": "Ember Hill",
+            "rules.do.event": "Ember Hill",
+            "controls.palette.cost": "Ember Hill",
+            "slots": "The Night Library",
+            "slots.id": "The Night Library",
+            "slots.on": "The Night Library",
+            "slots.on.kind": "The Night Library",
+            "slots.capacity": "The Night Library",
+            "slots.accepts": "The Night Library",
+            "slots.combine": "The Night Library",
+            "slots.combine.a": "The Night Library",
+            "slots.combine.b": "The Night Library",
+            "slots.combine.makes": "The Night Library",
+            "graphs": "The Night Library",
+            "graphs.id": "The Night Library",
+            "graphs.on": "The Night Library",
+            "graphs.on.kind": "The Night Library",
+            "graphs.start": "The Night Library",
+            "graphs.nodes": "The Night Library",
+            "graphs.nodes.id": "The Night Library",
+            "graphs.nodes.text": "The Night Library",
+            "graphs.nodes.ending": "The Night Library",
+            "graphs.edges": "The Night Library",
+            "graphs.edges.from": "The Night Library",
+            "graphs.edges.to": "The Night Library",
+            "graphs.edges.on": "The Night Library",
+            "rules.do.slot": "The Night Library",
+            "rules.do.item": "The Night Library",
+            "rules.do.graph": "The Night Library",
+            "rules.do.node": "The Night Library",
+            "controls.length": "The Night Library",
+            "controls.alphabet": "The Night Library",
+            "view.panels": "The Night Library",
+            "view.panels.graph": "The Night Library",
+            "schedules.clock.bpm": "Rooftop Beat",
+            "controls.lanes": "Rooftop Beat",
+            "players.seats.controller": "Pillow Fight",
+            "players.outcome.end": "Pillow Fight",
+            "schedules.rows.emit": "Sky Crane",
+            "rules.do.near": "Snowball Fort"
+        },
+        "atomsUsedOnce": {
+            "generator:gen:platform-run": "Day and Night",
+            "generator:gen:sky-lane": "Storm Kite",
+            "behaviour:patrol": "Egg Garden",
+            "behaviour:chase": "Egg Garden",
+            "action:say": "Moon Tower",
+            "action:push": "Ice Push",
+            "behaviour:follow-path": "Dune Loop",
+            "action:boost": "Dune Loop",
+            "behaviour:aim-and-throw": "Ember Hill",
+            "action:emit": "Ember Hill",
+            "generator:gen:rooms": "The Night Library",
+            "action:put-in-slot": "The Night Library",
+            "action:combine": "The Night Library",
+            "action:go-to-node": "The Night Library",
+            "scheme:code": "The Night Library",
+            "widget:bag": "The Night Library",
+            "generator:gen:lane-sheet": "Rooftop Beat",
+            "scheme:lanes": "Rooftop Beat",
+            "widget:lanes": "Rooftop Beat",
+            "generator:gen:arena": "Pillow Fight",
+            "widget:scores": "Pillow Fight",
+            "scheme:aim": "Snowball Fort",
+            "generator:gen:canal": "Lantern Canal"
+        }
+    }
+}

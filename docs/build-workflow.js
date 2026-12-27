@@ -117,13 +117,15 @@ const UNITS = [
     { id: "HAR-2", m: "M1", lane: "HAR", kind: "build", deps: ["DAT-2"] },
     { id: "HAR-6", m: "M1", lane: "HAR", kind: "build", deps: ["SIM-9"] },
     { id: "HAR-10", m: "M1", lane: "HAR", kind: "build", deps: P0 },
+    { id: "HAR-11", m: "M1", lane: "HAR", kind: "build", deps: ["HAR-2"] },
+    { id: "HAR-12", m: "M1", lane: "HAR", kind: "build", deps: ["HAR-11"] },
     { id: "OPS-1", m: "M1", lane: "OPS", kind: "build", deps: P0 },
     { id: "OPS-7", m: "M1", lane: "OPS", kind: "build", deps: ["P0-2"] },
     { id: "CON-1", m: "M1", lane: "CON", kind: "build", deps: ["SCH-9"] },
     { id: "CON-5", m: "M1", lane: "CON", kind: "build", deps: ["SIM-6"] },
     // TRN-11 runs as two units: the server and web parts, then the last part that waits for the sim.
-    { id: "TRN-11a", m: "M1", lane: "TRN", kind: "build", deps: ["SCH-2", "DAT-3", "CON-1"] },
-    { id: "TRN-11b", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11a", "SIM-6", "SIM-9"] },
+    { id: "TRN-11a", m: "M1", lane: "TRN", kind: "build", deps: ["SCH-2", "DAT-3", "CON-1", "HAR-11"] },
+    { id: "TRN-11b", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11a", "SIM-6", "SIM-9", "HAR-12"] },
 
     { id: "MEC-1", m: "M2", lane: "MEC", kind: "build", deps: ["P0-4", "SIM-3"] },
     { id: "MEC-2", m: "M2", lane: "MEC", kind: "build", deps: ["MEC-1", "SCH-6"] },
@@ -154,6 +156,7 @@ const UNITS = [
     { id: "DAT-8", m: "M2", lane: "DAT", kind: "build", deps: ["DAT-4"] },
     { id: "APP-1", m: "M2", lane: "APP", kind: "build", deps: P0 },
     { id: "APP-2", m: "M2", lane: "APP", kind: "build", deps: ["DAT-2", "SIM-9"] },
+    { id: "HAR-13", m: "M3", lane: "HAR", kind: "build", deps: ["HAR-12", "TRN-11b"] },
     { id: "HAR-3", m: "M2", lane: "HAR", kind: "build", deps: ["HAR-1", "DAT-3"] },
     { id: "HAR-4", m: "M2", lane: "HAR", kind: "build", deps: ["HAR-1"] },
     { id: "HAR-7", m: "M2", lane: "HAR", kind: "build", deps: ["SIM-9"] },
@@ -181,12 +184,12 @@ const UNITS = [
     { id: "APP-4", m: "M3", lane: "APP", kind: "build", deps: ["APP-3", "LUM-7"] },
     { id: "APP-5", m: "M3", lane: "APP", kind: "build", deps: ["APP-3"] },
     { id: "APP-6", m: "M3", lane: "APP", kind: "build", deps: ["APP-1", "DAT-5"] },
-    { id: "APP-9", m: "M3", lane: "APP", kind: "build", deps: ["APP-3", "REN-1"] },
+    { id: "APP-9", m: "M3", lane: "APP", kind: "build", deps: ["APP-3", "REN-1", "REN-3"] },
     { id: "REN-7", m: "M3", lane: "REN", kind: "build", deps: ["REN-5", "APP-9"] },
     { id: "REN-8", m: "M3", lane: "REN", kind: "build", deps: ["REN-6", "REN-2"] },
     { id: "DAT-9", m: "M3", lane: "DAT", kind: "build", deps: ["DAT-4", "LUM-8"] },
     { id: "HAR-5", m: "M3", lane: "HAR", kind: "build", deps: ["APP-3", "TRN-1", "HAR-10"] },
-    { id: "HAR-9", m: "M3", lane: "HAR", kind: "build", deps: ["TRN-4", "CON-6"] },
+    { id: "HAR-9", m: "M3", lane: "HAR", kind: "build", deps: ["TRN-4", "CON-6", "HAR-12"] },
     { id: "OPS-2", m: "M3", lane: "OPS", kind: "build", deps: ["DAT-8"] },
     { id: "OPS-3", m: "M3", lane: "OPS", kind: "build", deps: ["OPS-2"] },
     { id: "CON-4", m: "M3", lane: "CON", kind: "build", deps: ["SCH-8"] },
@@ -367,9 +370,14 @@ const FULL_SCHEMA = {
 };
 
 const CONTEXT = `You are working in the Wishbox monorepo at ${REPO}.
-Live model calls take the API key from ANTHROPIC_API_KEY; if it isn't set, run
-\`set -a; . "$HOME/.config/wishbox/anthropic.env"; set +a\` in the same shell first. Never print,
-log, copy or commit the key, and keep each run inside its budgets.toml [cost_usd] cap.
+Live model calls use the founder's signed-in subscriptions, never an API key (build-plan.md D27).
+Claude: \`claude -p --model <id> --system-prompt <text> --json-schema <schema> --tools "" --strict-mcp-config
+--setting-sources "" --no-session-persistence --output-format json\`, adding \`--mcp-config\` with a local
+MCP server for the unit's own tools in a multi-turn loop; meter cost from \`total_cost_usd\`. OpenAI:
+\`codex exec --ephemeral --skip-git-repo-check -s read-only --json --output-schema <file>\`, metered from
+its token counts at list price, only where a judge must not be Claude. Keep each run inside its
+budgets.toml [cost_usd] cap, pace runs so the build agents keep enough of the shared usage
+limits, and mark latency measured through the CLIs as not representative.
 The plan of record is docs/build-plan.md; the layout and rules are docs/monorepo.md and
 CLAUDE.md. The live specs are in docs/spec/; docs/design/ is the archive of older design docs.
 Read the plan's row for your unit in section 5.2, the resolutions it cites in
