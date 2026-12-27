@@ -207,13 +207,15 @@ impl ModuleState {
 
     /// The module entries in rank order: module, then the game before instances, then length.
     fn entries(&self) -> Vec<(u16, bool, usize)> {
-        let mut out: Vec<(u16, bool, usize)> = self
-            .blocks
-            .iter()
-            .map(|b| (b.module, b.slot == GAME_OWNER, b.words.len()))
-            .collect();
-        out.sort_unstable_by_key(|&(module, game, len)| (module, !game, len));
-        out.dedup();
+        let mut out: Vec<(u16, bool, usize)> = Vec::new();
+        for b in &self.blocks {
+            let entry = (b.module, b.slot == GAME_OWNER, b.words.len());
+            let rank = |e: &(u16, bool, usize)| (e.0, !e.1, e.2);
+            let at = out.partition_point(|e| rank(e) < rank(&entry));
+            if out.get(at) != Some(&entry) {
+                out.insert(at, entry);
+            }
+        }
         out
     }
 
@@ -233,14 +235,26 @@ impl ModuleState {
                 let words = (0..len / 4)
                     .map(|_| r.u32())
                     .collect::<Option<Vec<u32>>>()?;
-                self.blocks.push(Block {
-                    module,
-                    slot,
-                    words,
-                });
+                let at = self
+                    .blocks
+                    .partition_point(|b| (b.module, b.slot) < (module, slot));
+                if self
+                    .blocks
+                    .get(at)
+                    .is_some_and(|b| (b.module, b.slot) == (module, slot))
+                {
+                    return None;
+                }
+                self.blocks.insert(
+                    at,
+                    Block {
+                        module,
+                        slot,
+                        words,
+                    },
+                );
             }
         }
-        self.blocks.sort_by_key(|b| (b.module, b.slot));
         Some(())
     }
 
