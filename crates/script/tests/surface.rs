@@ -710,6 +710,178 @@ mod surface {
         );
     }
 
+    /// An event need with `on` access, bound below to a vocabulary event kind by its number.
+    const ON_EVENT: Op = Op::Need(4, 0b0001);
+
+    /// A game module whose `onStep` changes `time` by `by`.
+    fn writer(by: f64) -> (Module, Vec<u16>) {
+        let body = vec![Op::Push(0), Op::Load(0), num(by), Op::Call(11)];
+        (handler(false, 2, 1, &[TIME], |_| body), vec![0])
+    }
+
+    /// A game module whose `onStep` sets `time` to `to`.
+    fn setter(to: f64) -> (Module, Vec<u16>) {
+        (
+            handler(false, 2, 1, &[TIME], |_| report(&[num(to)])),
+            vec![0],
+        )
+    }
+
+    /// A module whose `onEvent` changes `time` by `1 + 100` for each event it receives, with
+    /// `need` bound to the event kind numbered `kind`.
+    fn counter(instance: bool, need: Op, kind: u16) -> (Module, Vec<u16>) {
+        let body = vec![
+            Op::Push(0),
+            Op::Load(0),
+            Op::Load(1),
+            Op::TempLen,
+            Op::ToNum,
+            num(100.0),
+            Op::NumMul,
+            num(1.0),
+            Op::NumAdd,
+            Op::Call(11),
+        ];
+        (
+            handler(instance, 5, 2, &[TIME, need], |_| body),
+            vec![0, kind],
+        )
+    }
+
+    fn bound(modules: &[(Module, Vec<u16>)]) -> Scripts {
+        let (code, needs): (Vec<Module>, Vec<BoundNeeds>) = modules
+            .iter()
+            .map(|(m, indices)| {
+                (
+                    m.clone(),
+                    BoundNeeds {
+                        indices: indices.clone(),
+                    },
+                )
+            })
+            .unzip();
+        Scripts::load(&code, &needs).unwrap()
+    }
+
+    /// `time` after one step of the skeleton with no rule and `modules` loaded in rank order.
+    fn after_one(modules: &[(Module, Vec<u16>)]) -> f64 {
+        let mut g = game(1, false);
+        let mut s = bound(modules);
+        last(&mut g, &mut s, 1)
+    }
+
+    const STAT_ZERO: u16 = 1;
+    const STAT_MAX: u16 = 2;
+    const STAT_CHANGED: u16 = 3;
+
+    #[test]
+    fn on_event_receives_the_events_its_on_needs_bind_in_the_module_pass() {
+        // modules-and-blocks.md 4.2: a game module's onEvent gets every bound event of the
+        // step's cascade, once, and is not called when none is bound.
+        assert_eq!(
+            after_one(&[writer(1.0), counter(false, ON_EVENT, STAT_CHANGED)]),
+            START + 1.0 + 101.0,
+            "one stat-changed for the onStep write"
+        );
+        assert_eq!(
+            after_one(&[writer(1.0), counter(false, ON_EVENT, STAT_ZERO)]),
+            START + 1.0,
+            "a rise raises no stat-zero, so onEvent isn't called"
+        );
+        assert_eq!(
+            after_one(&[writer(1.0), counter(false, ON_EVENT, STAT_MAX)]),
+            START + 1.0
+        );
+        assert_eq!(
+            after_one(&[setter(0.0), counter(false, ON_EVENT, STAT_ZERO)]),
+            101.0,
+            "a set to zero raises stat-zero"
+        );
+        assert_eq!(
+            after_one(&[counter(false, ON_EVENT, STAT_CHANGED)]),
+            START,
+            "no write, no event"
+        );
+    }
+
+    #[test]
+    fn on_event_takes_only_events_bound_with_on_access() {
+        let emit_only = Op::Need(4, 0b0010);
+        assert_eq!(
+            after_one(&[writer(1.0), counter(false, emit_only, STAT_CHANGED)]),
+            START + 1.0,
+            "an event need with emit access only receives nothing"
+        );
+    }
+
+    #[test]
+    fn writes_to_one_stat_in_a_wave_reach_on_event_as_one_stat_changed() {
+        // rules.md 4.1 item 4: stat-changed is coalesced per owner and stat per wave.
+        assert_eq!(
+            after_one(&[
+                writer(1.0),
+                writer(2.0),
+                counter(false, ON_EVENT, STAT_CHANGED)
+            ]),
+            START + 3.0 + 101.0
+        );
+    }
+
+    #[test]
+    fn an_instance_on_event_gets_no_game_stat_events() {
+        // modules-and-blocks.md 4.2: an instance's onEvent gets the events whose `self` is that
+        // instance, and a game stat's events have the game as `self` (rules.md 4.1).
+        assert_eq!(
+            after_one(&[writer(1.0), counter(true, ON_EVENT, STAT_CHANGED)]),
+            START + 1.0
+        );
+    }
+
+    #[test]
+    fn on_event_sees_the_game_as_self_and_no_other_or_instigator() {
+        // rules.md 4.1: a game stat's event has the game as `self` and no `other` unless a
+        // rule on an instance made the change; modules-and-blocks.md 3.1: a game module's
+        // onStep has no instigator, so the events its writes raise have none.
+        let party = |pick: &[Op], is: &[Op]| {
+            let mut value = vec![Op::Load(1), Op::Push(0), Op::TempGet(3)];
+            value.extend_from_slice(pick);
+            value.extend_from_slice(is);
+            value.extend([Op::Eq, Op::ToNum]);
+            let on = (
+                handler(false, 5, 2, &[TIME, ON_EVENT], |_| report(&value)),
+                vec![0, STAT_CHANGED],
+            );
+            after_one(&[writer(1.0), on])
+        };
+        let first = [Op::Pop, Op::Pop];
+        let second = [Op::Pop, Op::Swap, Op::Pop];
+        let third = [Op::Swap, Op::Pop, Op::Swap, Op::Pop];
+        assert_eq!(party(&first, &[Op::Load(0)]), 1.0, "self is the game");
+        assert_eq!(party(&second, &[Op::Push(-1)]), 1.0, "no other");
+        assert_eq!(party(&third, &[Op::Push(-1)]), 1.0, "no instigator");
+    }
+
+    #[test]
+    fn the_game_counts_the_fuel_on_event_spends() {
+        let mut g = game(1, false);
+        let mut s = bound(&[writer(1.0), counter(false, ON_EVENT, STAT_CHANGED)]);
+        assert_eq!(g.step_with(1, &mut s).stop, Stop::Completed);
+        let write = [Op::Push(0), Op::Load(0), num(1.0), Op::Call(11)];
+        let count = [
+            Op::Push(0),
+            Op::Load(0),
+            Op::Load(1),
+            Op::TempLen,
+            Op::ToNum,
+            num(100.0),
+            Op::NumMul,
+            num(1.0),
+            Op::NumAdd,
+            Op::Call(11),
+        ];
+        assert_eq!(g.fuel(), call_cost(&write) + call_cost(&count));
+    }
+
     /// A countdown from `n` in local 1, seven ops a turn.
     fn countdown(at: u16, n: i32) -> Vec<Op> {
         vec![
