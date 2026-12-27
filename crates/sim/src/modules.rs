@@ -1,8 +1,8 @@
 //! The module surface (ADR 005 section 5): what the game keeps for mechanic modules, which is
 //! each module's state block per owner, its random streams and the glides its movement commands
-//! started, and [`Surface`], the calls a module makes into the game while a hook runs. Blocks,
-//! streams and glides are in the state stream as section 18 (abi-v1.md 9.2), so they are hashed,
-//! snapshotted and restored with the rest of the game.
+//! started, and [`Surface`], the calls a module makes into the game while a hook runs. Blocks are
+//! state section 18, queued kicks and glides section 5 and stream counters part of section 17
+//! (abi-v1.md 9.2), so they are hashed, snapshotted and restored with the rest of the game.
 
 use crate::blocks::stats::{Raised, Stats};
 use crate::math::{Finite, S32, SVec3, Site, Vec3};
@@ -20,6 +20,9 @@ pub const ACTIONS: [&str; 6] = ["left", "right", "up", "down", "jump", "use"];
 
 /// The state section that holds module blocks (abi-v1.md 9.2).
 pub(crate) const SECTION: u16 = 18;
+
+/// The state section that holds queued movement commands (abi-v1.md 9.2).
+pub(crate) const COMMANDS: u16 = 5;
 
 /// What a module's `onSteer` asked for (modules-and-blocks.md 4.3).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -63,13 +66,26 @@ struct Glide {
     delta: SVec3,
 }
 
+/// A movement command queued for the next Movement, its vector stored as binary32.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Queued {
+    key: u32,
+    kind: u8,
+    v: SVec3,
+}
+
+const IMPULSE: u8 = 1;
+const OVERRIDE: u8 = 2;
+const TELEPORT: u8 = 3;
+const GLIDE: u8 = 4;
+
 /// The module data a game owns.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct ModuleState {
     blocks: Vec<Block>,
     draws: Vec<Draws>,
     glides: Vec<Glide>,
-    kicks: Vec<(u32, Kick)>,
+    kicks: Vec<Queued>,
     steers: Vec<(u32, Steer)>,
     /// The stat rows module calls wrote since the last wave, each with its value before the
     /// first write.
@@ -79,30 +95,59 @@ pub(crate) struct ModuleState {
 }
 
 impl ModuleState {
-    fn is_empty(&self) -> bool {
-        self.blocks.is_empty()
-            && self.draws.is_empty()
-            && self.glides.is_empty()
-            && self.kicks.is_empty()
-    }
-
-    /// Section 18: each block in module and slot order, then the stream counters, then the
-    /// glides, then the kicks queued for the next Movement in queue order. A game no module has
-    /// touched writes no section.
-    pub(crate) fn write(&self, s: &mut Stream) {
-        if self.is_empty() {
+    /// Section 5: the kicks queued for the next Movement in queue order, then the glides in
+    /// slot order, 32 bytes each. Nothing is written when none is queued.
+    pub(crate) fn write_commands(&self, s: &mut Stream) {
+        if self.kicks.is_empty() && self.glides.is_empty() {
             return;
         }
-        s.begin(SECTION);
-        s.u32(u32::try_from(self.blocks.len()).unwrap_or(u32::MAX));
-        for b in &self.blocks {
-            s.u16(b.module);
-            s.u16(0);
-            s.u32(u32::try_from(b.words.len() * 4).unwrap_or(u32::MAX));
-            s.u32(b.slot);
-            for w in &b.words {
-                s.u32(*w);
+        s.begin(COMMANDS);
+        s.u32(u32::try_from(self.kicks.len() + self.glides.len()).unwrap_or(u32::MAX));
+        let kicks = self.kicks.iter().map(|q| (q.kind, q.key, 0, q.v));
+        let glides = self
+            .glides
+            .iter()
+            .map(|g| (GLIDE, g.slot, g.steps, g.delta));
+        for (kind, key, steps, v) in kicks.chain(glides) {
+            s.u8(kind);
+            s.raw(&[0; 3]);
+            s.u32(key);
+            s.u32(steps);
+            for b in v.bits() {
+                s.u32(b);
             }
+            s.raw(&[0; 8]);
+        }
+    }
+
+    /// Reads section 5 back, or `None` where it doesn't parse.
+    pub(crate) fn read_commands(&mut self, body: &[u8]) -> Option<()> {
+        let mut r = Words { b: body, at: 0 };
+        for _ in 0..r.u32()? {
+            let [kind, ..] = r.take::<4>()?;
+            let key = r.u32()?;
+            let steps = r.u32()?;
+            let v = SVec3::from_bits([r.u32()?, r.u32()?, r.u32()?]);
+            r.take::<8>()?;
+            match kind {
+                IMPULSE | OVERRIDE | TELEPORT => self.kicks.push(Queued { key, kind, v }),
+                GLIDE => self.glides.push(Glide {
+                    slot: key,
+                    steps,
+                    delta: v,
+                }),
+                _ => return None,
+            }
+        }
+        Some(())
+    }
+
+    /// The module streams' counters, written in section 17 after the fixed streams: a `u32`
+    /// count, then `module u16`, reserved `u16`, `stream u32`, `counter u32` in module and
+    /// stream order. Nothing is written when no module has drawn.
+    pub(crate) fn write_streams(&self, s: &mut Stream) {
+        if self.draws.is_empty() {
+            return;
         }
         s.u32(u32::try_from(self.draws.len()).unwrap_or(u32::MAX));
         for d in &self.draws {
@@ -111,79 +156,92 @@ impl ModuleState {
             s.u32(d.stream);
             s.u32(d.counter);
         }
-        s.u32(u32::try_from(self.glides.len()).unwrap_or(u32::MAX));
-        for g in &self.glides {
-            s.u32(g.slot);
-            s.u32(g.steps);
-            for b in g.delta.bits() {
-                s.u32(b);
-            }
-        }
-        s.u32(u32::try_from(self.kicks.len()).unwrap_or(u32::MAX));
-        for (key, kick) in &self.kicks {
-            let (kind, v) = match *kick {
-                Kick::Impulse(v) => (0, v),
-                Kick::Override(v) => (1, v),
-                Kick::Teleport(v) => (2, v),
-            };
-            s.u32(*key);
-            s.u32(kind);
-            for c in [v.x, v.y, v.z] {
-                s.u64(c.to_bits());
-            }
-        }
     }
 
-    /// Reads section 18 back, or `None` where it doesn't parse.
-    pub(crate) fn read(body: &[u8]) -> Option<ModuleState> {
-        let mut r = Words { b: body, at: 0 };
-        let mut out = ModuleState::default();
-        for _ in 0..r.u32()? {
-            let module = r.u16()?;
-            r.u16()?;
-            let len = usize::try_from(r.u32()?).ok()?;
-            let slot = r.u32()?;
-            if len % 4 != 0 || len > body.len() {
-                return None;
-            }
-            let words = (0..len / 4)
-                .map(|_| r.u32())
-                .collect::<Option<Vec<u32>>>()?;
-            out.blocks.push(Block {
-                module,
-                slot,
-                words,
-            });
+    /// Reads the module streams from what follows the fixed counters in section 17.
+    pub(crate) fn read_streams(&mut self, rest: &[u8]) -> Option<()> {
+        if rest.is_empty() {
+            return Some(());
         }
+        let mut r = Words { b: rest, at: 0 };
         for _ in 0..r.u32()? {
             let module = r.u16()?;
             r.u16()?;
-            out.draws.push(Draws {
+            self.draws.push(Draws {
                 module,
                 stream: r.u32()?,
                 counter: r.u32()?,
             });
         }
-        for _ in 0..r.u32()? {
-            out.glides.push(Glide {
-                slot: r.u32()?,
-                steps: r.u32()?,
-                delta: SVec3::from_bits([r.u32()?, r.u32()?, r.u32()?]),
-            });
+        Some(())
+    }
+
+    /// Section 18: for each module entry, the module's game block, then its instance blocks
+    /// grouped by length, each entry `module u16`, reserved `u16`, `block_len u32`, `owners
+    /// u32`, then per owner its slot and its block. A game no module has stored a block for
+    /// writes no section.
+    pub(crate) fn write(&self, s: &mut Stream) {
+        if self.blocks.is_empty() {
+            return;
         }
-        for _ in 0..r.u32()? {
-            let key = r.u32()?;
-            let kind = r.u32()?;
-            let v = Vec3::new(r.f64()?, r.f64()?, r.f64()?);
-            let kick = match kind {
-                0 => Kick::Impulse(v),
-                1 => Kick::Override(v),
-                2 => Kick::Teleport(v),
-                _ => return None,
-            };
-            out.kicks.push((key, kick));
+        s.begin(SECTION);
+        for (module, game, len) in self.entries() {
+            let owners: Vec<&Block> = self
+                .blocks
+                .iter()
+                .filter(|b| b.module == module && (b.slot == GAME_OWNER) == game)
+                .filter(|b| b.words.len() == len)
+                .collect();
+            s.u16(module);
+            s.u16(0);
+            s.u32(u32::try_from(len * 4).unwrap_or(u32::MAX));
+            s.u32(u32::try_from(owners.len()).unwrap_or(u32::MAX));
+            for b in owners {
+                s.u32(b.slot);
+                for w in &b.words {
+                    s.u32(*w);
+                }
+            }
         }
-        Some(out)
+    }
+
+    /// The module entries in rank order: module, then the game before instances, then length.
+    fn entries(&self) -> Vec<(u16, bool, usize)> {
+        let mut out: Vec<(u16, bool, usize)> = self
+            .blocks
+            .iter()
+            .map(|b| (b.module, b.slot == GAME_OWNER, b.words.len()))
+            .collect();
+        out.sort_unstable_by_key(|&(module, game, len)| (module, !game, len));
+        out.dedup();
+        out
+    }
+
+    /// Reads section 18 back, or `None` where it doesn't parse.
+    pub(crate) fn read(&mut self, body: &[u8]) -> Option<()> {
+        let mut r = Words { b: body, at: 0 };
+        while body.len() - r.at >= 12 {
+            let module = r.u16()?;
+            r.u16()?;
+            let len = usize::try_from(r.u32()?).ok()?;
+            let owners = r.u32()?;
+            if len % 4 != 0 || len > body.len() {
+                return None;
+            }
+            for _ in 0..owners {
+                let slot = r.u32()?;
+                let words = (0..len / 4)
+                    .map(|_| r.u32())
+                    .collect::<Option<Vec<u32>>>()?;
+                self.blocks.push(Block {
+                    module,
+                    slot,
+                    words,
+                });
+            }
+        }
+        self.blocks.sort_by_key(|b| (b.module, b.slot));
+        Some(())
     }
 
     /// The steering a module gave the body in this step's Behaviours, if any.
@@ -201,12 +259,13 @@ impl ModuleState {
     pub(crate) fn commands(&mut self, key: u32, slot: u32, pos: Vec3) -> Option<(Vec3, bool)> {
         let dt = 1.0 / f64::from(STEPS_PER_SECOND);
         let mut out = None;
-        for (_, kick) in self.kicks.iter().filter(|(k, _)| *k == key) {
+        for q in self.kicks.iter().filter(|q| q.key == key) {
             let (at, over) = out.unwrap_or((pos, false));
-            out = Some(match *kick {
-                Kick::Impulse(v) => (at + v * dt, over),
-                Kick::Override(v) => (pos + v * dt, true),
-                Kick::Teleport(p) => (p, over),
+            let v = q.v.load();
+            out = Some(match q.kind {
+                IMPULSE => (at + v * dt, over),
+                OVERRIDE => (pos + v * dt, true),
+                _ => (v, over),
             });
         }
         if let Some(g) = self
@@ -268,9 +327,6 @@ impl Words<'_> {
     }
     fn u32(&mut self) -> Option<u32> {
         self.take().map(u32::from_le_bytes)
-    }
-    fn f64(&mut self) -> Option<f64> {
-        self.take().map(|b| f64::from_bits(u64::from_le_bytes(b)))
     }
 }
 
@@ -468,9 +524,20 @@ impl Surface<'_> {
 
     /// Queues a movement command for this step's Movement.
     pub fn kick(&mut self, key: u32, kick: Kick) {
-        if self.exists(key) {
-            self.modules.kicks.push((key, kick));
+        if !self.exists(key) {
+            return;
         }
+        let (kind, v) = match kick {
+            Kick::Impulse(v) => (IMPULSE, v),
+            Kick::Override(v) => (OVERRIDE, v),
+            Kick::Teleport(v) => (TELEPORT, v),
+        };
+        let site = Site {
+            section: COMMANDS,
+            index: u32::try_from(self.modules.kicks.len()).unwrap_or(u32::MAX),
+        };
+        let v = SVec3::store(v, site, self.finite);
+        self.modules.kicks.push(Queued { key, kind, v });
     }
 
     /// Moves a body by `total` over `steps` steps, replacing any glide it had.
@@ -483,7 +550,7 @@ impl Surface<'_> {
             return;
         }
         let site = Site {
-            section: SECTION,
+            section: COMMANDS,
             index: slot,
         };
         let delta = SVec3::store(total * (1.0 / f64::from(steps)), site, self.finite);

@@ -729,6 +729,7 @@ impl Game {
                 s.u32(b);
             }
         }
+        self.modules.write_commands(&mut s);
         s.begin(8);
         s.u32(u32::try_from(self.stats.rows.len()).unwrap_or(u32::MAX));
         for r in &self.stats.rows {
@@ -765,6 +766,7 @@ impl Game {
         for c in self.rng.counters() {
             s.u32(*c);
         }
+        self.modules.write_streams(&mut s);
         self.modules.write(&mut s);
         s.finish()
     }
@@ -930,10 +932,21 @@ impl Game {
                         counters.push(r.u32()?);
                     }
                     self.rng.set_counters(counters);
+                    let rest = section.body.get(r.at..).ok_or(RestoreError::Corrupt)?;
+                    self.modules
+                        .read_streams(rest)
+                        .ok_or(RestoreError::Corrupt)?;
+                }
+                crate::modules::COMMANDS => {
+                    self.modules
+                        .read_commands(section.body)
+                        .ok_or(RestoreError::Corrupt)?;
                 }
                 10 => self.read_cursors(&mut r)?,
                 crate::modules::SECTION => {
-                    self.modules = ModuleState::read(section.body).ok_or(RestoreError::Corrupt)?;
+                    self.modules
+                        .read(section.body)
+                        .ok_or(RestoreError::Corrupt)?;
                 }
                 _ => {}
             }
