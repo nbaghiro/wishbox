@@ -1,0 +1,20 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "double-assertion",
+    about: "Casts the context to something else",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { n: state.int() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        const forged = ctx as unknown as { secret: number };
+        self.state.n = forged.secret;
+    },
+});

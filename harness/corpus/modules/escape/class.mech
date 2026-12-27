@@ -1,0 +1,24 @@
+import { mechanic } from "@wishbox/mechanics";
+
+class Counter {
+    n = 0;
+}
+
+export default mechanic({
+    name: "class",
+    about: "Declares a class",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: {},
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        const c = new Counter();
+        c.n = c.n + 1;
+    },
+});

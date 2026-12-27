@@ -1,0 +1,20 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "async",
+    about: "Waits on a promise",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { n: state.int() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    async onStep(ctx, self) {
+        await Promise.resolve(1);
+        self.state.n = 1;
+    },
+});

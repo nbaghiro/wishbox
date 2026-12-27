@@ -1,0 +1,29 @@
+import { mechanic, param } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "ice-slide",
+    about: "The hero keeps sliding until something stops it",
+    attach: "instance",
+    params: {
+        speed: param.stops([4, 6, 8, 12], 8, "How fast you slide"),
+    },
+    needs: {},
+    state: {},
+    reads: [{ field: "grid", of: "self" }, { field: "position", of: "self" }],
+    inputs: ["left", "right", "up", "down"],
+    moves: {},
+    random: [],
+    says: {},
+
+    onInput(ctx, self, action) {
+        if (ctx.move.busy(self)) return;
+        const dir = ctx.grid.dirOf(action);
+        let cell = ctx.grid.cellOf(self);
+        let cells = 0;
+        while (ctx.grid.open(ctx.grid.step(cell, dir))) {
+            cell = ctx.grid.step(cell, dir);
+            cells = cells + 1;
+        }
+        if (cells > 0) ctx.move.moveCells(self, dir, cells, self.params.speed);
+    },
+});

@@ -1,0 +1,22 @@
+import { mechanic, need } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "steer-writes",
+    about: "Changes a stat while it steers",
+    attach: "instance",
+    params: {},
+    needs: {
+        score: need.stat({ owner: "player", access: ["change"], sign: "up", most: 5 }),
+    },
+    state: {},
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onSteer(ctx, self) {
+        ctx.stat.change(self.needs.score, ctx.owner(self), 1);
+        return ctx.steer.none();
+    },
+});

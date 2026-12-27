@@ -1,0 +1,122 @@
+{
+    "judged": "the compiler as it stands",
+    "first": 0.8666666666666667,
+    "within": 1,
+    "samples": [
+        {
+            "mechanic": "conveyor",
+            "sample": 1,
+            "passed": true,
+            "attempts": 1,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "conveyor",
+            "sample": 2,
+            "passed": true,
+            "attempts": 2,
+            "diagnostics": [
+                [
+                    "1: a module imports only mechanic, param, state, list, need from @wishbox/mechanics"
+                ],
+                []
+            ]
+        },
+        {
+            "mechanic": "conveyor",
+            "sample": 3,
+            "passed": true,
+            "attempts": 2,
+            "diagnostics": [
+                [
+                    "1: a module imports only mechanic, param, state, list, need from @wishbox/mechanics"
+                ],
+                []
+            ]
+        },
+        {
+            "mechanic": "magnet",
+            "sample": 1,
+            "passed": true,
+            "attempts": 1,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "magnet",
+            "sample": 2,
+            "passed": true,
+            "attempts": 1,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "magnet",
+            "sample": 3,
+            "passed": true,
+            "attempts": 1,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "tower-shooter",
+            "sample": 1,
+            "passed": true,
+            "attempts": 1,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "tower-shooter",
+            "sample": 2,
+            "passed": true,
+            "attempts": 1,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "tower-shooter",
+            "sample": 3,
+            "passed": true,
+            "attempts": 1,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "hungry-pet",
+            "sample": 1,
+            "passed": true,
+            "attempts": 1,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "hungry-pet",
+            "sample": 2,
+            "passed": true,
+            "attempts": 1,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "hungry-pet",
+            "sample": 3,
+            "passed": true,
+            "attempts": 1,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "switch-door",
+            "sample": 1,
+            "passed": true,
+            "attempts": 1,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "switch-door",
+            "sample": 2,
+            "passed": true,
+            "attempts": 1,
+            "diagnostics": [[]]
+        },
+        {
+            "mechanic": "switch-door",
+            "sample": 3,
+            "passed": true,
+            "attempts": 1,
+            "diagnostics": [[]]
+        }
+    ]
+}

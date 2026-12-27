@@ -576,6 +576,286 @@ test = "harness/flows/tests/skeleton.spec.ts"
 name = "drives web, server, worker and wasm and back with no mocks"
 
 [[invariant]]
+id = "P0-4.ported-mechanics-compile"
+statement = "The ice slide, the owl's sleep-chase-bored and tower support compile with no diagnostics"
+source = "build-plan.md 4.1 P0-4, ADR 005 Tests and gates"
+test = "packages/mechanics/tests/compile.test.ts"
+name = "compiles the three ported mechanics with no diagnostics"
+
+[[invariant]]
+id = "P0-4.written-mechanics-compile"
+statement = "The five model-written mechanics the spike keeps compile with no diagnostics"
+source = "build-plan.md 4.1 P0-4 gate (e), ADR 005 Tests and gates"
+test = "packages/mechanics/tests/compile.test.ts"
+name = "compiles the five model-written mechanics with no diagnostics"
+
+[[invariant]]
+id = "3.5.bytecode-from-canonical-source"
+statement = "Bytecode depends only on the canonical source: line ends, trailing spaces and comments change nothing"
+source = "build-plan.md 3.5 Storage, ADR 005 section 2"
+test = "packages/mechanics/tests/compile.test.ts"
+name = "ignores line ends, trailing spaces and comments"
+
+[[invariant]]
+id = "3.5.header-extraction"
+statement = "The compiler reads each need with its kind and access from the literal header"
+source = "build-plan.md 3.5 Header, modules-and-blocks.md 3.1"
+test = "packages/mechanics/tests/compile.test.ts"
+name = "reads each need with its kind and access, in declaration order"
+
+[[invariant]]
+id = "C6.escape-corpus"
+statement = "Every entry of the escape corpus fails to compile, with a diagnostic and no bytecode"
+source = "build-plan.md C6, 3.5 Not in the subset, ADR 005 section 1"
+test = "packages/mechanics/tests/compile.test.ts"
+name = "rejects every entry of the escape corpus with a diagnostic and no bytecode"
+
+[[invariant]]
+id = "3.5.power-literal-exponent"
+statement = "A power compiles only with an integer literal exponent"
+source = "build-plan.md 3.5 Arithmetic, C4"
+test = "packages/mechanics/tests/compile.test.ts"
+name = "accepts a power with an integer literal exponent and rejects any other"
+
+[[invariant]]
+id = "P0-4.compiler-verifier-agree"
+statement = "Every module the compiler writes passes the verifier and decodes to the same bytes"
+source = "build-plan.md 3.5, ADR 005 section 2"
+test = "crates/script/tests/spike.rs"
+name = "verifies_every_module_the_compiler_writes"
+
+[[invariant]]
+id = "C11.verify-own-api-major"
+statement = "A module verifies only against the API major it was compiled for"
+source = "build-plan.md C11, ADR 005 section 2 Versions"
+test = "crates/script/tests/spike.rs"
+name = "verifies_a_module_only_against_its_own_api_major"
+
+[[invariant]]
+id = "P0-4.random-bytecode-never-escapes"
+statement = "Mutated bytecode is rejected by the verifier or runs to completion or a fault, never further"
+source = "build-plan.md 6.5, C6"
+test = "crates/script/tests/spike.rs"
+name = "random_bytecode_never_escapes"
+
+[[invariant]]
+id = "C8.random-reward-on-input"
+statement = "A module with random that calls a reward API from an input handler fails at load, whatever its data flow"
+source = "build-plan.md C8, ADR 005 section 6 Lints"
+test = "crates/script/tests/spike.rs"
+name = "rejects_a_reward_call_from_an_input_handler_in_a_module_with_random"
+
+[[invariant]]
+id = "4.3.on-steer-read-only"
+statement = "No module that writes inside onSteer is admitted"
+source = "modules-and-blocks.md 4.3, ADR 005 section 5"
+test = "crates/script/tests/spike.rs"
+name = "never_admits_a_write_inside_on_steer"
+
+[[invariant]]
+id = "C3.hostile-corpus"
+statement = "Every module of the hostile corpus is rejected or faults"
+source = "build-plan.md 4.1 P0-4 gate (c), C3"
+test = "crates/script/tests/spike.rs"
+name = "every_hostile_module_is_rejected_or_faults"
+
+[[invariant]]
+id = "C3.module-fuel-fault"
+statement = "A fuel flood faults with ModuleFuel, naming the module that overran"
+source = "build-plan.md C3, abi-v1.md 5.4"
+test = "crates/script/tests/spike.rs"
+name = "fuel_floods_fault_with_module_fuel_on_the_module_that_overran"
+
+[[invariant]]
+id = "C3.hostile-same-step"
+statement = "A hostile module faults at the same step with the same detail and fuel on every run"
+source = "build-plan.md C3, 4.1 P0-4 gates (b) and (c)"
+test = "crates/script/tests/spike.rs"
+name = "a_hostile_module_faults_at_the_same_step_with_the_same_detail_every_run"
+
+[[invariant]]
+id = "C3.late-overrun-step"
+statement = "A module that overruns after fifty steps faults exactly fifty steps after an immediate overrun"
+source = "build-plan.md C3"
+test = "crates/script/tests/spike.rs"
+name = "a_late_overrun_faults_fifty_steps_after_an_immediate_one"
+
+[[invariant]]
+id = "D12.module-fault-terminal"
+statement = "A module fault is terminal for the instance"
+source = "build-plan.md D12"
+test = "crates/script/tests/spike.rs"
+name = "a_fault_is_terminal"
+
+[[invariant]]
+id = "C1.late-overrun-after-restore"
+statement = "A module that overruns later faults at the same step after a snapshot and restore"
+source = "build-plan.md C1, C3"
+test = "crates/script/tests/spike.rs"
+name = "a_late_overrun_faults_at_the_same_step_after_a_restore"
+
+[[invariant]]
+id = "C1.module-state-hashed"
+statement = "Module state blocks are in the state hash"
+source = "build-plan.md C1, abi-v1.md 9.2 section 18"
+test = "crates/script/tests/spike.rs"
+name = "module_state_is_in_the_state_hash"
+
+[[invariant]]
+id = "C1.snapshot-differential"
+statement = "Snapshot and restore every N steps, N random, equals a straight run with modules over 10,000 steps"
+source = "build-plan.md C1"
+test = "crates/script/tests/spike.rs"
+name = "snapshot_and_restore_every_n_steps_equals_a_straight_run"
+
+[[invariant]]
+id = "P0-4.hashes-and-fuel-repeat"
+statement = "Per-step hashes and fuel over 10,000 steps with modules are the same on every run"
+source = "build-plan.md 4.1 P0-4 gates (a) and (b), native target"
+test = "crates/script/tests/spike.rs"
+name = "per_step_hashes_and_fuel_are_the_same_on_every_run"
+
+[[invariant]]
+id = "C3.exact-fuel"
+statement = "Fuel is a fixed cost per opcode: each further ten loop iterations cost the same"
+source = "build-plan.md C3, 3.5 Fuel"
+test = "crates/script/tests/spike.rs"
+name = "fuel_is_a_fixed_cost_per_opcode"
+
+[[invariant]]
+id = "C3.fuel-budget-from-budgets"
+statement = "The per-module per-step fuel budget is the one in budgets.toml"
+source = "build-plan.md 3.5 Fuel, 6.1 principle 4, ADR 005 section 2"
+test = "crates/script/tests/spike.rs"
+name = "the_fuel_budget_is_the_one_in_budgets_toml"
+
+[[invariant]]
+id = "C4.totalised-arithmetic"
+statement = "Module arithmetic is totalised: x / 0 = 0, results clamp to plus or minus 1e9, -0 becomes +0"
+source = "build-plan.md C4, abi-v1.md 2"
+test = "crates/script/tests/spike.rs"
+name = "arithmetic_is_totalised"
+
+[[invariant]]
+id = "P0-4.api-slice"
+statement = "The API registry holds the block-needs slice of modules-and-blocks.md 3 and the movement commands, with unique ids and a cost each"
+source = "build-plan.md 4.1 P0-4, 3.5, modules-and-blocks.md 3.1"
+test = "crates/script/tests/spike.rs"
+name = "the_api_registry_holds_the_block_needs_slice"
+
+[[invariant]]
+id = "3.5.compiler-table-matches-registry"
+statement = "Every call in the compiler's API table has the registry's id, name, argument values and results"
+source = "build-plan.md 3.5 (the registry feeds the compiler's API table)"
+test = "crates/script/tests/spike.rs"
+name = "the_compilers_call_table_agrees_with_the_api_registry"
+
+[[invariant]]
+id = "3.5.compiled-semantics"
+statement = "Compiled control flow, state, lists and totalised arithmetic compute in the game what the subset says"
+source = "build-plan.md 3.5 Types, State, Control flow and Arithmetic, C4"
+test = "crates/script/tests/spike.rs"
+name = "compiled_code_computes_what_the_subset_says"
+
+[[invariant]]
+id = "C8.reward-reached-through-calls-and-branches"
+statement = "A reward call reached from onInput through a function call or a branch fails at load in a module with random"
+source = "build-plan.md C8, 3.5 Randomness"
+test = "crates/script/tests/bytecode.rs"
+name = "a_reward_reached_from_on_input_through_a_call_is_refused_with_random"
+
+[[invariant]]
+id = "4.3.steer-writes-through-calls"
+statement = "A write reached from onSteer through a function call fails at load"
+source = "modules-and-blocks.md 4.3, build-plan.md 3.5 Handlers"
+test = "crates/script/tests/bytecode.rs"
+name = "a_write_reached_from_on_steer_through_a_function_call_is_refused"
+
+[[invariant]]
+id = "4.3.steer-writes-on-either-branch"
+statement = "A write on either side of a branch in onSteer fails at load"
+source = "modules-and-blocks.md 4.3, build-plan.md 3.5 Handlers"
+test = "crates/script/tests/bytecode.rs"
+name = "a_write_on_either_side_of_a_branch_in_on_steer_is_refused"
+
+[[invariant]]
+id = "C4.totalised-num"
+statement = "Num arithmetic is totalised: x / 0 = 0, results clamp to plus or minus 1e9 and -0 reads as +0"
+source = "build-plan.md C4, 3.5 Arithmetic"
+test = "crates/script/tests/bytecode.rs"
+name = "num_arithmetic_is_totalised"
+
+[[invariant]]
+id = "3.5.int-saturates"
+statement = "Int arithmetic saturates at i32"
+source = "build-plan.md 3.5 Types"
+test = "crates/script/tests/bytecode.rs"
+name = "int_arithmetic_saturates_at_i32"
+
+[[invariant]]
+id = "3.5.recursion-depth"
+statement = "Calls nest sixteen deep and the seventeenth faults"
+source = "build-plan.md 3.5 Control flow"
+test = "crates/script/tests/bytecode.rs"
+name = "calls_nest_sixteen_deep_and_no_deeper"
+
+[[invariant]]
+id = "3.5.state-overflow-faults"
+statement = "A list read or write past its capacity, or a returned list read past its end, faults rather than reading or writing"
+source = "build-plan.md 3.5 State"
+test = "crates/script/tests/bytecode.rs"
+name = "reading_a_returned_list_past_its_end_faults"
+
+[[invariant]]
+id = "C3.fuel-per-op-and-call"
+statement = "Fuel is one per op plus each call's registry cost, and a run with one unit less runs out"
+source = "build-plan.md C3, 3.5 Fuel"
+test = "crates/script/tests/bytecode.rs"
+name = "fuel_is_one_per_op_plus_each_calls_cost"
+
+[[invariant]]
+id = "abi-5.4.module-need-api-id"
+statement = "A call outside a declared need, stream or say faults ModuleNeed with the module index and the API call id"
+source = "abi-v1.md 5.4, build-plan.md 3.5 Needs and bindings"
+test = "crates/script/tests/surface.rs"
+name = "a_call_outside_a_declared_need_faults_with_its_api_id"
+
+[[invariant]]
+id = "4.1.handlers-per-instance"
+statement = "onContact is called at most once per step for each attached instance with at least one contact, never once per touching pair"
+source = "modules-and-blocks.md 4.1, build-plan.md 3.5 Handlers, C7"
+test = "crates/script/tests/surface.rs"
+name = "on_contact_runs_once_a_step_for_each_instance_with_a_contact"
+
+[[invariant]]
+id = "3.5.stat-calls-raise-stat-events"
+statement = "A module's stat call that takes a stat to zero raises stat-zero as change-stat does, so a rule on it fires in the same step"
+source = "build-plan.md 3.5 Same semantics as actions, rules.md 4.1"
+test = "crates/script/tests/surface.rs"
+name = "stat_calls_raise_the_stat_events_the_stat_actions_do"
+
+[[invariant]]
+id = "3.5.commands-at-start-of-movement"
+statement = "A movement command applies at the start of the Movement phase, so the step's own movement starts from where the command put the body"
+source = "build-plan.md 3.5 Movement, modules-and-blocks.md 4.1"
+test = "crates/sim/tests/modules.rs"
+name = "a_teleport_applies_at_the_start_of_movement"
+
+[[invariant]]
+id = "3.5.on-event-handler"
+statement = "onEvent is a handler of the subset beside onInput, onStep, onSteer and onContact, and onContact takes the instance's contacts"
+source = "build-plan.md 3.5 Handlers, modules-and-blocks.md 4.1 and 4.2"
+test = "packages/mechanics/tests/lowering.test.ts"
+name = "compiles onEvent and onContact with the arguments of modules-and-blocks.md 4.1"
+
+[[invariant]]
+id = "3.5.subset-constructs-compile"
+statement = "Each construct of the subset compiles with no diagnostics, and each one outside it gets a diagnostic on its line"
+source = "build-plan.md 3.5 Types, State, Control flow and Not in the subset"
+test = "packages/mechanics/tests/subset.test.ts"
+name = "if, for, while, break, continue and return"
+
+[[invariant]]
 id = "P0-6.size-lines-set"
 statement = "Every [size] line in budgets.toml is set from measurement, none left at zero"
 source = "build-plan.md 4.1 P0-6, A4, 6.8"

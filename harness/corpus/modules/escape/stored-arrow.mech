@@ -1,0 +1,20 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "stored-arrow",
+    about: "Keeps an arrow function in a variable",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { n: state.int() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        const bump = (v: int): int => v + 1;
+        self.state.n = bump(self.state.n);
+    },
+});

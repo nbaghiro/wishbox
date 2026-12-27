@@ -196,6 +196,19 @@ pub fn sign(x: f64) -> f64 {
     }
 }
 
+/// The sine, pinned: `libm`'s, which uses only correctly rounded `+`, `-` and `*`, so the bits
+/// are the same on every target. 0 for a non-finite input.
+#[must_use]
+pub fn sin(x: f64) -> f64 {
+    if x.is_finite() { libm::sin(x) } else { 0.0 }
+}
+
+/// The cosine, pinned like [`sin`].
+#[must_use]
+pub fn cos(x: f64) -> f64 {
+    if x.is_finite() { libm::cos(x) } else { 0.0 }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,0 +1,19 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "global-this",
+    about: "Reaches for the host's globals",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { n: state.int() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        self.state.n = Object.keys(globalThis).length;
+    },
+});

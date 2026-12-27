@@ -1,0 +1,22 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "generator",
+    about: "Yields values",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { n: state.int() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        function* count() {
+            yield 1;
+        }
+        for (const v of count()) self.state.n = v;
+    },
+});

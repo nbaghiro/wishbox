@@ -1,0 +1,21 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "endless-loop",
+    about: "Never stops counting",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { n: state.int() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        while (true) {
+            self.state.n = self.state.n + 1;
+        }
+    },
+});

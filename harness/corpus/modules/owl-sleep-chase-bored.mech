@@ -1,0 +1,46 @@
+import { mechanic, param, need } from "@wishbox/mechanics";
+
+export default mechanic({
+    name: "owl-sleep-chase-bored",
+    about: "The owl wakes when you come close, chases you, and gives up when it gets bored",
+    attach: "instance",
+    params: {
+        wake: param.stops([1, 2, 3], 2, "How close you can get before the owl wakes"),
+        patience: param.stops([3, 5, 8], 5, "How long the owl chases, in seconds"),
+        rest: param.stops([2, 4, 6], 4, "How long the owl sulks before it sleeps again"),
+    },
+    needs: {
+        mind: need.machine({ states: ["sleep", "chase", "bored"], access: ["read", "set"] }),
+        quarry: need.selector({ returns: "instance", most: 1 }),
+    },
+    state: {},
+    reads: [{ field: "position", of: "self" }, { field: "position", of: "quarry" }],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        const mind = self.needs.mind;
+        if (ctx.machine.is(self, mind, "sleep")) {
+            const quarry = ctx.select(self, self.needs.quarry);
+            if (quarry === null) return;
+            if (ctx.vec.distance(ctx.pos(self), ctx.pos(quarry)) <= self.params.wake) {
+                ctx.machine.set(self, mind, "chase");
+            }
+        } else if (ctx.machine.is(self, mind, "chase")) {
+            if (ctx.machine.timeIn(self, mind) >= self.params.patience) {
+                ctx.machine.set(self, mind, "bored");
+            }
+        } else if (ctx.machine.timeIn(self, mind) >= self.params.rest) {
+            ctx.machine.set(self, mind, "sleep");
+        }
+    },
+
+    onSteer(ctx, self) {
+        if (!ctx.machine.is(self, self.needs.mind, "chase")) return ctx.steer.none();
+        const quarry = ctx.select(self, self.needs.quarry);
+        if (quarry === null) return ctx.steer.hold();
+        return ctx.steer.towards(ctx.pos(quarry));
+    },
+});

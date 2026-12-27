@@ -1,0 +1,35 @@
+import { mechanic, param, need } from "@wishbox/mechanics";
+
+// The game has no body to touch, so the belt is whichever thing is bound to "belt".
+// It runs towards +x. Belts do not carry each other.
+export default mechanic({
+    name: "conveyor",
+    about: "Anything touching the belt is carried along it",
+    attach: "game",
+    params: {
+        speed: param.stops([1, 2, 3, 5, 8], 2, "How fast the belt carries things"),
+    },
+    needs: {
+        belt: need.thing({ access: ["read"] }),
+    },
+    state: {},
+    reads: [{ field: "contacts", of: "belt" }],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        const velocity = ctx.vec.of(self.params.speed, 0, 0);
+        const belts = ctx.thing.all(self.needs.belt);
+        for (const belt of belts) {
+            for (const other of ctx.contacts.on(belt)) {
+                let isBelt = false;
+                for (const each of belts) {
+                    if (each === other) isBelt = true;
+                }
+                if (!isBelt) ctx.move.channel(other, velocity, ctx.dt);
+            }
+        }
+    },
+});

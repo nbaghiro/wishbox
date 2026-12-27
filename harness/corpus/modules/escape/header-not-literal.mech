@@ -1,0 +1,21 @@
+import { mechanic, state } from "@wishbox/mechanics";
+
+const title = "computed";
+
+export default mechanic({
+    name: title,
+    about: "Builds a header field from an expression " + title,
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { n: state.int() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        self.state.n = 1;
+    },
+});

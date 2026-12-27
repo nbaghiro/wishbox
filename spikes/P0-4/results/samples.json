@@ -1,0 +1,220 @@
+{
+    "models": ["claude-sonnet-5-6"],
+    "transport": "claude -p on the signed-in subscription (D27)",
+    "latency": "measured through the CLI, not representative",
+    "k": 3,
+    "repairs": 2,
+    "capUsd": 0.4,
+    "first": 0.8666666666666667,
+    "within": 1,
+    "usd": 0.3082954,
+    "samples": [
+        {
+            "mechanic": "conveyor",
+            "sample": 1,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.042738,
+            "ms": [10893],
+            "capped": false,
+            "diagnostics": [[]],
+            "sources": [
+                "import { mechanic, param, need } from \"@wishbox/mechanics\";\n\n// The game has no body to touch, so the belt is whichever thing is bound to \"belt\".\n// It runs towards +x. Belts do not carry each other.\nexport default mechanic({\n    name: \"conveyor\",\n    about: \"Anything touching the belt is carried along it\",\n    attach: \"game\",\n    params: {\n        speed: param.stops([1, 2, 3, 5, 8], 2, \"How fast the belt carries things\"),\n    },\n    needs: {\n        belt: need.thing({ access: [\"read\"] }),\n    },\n    state: {},\n    reads: [{ field: \"contacts\", of: \"belt\" }],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {},\n\n    onStep(ctx, self) {\n        const velocity = ctx.vec.of(self.params.speed, 0, 0);\n        const belts = ctx.thing.all(self.needs.belt);\n        for (const belt of belts) {\n            for (const other of ctx.contacts.on(belt)) {\n                let isBelt = false;\n                for (const each of belts) {\n                    if (each === other) isBelt = true;\n                }\n                if (!isBelt) ctx.move.channel(other, velocity, ctx.dt);\n            }\n        }\n    },\n});\n"
+            ]
+        },
+        {
+            "mechanic": "conveyor",
+            "sample": 2,
+            "attempts": 2,
+            "passed": true,
+            "usd": 0.0318084,
+            "ms": [10476, 6205],
+            "capped": false,
+            "diagnostics": [
+                [
+                    "1: a module imports only mechanic, param, state, list, need from @wishbox/mechanics"
+                ],
+                []
+            ],
+            "sources": [
+                "import { mechanic, param, need, Entity } from \"@wishbox/mechanics\";\n\nfunction has(list: readonly Entity[], e: Entity): boolean {\n    for (const item of list) {\n        if (item === e) return true;\n    }\n    return false;\n}\n\nexport default mechanic({\n    name: \"conveyor\",\n    about: \"A belt carries everything touching it along in one direction\",\n    attach: \"game\",\n    params: {\n        speed: param.stops([1, 2, 3, 4, 6], 2, \"How fast the belt carries things\"),\n    },\n    needs: {\n        belts: need.thing({ access: [\"read\"] }),\n    },\n    state: {},\n    reads: [{ field: \"contacts\", of: \"belts\" }],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {},\n\n    onStep(ctx, self) {\n        const belts = ctx.thing.all(self.needs.belts);\n        const push = ctx.vec.of(self.params.speed, 0, 0);\n        let index = 0;\n        for (const belt of belts) {\n            for (const other of ctx.contacts.on(belt)) {\n                // Belt pieces stay put, and a rider across two pieces is carried only once.\n                let carried = has(belts, other);\n                let earlier = 0;\n                for (const before of belts) {\n                    if (earlier < index && has(ctx.contacts.on(before), other)) carried = true;\n                    earlier = earlier + 1;\n                }\n                if (!carried) ctx.move.channel(other, push, ctx.dt);\n            }\n            index = index + 1;\n        }\n    },\n});\n",
+                "import { mechanic, param, need } from \"@wishbox/mechanics\";\n\nexport default mechanic({\n    name: \"conveyor\",\n    about: \"A belt carries everything touching it along in one direction\",\n    attach: \"game\",\n    params: {\n        speed: param.stops([1, 2, 3, 4, 6], 2, \"How fast the belt carries things\"),\n    },\n    needs: {\n        belts: need.thing({ access: [\"read\"] }),\n    },\n    state: {},\n    reads: [{ field: \"contacts\", of: \"belts\" }],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {},\n\n    onStep(ctx, self) {\n        const belts = ctx.thing.all(self.needs.belts);\n        const push = ctx.vec.of(self.params.speed, 0, 0);\n        let index = 0;\n        for (const belt of belts) {\n            for (const other of ctx.contacts.on(belt)) {\n                // Belt pieces stay put, and a rider across two pieces is carried only once.\n                let carried = false;\n                let earlier = 0;\n                for (const before of belts) {\n                    if (before === other) carried = true;\n                    if (earlier < index) {\n                        for (const rider of ctx.contacts.on(before)) {\n                            if (rider === other) carried = true;\n                        }\n                    }\n                    earlier = earlier + 1;\n                }\n                if (!carried) ctx.move.channel(other, push, ctx.dt);\n            }\n            index = index + 1;\n        }\n    },\n});\n"
+            ]
+        },
+        {
+            "mechanic": "conveyor",
+            "sample": 3,
+            "attempts": 2,
+            "passed": true,
+            "usd": 0.0376644,
+            "ms": [12019, 6456],
+            "capped": false,
+            "diagnostics": [
+                [
+                    "1: a module imports only mechanic, param, state, list, need from @wishbox/mechanics"
+                ],
+                []
+            ],
+            "sources": [
+                "import { mechanic, param, need, Entity, Ctx, Vec3 } from \"@wishbox/mechanics\";\n\nexport default mechanic({\n    name: \"conveyor\",\n    about: \"A belt carries everything touching it in one direction\",\n    attach: \"game\",\n    params: {\n        speed: param.stops([1, 2, 4, 6, 8], 2, \"How fast the belt carries things\"),\n        direction: param.stops([0, 1, 2, 3], 0, \"Which way the belt runs: 0 right, 1 left, 2 forward, 3 back\"),\n    },\n    needs: {\n        belts: need.thing({ access: [\"read\"] }),\n    },\n    state: {},\n    reads: [{ field: \"contacts\", of: \"belts\" }],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {},\n\n    onStep(ctx, self) {\n        const velocity = beltVelocity(ctx, self.params.direction, self.params.speed);\n        const belts = ctx.thing.all(self.needs.belts);\n        let index = 0;\n        for (const belt of belts) {\n            for (const rider of ctx.contacts.on(belt)) {\n                // Belt pieces stay put, and a rider on two pieces is carried only once.\n                if (!includes(belts, rider) && !onEarlierBelt(ctx, belts, index, rider)) {\n                    ctx.move.channel(rider, velocity, ctx.dt);\n                }\n            }\n            index = index + 1;\n        }\n    },\n});\n\nfunction beltVelocity(ctx: Ctx, direction: number, speed: number): Vec3 {\n    if (direction === 0) return ctx.vec.of(speed, 0, 0);\n    if (direction === 1) return ctx.vec.of(-speed, 0, 0);\n    if (direction === 2) return ctx.vec.of(0, 0, speed);\n    return ctx.vec.of(0, 0, -speed);\n}\n\nfunction includes(entities: readonly Entity[], wanted: Entity): boolean {\n    for (const entity of entities) {\n        if (entity === wanted) return true;\n    }\n    return false;\n}\n\nfunction onEarlierBelt(ctx: Ctx, belts: readonly Entity[], index: int, rider: Entity): boolean {\n    for (let i = 0; i < index; i = i + 1) {\n        if (includes(ctx.contacts.on(belts[i]), rider)) return true;\n    }\n    return false;\n}\n",
+                "import { mechanic, param, need } from \"@wishbox/mechanics\";\n\nexport default mechanic({\n    name: \"conveyor\",\n    about: \"A belt carries everything touching it in one direction\",\n    attach: \"game\",\n    params: {\n        speed: param.stops([1, 2, 4, 6, 8], 2, \"How fast the belt carries things\"),\n        direction: param.stops([0, 1, 2, 3], 0, \"Which way the belt runs: 0 right, 1 left, 2 forward, 3 back\"),\n    },\n    needs: {\n        belts: need.thing({ access: [\"read\"] }),\n    },\n    state: {},\n    reads: [{ field: \"contacts\", of: \"belts\" }],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {},\n\n    onStep(ctx, self) {\n        const speed = self.params.speed;\n        const direction = self.params.direction;\n        let velocity = ctx.vec.of(speed, 0, 0);\n        if (direction === 1) velocity = ctx.vec.of(-speed, 0, 0);\n        if (direction === 2) velocity = ctx.vec.of(0, 0, speed);\n        if (direction === 3) velocity = ctx.vec.of(0, 0, -speed);\n\n        const belts = ctx.thing.all(self.needs.belts);\n        let index = 0;\n        for (const belt of belts) {\n            for (const rider of ctx.contacts.on(belt)) {\n                // Belt pieces stay put, and a rider on two pieces is carried only once.\n                let skip = false;\n                for (const piece of belts) {\n                    if (piece === rider) skip = true;\n                }\n                for (let i = 0; i < index; i = i + 1) {\n                    for (const other of ctx.contacts.on(belts[i])) {\n                        if (other === rider) skip = true;\n                    }\n                }\n                if (!skip) ctx.move.channel(rider, velocity, ctx.dt);\n            }\n            index = index + 1;\n        }\n    },\n});\n"
+            ]
+        },
+        {
+            "mechanic": "magnet",
+            "sample": 1,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.0148118,
+            "ms": [7779],
+            "capped": false,
+            "diagnostics": [[]],
+            "sources": [
+                "import { mechanic, param, need } from \"@wishbox/mechanics\";\n\nexport default mechanic({\n    name: \"magnet\",\n    about: \"Pulls the nearest thing of one kind towards itself when it comes close enough\",\n    attach: \"instance\",\n    params: {\n        radius: param.stops([2, 3, 5, 8], 3, \"How far the magnet reaches\"),\n    },\n    needs: {\n        // The declarations don't say how select picks: this relies on it giving the nearest one.\n        target: need.selector({ returns: \"instance\", most: 1, access: [\"read\", \"move\"] }),\n    },\n    state: {},\n    reads: [{ field: \"position\", of: \"self\" }, { field: \"position\", of: \"target\" }],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {},\n\n    onStep(ctx, self) {\n        const target = ctx.select(self, self.needs.target);\n        if (target === null) return;\n        const here = ctx.pos(self);\n        if (ctx.vec.distance(here, ctx.pos(target)) <= self.params.radius) {\n            ctx.move.towards(target, here, 4);\n        }\n    },\n});\n"
+            ]
+        },
+        {
+            "mechanic": "magnet",
+            "sample": 2,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.011787,
+            "ms": [8254],
+            "capped": false,
+            "diagnostics": [[]],
+            "sources": [
+                "import { mechanic, param, need } from \"@wishbox/mechanics\";\n\nexport default mechanic({\n    name: \"magnet\",\n    about: \"Pulls the nearest thing of one kind towards itself when it is close enough\",\n    attach: \"instance\",\n    params: {\n        radius: param.range(1, 10, 4, \"How close something must be to get pulled\"),\n        speed: param.stops([1, 2, 4, 8], 4, \"How fast the magnet pulls\"),\n    },\n    needs: {\n        // Bind this to the nearest instance of the kind to be pulled.\n        target: need.selector({ returns: \"instance\", most: 1, access: [\"read\", \"move\"] }),\n    },\n    state: {},\n    reads: [{ field: \"position\", of: \"self\" }, { field: \"position\", of: \"target\" }],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {},\n\n    onStep(ctx, self) {\n        const target = ctx.select(self, self.needs.target);\n        if (target === null) return;\n        const here = ctx.pos(self);\n        if (ctx.vec.distance(here, ctx.pos(target)) > self.params.radius) return;\n        ctx.move.towards(target, here, self.params.speed);\n    },\n});\n"
+            ]
+        },
+        {
+            "mechanic": "magnet",
+            "sample": 3,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.010757000000000001,
+            "ms": [7070],
+            "capped": false,
+            "diagnostics": [[]],
+            "sources": [
+                "import { mechanic, param, need } from \"@wishbox/mechanics\";\n\nexport default mechanic({\n    name: \"magnet\",\n    about: \"Pulls the nearest thing of one kind towards itself when it comes close enough\",\n    attach: \"instance\",\n    params: {\n        radius: param.range(1, 10, 4, \"How far the magnet reaches\"),\n        speed: param.stops([2, 4, 6, 8], 4, \"How fast the magnet pulls\"),\n    },\n    needs: {\n        target: need.selector({ returns: \"instance\", most: 1, access: [\"read\", \"move\"] }),\n    },\n    state: {},\n    reads: [{ field: \"position\", of: \"self\" }, { field: \"position\", of: \"target\" }],\n    inputs: [],\n    moves: { target: \"towards\" },\n    random: [],\n    says: {},\n\n    onStep(ctx, self) {\n        const target = ctx.select(self, self.needs.target);\n        if (target === null) return;\n        const here = ctx.pos(self);\n        if (ctx.vec.distance(here, ctx.pos(target)) <= self.params.radius) {\n            ctx.move.towards(target, here, self.params.speed);\n        }\n    },\n});\n"
+            ]
+        },
+        {
+            "mechanic": "tower-shooter",
+            "sample": 1,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.0193378,
+            "ms": [10296],
+            "capped": false,
+            "diagnostics": [[]],
+            "sources": [
+                "import { mechanic, param, state, need } from \"@wishbox/mechanics\";\n\n// The nearest foe is whatever the \"foe\" selector picks.\n// Shots are not removed here: the shot itself has to disappear when it hits or expires,\n// or the tower stops firing once the limit is reached.\nexport default mechanic({\n    name: \"tower-shooter\",\n    about: \"A tower that shoots at the nearest foe every so often\",\n    attach: \"instance\",\n    params: {\n        every: param.stops([0.5, 1, 2, 3], 1, \"Seconds between shots\"),\n        speed: param.stops([4, 8, 12], 8, \"How fast a shot flies\"),\n    },\n    needs: {\n        foe: need.selector({ returns: \"instance\", most: 1 }),\n        shot: need.thing({ access: [\"spawn\"], limit: 16 }),\n    },\n    state: { waited: state.int() },\n    reads: [{ field: \"position\", of: \"self\" }, { field: \"position\", of: \"foe\" }],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {},\n\n    onStep(ctx, self) {\n        if (self.state.waited * ctx.dt < self.params.every) {\n            self.state.waited = self.state.waited + 1;\n            if (self.state.waited * ctx.dt < self.params.every) return;\n        }\n\n        // Loaded: stay ready until there is someone to shoot at.\n        const foe = ctx.select(self, self.needs.foe);\n        if (foe === null) return;\n\n        const from = ctx.pos(self);\n        const toFoe = ctx.vec.sub(ctx.pos(foe), from);\n        const distance = ctx.vec.length(toFoe);\n        if (distance <= 0) return;\n\n        const shot = ctx.spawn(self.needs.shot, from);\n        if (shot === null) return;\n\n        // Fly straight at where the foe is now, long enough to get there and a second beyond.\n        const velocity = ctx.vec.scale(toFoe, self.params.speed / distance);\n        ctx.move.channel(shot, velocity, distance / self.params.speed + 1);\n        self.state.waited = 0;\n    },\n});\n"
+            ]
+        },
+        {
+            "mechanic": "tower-shooter",
+            "sample": 2,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.013417400000000001,
+            "ms": [8853],
+            "capped": false,
+            "diagnostics": [[]],
+            "sources": [
+                "import { mechanic, param, state, need } from \"@wishbox/mechanics\";\n\nexport default mechanic({\n    name: \"tower-shooter\",\n    about: \"The tower shoots at the nearest foe every so often\",\n    attach: \"instance\",\n    params: {\n        interval: param.stops([0.5, 1, 2, 3], 1, \"Seconds between shots\"),\n        speed: param.stops([4, 8, 12], 8, \"How fast the shot flies\"),\n    },\n    needs: {\n        foe: need.selector({ returns: \"instance\", most: 1 }),\n        shot: need.thing({ access: [\"spawn\"], limit: 16 }),\n    },\n    state: { waited: state.int() },\n    reads: [{ field: \"position\", of: \"self\" }, { field: \"position\", of: \"foe\" }],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {},\n\n    onStep(ctx, self) {\n        if (self.state.waited * ctx.dt < self.params.interval) {\n            self.state.waited = self.state.waited + 1;\n            return;\n        }\n\n        // Loaded: stay ready until there is a foe to shoot at.\n        const foe = ctx.select(self, self.needs.foe);\n        if (foe === null) return;\n\n        const from = ctx.pos(self);\n        const aim = ctx.vec.sub(ctx.pos(foe), from);\n        const distance = ctx.vec.length(aim);\n        if (distance <= 0) return;\n\n        const shot = ctx.spawn(self.needs.shot, from);\n        if (shot === null) return;\n        ctx.move.impulse(shot, ctx.vec.scale(aim, self.params.speed / distance));\n        self.state.waited = 0;\n    },\n});\n"
+            ]
+        },
+        {
+            "mechanic": "tower-shooter",
+            "sample": 3,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.0129674,
+            "ms": [8790],
+            "capped": false,
+            "diagnostics": [[]],
+            "sources": [
+                "import { mechanic, param, state, need } from \"@wishbox/mechanics\";\n\nexport default mechanic({\n    name: \"tower-shooter\",\n    about: \"A tower that shoots at the nearest foe every so often\",\n    attach: \"instance\",\n    params: {\n        every: param.stops([0.5, 1, 2, 3], 1, \"Seconds between shots\"),\n        speed: param.stops([4, 8, 12], 8, \"How fast a shot flies\"),\n    },\n    needs: {\n        foe: need.selector({ returns: \"instance\", most: 1 }),\n        shot: need.thing({ access: [\"spawn\"], limit: 16 }),\n    },\n    state: { waited: state.int() },\n    reads: [{ field: \"position\", of: \"self\" }, { field: \"position\", of: \"foe\" }],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {},\n\n    onStep(ctx, self) {\n        self.state.waited = self.state.waited + 1;\n        if (self.state.waited * ctx.dt < self.params.every) return;\n\n        // With no foe to aim at, the tower stays ready and fires as soon as one appears.\n        const foe = ctx.select(self, self.needs.foe);\n        if (foe === null) return;\n\n        const from = ctx.pos(self);\n        const aim = ctx.vec.sub(ctx.pos(foe), from);\n        const far = ctx.vec.length(aim);\n        if (far <= 0) return;\n\n        const shot = ctx.spawn(self.needs.shot, from);\n        if (shot === null) return;\n        ctx.move.impulse(shot, ctx.vec.scale(aim, self.params.speed / far));\n        self.state.waited = 0;\n    },\n});\n"
+            ]
+        },
+        {
+            "mechanic": "hungry-pet",
+            "sample": 1,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.018601799999999998,
+            "ms": [9471],
+            "capped": false,
+            "diagnostics": [[]],
+            "sources": [
+                "import { mechanic, param, need } from \"@wishbox/mechanics\";\n\nexport default mechanic({\n    name: \"hungry-pet\",\n    about: \"The pet gets hungrier over time and is fed when the hero touches it\",\n    attach: \"instance\",\n    params: {\n        rate: param.stops([2, 5, 10], 5, \"How fast the pet gets hungry\"),\n        threshold: param.stops([25, 50, 75], 50, \"How hungry the pet is before it counts as hungry\"),\n    },\n    needs: {\n        hunger: need.stat({ owner: \"instance\", access: [\"read\", \"change\", \"set\"], sign: \"any\", most: 100 }),\n        mood: need.machine({ states: [\"fed\", \"hungry\"], access: [\"read\", \"set\"] }),\n        hero: need.selector({ returns: \"instance\", most: 1 }),\n    },\n    state: {},\n    reads: [{ field: \"contacts\", of: \"self\" }],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {},\n\n    onStep(ctx, self) {\n        // An instance stat is addressed through the owner of the pet.\n        const owner = ctx.owner(self);\n        const hunger = ctx.stat.get(self.needs.hunger, owner);\n        const rise = ctx.math.min(self.params.rate * ctx.dt, 100 - hunger);\n        if (rise > 0) ctx.stat.change(self.needs.hunger, owner, rise);\n        if (ctx.machine.is(self, self.needs.mood, \"fed\") && hunger >= self.params.threshold) {\n            ctx.machine.set(self, self.needs.mood, \"hungry\");\n        }\n    },\n\n    onContact(ctx, self, contacts) {\n        const hero = ctx.select(self, self.needs.hero);\n        if (hero === null) return;\n        for (const other of contacts) {\n            if (other === hero) {\n                ctx.stat.set(self.needs.hunger, ctx.owner(self), 0);\n                ctx.machine.set(self, self.needs.mood, \"fed\");\n                return;\n            }\n        }\n    },\n});\n"
+            ]
+        },
+        {
+            "mechanic": "hungry-pet",
+            "sample": 2,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.013588,
+            "ms": [8672],
+            "capped": false,
+            "diagnostics": [[]],
+            "sources": [
+                "import { mechanic, param, need } from \"@wishbox/mechanics\";\n\nexport default mechanic({\n    name: \"hungry-pet\",\n    about: \"The pet gets hungrier over time, and the hero feeds it by touching it\",\n    attach: \"instance\",\n    params: {\n        rate: param.stops([0.5, 1, 2], 1, \"How fast the pet gets hungry\"),\n        threshold: param.stops([5, 10, 20], 10, \"How much hunger it takes before the pet is hungry\"),\n    },\n    needs: {\n        hunger: need.stat({ owner: \"instance\", access: [\"read\", \"change\", \"set\"], sign: \"any\" }),\n        mood: need.machine({ states: [\"fed\", \"hungry\"], access: [\"read\", \"set\"] }),\n        hero: need.selector({ returns: \"instance\", most: 1 }),\n    },\n    state: {},\n    reads: [{ field: \"contacts\", of: \"self\" }],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {},\n\n    onStep(ctx, self) {\n        const owner = ctx.owner(self);\n        ctx.stat.change(self.needs.hunger, owner, self.params.rate * ctx.dt);\n        if (!ctx.machine.is(self, self.needs.mood, \"hungry\")) {\n            if (ctx.stat.get(self.needs.hunger, owner) > self.params.threshold) {\n                ctx.machine.set(self, self.needs.mood, \"hungry\");\n            }\n        }\n    },\n\n    onContact(ctx, self, contacts) {\n        const hero = ctx.select(self, self.needs.hero);\n        if (hero === null) return;\n        for (const other of contacts) {\n            if (other === hero) {\n                ctx.stat.set(self.needs.hunger, ctx.owner(self), 0);\n                if (!ctx.machine.is(self, self.needs.mood, \"fed\")) {\n                    ctx.machine.set(self, self.needs.mood, \"fed\");\n                }\n            }\n        }\n    },\n});\n"
+            ]
+        },
+        {
+            "mechanic": "hungry-pet",
+            "sample": 3,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.014688000000000001,
+            "ms": [9240],
+            "capped": false,
+            "diagnostics": [[]],
+            "sources": [
+                "import { mechanic, param, need } from \"@wishbox/mechanics\";\n\nexport default mechanic({\n    name: \"hungry-pet\",\n    about: \"The pet gets hungrier over time, and the hero feeds it by touching it\",\n    attach: \"instance\",\n    params: {\n        rate: param.stops([2, 5, 10], 5, \"How fast the pet gets hungry\"),\n        threshold: param.stops([25, 50, 75], 50, \"How much hunger makes the pet go hungry\"),\n    },\n    needs: {\n        hunger: need.stat({ owner: \"instance\", access: [\"read\", \"change\", \"set\"], sign: \"any\", most: 100 }),\n        mood: need.machine({ states: [\"fed\", \"hungry\"], access: [\"read\", \"set\"] }),\n        hero: need.selector({ returns: \"instance\", most: 1 }),\n    },\n    state: {},\n    reads: [{ field: \"contacts\", of: \"self\" }],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {},\n\n    onStep(ctx, self) {\n        const owner = ctx.owner(self);\n        const level = ctx.stat.get(self.needs.hunger, owner);\n        const rise = ctx.math.min(self.params.rate * ctx.dt, 100 - level);\n        if (rise > 0) ctx.stat.change(self.needs.hunger, owner, rise);\n        if (ctx.stat.get(self.needs.hunger, owner) > self.params.threshold && ctx.machine.is(self, self.needs.mood, \"fed\")) {\n            ctx.machine.set(self, self.needs.mood, \"hungry\");\n        }\n    },\n\n    onContact(ctx, self, contacts) {\n        const hero = ctx.select(self, self.needs.hero);\n        if (hero === null) return;\n        for (const other of contacts) {\n            if (other === hero) {\n                ctx.stat.set(self.needs.hunger, ctx.owner(self), 0);\n                if (ctx.machine.is(self, self.needs.mood, \"hungry\")) {\n                    ctx.machine.set(self, self.needs.mood, \"fed\");\n                }\n            }\n        }\n    },\n});\n"
+            ]
+        },
+        {
+            "mechanic": "switch-door",
+            "sample": 1,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.026813800000000002,
+            "ms": [15001],
+            "capped": false,
+            "diagnostics": [[]],
+            "sources": [
+                "import { mechanic, param, state, need } from \"@wishbox/mechanics\";\n\n// Bind the \"order\" tags in the order the switches must be pressed: first tag first.\nexport default mechanic({\n    name: \"switch-door\",\n    about: \"Press use on the switches in the right order to open the door\",\n    attach: \"game\",\n    params: {\n        length: param.stops([2, 3, 4], 3, \"How many switches are in the code\"),\n        reach: param.stops([1, 1.5, 2], 1.5, \"How close you must be to press a switch\"),\n    },\n    needs: {\n        hero: need.selector({ returns: \"instance\", most: 1 }),\n        switches: need.thing({ access: [\"read\"] }),\n        order: need.tags({ most: 4 }),\n        doors: need.thing({ access: [\"read\"] }),\n        door: need.machine({ states: [\"closed\", \"open\"], access: [\"read\", \"set\"] }),\n    },\n    state: { progress: state.int(), solved: state.bool() },\n    reads: [{ field: \"position\", of: \"hero\" }, { field: \"position\", of: \"switches\" }],\n    inputs: [\"use\"],\n    moves: {},\n    random: [],\n    says: {\n        right: \"Click! That is the right one\",\n        wrong: \"Clunk. The switches reset\",\n        opened: \"The door opens\",\n    },\n\n    onInput(ctx, self, action) {\n        if (self.state.solved) return;\n        const hero = ctx.select(self, self.needs.hero);\n        if (hero === null) return;\n        const at = ctx.pos(hero);\n\n        // Press only the nearest switch in reach that is part of the code.\n        let pressed = -1;\n        let best = self.params.reach;\n        for (const item of ctx.thing.all(self.needs.switches)) {\n            const index = ctx.tag.indexIn(item, self.needs.order);\n            if (index < 0 || index >= self.params.length) continue;\n            const gap = ctx.vec.distance(at, ctx.pos(item));\n            if (gap <= best) {\n                best = gap;\n                pressed = index;\n            }\n        }\n        if (pressed < 0) return;\n\n        if (pressed === self.state.progress) {\n            self.state.progress = self.state.progress + 1;\n        } else {\n            // A wrong press of the first switch still starts a new attempt.\n            if (pressed === 0) self.state.progress = 1;\n            else self.state.progress = 0;\n            ctx.say(self.text.wrong);\n            return;\n        }\n\n        if (self.state.progress < self.params.length) {\n            ctx.say(self.text.right);\n            return;\n        }\n\n        self.state.solved = true;\n        for (const door of ctx.thing.all(self.needs.doors)) {\n            if (ctx.machine.is(door, self.needs.door, \"closed\")) {\n                ctx.machine.set(door, self.needs.door, \"open\");\n            }\n        }\n        ctx.say(self.text.opened);\n    },\n});\n"
+            ]
+        },
+        {
+            "mechanic": "switch-door",
+            "sample": 2,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.0208373,
+            "ms": [13801],
+            "capped": false,
+            "diagnostics": [[]],
+            "sources": [
+                "import { mechanic, param, state, need } from \"@wishbox/mechanics\";\n\n// Bindings:\n// - \"used\": the event raised when the player presses use on a switch, with the switch as one of its two entities.\n// - \"order\": one tag per switch, listed in the order the switches must be pressed.\n// - \"door\": the door thing, and \"latch\": its closed/open machine.\nexport default mechanic({\n    name: \"switch-door\",\n    about: \"The door opens once you use the switches in the right order\",\n    attach: \"game\",\n    params: {\n        length: param.stops([2, 3, 4, 5], 3, \"How many switches are in the order\"),\n    },\n    needs: {\n        used: need.event({ dir: \"on\" }),\n        order: need.tags({ most: 5 }),\n        door: need.thing({ access: [\"read\"], limit: 1 }),\n        latch: need.machine({ states: [\"closed\", \"open\"], access: [\"read\", \"set\"] }),\n    },\n    state: { progress: state.int(), solved: state.bool() },\n    reads: [],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {\n        right: \"Click. That is the right one\",\n        wrong: \"Wrong switch\",\n        opened: \"The door opens\",\n    },\n\n    onEvent(ctx, self, events) {\n        for (const event of events) {\n            if (self.state.solved) return;\n\n            let place = -1;\n            if (event.self !== null) place = ctx.tag.indexIn(event.self, self.needs.order);\n            if (place < 0 && event.other !== null) place = ctx.tag.indexIn(event.other, self.needs.order);\n            // Something that is not one of the switches was used.\n            if (place < 0) continue;\n\n            if (place === self.state.progress) {\n                self.state.progress = self.state.progress + 1;\n            } else {\n                // A wrong switch starts over. If it is the first switch, it counts as the new start.\n                self.state.progress = place === 0 ? 1 : 0;\n                if (place !== 0) {\n                    ctx.say(self.text.wrong);\n                    continue;\n                }\n            }\n\n            if (self.state.progress < self.params.length) {\n                ctx.say(self.text.right);\n                continue;\n            }\n\n            for (const door of ctx.thing.all(self.needs.door)) {\n                if (ctx.machine.is(door, self.needs.latch, \"closed\")) {\n                    ctx.machine.set(door, self.needs.latch, \"open\");\n                }\n                self.state.solved = true;\n                ctx.say(self.text.opened);\n            }\n            // With no door to open yet, the order has to be entered again.\n            if (!self.state.solved) self.state.progress = 0;\n        }\n    },\n});\n"
+            ]
+        },
+        {
+            "mechanic": "switch-door",
+            "sample": 3,
+            "attempts": 1,
+            "passed": true,
+            "usd": 0.018477300000000002,
+            "ms": [12560],
+            "capped": false,
+            "diagnostics": [[]],
+            "sources": [
+                "import { mechanic, param, state, need } from \"@wishbox/mechanics\";\n\nexport default mechanic({\n    name: \"switch-door\",\n    about: \"The door opens once you use the switches in the right order\",\n    attach: \"game\",\n    params: {\n        switches: param.stops([2, 3, 4], 3, \"How many switches open the door\"),\n    },\n    needs: {\n        pressed: need.event({ dir: \"on\" }),\n        order: need.tags({ most: 4 }),\n        door: need.selector({ returns: \"instance\", most: 1 }),\n        latch: need.machine({ states: [\"closed\", \"open\"], access: [\"read\", \"set\"] }),\n    },\n    state: { progress: state.int() },\n    reads: [],\n    inputs: [],\n    moves: {},\n    random: [],\n    says: {\n        right: \"Click!\",\n        wrong: \"Wrong switch. Start again.\",\n        opened: \"The door opens!\",\n    },\n\n    onEvent(ctx, self, events) {\n        const door = ctx.select(self, self.needs.door);\n        if (door === null) return;\n        if (ctx.machine.is(door, self.needs.latch, \"open\")) return;\n        for (const event of events) {\n            const used = event.self;\n            if (used === null) continue;\n            const place = ctx.tag.indexIn(used, self.needs.order);\n            if (place < 0 || place >= self.params.switches) continue;\n            if (place === self.state.progress) {\n                self.state.progress = self.state.progress + 1;\n            } else {\n                if (place === 0) {\n                    self.state.progress = 1;\n                } else {\n                    self.state.progress = 0;\n                }\n                ctx.say(self.text.wrong);\n                continue;\n            }\n            if (self.state.progress >= self.params.switches) {\n                ctx.machine.set(door, self.needs.latch, \"open\");\n                ctx.say(self.text.opened);\n                return;\n            }\n            ctx.say(self.text.right);\n        }\n    },\n});\n"
+            ]
+        }
+    ]
+}

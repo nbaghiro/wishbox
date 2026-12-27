@@ -1,0 +1,20 @@
+import { mechanic, state } from "@wishbox/mechanics";
+import { readFileSync } from "node:fs";
+
+export default mechanic({
+    name: "import",
+    about: "Imports something other than the API",
+    attach: "game",
+    params: {},
+    needs: {},
+    state: { n: state.int() },
+    reads: [],
+    inputs: [],
+    moves: {},
+    random: [],
+    says: {},
+
+    onStep(ctx, self) {
+        self.state.n = readFileSync("/etc/passwd").length;
+    },
+});

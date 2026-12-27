@@ -1,0 +1,73 @@
+import { mechanic, param, state, need } from "@wishbox/mechanics";
+
+// Bind the "order" tags in the order the switches must be pressed: first tag first.
+export default mechanic({
+    name: "switch-door",
+    about: "Press use on the switches in the right order to open the door",
+    attach: "game",
+    params: {
+        length: param.stops([2, 3, 4], 3, "How many switches are in the code"),
+        reach: param.stops([1, 1.5, 2], 1.5, "How close you must be to press a switch"),
+    },
+    needs: {
+        hero: need.selector({ returns: "instance", most: 1 }),
+        switches: need.thing({ access: ["read"] }),
+        order: need.tags({ most: 4 }),
+        doors: need.thing({ access: ["read"] }),
+        door: need.machine({ states: ["closed", "open"], access: ["read", "set"] }),
+    },
+    state: { progress: state.int(), solved: state.bool() },
+    reads: [{ field: "position", of: "hero" }, { field: "position", of: "switches" }],
+    inputs: ["use"],
+    moves: {},
+    random: [],
+    says: {
+        right: "Click! That is the right one",
+        wrong: "Clunk. The switches reset",
+        opened: "The door opens",
+    },
+
+    onInput(ctx, self, action) {
+        if (self.state.solved) return;
+        const hero = ctx.select(self, self.needs.hero);
+        if (hero === null) return;
+        const at = ctx.pos(hero);
+
+        // Press only the nearest switch in reach that is part of the code.
+        let pressed = -1;
+        let best = self.params.reach;
+        for (const item of ctx.thing.all(self.needs.switches)) {
+            const index = ctx.tag.indexIn(item, self.needs.order);
+            if (index < 0 || index >= self.params.length) continue;
+            const gap = ctx.vec.distance(at, ctx.pos(item));
+            if (gap <= best) {
+                best = gap;
+                pressed = index;
+            }
+        }
+        if (pressed < 0) return;
+
+        if (pressed === self.state.progress) {
+            self.state.progress = self.state.progress + 1;
+        } else {
+            // A wrong press of the first switch still starts a new attempt.
+            if (pressed === 0) self.state.progress = 1;
+            else self.state.progress = 0;
+            ctx.say(self.text.wrong);
+            return;
+        }
+
+        if (self.state.progress < self.params.length) {
+            ctx.say(self.text.right);
+            return;
+        }
+
+        self.state.solved = true;
+        for (const door of ctx.thing.all(self.needs.doors)) {
+            if (ctx.machine.is(door, self.needs.door, "closed")) {
+                ctx.machine.set(door, self.needs.door, "open");
+            }
+        }
+        ctx.say(self.text.opened);
+    },
+});
