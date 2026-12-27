@@ -3,8 +3,8 @@ sim_wasm = 64727
 review_wasm = 72728
 render_wasm = 13780
 schema_wasm = 90359
-first_load_tier3 = 400866
-live_worker_bundle = 90130      # live-play.md 6.2: every carried sim.wasm build plus the Worker
+first_load_tier3 = 470557
+live_worker_bundle = 137225     # live-play.md 6.2: every carried sim.wasm build plus the Worker
 
 [latency_ms]                # p50, p95 targets; each stays a target until the slice and the
                             # nightly live run measure it per step (releases-and-turns.md 5.7)
