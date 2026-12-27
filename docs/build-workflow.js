@@ -22,6 +22,10 @@ const MAX_BATCHES = (args && args.maxBatches) || 40;
 // limit on one machine; raise it with args.parallel on a bigger one.
 // Units the founder is holding back, for example until they approve a spend.
 const HELD = new Set((args && args.hold) || []);
+// Founder actions a gate may pass without. build-plan.md 4.1 lets P0-7 finish late: G0 then runs
+// on the throttled profiles and its report names each number to repeat on the devices (decided
+// 2026-12-27). Units that depend on P0-7 still wait for it.
+const LATE = new Set(["P0-7"]);
 const PER_BATCH = (args && args.parallel) || 5;
 
 // Gates in order. "R0" is the R0 checks on Naib's devices after G3 (releases-and-turns.md 1.3);
@@ -509,6 +513,17 @@ any later change to those files is a fail. Give evidence for each criterion (a c
 result, or a file and line). Pass only if every criterion is met. Don't commit anything.${REVIEW_NOTE ? `\n\n${REVIEW_NOTE}` : ""}${approvalNote(u)}`;
 }
 
+// Agents leave a worktree under .claude/worktrees whenever they changed anything. The integrate
+// steps clear the finished ones, so they never pile up across runs.
+const CLEAN_WORKTREES = `Then clear finished agent worktrees: for each worktree under
+.claude/worktrees that \`git worktree list --porcelain\` doesn't mark locked and whose HEAD and
+index git hasn't changed in the last ten minutes, keep its HEAD as
+refs/archive/worktrees/<folder name> if no branch contains it, save any uncommitted work with
+\`git diff --binary HEAD\` and a tar of its untracked files under
+$(git rev-parse --git-common-dir)/worktree-archive/<today>/, then \`git worktree remove --force\`
+it. Finish with \`git worktree prune\`. Never touch a locked worktree or one outside
+.claude/worktrees.`;
+
 function integratePrompt(passed) {
     return `${CONTEXT}
 
@@ -520,8 +535,8 @@ the full suite here; it runs once at the end of the milestone. If a merge confli
 last green merge and report the problem. Add each merged unit to "done" in
 docs/plan-status.json and commit that. Then delete each merged unit branch (git branch -D) and
 push main to origin. main is the only branch that lives on: unit branches are temporary
-hand-offs between the tests, build and review agents and are never pushed. Return the units
-merged and whether main is green.`;
+hand-offs between the tests, build and review agents and are never pushed. ${CLEAN_WORKTREES}
+Return the units merged and whether main is green.`;
 }
 
 function fullRunPrompt(gate, attempt) {
@@ -552,7 +567,17 @@ function fixIntegratePrompt(gate) {
 In the main checkout, check out main, rebase fix/${gate.id} onto it and merge it, then run
 \`pnpm validate --tier quick --changed\`. If the merge conflicts or main goes red, stop, leave main
 at its previous commit and report the problem. Don't change docs/plan-status.json. Then delete
-fix/${gate.id} and push main to origin. Return the branch merged and whether main is green.`;
+fix/${gate.id} and push main to origin. ${CLEAN_WORKTREES} Return the branch merged and whether
+main is green.`;
+}
+
+function lateNote(gate) {
+    const late = UNITS.filter((u) => u.m === gate.milestone && LATE.has(u.id) && !done.has(u.id)).map((u) => u.id);
+    return late.length === 0
+        ? ""
+        : `\n\n${late.join(", ")} is still open: the founder hasn't recorded it, and the devices it
+orders may not have arrived. Say so in the report, mark every measurement taken on a throttled
+profile instead of a device, and list them as the ones to repeat when ${late.join(", ")} is recorded.`;
 }
 
 function gatePrompt(gate) {
@@ -566,7 +591,7 @@ section 6.9 by hand before HAR-10 has landed, and report what it measured, namin
 what each gate criterion measured, what failed and was fixed, what is still open, and which
 decisions in section 1.3 are now due. Link a preview deployment if one exists. Keep claims
 inside the evidence. Commit the report.${BLOCKING_GATES.has(gate.id) ? "" : ` This gate doesn't block: also add "${gate.id}" to "reported" in docs/plan-status.json (create the key if it's missing), commit, and push main.`}
-Don't approve the gate; only the founder does that in docs/plan-status.json.`;
+Don't approve the gate; only the founder does that in docs/plan-status.json.${lateNote(gate)}`;
 }
 
 phase("Sync");
@@ -640,7 +665,7 @@ function adrsMissing(u) {
 
 function currentGate() {
     for (const gate of GATES) {
-        const open = UNITS.filter((u) => u.m === gate.milestone && !done.has(u.id));
+        const open = UNITS.filter((u) => u.m === gate.milestone && !done.has(u.id) && !LATE.has(u.id));
         if (open.length > 0 || !(approved.has(gate.id) || reported.has(gate.id))) {
             return gate;
         }
@@ -780,7 +805,7 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
         return { waitingFor: "approval", history };
     }
 
-    const open = UNITS.filter((u) => u.m === gate.milestone && !done.has(u.id));
+    const open = UNITS.filter((u) => u.m === gate.milestone && !done.has(u.id) && !LATE.has(u.id));
     if (open.length === 0) {
         phase("Gate report");
         let full = await agent(fullRunPrompt(gate, 1), { label: `${gate.id} full run`, schema: FULL_SCHEMA });
