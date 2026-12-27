@@ -196,10 +196,19 @@ function uncalledBodies(code: string): [number, number][] {
 }
 
 // A TypeScript test that runs: it(...) or test(...) in code, with no skip, todo or condition, and
-// outside a skipped group or a function nobody calls.
-function definesScriptTest(source: string, name: string): boolean {
+// outside a skipped group or a function nobody calls. The file is lexed once for all its names.
+function scriptTestFinder(source: string): (name: string) => boolean {
     const { code } = lexScript(source);
     const skipped = skippedGroups(code);
+    return (name) => definesScriptTest(source, code, skipped, name);
+}
+
+function definesScriptTest(
+    source: string,
+    code: string,
+    skipped: [number, number][],
+    name: string,
+): boolean {
     const pattern = new RegExp(
         String.raw`\b(it|test)((?:\.\w+)*)\(\s*(["'` + "`" + String.raw`])${escape(name)}(\3| \()`,
         "g",
@@ -212,13 +221,16 @@ function definesScriptTest(source: string, name: string): boolean {
     );
 }
 
-function definesTest(path: string, source: string, name: string): boolean {
-    return path.endsWith(".rs") ? definesRustTest(source, name) : definesScriptTest(source, name);
+function testFinder(path: string, source: string): (name: string) => boolean {
+    return path.endsWith(".rs")
+        ? (name) => definesRustTest(source, name)
+        : scriptTestFinder(source);
 }
 
 export function checkInvariants(root: string, invariants: Invariant[]): string[] {
     const problems: string[] = [];
     const seen = new Set<string>();
+    const finders = new Map<string, (name: string) => boolean>();
     for (const invariant of invariants) {
         if (seen.has(invariant.id)) {
             problems.push(`${invariant.id} is listed twice in invariants.toml`);
@@ -228,8 +240,15 @@ export function checkInvariants(root: string, invariants: Invariant[]): string[]
         const file = join(root, invariant.test);
         if (!existsSync(file)) {
             problems.push(`${invariant.id}: ${invariant.test} does not exist`);
-        } else if (!definesTest(invariant.test, readFileSync(file, "utf8"), invariant.name)) {
-            problems.push(`${invariant.id}: ${invariant.test} has no test "${invariant.name}"`);
+        } else {
+            let finder = finders.get(invariant.test);
+            if (finder === undefined) {
+                finder = testFinder(invariant.test, readFileSync(file, "utf8"));
+                finders.set(invariant.test, finder);
+            }
+            if (!finder(invariant.name)) {
+                problems.push(`${invariant.id}: ${invariant.test} has no test "${invariant.name}"`);
+            }
         }
     }
     return problems;
