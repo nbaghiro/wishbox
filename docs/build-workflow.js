@@ -509,6 +509,17 @@ any later change to those files is a fail. Give evidence for each criterion (a c
 result, or a file and line). Pass only if every criterion is met. Don't commit anything.${REVIEW_NOTE ? `\n\n${REVIEW_NOTE}` : ""}${approvalNote(u)}`;
 }
 
+// Agents leave a worktree under .claude/worktrees whenever they changed anything. The integrate
+// steps clear the finished ones, so they never pile up across runs.
+const CLEAN_WORKTREES = `Then clear finished agent worktrees: for each worktree under
+.claude/worktrees that \`git worktree list --porcelain\` doesn't mark locked and whose HEAD and
+index git hasn't changed in the last ten minutes, keep its HEAD as
+refs/archive/worktrees/<folder name> if no branch contains it, save any uncommitted work with
+\`git diff --binary HEAD\` and a tar of its untracked files under
+$(git rev-parse --git-common-dir)/worktree-archive/<today>/, then \`git worktree remove --force\`
+it. Finish with \`git worktree prune\`. Never touch a locked worktree or one outside
+.claude/worktrees.`;
+
 function integratePrompt(passed) {
     return `${CONTEXT}
 
@@ -520,8 +531,8 @@ the full suite here; it runs once at the end of the milestone. If a merge confli
 last green merge and report the problem. Add each merged unit to "done" in
 docs/plan-status.json and commit that. Then delete each merged unit branch (git branch -D) and
 push main to origin. main is the only branch that lives on: unit branches are temporary
-hand-offs between the tests, build and review agents and are never pushed. Return the units
-merged and whether main is green.`;
+hand-offs between the tests, build and review agents and are never pushed. ${CLEAN_WORKTREES}
+Return the units merged and whether main is green.`;
 }
 
 function fullRunPrompt(gate, attempt) {
@@ -552,7 +563,8 @@ function fixIntegratePrompt(gate) {
 In the main checkout, check out main, rebase fix/${gate.id} onto it and merge it, then run
 \`pnpm validate --tier quick --changed\`. If the merge conflicts or main goes red, stop, leave main
 at its previous commit and report the problem. Don't change docs/plan-status.json. Then delete
-fix/${gate.id} and push main to origin. Return the branch merged and whether main is green.`;
+fix/${gate.id} and push main to origin. ${CLEAN_WORKTREES} Return the branch merged and whether
+main is green.`;
 }
 
 function gatePrompt(gate) {
