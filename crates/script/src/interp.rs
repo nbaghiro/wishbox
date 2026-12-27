@@ -253,17 +253,19 @@ pub fn run(m: &Module, fuel: u32, step: u32) -> Result<(i64, u32), RunError> {
         bound: &[],
         block: vec![0; layout.words],
     };
-    exec(m, &layout, &mut host, 0, &[], fuel).map_err(|(e, _)| e)
+    exec(m, &layout, &mut host, 0, &[], Vec::new(), fuel).map_err(|(e, _)| e)
 }
 
-/// Runs the function at `entry` with `args` in its first locals, and returns its value and the
-/// fuel it spent, or the error and the fuel spent up to it, an overrun's included.
+/// Runs the function at `entry` with `args` in its first locals and `lists` as its first temps,
+/// each a width and its values, and returns its value and the fuel it spent, or the error and
+/// the fuel spent up to it, an overrun's included.
 pub(crate) fn exec(
     module: &Module,
     layout: &Layout,
     host: &mut Host<'_, '_>,
     entry: usize,
     args: &[i64],
+    lists: Vec<(u8, Vec<i64>)>,
     fuel: u32,
 ) -> Result<(i64, u32), (RunError, u32)> {
     let width = usize::from(module.locals);
@@ -279,7 +281,10 @@ pub(crate) fn exec(
         stack: Vec::new(),
         locals,
         frames: Vec::new(),
-        temps: Vec::new(),
+        temps: lists
+            .into_iter()
+            .map(|(width, items)| Temp { width, items })
+            .collect(),
         used: 0,
         fuel,
         at: entry,

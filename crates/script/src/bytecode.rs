@@ -28,8 +28,8 @@ pub enum Op {
     Return,
     /// Prologue: 0 attaches the module to the game, 1 to each instance.
     Attach(u8),
-    /// Prologue: a handler's kind (1 `onInput`, 2 `onStep`, 3 `onSteer`, 4 `onContact`) and the
-    /// `Enter` it starts at.
+    /// Prologue: a handler's kind (1 `onInput`, 2 `onStep`, 3 `onSteer`, 4 `onContact`,
+    /// 5 `onEvent`) and the `Enter` it starts at, past the prologue.
     Handler(u8, u16),
     /// Prologue: a state field, its element kind (1 int, 2 num, 3 bool, 4 entity, 5 vec) and its
     /// list capacity, 0 for a single value.

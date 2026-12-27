@@ -4,12 +4,13 @@
 //! streams and glides are in the state stream as section 18 (abi-v1.md 9.2), so they are hashed,
 //! snapshotted and restored with the rest of the game.
 
-use crate::math::{self, Finite, S32, SVec3, Site, Vec3};
+use crate::blocks::stats::{Raised, Stats};
+use crate::math::{Finite, S32, SVec3, Site, Vec3};
 use crate::rng::mix;
 use crate::seats::{Seat, SeatState};
 use crate::state_hash::Stream;
 use crate::world::{NO_OWNER, World};
-use schema::STEPS_PER_SECOND;
+use schema::{EventKind, STEPS_PER_SECOND};
 
 /// The owner key of a module's game block.
 pub const GAME_OWNER: u32 = u32::MAX;
@@ -29,12 +30,12 @@ pub enum Steer {
     Away(Vec3),
 }
 
-/// A movement command that acts on this step's Movement only.
+/// A movement command, applied at the start of the next Movement phase.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Kick {
     /// Adds a velocity, in units per second, for this step.
     Impulse(Vec3),
-    /// Replaces this step's movement with a velocity, in units per second.
+    /// Replaces that step's movement with a velocity, in units per second.
     Override(Vec3),
     /// Puts the body at a point.
     Teleport(Vec3),
@@ -70,6 +71,11 @@ pub(crate) struct ModuleState {
     glides: Vec<Glide>,
     kicks: Vec<(u32, Kick)>,
     steers: Vec<(u32, Steer)>,
+    /// The stat rows module calls wrote since the last wave, each with its value before the
+    /// first write.
+    touched: Vec<(usize, S32)>,
+    /// The events the cascade ran this step, for the module pass.
+    pending: Vec<Raised>,
 }
 
 impl ModuleState {
@@ -160,47 +166,59 @@ impl ModuleState {
             .map(|(_, s)| *s)
     }
 
-    /// Applies this step's kicks and each glide's next step to the bodies in Movement, and
-    /// clears what lasts one step.
-    pub(crate) fn apply(&mut self, world: &mut World, finite: &mut Finite) {
+    /// Takes the commands for one body at the start of Movement: its kicks in the order they
+    /// were given, then its glide's next step. Returns where the body starts its movement and
+    /// whether an override replaces the mode's movement, or `None` when it has no command.
+    pub(crate) fn commands(&mut self, key: u32, slot: u32, pos: Vec3) -> Option<(Vec3, bool)> {
         let dt = 1.0 / f64::from(STEPS_PER_SECOND);
-        for (key, kick) in std::mem::take(&mut self.kicks) {
-            let Some(slot) = world.slots.iter().position(|i| i.alive && i.key == key) else {
-                continue;
-            };
-            let inst = &mut world.slots[slot];
-            let site = Site {
-                section: 3,
-                index: u32::try_from(slot).unwrap_or(u32::MAX),
-            };
-            let pos = match kick {
-                Kick::Impulse(v) => inst.pos.load() + v * dt,
-                Kick::Override(v) => inst.prev.load() + v * dt,
-                Kick::Teleport(p) => p,
-            };
-            inst.pos = SVec3::store(pos, site, finite);
+        let mut out = None;
+        for (_, kick) in self.kicks.iter().filter(|(k, _)| *k == key) {
+            let (at, over) = out.unwrap_or((pos, false));
+            out = Some(match *kick {
+                Kick::Impulse(v) => (at + v * dt, over),
+                Kick::Override(v) => (pos + v * dt, true),
+                Kick::Teleport(p) => (p, over),
+            });
         }
-        for g in &mut self.glides {
-            let Some(inst) = world
-                .slots
-                .get_mut(usize::try_from(g.slot).unwrap_or(usize::MAX))
-            else {
-                g.steps = 0;
-                continue;
-            };
-            if !inst.alive {
-                g.steps = 0;
-                continue;
-            }
-            let site = Site {
-                section: 3,
-                index: g.slot,
-            };
-            inst.pos = SVec3::store(inst.pos.load() + g.delta.load(), site, finite);
+        if let Some(g) = self
+            .glides
+            .iter_mut()
+            .find(|g| g.slot == slot && g.steps > 0)
+        {
+            let (at, over) = out.unwrap_or((pos, false));
+            out = Some((at + g.delta.load(), over));
             g.steps -= 1;
         }
-        self.glides.retain(|g| g.steps > 0);
+        out
+    }
+
+    /// Clears what lasts one Movement: the kicks it took, finished glides and glides on bodies
+    /// that are gone, and this step's steering.
+    pub(crate) fn end_movement(&mut self, world: &World) {
+        self.kicks.clear();
+        self.glides.retain(|g| {
+            g.steps > 0
+                && usize::try_from(g.slot)
+                    .ok()
+                    .and_then(|s| world.slots.get(s))
+                    .is_some_and(|i| i.alive)
+        });
         self.steers.clear();
+    }
+
+    /// The stat events module writes raise for the next wave, coalesced as rules.md 4.1 item 4
+    /// says: each written row once, from its value before the first write to its value now.
+    pub(crate) fn take_raised(&mut self, stats: &Stats) -> Vec<Raised> {
+        let mut out = Vec::new();
+        for (n, was) in std::mem::take(&mut self.touched) {
+            stats.crossings(n, was, &mut out);
+        }
+        out
+    }
+
+    /// Sets the events the module pass delivers from.
+    pub(crate) fn set_pending(&mut self, events: Vec<Raised>) {
+        self.pending = events;
     }
 }
 
@@ -231,7 +249,7 @@ impl Words<'_> {
 pub struct Surface<'a> {
     pub(crate) world: &'a World,
     pub(crate) seats: &'a [Seat],
-    pub(crate) stats: &'a mut crate::blocks::stats::Stats,
+    pub(crate) stats: &'a mut Stats,
     pub(crate) modules: &'a mut ModuleState,
     pub(crate) finite: &'a mut Finite,
     pub(crate) seed: u64,
@@ -466,37 +484,41 @@ impl Surface<'_> {
             .map(|r| r.value.load())
     }
 
-    /// Sets a stat within its bounds; a stat or owner that doesn't exist is left alone.
+    /// Sets a stat within its bounds, as `set-stat` does: the stat events it raises go into
+    /// the next wave. A stat or owner that doesn't exist is left alone.
     pub fn set_stat(&mut self, stat: u16, owner: u32, value: f64) {
-        let Some(def) = self.stats.defs.get(usize::from(stat)) else {
+        let found = self.stats.rows.iter().position(|r| {
+            r.stat == stat && (r.owner == owner || r.owner_kind == schema::OwnerKind::Game)
+        });
+        let Some(n) = found else {
             return;
         };
-        let (min, max) = (
-            S32::from_bits(def.min).load(),
-            S32::from_bits(def.max).load(),
-        );
-        for (n, row) in self.stats.rows.iter_mut().enumerate() {
-            if row.stat == stat && (row.owner == owner || row.owner_kind == schema::OwnerKind::Game)
-            {
-                let site = Site {
-                    section: 8,
-                    index: u32::try_from(n).unwrap_or(u32::MAX),
-                };
-                row.value = S32::store(math::clamp(value, min, max), site, self.finite);
-                return;
-            }
+        if !self.modules.touched.iter().any(|(t, _)| *t == n) {
+            self.modules.touched.push((n, self.stats.rows[n].value));
         }
+        self.stats.set(n, value, self.finite);
+    }
+
+    /// The events the cascade ran this step before the module pass, in wave and raise order:
+    /// each one's kind and the stat it names. Empty outside the module pass.
+    #[must_use]
+    pub fn events(&self) -> Vec<(EventKind, u16)> {
+        self.modules
+            .pending
+            .iter()
+            .map(|e| (e.event, e.stat))
+            .collect()
     }
 
     /// The pinned sine.
     #[must_use]
     pub fn sin(x: f64) -> f64 {
-        math::sin(x)
+        crate::math::sin(x)
     }
 
     /// The pinned cosine.
     #[must_use]
     pub fn cos(x: f64) -> f64 {
-        math::cos(x)
+        crate::math::cos(x)
     }
 }

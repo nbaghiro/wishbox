@@ -1364,6 +1364,7 @@ pub fn sim::Surface<'_>::contacts(&self, u32) -> alloc::vec::Vec<u32>
 pub fn sim::Surface<'_>::cos(f64) -> f64
 pub fn sim::Surface<'_>::draw(&mut self, u16, u32) -> core::option::Option<u64>
 pub fn sim::Surface<'_>::dt(&self) -> f64
+pub fn sim::Surface<'_>::events(&self) -> alloc::vec::Vec<(schema::atoms::EventKind, u16)>
 pub fn sim::Surface<'_>::exists(&self, u32) -> bool
 pub fn sim::Surface<'_>::glide(&mut self, u32, sim::Vec3, u32)
 pub fn sim::Surface<'_>::held(&self, u8, u8) -> bool

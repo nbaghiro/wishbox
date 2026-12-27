@@ -3,8 +3,9 @@
 
 export const API_MAJOR = 1;
 
-// What a value is on the interpreter's stack. A vec is three values; `payload` is a count and
-// four values, `vars` a count and three; `need`, `stream` and `say` are indices into the header.
+// What a value is on the interpreter's stack. A vec is three values, and so is an event handed
+// to onEvent (its self, other and instigator); `payload` is a count and four values, `vars` a
+// count and three; `need`, `stream` and `say` are indices into the header.
 export type Kind =
     | "num"
     | "int"
@@ -24,7 +25,9 @@ export type Kind =
     | "vars"
     | "void"
     | "entities"
-    | "points";
+    | "points"
+    | "event"
+    | "events";
 
 export interface Call {
     readonly id: number;
@@ -222,6 +225,13 @@ export const DECLARATIONS = `declare module "@wishbox/mechanics" {
         anchor(): AnchorNeed;
     };
 
+    /** An event bound with \`on\`, as onEvent receives it. */
+    export interface Event {
+        readonly self: Entity | null;
+        readonly other: Entity | null;
+        readonly instigator: Owner;
+    }
+
     export interface Read {
         readonly field: "position" | "velocity" | "facing" | "contacts" | "grid" | "input";
         readonly of: string;
@@ -345,7 +355,8 @@ export const DECLARATIONS = `declare module "@wishbox/mechanics" {
         onInput?(ctx: Ctx, self: Self<P, N, S, R, T>, action: I): void;
         onStep?(ctx: Ctx, self: Self<P, N, S, R, T>): void;
         onSteer?(ctx: Ctx, self: Self<P, N, S, R, T>): Steer;
-        onContact?(ctx: Ctx, self: Self<P, N, S, R, T>, other: Entity): void;
+        onContact?(ctx: Ctx, self: Self<P, N, S, R, T>, contacts: readonly Entity[]): void;
+        onEvent?(ctx: Ctx, self: Self<P, N, S, R, T>, events: readonly Event[]): void;
     }): Mechanic;
 }
 `;

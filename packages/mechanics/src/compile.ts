@@ -422,7 +422,14 @@ interface Decls {
     readonly handlers: ReadonlyMap<string, ts.MethodDeclaration>;
 }
 
-const HANDLERS = ["onInput", "onStep", "onSteer", "onContact"];
+const HANDLERS = ["onInput", "onStep", "onSteer", "onContact", "onEvent"];
+
+// What a delivered event exposes, in the order of its three values.
+const EVENT_PARTS: readonly (readonly [string, Kind])[] = [
+    ["self", "entity"],
+    ["other", "entity"],
+    ["instigator", "owner"],
+];
 
 // The kernel field each reading call needs in the header's reads (build-plan.md 3.5).
 const READS: Readonly<Record<string, string>> = {
@@ -553,7 +560,7 @@ class Reader {
             ) {
                 fields.set(p.name.text, p.initializer);
             } else {
-                this.refuse(p, "the header holds only its fields and the four handlers");
+                this.refuse(p, "the header holds only its fields and the five handlers");
             }
         }
         const get = (key: string) => fields.get(key);
@@ -597,6 +604,13 @@ class Reader {
         const needs = [...this.object(get("needs"), "needs", def)].map(([id, v]) =>
             this.need(id, v),
         );
+        const onEvent = handlers.get("onEvent");
+        if (
+            onEvent !== undefined &&
+            !needs.some((n) => n.kind === "event" && n.access.includes("on"))
+        ) {
+            this.refuse(onEvent, 'onEvent handles events a need.event({ dir: "on" }) binds');
+        }
         return {
             header: {
                 apiMajor,
@@ -736,7 +750,7 @@ const INT_LIKE = new Set<Value>([
 ]);
 
 function width(kind: Value): number {
-    return kind === "vec" ? 3 : kind === "void" ? 0 : 1;
+    return kind === "vec" || kind === "event" ? 3 : kind === "void" ? 0 : 1;
 }
 
 function unify(a: Value, b: Value): Value {
@@ -1000,7 +1014,7 @@ class Lowering {
 
     handler(h: ts.MethodDeclaration): void {
         const name = ts.isIdentifier(h.name) ? h.name.text : "";
-        const arity = name === "onInput" || name === "onContact" ? 2 : 1;
+        const arity = name === "onStep" || name === "onSteer" ? 1 : 2;
         this.nested = false;
         this.begin(arity);
         const [ctx, self, third] = h.parameters;
@@ -1009,7 +1023,9 @@ class Lowering {
         if (third !== undefined) {
             const sym = this.symbol(third.name);
             if (sym !== undefined) {
-                this.bindings.set(sym, { slot: 1, kind: name === "onInput" ? "action" : "entity" });
+                const kind =
+                    name === "onInput" ? "action" : name === "onContact" ? "entities" : "events";
+                this.bindings.set(sym, { slot: 1, kind });
             }
         }
         this.ret = name === "onSteer" ? "steer" : "void";
@@ -1211,6 +1227,9 @@ class Lowering {
         if (k === "points") {
             return "vec";
         }
+        if (k === "events") {
+            return "event";
+        }
         return this.refuse(node, "for...of goes over a state list or a list the API returned");
     }
 
@@ -1318,6 +1337,10 @@ class Lowering {
         }
         if (["x", "y", "z"].includes(name) && this.kindOf(inner) === "vec") {
             return "num";
+        }
+        const part = EVENT_PARTS.find(([p]) => p === name);
+        if (part !== undefined && this.kindOf(inner) === "event") {
+            return part[1];
         }
         return this.refuse(node, `\`.${name}\` isn't something a module can read`);
     }
@@ -2048,19 +2071,26 @@ class Lowering {
                 return "int";
             }
             const kind = this.expr(inner);
-            if (kind !== "entities" && kind !== "points") {
+            if (kind !== "entities" && kind !== "points" && kind !== "events") {
                 return this.refuse(node, "`.length` is read only from a list");
             }
             this.emit(OP.TempLen);
             return "int";
         }
-        const axis = ["x", "y", "z"].indexOf(name);
-        if (axis >= 0 && this.kindOf(inner) === "vec") {
+        const inKind = this.kindOf(inner);
+        const axis =
+            inKind === "vec"
+                ? ["x", "y", "z"].indexOf(name)
+                : inKind === "event"
+                  ? EVENT_PARTS.findIndex(([p]) => p === name)
+                  : -1;
+        if (axis >= 0) {
+            const part = inKind === "vec" ? "num" : (EVENT_PARTS[axis]?.[1] ?? "entity");
             const local = ts.isIdentifier(inner) ? this.symbol(inner) : undefined;
             const b = local === undefined ? undefined : this.bindings.get(local);
             if (b !== undefined && "slot" in b) {
                 this.emit(OP.Load, b.slot + axis);
-                return "num";
+                return part;
             }
             this.expr(inner);
             const picks: readonly (readonly number[])[] = [
@@ -2071,7 +2101,7 @@ class Lowering {
             for (const op of picks[axis] ?? []) {
                 this.emit(op);
             }
-            return "num";
+            return part;
         }
         return this.refuse(node, `\`.${name}\` isn't something a module can read`);
     }
@@ -2088,12 +2118,13 @@ class Lowering {
             return f.elem;
         }
         const kind = this.expr(node.expression);
-        if (kind !== "entities" && kind !== "points") {
+        if (kind !== "entities" && kind !== "points" && kind !== "events") {
             return this.refuse(node, "only a list has items");
         }
         this.value(node.argumentExpression, "int");
-        this.emit(OP.TempGet, kind === "points" ? 3 : 1);
-        return kind === "points" ? "vec" : "entity";
+        const elem = kind === "points" ? "vec" : kind === "events" ? "event" : "entity";
+        this.emit(OP.TempGet, width(elem));
+        return elem;
     }
 
     call(node: ts.CallExpression): Value {

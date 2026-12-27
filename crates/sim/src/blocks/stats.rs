@@ -58,46 +58,71 @@ impl Stats {
     /// The Clocks and stats phase: each row with a per-step change moves within its bounds.
     pub(crate) fn tick(&mut self, finite: &mut Finite) -> Vec<Raised> {
         let mut raised = Vec::new();
-        for (n, row) in self.rows.iter_mut().enumerate() {
+        for n in 0..self.rows.len() {
+            let row = self.rows[n];
             let Some(def) = self.defs.get(usize::from(row.stat)) else {
                 continue;
             };
-            let per_step = S32::from_bits(def.per_step).load();
             if def.per_step == 0 {
                 continue;
             }
-            let old = row.value.load();
-            let max = S32::from_bits(def.max).load();
-            let next = clamp(old + per_step, S32::from_bits(def.min).load(), max);
-            let site = Site {
-                section: 8,
-                index: u32::try_from(n).unwrap_or(u32::MAX),
-            };
-            let stored = S32::store(next, site, finite);
-            if stored == row.value {
-                continue;
-            }
-            row.value = stored;
-            let now = stored.load();
-            let stat = row.stat;
-            raised.push(Raised {
-                event: EventKind::StatChanged,
-                stat,
-            });
-            if now <= 0.0 && old > 0.0 {
-                raised.push(Raised {
-                    event: EventKind::StatZero,
-                    stat,
-                });
-            }
-            if now >= max && old < max {
-                raised.push(Raised {
-                    event: EventKind::StatMax,
-                    stat,
-                });
-            }
+            let next = row.value.load() + S32::from_bits(def.per_step).load();
+            self.set(n, next, finite);
+            self.crossings(n, row.value, &mut raised);
         }
         raised
+    }
+
+    /// Sets row `n` within its stat's bounds.
+    pub(crate) fn set(&mut self, n: usize, value: f64, finite: &mut Finite) {
+        let Some(row) = self.rows.get_mut(n) else {
+            return;
+        };
+        let Some(def) = self.defs.get(usize::from(row.stat)) else {
+            return;
+        };
+        let (min, max) = (
+            S32::from_bits(def.min).load(),
+            S32::from_bits(def.max).load(),
+        );
+        let site = Site {
+            section: 8,
+            index: u32::try_from(n).unwrap_or(u32::MAX),
+        };
+        row.value = S32::store(clamp(value, min, max), site, finite);
+    }
+
+    /// The events row `n` raises for having moved from `was`: `stat-changed` when it differs,
+    /// then `stat-zero` or `stat-max` when it crossed onto that bound.
+    pub(crate) fn crossings(&self, n: usize, was: S32, raised: &mut Vec<Raised>) {
+        let Some(row) = self.rows.get(n) else {
+            return;
+        };
+        let Some(def) = self.defs.get(usize::from(row.stat)) else {
+            return;
+        };
+        if row.value == was {
+            return;
+        }
+        let (old, now) = (was.load(), row.value.load());
+        let max = S32::from_bits(def.max).load();
+        let stat = row.stat;
+        raised.push(Raised {
+            event: EventKind::StatChanged,
+            stat,
+        });
+        if now <= 0.0 && old > 0.0 {
+            raised.push(Raised {
+                event: EventKind::StatZero,
+                stat,
+            });
+        }
+        if now >= max && old < max {
+            raised.push(Raised {
+                event: EventKind::StatMax,
+                stat,
+            });
+        }
     }
 }
 

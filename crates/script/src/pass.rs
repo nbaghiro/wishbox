@@ -1,12 +1,14 @@
 //! The module pass and the handlers: `Scripts` runs each loaded module's handlers at the fixed
 //! points of the step through `sim`'s step hooks (ADR 005 section 5), over its live attached
-//! owners in spawn key order, within a fixed fuel per module per step. A module with no handlers
-//! runs its code from the start once in the Rules phase.
+//! owners in spawn key order, within a fixed fuel per module per step. Each handler runs at most
+//! once per owner per step (C7): `onContact` once for each instance with a contact, with all of
+//! them, and `onEvent` in the module pass with the events its `on` needs bind. A module with no
+//! handlers runs its code from the start once in the module pass.
 
 use crate::bytecode::{Module, Op};
 use crate::interp::{Host, RunError, exec, run};
 use crate::needs::BoundNeeds;
-use crate::verify::{CONTACT, INPUT, Layout, STEER, STEP, layout};
+use crate::verify::{CONTACT, EVENT, INPUT, Layout, STEER, STEP, layout};
 use sim::{Fault, FaultKind, GAME_OWNER, StepCtx, StepHooks, Surface};
 
 /// The fuel one module may spend in one step, `[fuel] module_step` in `budgets.toml`.
@@ -19,14 +21,19 @@ struct Loaded {
     bound: Vec<u16>,
 }
 
-/// The modules a game runs, with their bound needs, each one's last value and the fuel each has
-/// spent in the step being run.
+/// The modules a game runs, with their bound needs, each one's last value, the fuel each has
+/// spent in the step being run and whether that step's `onContact` calls have run.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Scripts {
     modules: Vec<Loaded>,
     values: Vec<i64>,
     spent: Vec<u32>,
+    contacted: bool,
 }
+
+/// A need's kind and the access bit for `on`, as the prologue declares an event need.
+const EVENT_NEED: u8 = 4;
+const ON: u8 = 1;
 
 /// The abi-v1.md 5.4 fault for a handler's error. `used` is the module's fuel in the step up to
 /// the error, an overrun included. A list read or write past its capacity has no API call, so it
@@ -87,16 +94,21 @@ impl Scripts {
         &self.values
     }
 
-    /// Runs one handler of module `n` for one owner, charging the module's fuel.
+    /// Runs one handler of module `n` for the owner its first argument names, with `lists` as
+    /// its first temps, charging the module's fuel.
     fn handle(
         &mut self,
         n: usize,
         kind: usize,
         ctx: StepCtx,
         surface: &mut Surface<'_>,
-        owner: u32,
         args: &[i64],
+        lists: Vec<(u8, Vec<i64>)>,
     ) -> Result<u32, Fault> {
+        let owner = args
+            .first()
+            .and_then(|a| u32::try_from(*a).ok())
+            .unwrap_or(GAME_OWNER);
         let index = u16::try_from(n).unwrap_or(u16::MAX);
         let loaded = &self.modules[n];
         let Some(entry) = loaded.layout.handlers[kind] else {
@@ -113,7 +125,15 @@ impl Scripts {
             bound: &loaded.bound,
             block,
         };
-        let ran = exec(&loaded.module, &loaded.layout, &mut host, entry, args, left);
+        let ran = exec(
+            &loaded.module,
+            &loaded.layout,
+            &mut host,
+            entry,
+            args,
+            lists,
+            left,
+        );
         let block = std::mem::take(&mut host.block);
         let spent = self.spent[n];
         let (_, used) = ran.map_err(|(e, used)| {
@@ -129,6 +149,21 @@ impl Scripts {
         }
         self.spent[n] += used;
         Ok(used)
+    }
+
+    /// Whether one of module `n`'s event needs with `on` access is bound to the event kind
+    /// numbered `kind`. An event need binds a vocabulary event kind by its number, since the
+    /// recipe has no events collection yet.
+    fn binds(&self, n: usize, kind: u16) -> bool {
+        let loaded = &self.modules[n];
+        loaded
+            .layout
+            .needs
+            .iter()
+            .zip(&loaded.bound)
+            .any(|((need, access), bound)| {
+                *need == EVENT_NEED && access & ON != 0 && *bound == kind
+            })
     }
 
     /// The owners a module handles: each live instance in spawn key order, or the game.
@@ -183,6 +218,7 @@ impl StepHooks for Scripts {
 
     fn on_input_in(&mut self, ctx: StepCtx, surface: &mut Surface<'_>) -> Result<u32, Fault> {
         self.spent.fill(0);
+        self.contacted = false;
         let mut fuel = 0;
         for n in 0..self.modules.len() {
             let layout = &self.modules[n].layout;
@@ -202,14 +238,8 @@ impl StepHooks for Scripts {
                 calls.push((GAME_OWNER, action));
             }
             for (owner, action) in calls {
-                fuel += self.handle(
-                    n,
-                    INPUT,
-                    ctx,
-                    surface,
-                    owner,
-                    &[i64::from(owner), i64::from(action)],
-                )?;
+                let args = [i64::from(owner), i64::from(action)];
+                fuel += self.handle(n, INPUT, ctx, surface, &args, Vec::new())?;
             }
         }
         Ok(fuel)
@@ -219,7 +249,7 @@ impl StepHooks for Scripts {
         let mut fuel = 0;
         for n in 0..self.modules.len() {
             for owner in self.owners(n, surface) {
-                fuel += self.handle(n, STEP, ctx, surface, owner, &[i64::from(owner)])?;
+                fuel += self.handle(n, STEP, ctx, surface, &[i64::from(owner)], Vec::new())?;
             }
         }
         Ok(fuel)
@@ -234,35 +264,64 @@ impl StepHooks for Scripts {
         let mut fuel = 0;
         for n in 0..self.modules.len() {
             if self.modules[n].layout.instance {
-                fuel += self.handle(n, STEER, ctx, surface, key, &[i64::from(key)])?;
+                fuel += self.handle(n, STEER, ctx, surface, &[i64::from(key)], Vec::new())?;
             }
         }
         Ok(fuel)
     }
 
+    /// The step calls this once for each touching pair; the first call runs every module's
+    /// `onContact` for each live instance with a contact, with the list of them, and the rest
+    /// of that step's calls do nothing.
     fn on_contact_in(
         &mut self,
         ctx: StepCtx,
         surface: &mut Surface<'_>,
-        a: u32,
-        b: u32,
+        _: u32,
+        _: u32,
     ) -> Result<u32, Fault> {
+        if std::mem::replace(&mut self.contacted, true) {
+            return Ok(0);
+        }
         let mut fuel = 0;
         for n in 0..self.modules.len() {
-            if self.modules[n].layout.instance {
-                for (me, other) in [(a, b), (b, a)] {
-                    let args = [i64::from(me), i64::from(other)];
-                    fuel += self.handle(n, CONTACT, ctx, surface, me, &args)?;
+            let layout = &self.modules[n].layout;
+            if !layout.instance || layout.handlers[CONTACT].is_none() {
+                continue;
+            }
+            for key in surface.live() {
+                let touching: Vec<i64> = surface.contacts(key).into_iter().map(i64::from).collect();
+                if touching.is_empty() {
+                    continue;
                 }
+                let args = [i64::from(key), 0];
+                fuel += self.handle(n, CONTACT, ctx, surface, &args, vec![(1, touching)])?;
             }
         }
         Ok(fuel)
     }
 
+    /// The module pass, in rank order: each game module with an `onEvent` and pending events
+    /// is called once with them, and each module with no handlers runs its code from the
+    /// start. No event this build raises has an instance as its `self`, so an instance's
+    /// `onEvent` has nothing to receive yet.
     fn module_pass_in(&mut self, ctx: StepCtx, surface: &mut Surface<'_>) -> Result<u32, Fault> {
         let mut fuel = 0;
+        let events = surface.events();
         for n in 0..self.modules.len() {
             let loaded = &self.modules[n];
+            if loaded.layout.handlers[EVENT].is_some() && !loaded.layout.instance {
+                let game = i64::from(GAME_OWNER);
+                let items: Vec<i64> = events
+                    .iter()
+                    .filter(|(kind, _)| self.binds(n, *kind as u16))
+                    .flat_map(|_| [game, -1, -1])
+                    .collect();
+                if !items.is_empty() {
+                    fuel += self.handle(n, EVENT, ctx, surface, &[game, 0], vec![(3, items)])?;
+                }
+                continue;
+            }
             if loaded.layout.has_handlers() {
                 continue;
             }
@@ -278,15 +337,23 @@ impl StepHooks for Scripts {
                 block,
             };
             let spent = self.spent[n];
-            let (value, used) = exec(&loaded.module, &loaded.layout, &mut host, 0, &[], left)
-                .map_err(|(e, used)| {
-                    fault(
-                        e,
-                        &loaded.module,
-                        u32::from(index),
-                        spent.saturating_add(used),
-                    )
-                })?;
+            let (value, used) = exec(
+                &loaded.module,
+                &loaded.layout,
+                &mut host,
+                0,
+                &[],
+                Vec::new(),
+                left,
+            )
+            .map_err(|(e, used)| {
+                fault(
+                    e,
+                    &loaded.module,
+                    u32::from(index),
+                    spent.saturating_add(used),
+                )
+            })?;
             self.values[n] = value;
             self.spent[n] += used;
             fuel += used;

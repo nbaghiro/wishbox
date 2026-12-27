@@ -61,7 +61,8 @@ pub(crate) const INPUT: usize = 0;
 pub(crate) const STEP: usize = 1;
 pub(crate) const STEER: usize = 2;
 pub(crate) const CONTACT: usize = 3;
-const ARITY: [u8; 4] = [2, 1, 1, 2];
+pub(crate) const EVENT: usize = 4;
+const ARITY: [u8; 5] = [2, 1, 1, 2, 2];
 
 const MAX_FIELDS: usize = 64;
 const MAX_WORDS: usize = 4096;
@@ -84,7 +85,7 @@ pub(crate) struct Field {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Layout {
     pub instance: bool,
-    pub handlers: [Option<usize>; 4],
+    pub handlers: [Option<usize>; 5],
     pub fields: Vec<Field>,
     pub words: usize,
     pub params: Vec<u64>,
@@ -189,6 +190,18 @@ pub(crate) fn layout(m: &Module) -> Result<Layout, VerifyError> {
                 }
                 break;
             }
+        }
+    }
+    let end = m
+        .code
+        .iter()
+        .position(|o| !o.is_declaration())
+        .unwrap_or(m.code.len());
+    for (at, op) in m.code[..end].iter().enumerate() {
+        if let Op::Handler(_, target) = *op
+            && usize::from(target) < end
+        {
+            return Err(VerifyError::BadDeclaration { at });
         }
     }
     Ok(out)

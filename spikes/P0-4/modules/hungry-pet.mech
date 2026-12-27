@@ -33,9 +33,13 @@ export default mechanic({
         }
     },
 
-    onContact(ctx, self, other) {
+    onContact(ctx, self, contacts) {
         const hero = ctx.select(self, self.needs.hero);
-        if (hero === null || other !== hero) return;
+        let touched = false;
+        for (const other of contacts) {
+            if (other === hero) touched = true;
+        }
+        if (hero === null || !touched) return;
         ctx.stat.set(self.needs.hunger, ctx.owner(self), 0);
         if (ctx.machine.is(self, self.needs.mood, "hungry")) {
             ctx.machine.set(self, self.needs.mood, "fed");

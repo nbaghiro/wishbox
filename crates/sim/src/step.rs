@@ -488,54 +488,29 @@ impl Game {
         self.seats.latch(&pads, self.step, self.accepted);
         let ctx = self.ctx();
         let mut fuel = u64::from(hooks.on_input_in(ctx, &mut self.surface())?);
-        let raised = self.stats.tick(&mut self.finite);
+        let mut wave = self.stats.tick(&mut self.finite);
         let ctx = self.ctx();
         fuel += u64::from(hooks.on_step_in(ctx, &mut self.surface())?);
-        let ctx = self.ctx();
-        for n in 0..self.world.slots.len() {
-            let inst = self.world.slots[n];
-            if !inst.alive || inst.mode == ModeId::None {
-                continue;
-            }
-            self.budget.charge(1)?;
-            fuel += u64::from(hooks.on_steer_in(ctx, &mut self.surface(), inst.key)?);
-            let speed = self
-                .recipe
-                .templates
-                .get(usize::from(inst.template))
-                .map_or(0.0, |t| S32::from_bits(t.speed).load());
-            let intent = match self.modules.steer_of(inst.key) {
-                None | Some(Steer::None) => behaviours::steer(inst.owner, &self.seats.seats),
-                Some(Steer::Hold) => Vec3::ZERO,
-                Some(Steer::Towards(p)) => unit(p - inst.pos.load()),
-                Some(Steer::Away(p)) => unit(inst.pos.load() - p),
-            };
-            let m = self.modes.advance(
-                inst.mode,
-                Motion {
-                    pos: inst.pos.load(),
-                    vel: inst.vel.load(),
-                    intent,
-                    speed,
-                },
-            )?;
-            let site = Site {
-                section: 3,
-                index: u32::try_from(n).unwrap_or(u32::MAX),
-            };
-            let body = &mut self.world.slots[n];
-            body.prev = body.pos;
-            body.pos = SVec3::store(m.pos, site, &mut self.finite);
-            body.vel = SVec3::store(m.vel, Site { section: 4, ..site }, &mut self.finite);
-        }
-        self.modules.apply(&mut self.world, &mut self.finite);
-        let fired = rules::cascade(&self.recipe.rules, &raised, &mut self.budget)?;
+        fuel += self.movement(hooks)?;
+        self.modules.end_movement(&self.world);
         for (a, b) in self.contacts() {
             let ctx = self.ctx();
             fuel += u64::from(hooks.on_contact_in(ctx, &mut self.surface(), a, b)?);
         }
+        wave.extend(self.modules.take_raised(&self.stats));
+        let mut seen = Vec::new();
+        wave.retain(|e| {
+            let first = !seen.contains(e);
+            seen.push(*e);
+            first
+        });
+        let mut fired = rules::cascade(&self.recipe.rules, &wave, &mut self.budget)?;
+        self.modules.set_pending(wave);
         let ctx = self.ctx();
         fuel += u64::from(hooks.module_pass_in(ctx, &mut self.surface())?);
+        self.modules.set_pending(Vec::new());
+        let late = self.modules.take_raised(&self.stats);
+        fired.extend(rules::cascade(&self.recipe.rules, &late, &mut self.budget)?);
         self.fuel += fuel;
         self.outcome.resolve(&fired, self.step);
         self.step += 1;
@@ -554,6 +529,65 @@ impl Game {
         }
         self.write_frame();
         Ok(ended)
+    }
+
+    /// Behaviours and Movement: each live body takes its movement commands first, then each
+    /// moving body's steering, then its mode's movement from where the commands put it, unless
+    /// an override replaced that movement. Returns the fuel `onSteer` spent.
+    fn movement<H: StepHooks>(&mut self, hooks: &mut H) -> Result<u64, Fault> {
+        let ctx = self.ctx();
+        let mut fuel = 0;
+        for n in 0..self.world.slots.len() {
+            let inst = self.world.slots[n];
+            if !inst.alive {
+                continue;
+            }
+            let site = Site {
+                section: 3,
+                index: u32::try_from(n).unwrap_or(u32::MAX),
+            };
+            let slot = u32::try_from(n).unwrap_or(u32::MAX);
+            let command = self.modules.commands(inst.key, slot, inst.pos.load());
+            if inst.mode == ModeId::None {
+                if let Some((at, _)) = command {
+                    self.world.slots[n].pos = SVec3::store(at, site, &mut self.finite);
+                }
+                continue;
+            }
+            self.budget.charge(1)?;
+            fuel += u64::from(hooks.on_steer_in(ctx, &mut self.surface(), inst.key)?);
+            let speed = self
+                .recipe
+                .templates
+                .get(usize::from(inst.template))
+                .map_or(0.0, |t| S32::from_bits(t.speed).load());
+            let intent = match self.modules.steer_of(inst.key) {
+                None | Some(Steer::None) => behaviours::steer(inst.owner, &self.seats.seats),
+                Some(Steer::Hold) => Vec3::ZERO,
+                Some(Steer::Towards(p)) => unit(p - inst.pos.load()),
+                Some(Steer::Away(p)) => unit(inst.pos.load() - p),
+            };
+            let (start, over) = command.unwrap_or((inst.pos.load(), false));
+            let motion = Motion {
+                pos: start,
+                vel: inst.vel.load(),
+                intent,
+                speed,
+            };
+            let m = if over {
+                Motion {
+                    vel: start - inst.pos.load(),
+                    ..motion
+                }
+            } else {
+                self.modes.advance(inst.mode, motion)?
+            };
+            let body = &mut self.world.slots[n];
+            body.prev = body.pos;
+            body.pos = SVec3::store(m.pos, site, &mut self.finite);
+            body.vel = SVec3::store(m.vel, Site { section: 4, ..site }, &mut self.finite);
+        }
+        Ok(fuel)
     }
 
     /// The Contacts phase: each pair of live bodies in one space whose boxes overlap, by key.
