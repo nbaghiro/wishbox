@@ -22,9 +22,8 @@ const MAX_BATCHES = (args && args.maxBatches) || 40;
 // limit on one machine; raise it with args.parallel on a bigger one.
 // Units the founder is holding back, for example until they approve a spend.
 const HELD = new Set((args && args.hold) || []);
-// Founder actions a gate may pass without. build-plan.md 4.1 lets P0-7 finish late: G0 then runs
-// on the throttled profiles and its report names each number to repeat on the devices (decided
-// 2026-12-27). Units that depend on P0-7 still wait for it.
+// Founder actions a gate may pass without. build-plan.md 4.1 lets P0-7 finish late (decided
+// 2026-12-27): no devices are bought, and G0's report names its actions still open.
 const LATE = new Set(["P0-7"]);
 const PER_BATCH = (args && args.parallel) || 5;
 
@@ -216,7 +215,7 @@ const UNITS = [
     { id: "PIL-1", m: "M4", lane: "PIL", kind: "build", deps: ["DAT-9", "APP-6"] },
     { id: "PIL-2", m: "M4", lane: "PIL", kind: "build", deps: ["PIL-1"] },
     { id: "PIL-3", m: "M4", lane: "PIL", kind: "build", deps: ["DAT-8", "PIL-1"] },
-    { id: "PIL-4", m: "M4", lane: "PIL", kind: "build", deps: ["HAR-6", "P0-7"] },
+    { id: "PIL-4", m: "M4", lane: "PIL", kind: "build", deps: ["HAR-6", "HAR-7"] },
     { id: "PIL-5", m: "M4", lane: "PIL", kind: "build", deps: ["PIL-1"] },
     { id: "APP-7", m: "M4", lane: "APP", kind: "build", deps: ["PIL-2"] },
     { id: "APP-8", m: "M4", lane: "APP", kind: "build", deps: ["DAT-6"] },
@@ -575,9 +574,9 @@ function lateNote(gate) {
     const late = UNITS.filter((u) => u.m === gate.milestone && LATE.has(u.id) && !done.has(u.id)).map((u) => u.id);
     return late.length === 0
         ? ""
-        : `\n\n${late.join(", ")} is still open: the founder hasn't recorded it, and the devices it
-orders may not have arrived. Say so in the report, mark every measurement taken on a throttled
-profile instead of a device, and list them as the ones to repeat when ${late.join(", ")} is recorded.`;
+        : `\n\n${late.join(", ")} is still open: the founder hasn't recorded it. Say so in the report and
+name its actions still open. Every measurement comes from a resource profile (build-plan.md 6.10);
+name the profile for each, and list what the family devices should check.`;
 }
 
 function gatePrompt(gate) {

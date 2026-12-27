@@ -886,8 +886,8 @@ rollback memory, and the live Worker bundle) are in `budgets.toml` in section 6.
 the spec section it comes from. Every one is a target or a planning figure from its spec, not
 a measurement, and most are proposed there. The one exception is the `[render3d.tier1]` to
 `[render3d.tier3]` and `[pack]` sections: they stay in world-packs.md section 7.3 as starting
-values, WPK-3 measures them first on the throttled profiles, and they join `budgets.toml` when
-the P0-7 devices measure them. Only their `pack_sim` memory row is in `budgets.toml` now. The work-unit cost table for
+values, WPK-3 measures them on the resource profiles of section 6.10, and they join `budgets.toml` once
+those measurements and the family devices' runs agree. Only their `pack_sim` memory row is in `budgets.toml` now. The work-unit cost table for
 atoms shares its unit with module fuel (rules.md 9.1). The `[rules]` section name is this
 plan's choice.
 
@@ -911,9 +911,9 @@ alongside P0-4.
 | P0-4 Mechanics spike | The subset compiler (TS AST to bytecode), the Rust verifier and interpreter for the subset in 3.5, a hand-written slice of the API including the block needs of modules-and-blocks.md section 3; three ported mechanics (ice slide, owl sleep-chase-bored, tower support) and five new ones written by the model from the `.d.ts` and the three examples (conveyor, magnet, tower shooting the nearest foe, pet that gets hungry, door after a switch sequence) | (a) Per-step hashes equal on Node, Chromium, Firefox and WebKit over 10,000-step tapes for all eight, and on workerd too if Naib adopts monorepo.md decision 6 (Proposed, pending Naib); until then modules on workerd are first gated at P0-5; (b) fuel counts identical on every target; (c) the hostile corpus all rejected or faulted; (d) review of Lantern Peaks with one trivial module on the hero costs at most 1.5× the work of the same review without it (target); (e) model pass rate on the five new mechanics, k = 3 samples each: at least 60% first try and 85% within two repairs (target); (f) interpreter and verifier add at most 40 KB gzipped to `sim.wasm` (target) |
 | P0-5 Determinism matrix | The `trace` export for Tape v1, runners for the native host library on x86-64 and aarch64 (D1 as amended), Node, Playwright browsers and workerd (live-play.md section 6.3), `tools/webview-harness` iOS app on the shared simulator (by UDID) and Android emulator app, the `libm` bit tables | The P0-3 recipe and the spike's eight modules give equal per-step hashes on all seven targets and on the native host on both architectures, including a two-seat tape; 100,000-step sessions equal; reproducible build check (two clean builds, same bytes) |
 | P0-6 Sizes and budgets | Measure each of the four wasm builds with realistic dependencies, with every pilot physics mode in `sim.wasm` and both the 2D batcher and `toon3d` in `render.wasm` (D9); the live Worker bundle with the carried engine builds; first-load bytes and time to first frame on the throttled profile | `budgets.toml` size ceilings set to measurement plus 10%; the size gate runs per commit; a written answer to whether one simulation build carries 2D and 3D within budget, or a separate 3D build is needed (D9) |
-| P0-7 Founder actions | Order the three devices (Celeron N4000 Chromebook, 7th-generation iPad, Fire HD 8) with a delivery date; claim the port block; engage counsel; start eval dataset drafting and label the P0-8 open prompts (O14); run prototype sessions with own kids and classify requests (eng 13.3); ask Google in writing whether Nano Banana 3 may be used in a service directed at children, ask OpenAI about the consent and zero-retention conditions for gpt-image-2.6 flare, and have counsel start the list of providers whose terms R1 needs (O28) | Recorded in `docs/plan-status.json` |
+| P0-7 Founder actions | Claim the port block; engage counsel; start eval dataset drafting and label the P0-8 open prompts (O14); run prototype sessions with own kids on the family devices (section 6.10) and classify requests (eng 13.3); ask Google in writing whether Nano Banana 3 may be used in a service directed at children, ask OpenAI about the consent and zero-retention conditions for gpt-image-2.6 flare, and have counsel start the list of providers whose terms R1 needs (O28) | Recorded in `docs/plan-status.json` |
 | P0-8 Blocks spike | releases-and-turns.md section 7: the block schema as TypeScript types with a registry stub, 20 demo prompts and about 50 open prompts, the version 1 and version 2 pipelines, a throwaway validator and a throwaway block interpreter over the prototype cores; the twenty demo games hand-written as block recipes inside the spike, which serve as the base index, the `example` pool (demo prompts scored leave-one-out) and the input to a throwaway effect-graph and potential pass, so the cost of Lumen's static pass per version has a first figure (lumen-composed.md section 10). No trap-seeking bot; its cost is first measured in LUM-5. Throwaway code, except the prompt set, with the demo recipes kept as drafts for CON-8. Estimate about three weeks, alongside P0-4 (releases-and-turns.md section 7.3) | The eight measurements of releases-and-turns.md section 7.2 on about 420 runs, the eighth being the static pass's time per demo recipe, written into the Phase 0 report with the machine and network named; the targets of section 7.3 (proposed there) met, or a written decision on a miss under the rule in 7.3; live spend within the cap (US$150, proposed there) |
-| P0-9 Lumen cost spike | A throwaway planner and trap search over the prototype's reach graph, run on the Lantern Peaks base and one `char3d` heightfield case (engine-readiness-2026-12-25.md section 2, item 4), under `spikes/P0-9/`, with a report | Search time and memory per version measured on a named tier 3 device (or its throttled profile until P0-7's devices arrive), stated against `client_verdict_tier2` and `work_units` in `budgets.toml`; the G0 report says whether the client-side proof search (ADR 011) fits, and if not, what LUM-3 and LUM-5 must change |
+| P0-9 Lumen cost spike | A throwaway planner and trap search over the prototype's reach graph, run on the Lantern Peaks base and one `char3d` heightfield case (engine-readiness-2026-12-25.md section 2, item 4), under `spikes/P0-9/`, with a report | Search time and memory per version measured on the tier 3 resource profile (section 6.10), stated against `client_verdict_tier2` and `work_units` in `budgets.toml`; the G0 report says whether the client-side proof search (ADR 011) fits, and if not, what LUM-3 and LUM-5 must change |
 
 **Dependencies and lanes (decided 2026-12-25).** The workflow reads these; it doesn't infer them.
 
@@ -925,11 +925,11 @@ alongside P0-4.
 | P0-4 | P0-3 | MEC | build. The compiler, verifier and interpreter are kept in `packages/mechanics` and `crates/script`; only its kernel is throwaway, under `spikes/P0-4/` (ADR 005) |
 | P0-5 | P0-3, P0-4 | HAR | build. It runs P0-4's eight modules on every target, workerd included |
 | P0-6 | P0-3 | HAR | build. It measures the builds as they stand and folds in P0-4's interpreter size when that lands |
-| P0-7 | none | PIL | founder. It counts as done when the three devices are on the desk, not when they're ordered; Naib records `P0-7` then |
+| P0-7 | none | PIL | founder. Naib records `P0-7` when its actions are done. No devices are bought: tiers 2 and 3 are measured on HAR-7's resource profiles and real-device runs use the family devices (section 6.10, decided 2026-12-27) |
 | P0-8 | P0-2 | CON | spike, under `spikes/P0-8/` |
 | P0-9 | P0-3 | LUM | spike, under `spikes/P0-9/` |
 
-A spike's `spikes/<unit>/` folder belongs to that unit's lane. G0 needs all nine units. P0-7 can finish late: G0's report then says which measurements are on throttled profiles and must be repeated on the devices.
+A spike's `spikes/<unit>/` folder belongs to that unit's lane. G0 needs eight of the nine units. P0-7 can finish late: G0's report then names its actions still open, and every measurement in it comes from a resource profile (section 6.10).
 
 ### 4.2 The Phase 0 ADRs
 
@@ -1114,7 +1114,7 @@ games".**
 | APP-2 | `@wishbox/client`: version store, offline queue, turn stream, undo, card data from the engine | DAT-2, SIM-9 | 6 | Drives the harness sessions headless |
 | HAR-3 | Fault proxy and environment events; concurrent mode | HAR-1, DAT-3 | 4 | Finds a planted race and replays it |
 | HAR-4 | Shrinker and repro files; committed repros replay per commit | HAR-1 | 4 | A planted failure shrinks to under 10 actions |
-| HAR-7 | Budget gates: sizes, instruction counts, work units, throttled traces | SIM-9 | 3 | Each budget line has a test that reads it |
+| HAR-7 | Budget gates: sizes, instruction counts, work units, throttled traces, and the resource profiles of section 6.10 with their calibration | SIM-9 | 5 | Each budget line has a test that reads it; every tier's lines run on its profiles in the nightly tier |
 | HAR-8 | Fuzz targets: recipe JSON and binary, ops, condition text, bytecode verifier, module compiler, tapes, Pad | MEC-1 | 3 | One hour clean nightly |
 | CON-2 | World library for the pilot | REN-2 | 5 | Every world passes contrast and CVD checks |
 | CON-3 | Parts kit art for characters and props | REN-2 | 10 | Starter cast built from parts; founder approves the look |
@@ -1181,7 +1181,7 @@ game".** G3 covers the wave 1 families (O24).
 | CON-6 | Eval datasets: 400 items per suite × 5 suites, red-team sets, 100 judge labels (founder), the open-ended prompt set started in P0-8 | HAR-2 | 15 (founder time over M1 to M3) | Founder-approved; held-out split sealed |
 | CON-7 (new) | Acceptance scripts for the wave 1 families (ui-and-brand.md section 4) in `docs/acceptance/<family>.md`, with Playwright flows and cassettes, and one golden base per family | APP-4, CON-5 | 6 | Each script passes; a family joins the allowlist only after its script and its providers pass |
 | WPK-2 (new) | `wbx pack` (load, validate, render a camera path, play a sample game), the build-time checks of world-packs.md section 8, the threshold checks of background-builds.md section 4 ported from the Codex thread's scripts and run against YAKŌ as a baseline, and the content-addressed pack store with its evidence bundle; the store sits in the `jobs` role of `apps/server` until `apps/packs` exists | WPK-1, REN-9, LUM-5 | 8 | A pack that fails any section 8 check isn't stored; the YAKŌ baseline run is recorded; the store refuses a pack whose hashes don't recompute |
-| WPK-3 (new) | Pack look parts in `render.wasm`: glTF 2.0 with meshopt, KTX2 textures, per-tier folders, light presets, the outline per tier (world-packs.md sections 6 and 7) | WPK-1, REN-9 | 6 | The `[render3d]` and `[pack]` lines measured on the throttled profiles, and on the P0-7 devices once they arrive |
+| WPK-3 (new) | Pack look parts in `render.wasm`: glTF 2.0 with meshopt, KTX2 textures, per-tier folders, light presets, the outline per tier (world-packs.md sections 6 and 7) | WPK-1, REN-9 | 6 | The `[render3d]` and `[pack]` lines measured on the resource profiles and the family devices (section 6.10) |
 | WPK-4 (new) | Hand-made library packs for R0 (background-builds.md section 8, step 3): **Proposed (pending Naib)** two packs, built with an agent CLI (Claude Agent SDK or Codex CLI) in a sandbox, with Naib reviewing every phase gate. Records agent time, dollars, rounds per phase and the findings the gates caught | WPK-2, WPK-3, IMG-1 | 10, plus founder review time | Each pack passes world-packs.md section 8 and a sample game in it passes Lumen; the cost and time figures are in the M3 report as the first measurement background-builds.md section 7 asks for |
 
 **R0, the home build.** After G3, the R0 checks of releases-and-turns.md section 1.3 run on
@@ -1208,7 +1208,7 @@ days cover the six providers of waves 3 to 5.
 | PIL-1 | Share and remix end to end with scope; global review rows server-only | DAT-9, APP-6 | 5 | Flows 8 and 9; D5 forged-client test |
 | PIL-2 | Reports, recall, moderation console in `apps/admin`, written moderation policy and SLA | PIL-1 | 6 | Recall reaches cached copies within the signature expiry |
 | PIL-3 | Deletion end to end including remixed modules, shapes, ghost tapes and live evidence (O13, live-play.md 8.4) | DAT-8, PIL-1 | 3 | Nightly deletion test with canaries |
-| PIL-4 | Device lab: frame, thermal, memory and determinism runs on the three devices, with a ghost race; it creates `tools/device-lab` | HAR-6, devices | 5 | B13 table met or a written decision |
+| PIL-4 | Device lab: frame, thermal, memory and determinism runs on the family devices and every resource profile (section 6.10), with a ghost race; it creates `tools/device-lab` | HAR-6, HAR-7 | 5 | B13 table met on every profile, and the family devices' runs recorded, or a written decision |
 | PIL-5 | Load test, cost check, red-team suites at 100% on blocking categories | PIL-1 | 4 | Report against `budgets.toml` |
 | PIL-6 | Staging soak: objectives held for two weeks; runbooks; family sessions with the founder's kids | All | 10 | Pilot report approved by the founder |
 | APP-7 | Admin console: moderation, recall, eval and cost dashboards | PIL-2 | 5 | Separate origin and auth |
@@ -1374,6 +1374,8 @@ change at 2.5, and about a week more at 3.0, which would move that row of 5.3.6 
 | 69 to 71 | R0 checks | 5 for LIV-2; the checks themselves aren't costed per unit | | The R0 checks of releases-and-turns.md 1.3 on Naib's devices | LIV-2 within the family; wave 2 parity (its CON-8L demos and LUM-14L runs, counted in M4) |
 | 72 to 91 | M4, G4 (one of the eight R1 gates), waves 2 to 5 | 202 | 48 | SIM-10, CON-1L, CON-7L, PIL-6 (DAT-6 is built first so consent is tested early, but doesn't sit on this chain) | PIL-1 to 5, LIV-1, DAT-6, APP-7, 8, OPS-4 to 6, DAT-7, SIM-11, LUM-2L, LUM-6L, LUM-12L, LUM-14L, LUM-13, CON-8L, WPK-5, IMG-5, 10b |
 | About 4 weeks of R1 after G4 | Live play at home (L1) and with friends (L3) | 27 | 18 | LIV-3, LIV-4 | LIV-5, WPK-6 |
+
+**Pending re-baseline input (resource profiles, 2026-12-27):** HAR-7 grows from 3 to 5 unit-days (estimate) in M2 for the resource profiles of section 6.10; no devices are bought, so P0-7 has no purchase. ADR 020 takes this up when it is re-planned.
 
 **Pending re-baseline input (console changes, 2026-12-25):** the ten console-release.md changes add about 22 unit-days (estimate) that the table above doesn't count: 7 in M1 (SCH-9, SIM-5, SIM-9, REN-1, REN-2), 7 in M2 (REN-3, REN-6, DAT-5, MEC-2), 3 in M3 (TRN-1, APP-9) and 5 after G4 (LIV-4), plus about 1 to 2 days in Phase 0, with SIM-5 and TRN-1 on their milestones' critical paths and SIM-9 on the chain to TRN-11b; ADR 020 takes them up when it is re-planned.
 
@@ -1619,7 +1621,7 @@ targets in releases-and-turns.md section 7.3. The set stays disjoint from the mo
 |---|---|---|
 | Per commit | The native host library on x86-64 and aarch64 (`wbx` runs through it), Node, Playwright Chromium, Firefox, WebKit, workerd through the Workers test pool (live-play.md 6.3) | Golden subset including the golden tapes on the native host on both architectures (O11), every committed sim repro that once diverged, multi-seat tapes |
 | Nightly | Above, plus iOS WKWebView harness app on the shared simulator, the Android emulator WebView app, and a canary `Session` on the deployed live Worker once LIV-3 exists | Full corpus, `libm` extreme-argument tables, totalised arithmetic, saturating conversions, 100,000-step sessions, module games, the corpus's multi-seat tapes on the canary |
-| Gate | The three devices through `tools/device-lab`; once live play exists, a live session between two lab devices and the deployed object | Full corpus; the live-eligible parity games |
+| Gate | Every resource profile and the family devices through `tools/device-lab` (section 6.10); once live play exists, a live session between two family devices and the deployed object | Full corpus; the live-eligible parity games |
 
 Comparison is every step for the first 600 steps, then every 60. The first difference reports
 the step and component group. The native host is in the matrix so native and wasm hashes stay
@@ -1755,7 +1757,7 @@ mutation_changed = 0.70
 ```
 
 The `[render3d.tier1]` to `[render3d.tier3]` and `[pack]` sections are in world-packs.md
-section 7.3 and join this file with their values when the P0-7 devices measure them. The
+section 7.3 and join this file with their values when the resource profiles of section 6.10 measure them. The
 starting token and tool-call caps per class are releases-and-turns.md section 2.1's until P0-8
 sets them. The cost and fuel lines are targets until the cassette pricing (TRN-9), the spike
 (P0-4) and the blocks spike (P0-8) replace them. A change to `budgets.toml` needs the founder's
@@ -1816,11 +1818,50 @@ reported as rates over runs: how many passed, in how many rounds, at what cost. 
 findings must be specific enough for the agent to act on in its next round. Until
 WPK-5, the WPK-4 hand builds record the same figures.
 
-**The device lab.** `tools/device-lab` drives the three P0-7 devices (the Celeron N4000
-Chromebook, the 7th-generation iPad and the Fire HD 8), with frame time and memory
-recorded against each tier's lines in `budgets.toml`. Android phones are covered by the
-emulator WebView in the determinism matrix (6.7) unless a device cloud is added
-(e2e-testing.md section 8, question 1).
+**Resource profiles and the device lab.** Decided 2026-12-27: no reference devices are bought.
+The tier lines in `budgets.toml` are checked on resource profiles, emulated environments the
+harness runs on the build machine and in CI, and real-device runs use the family's own devices.
+HAR-7 builds the profiles and PIL-4 builds `tools/device-lab` over them.
+
+Each profile fixes six things, so a run on it is repeatable:
+
+- **Engine:** Chromium, WebKit or Firefox through Playwright.
+- **CPU:** a slowdown factor. Chromium applies it through the DevTools protocol. WebKit and
+  Firefox run in a Linux container with a CPU quota (`docker run --cpus`), which also limits
+  Chromium when the two are compared.
+- **Memory:** the container's memory cap at the tier's device memory, with the page's heap and
+  wasm memory measured against the `[memory_mb]` rows.
+- **Graphics:** hardware, or software raster for tier 3 (`--disable-gpu`, so WebGL2 runs on
+  SwiftShader).
+- **Screen and input:** viewport, device pixel ratio and touch from Playwright's device
+  descriptors, including a foldable in its folded and unfolded postures.
+- **Network:** a throttled link through the DevTools protocol, and offline.
+
+| Profile | Stands in for | Engines | CPU | Memory | Graphics | Network |
+|---|---|---|---|---|---|---|
+| `tier1-laptop` | Recent laptops | Chromium, WebKit, Firefox | 1x | 8 GB | Hardware | None |
+| `tier1-phone` | Recent phones, folded and unfolded | WebKit (iPhone), Chromium (foldable) | 2x | 6 GB | Hardware | 4G |
+| `tier2` | The iPad 7 and N4000 Chromebook class | Chromium, WebKit | 4x | 3 GB | Hardware | 4G |
+| `tier3` | The Fire HD 8 class | Chromium | 6x | 2 GB | Software raster | Slow 4G |
+
+These are starting values (estimate). HAR-7 calibrates each CPU factor with a fixed benchmark
+scene, so the scene's frame time on the profile matches what published browser benchmark scores
+predict for the class it stands in for, relative to the build machine. Until that calibration is
+done, a number from a profile is reported as that profile's number, not as a device result. The
+tier 3 first-load check (P0-6) already runs on the `tier3` profile's CPU and graphics settings.
+
+Emulation leaves some things unmeasured: thermal throttling over a long session, low-end GPU
+drivers, the browser closing tabs under memory pressure on a 2 GB device, and the Silk browser
+on Fire tablets. Each gate report lists these as open until a low-end device is tested.
+
+**The family devices** are the real-device check: the MacBook Pros (Chrome and Safari), the
+iPhones (Safari and the WKWebView harness app of 6.7) and the Samsung foldable (Chrome, folded
+and unfolded). They cover tier 1 and the touch, screen-posture and thermal behaviour the
+profiles can't. `tools/device-lab` drives Safari on the Mac through WebDriver and Chrome on the
+foldable over `adb` and the DevTools protocol. On the iPhone, a lab page runs the benchmark scene
+itself and posts frame time, memory and state hashes to the local server. Sessions with Naib's
+kids on these devices are test sessions (releases-and-turns.md section 1). Android WebView
+beyond the foldable is covered by the emulator in the determinism matrix (6.7).
 
 Coverage is measured, not chased: `cargo-llvm-cov` for Rust and V8 coverage merged across unit,
 L3, harness and e2e runs for TypeScript, against the `[coverage]` lines. UI apps have no line
@@ -2003,7 +2044,7 @@ temporary local branch, `unit/<id>`, in their own worktrees; the integration ste
 
 Each invocation then starts every unit as soon as its dependencies are merged, up to five at once
 (decided 2026-12-25; `args.parallel` raises it on a bigger machine), merges each one as it passes, and
-stops at the next founder gate, at a founder action (P0-7) not yet recorded, or at a unit that
+stops at the next founder gate, at a founder action not yet recorded (P0-7 may finish after G0), or at a unit that
 still fails verification after two repair rounds (added 2026-12-25). In a repair round the tests
 agent fixes the test side first, then the build agent fixes the code, then a fresh reviewer checks
 again; the build agent still may not change tests or budgets. P0-8 runs as a spike: throwaway code under `spikes/P0-8/` and a

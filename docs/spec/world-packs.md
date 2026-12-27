@@ -377,7 +377,7 @@ The spike's toon look draws an ink outline as a back-facing copy of each outline
 
 ### 7.3 Budget lines for `budgets.toml`
 
-These are **starting values to measure**, set from the spike's desktop numbers and the tier table, not from any device run. The spike drew 25 to 673 draw calls and 18k to 283k triangles per frame on this Mac; those set the tier 1 scale and nothing below it. WPK-3 measures them first on the throttled profiles, and the three devices P0-7 orders replace them with measurement plus a margin, with the first library pack and one game in it, as build-plan.md 6.8 does for size lines. They live here until then, and join `budgets.toml` (build-plan.md section 6.8) when the P0-7 devices measure them; only the `pack_sim` memory row is in `budgets.toml` now. Every `_mb` line, here and in `budgets.toml`, counts in units of 2^20 bytes.
+These are **starting values to measure**, set from the spike's desktop numbers and the tier table, not from any device run. The spike drew 25 to 673 draw calls and 18k to 283k triangles per frame on this Mac; those set the tier 1 scale and nothing below it. WPK-3 measures them on the resource profiles of build-plan.md 6.10 and replaces them with measurement plus a margin, with the first library pack and one game in it, as build-plan.md 6.8 does for size lines, checked on the family devices. They live here until then, and join `budgets.toml` (build-plan.md section 6.8) once those measurements are in; only the `pack_sim` memory row is in `budgets.toml` now. Every `_mb` line, here and in `budgets.toml`, counts in units of 2^20 bytes.
 
 ```toml
 [render3d.tier1]            # per frame, everything drawn including outlines; to measure
@@ -416,7 +416,7 @@ first_view_s = 3.0          # time to first playable frame on the reference conn
 
 `scenery_share` leaves the rest of each line for the game's own things, effects and HUD, so a pack that passes its gate alone still has room for a game. Pack textures count against the tier's look cache (96, 48 and 24 MB of 2^20 bytes, engine-review.md 7.3) rather than a line of their own. The sim part is loaded into both the play and review arenas, so the B13 memory table needs a `pack_sim` row in each tier's `[memory_mb]` table; at the cap it is a quarter of each of tier 3's 8 MB (2^20 bytes) play and review arenas, which is the first thing to check (4.3).
 
-**To measure:** each line on the three devices P0-7 orders, with the first library pack and one game in it, at 60 Hz on tier 1 and 2 and at 30 Hz on tier 3. Whether WebGL2 3D at any useful detail runs on tier 3's software raster at all is the largest open number in this spec.
+**To measure:** each line on the resource profiles and the family devices (build-plan.md section 6.10), with the first library pack and one game in it, at 60 Hz on tier 1 and 2 and at 30 Hz on tier 3. Whether WebGL2 3D at any useful detail runs on tier 3's software raster at all is the largest open number in this spec.
 
 ### 7.4 Review across tiers
 
@@ -463,13 +463,13 @@ Places:
 
 ## 9. What this changes in other documents
 
-This spec doesn't edit them. These are the rows for the owners of those files. Status 2026-12-24: applied in the files named (build-plan.md, things-and-players.md section 8, kernel-contracts.md sections 2.2, 2.6 and 4.2, live-play.md section 6), with one exception: the `[render3d.*]` and `[pack]` sections stay in section 7.3 here until the P0-7 devices measure them, and build-plan.md 6.8 says so; only the `pack_sim` row is in `budgets.toml` now. The table stays as the record.
+This spec doesn't edit them. These are the rows for the owners of those files. Status 2026-12-24: applied in the files named (build-plan.md, things-and-players.md section 8, kernel-contracts.md sections 2.2, 2.6 and 4.2, live-play.md section 6), with one exception: the `[render3d.*]` and `[pack]` sections stay in section 7.3 here until the resource profiles measure them (build-plan.md 6.10), and build-plan.md 6.8 says so; only the `pack_sim` row is in `budgets.toml` now. The table stays as the record.
 
 | Where | Change |
 |---|---|
 | build-plan §3.1 | `pins` gains `worldPack?: { id, hash, sim }` (3.1); `look` gains `light` |
 | build-plan §3.3 | `simHash` covers `pins.worldPack.sim` and pack spaces' `layout.version`; `pins.worldPack.hash` is look; `look_review_key` gains the tier; add the three pack hashes (3.2) |
-| build-plan §6.8 | a `pack_sim` row in each memory table (applied); `[render3d.tier1]` to `[render3d.tier3]` and `[pack]` (7.3) join `budgets.toml` when the P0-7 devices measure them, and until then 6.8 points here |
+| build-plan §6.8 | a `pack_sim` row in each memory table (applied); `[render3d.tier1]` to `[render3d.tier3]` and `[pack]` (7.3) join `budgets.toml` when the resource profiles measure them (build-plan.md 6.10), and until then 6.8 points here |
 | things-and-players.md 8.1 | the `layout.version` comment in the `Space` type and the last bullet of 8.2 both say a pack space's version is "the pack's content hash"; they become the pack's sim part hash (`PackSimHash`), so look-only rebuilds don't change `simHash`, and `resolved` for a pack space is a reference (3.3). Applied; the two specs now agree |
 | kernel-contracts.md 2.2 | hulls in the static layer have at most 64 vertices and 124 faces, with integer face planes converted to f32 at load by a fixed rule; boxes rotate about y only, stored as a direction (2.4, 4.2) |
 | kernel-contracts.md 4.2, build-plan §3.4 | `load` takes a second buffer, `pack_ptr` and `pack_len`, for `sim.bin`, in `sim.wasm` and `review.wasm`; new load errors `pack-missing`, `pack-unexpected` and `pack-space-missing` (3.4) |
@@ -513,4 +513,4 @@ Still open, owned elsewhere:
 21. **Whether packs ship in R0:** build-plan.md O26 proposes two hand-made library packs (WPK-4), shipped in R0 if they pass section 8 here in time, with R0 not waiting for them (pending Naib).
 22. **The realistic finish's name.** realworld-worlds.md section 6 makes it a finish beside `ink`, `bold`, `soft` and `toon3d` without naming it.
 
-To measure in Phase 0 or the unit that builds it: every line in 7.3 on the three P0-7 devices, hull against box sweep cost (4.2), step cost at the shape cap (4.2), navigation grid size and bake time (5.4), `sim.bin` size for a city block and a jungle (4.3), whether a quarter of the tier 3 play arena leaves room for a full game (4.3), whether 3D runs usefully on tier 3's software raster (7.3), and the build time and cost of the first pack (background-builds.md section 7).
+To measure in Phase 0 or the unit that builds it: every line in 7.3 on the resource profiles and the family devices (build-plan.md 6.10), hull against box sweep cost (4.2), step cost at the shape cap (4.2), navigation grid size and bake time (5.4), `sim.bin` size for a city block and a jungle (4.3), whether a quarter of the tier 3 play arena leaves room for a full game (4.3), whether 3D runs usefully on tier 3's software raster (7.3), and the build time and cost of the first pack (background-builds.md section 7).
