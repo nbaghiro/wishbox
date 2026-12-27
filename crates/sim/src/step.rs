@@ -389,6 +389,32 @@ impl Game {
             .fold(0, |acc, (n, s)| acc | ((s.status as u64) << (2 * n)))
     }
 
+    /// Each seat's result as Tape v1's outcome records it (abi-v1.md 11.1): result, place,
+    /// side, a zero byte and the step it was decided, or `None` while the round goes on.
+    pub(crate) fn seat_results(&self) -> Option<Vec<[u8; 8]>> {
+        if self.phase != Phase::Ended {
+            return None;
+        }
+        let cards = view::end_seats(&self.outcome, &self.seats.seats);
+        let records = cards
+            .iter()
+            .zip(&self.seats.seats)
+            .map(|(card, seat)| {
+                let side = self.outcome.sides.get(usize::from(card[2]));
+                let step = if seat.state == SeatState::Left {
+                    seat.leave_step
+                } else {
+                    side.map_or(u32::MAX, |s| s.decided_step)
+                };
+                let mut out = [0u8; 8];
+                out[..3].copy_from_slice(&card[..3]);
+                out[4..].copy_from_slice(&step.to_le_bytes());
+                out
+            })
+            .collect();
+        Some(records)
+    }
+
     /// Side 0's status.
     #[must_use]
     pub fn status(&self) -> Status {

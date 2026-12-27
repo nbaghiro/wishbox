@@ -45,9 +45,15 @@ pub const engine::status::REVIEW_NOT_STARTED: u32
 pub const engine::status::REVIEW_POOL_TOO_SMALL: u32
 pub const engine::status::ROUND_OVER: u32
 pub const engine::status::TAPE_BAD_MAGIC: u32
+pub const engine::status::TAPE_FINAL_HASH: u32
+pub const engine::status::TAPE_HEADER: u32
+pub const engine::status::TAPE_NOT_CANONICAL: u32
+pub const engine::status::TAPE_OUTCOME: u32
 pub const engine::status::TAPE_SIM_HASH: u32
+pub const engine::status::TAPE_TRAILING: u32
 pub const engine::status::TAPE_TRUNCATED: u32
 pub const engine::status::TAPE_VERSION: u32
+pub const engine::status::TRACE_NOT_FRESH: u32
 pub enum engine::Buffer
 pub engine::Buffer::Io
 pub engine::Buffer::Snapshot

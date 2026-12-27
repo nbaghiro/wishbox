@@ -26,8 +26,14 @@ pub mod status {
     pub const BAD_QUERY_KIND: u32 = 0x0401;
     pub const TAPE_BAD_MAGIC: u32 = 0x0501;
     pub const TAPE_VERSION: u32 = 0x0502;
+    pub const TAPE_HEADER: u32 = 0x0503;
     pub const TAPE_SIM_HASH: u32 = 0x0504;
+    pub const TAPE_NOT_CANONICAL: u32 = 0x0505;
     pub const TAPE_TRUNCATED: u32 = 0x0506;
+    pub const TAPE_TRAILING: u32 = 0x0507;
+    pub const TRACE_NOT_FRESH: u32 = 0x0508;
+    pub const TAPE_FINAL_HASH: u32 = 0x0509;
+    pub const TAPE_OUTCOME: u32 = 0x050A;
     pub const REVIEW_CONFIG: u32 = 0x0601;
     pub const REVIEW_POOL_TOO_SMALL: u32 = 0x0602;
     pub const REVIEW_NOT_STARTED: u32 = 0x0603;
@@ -64,6 +70,7 @@ pub struct SimHost {
     pub(crate) prepared: bool,
     pub(crate) review_bytes: u32,
     snapshot_window: bool,
+    queued: bool,
     pub(crate) game: Option<Game>,
     scripts: Scripts,
 }
@@ -127,6 +134,7 @@ impl SimHost {
             prepared: false,
             review_bytes: 0,
             snapshot_window: false,
+            queued: false,
             game: None,
             scripts: Scripts::default(),
         }
@@ -135,6 +143,7 @@ impl SimHost {
     fn set(&mut self, code: u32) -> u32 {
         self.report[0] = self.state;
         self.report[4..8].copy_from_slice(&code.to_le_bytes());
+        self.report[8..20].fill(0);
         if let Some(g) = &self.game {
             self.report[20..24].copy_from_slice(&g.current_step().to_le_bytes());
             if let Some(f) = g.fault() {
@@ -145,6 +154,20 @@ impl SimHost {
             }
             self.report[40..44].copy_from_slice(&g.last_work_units().to_le_bytes());
             self.report[56..60].copy_from_slice(&g.frame_seq().to_le_bytes());
+        }
+        code
+    }
+
+    /// `set`, with the report's three detail words (abi-v1.md 5.3).
+    fn set_detail(&mut self, code: u32, detail: [u32; 3]) -> u32 {
+        self.set(code);
+        for (word, value) in self.report[8..20]
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(detail)
+        {
+            *word = value.to_le_bytes();
         }
         code
     }
@@ -282,6 +305,7 @@ impl SimHost {
                 .map_or_else(seat_code, |()| status::OK),
             Err(code) => code,
         };
+        self.queued |= code == status::OK;
         self.set(code)
     }
 
@@ -302,6 +326,7 @@ impl SimHost {
         let out = g.step_with(n, &mut scripts);
         let phase = g.phase();
         self.scripts = scripts;
+        self.queued &= out.steps_run == 0;
         self.state = match phase {
             Phase::Loaded => LOADED,
             Phase::Ended => ENDED,
@@ -348,6 +373,7 @@ impl SimHost {
             (_, None) => status::NOT_LOADED,
             (_, Some(g)) => match g.restore(&snap) {
                 Ok(()) => {
+                    self.queued = false;
                     self.state = if g.phase() == Phase::Ended {
                         ENDED
                     } else {
@@ -420,42 +446,135 @@ impl SimHost {
         self.set(code)
     }
 
-    /// `trace`: replays a tape on a copy of the loaded state and writes each step's hash64.
+    /// The bytes from `loc` to the end of its buffer.
+    fn room(&self, loc: Loc) -> usize {
+        let len = match loc.buffer {
+            Buffer::Io => self.io.len(),
+            Buffer::Snapshot => self.snapshot.len(),
+        };
+        len.saturating_sub(loc.offset)
+    }
+
+    /// Loaded, at step 0, with no steps run and no seat event queued.
+    fn fresh(&self) -> bool {
+        self.state == LOADED
+            && !self.queued
+            && self.game.as_ref().is_some_and(|g| g.current_step() == 0)
+    }
+
+    /// `trace` (abi-v1.md 11.6): checks a Tape v1 against this freshly loaded instance, replays
+    /// it, and writes a `TraceOut` at `out`: the 56-byte header, then each step's hash64. The
+    /// instance is left at the tape's end.
     pub fn trace(&mut self, tape: Loc, len: usize, out: Loc) -> u32 {
         let Some(bytes) = self.bytes(tape, len).map(<[u8]>::to_vec) else {
             return self.set(status::BAD_POINTER);
         };
-        let result = match self.readable() {
-            Err(code) => Err(code),
-            Ok(g) => sim::Tape::decode(&bytes)
-                .map_err(|e| match e {
-                    sim::TapeError::BadMagic => status::TAPE_BAD_MAGIC,
-                    sim::TapeError::Version => status::TAPE_VERSION,
-                    sim::TapeError::Truncated => status::TAPE_TRUNCATED,
-                    sim::TapeError::Recipe => status::TAPE_SIM_HASH,
-                })
-                .and_then(|t| {
-                    let mut copy = g.clone();
-                    let mut hashes = Vec::new();
-                    for (n, step) in t.steps.iter().enumerate() {
-                        let one = sim::Tape {
-                            steps: vec![step.clone()],
-                            ..t.clone()
-                        };
-                        one.replay(&mut copy).map_err(|_| status::TAPE_SIM_HASH)?;
-                        hashes.extend_from_slice(&copy.hash64().to_le_bytes());
-                        if copy.phase() != Phase::Loaded && n + 1 < t.steps.len() {
-                            break;
-                        }
+        let steps = bytes
+            .get(51..55)
+            .map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+        let need = usize::try_from(steps).map_or(usize::MAX, |n| {
+            n.saturating_mul(8).saturating_add(TRACE_HEADER)
+        });
+        if bytes.starts_with(&sim::TAPE_MAGIC) && need > self.room(out) {
+            return self.set_detail(
+                status::NO_ROOM,
+                [u32::try_from(need).unwrap_or(u32::MAX), 0, 0],
+            );
+        }
+        let decoded = match self.readable() {
+            Err(code) => Err((code, [0; 3])),
+            Ok(g) => sim::Tape::decode_for(&bytes, g).map_err(tape_code),
+        };
+        let (tape, (final_hash, outcome)) = match decoded {
+            Ok(d) => d,
+            Err((code, detail)) => return self.set_detail(code, detail),
+        };
+        if !self.fresh() {
+            return self.set(status::TRACE_NOT_FRESH);
+        }
+        let mut trace = vec![0u8; TRACE_HEADER];
+        trace.reserve(need - TRACE_HEADER);
+        let mut code = status::OK;
+        let mut detail = [0; 3];
+        let mut stop = Stop::Completed as u32;
+        'steps: for s in &tape.steps {
+            for e in &s.events {
+                let c = self.seat_event(e.seat, e.kind, e.arg);
+                if c != status::OK {
+                    (code, detail) = (c | (e.seat << 16), [e.seat, e.kind, e.arg]);
+                    break 'steps;
+                }
+            }
+            let pads = self.pads_mut();
+            let n = pads.len().min(s.pads.len());
+            pads[..n].copy_from_slice(&s.pads[..n]);
+            let result = self.step(1);
+            stop = (result >> 16) & 0xFF;
+            if result & 0xFFFF == 1 {
+                trace.extend_from_slice(&self.hash64().to_le_bytes());
+            }
+            if stop != Stop::Completed as u32 && stop != Stop::Outcome as u32 {
+                break;
+            }
+        }
+        let Some(g) = &self.game else {
+            return self.set(status::NOT_LOADED);
+        };
+        let end = g.hash256();
+        let mut flags = 0u8;
+        if code == status::OK {
+            if let Some(hash) = final_hash {
+                if hash == end {
+                    flags |= 1;
+                } else {
+                    code = status::TAPE_FINAL_HASH;
+                }
+            }
+            if let Some(expected) = outcome {
+                let got = sim::Tape::outcome_of(g).unwrap_or_default();
+                match (0..expected.len()).find(|&n| got.get(n) != expected.get(n)) {
+                    None => flags |= 2,
+                    Some(seat) if code == status::OK => {
+                        let seat = u32::try_from(seat).unwrap_or(u32::MAX);
+                        (code, detail) = (status::TAPE_OUTCOME | (seat << 16), [seat, 0, 0]);
                     }
-                    Ok(hashes)
-                }),
-        };
-        let code = match result {
-            Ok(hashes) => self.write(out, &hashes),
-            Err(code) => code,
-        };
-        self.set(code)
+                    Some(_) => {}
+                }
+            }
+        }
+        let steps_run = u32::try_from((trace.len() - TRACE_HEADER) / 8).unwrap_or(u32::MAX);
+        let fault = g.fault();
+        trace[0..4].copy_from_slice(&code.to_le_bytes());
+        trace[4..8].copy_from_slice(&steps_run.to_le_bytes());
+        trace[8] = u8::try_from(stop).unwrap_or(0);
+        trace[9] = flags;
+        trace[10..12].copy_from_slice(&fault.map_or(0, |f| f.kind as u16).to_le_bytes());
+        let fault_step = if fault.is_some() { g.current_step() } else { 0 };
+        trace[12..16].copy_from_slice(&fault_step.to_le_bytes());
+        trace[24..56].copy_from_slice(&end);
+        let wrote = self.write(out, &trace);
+        if wrote != status::OK {
+            return self.set(wrote);
+        }
+        self.set_detail(code, detail)
+    }
+}
+
+/// A `TraceOut`'s header (abi-v1.md 11.6).
+pub(crate) const TRACE_HEADER: usize = 56;
+
+fn tape_code(e: sim::TapeError) -> (u32, [u32; 3]) {
+    match e {
+        sim::TapeError::BadMagic => (status::TAPE_BAD_MAGIC, [0; 3]),
+        sim::TapeError::Version => (status::TAPE_VERSION, [0; 3]),
+        sim::TapeError::Header => (status::TAPE_HEADER, [0; 3]),
+        sim::TapeError::NotCanonical { seat, record, rule } => (
+            status::TAPE_NOT_CANONICAL | (seat << 16),
+            [seat, record, u32::from(rule)],
+        ),
+        sim::TapeError::Truncated => (status::TAPE_TRUNCATED, [0; 3]),
+        sim::TapeError::Trailing => (status::TAPE_TRAILING, [0; 3]),
+        sim::TapeError::Recipe => (status::TAPE_SIM_HASH, [0; 3]),
     }
 }
 

@@ -290,7 +290,7 @@ mod schema_exports {
 #[cfg(not(target_arch = "wasm32"))]
 pub mod c {
     use crate::review::ReviewHost;
-    use crate::sim::{Buffer, Loc, status};
+    use crate::sim::{Buffer, Loc, TRACE_HEADER, status};
     use std::ptr;
 
     /// Copies `len` bytes the caller owns.
@@ -619,8 +619,21 @@ pub mod c {
         let bytes = bytes.to_vec();
         let loc = stage(h, &bytes);
         let room = usize::try_from(cap).unwrap_or(0);
+        let o = scratch(h, bytes.len(), room.max(4));
+        h.sim.io[o.offset..o.offset + 4].fill(0xFF);
+        let code = h.sim.trace(loc, bytes.len(), o);
+        let trace = &h.sim.io[o.offset..];
+        if trace[..4] != code.to_le_bytes() {
+            return code;
+        }
+        let run = u32::from_le_bytes([trace[4], trace[5], trace[6], trace[7]]);
+        let len = usize::try_from(run).map_or(usize::MAX, |n| 8 * n + TRACE_HEADER);
+        let data = trace[..len.min(trace.len())].to_vec();
         // SAFETY: forwarded from the caller.
-        unsafe { through(h, room, out, cap, |h, o| h.sim.trace(loc, bytes.len(), o)) }
+        match unsafe { write(out, cap, &data) } {
+            status::OK => code,
+            failed => failed,
+        }
     }
 
     /// # Safety

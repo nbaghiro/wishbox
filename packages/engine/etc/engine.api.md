@@ -47,6 +47,11 @@ export class Game {
     snapshot(): Uint8Array;
     // (undocumented)
     step(n: number): number;
+    // (undocumented)
+    trace(tape: Uint8Array): {
+        readonly status: number;
+        readonly out: Uint8Array;
+    };
     // Warning: (ae-forgotten-export) The symbol "Instance" needs to be exported by the entry point index.d.ts
     //
     // (undocumented)

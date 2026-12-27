@@ -2,7 +2,10 @@
 //! the C header for the `wb_*` functions `abi.rs` exports from it. Never on the verdict path.
 
 use crate::review::ReviewHost;
-use crate::sim::{Buffer, Loc, SimHost, status};
+use crate::sim::{Buffer, Loc, SimHost, TRACE_HEADER, status};
+
+/// The longest tape `Game::trace` makes room for.
+const MAX_TRACE_STEPS: u32 = 1 << 24;
 
 const IO: Loc = Loc {
     buffer: Buffer::Io,
@@ -16,10 +19,11 @@ fn stage(host: &mut SimHost, bytes: &[u8]) {
     host.io[..bytes.len()].copy_from_slice(bytes);
 }
 
-/// A loaded game.
+/// A loaded game, with the instance as it was loaded, which `trace` replays from.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Game {
     host: SimHost,
+    loaded: SimHost,
 }
 
 /// A binary recipe from recipe JSON, or why there's none.
@@ -50,7 +54,10 @@ impl Game {
     ///
     /// The `load` status.
     pub fn load(binary: &[u8], seed: u64) -> Result<Game, u32> {
-        loaded(binary, seed, 0).map(|host| Game { host })
+        loaded(binary, seed, 0).map(|host| Game {
+            loaded: host.clone(),
+            host,
+        })
     }
 
     #[must_use]
@@ -99,28 +106,37 @@ impl Game {
         self.host.restore_from(IO, snapshot.len())
     }
 
-    /// Each step's hash64 when the tape is replayed from the current state.
+    /// Each step's hash64 when the tape is replayed on the game as it was loaded (abi-v1.md
+    /// 11.6), which leaves the game at the tape's end.
     ///
     /// # Errors
     ///
-    /// The `trace` status.
+    /// The `trace` status when it isn't `Ok`.
     pub fn trace(&mut self, tape: &[u8]) -> Result<Vec<u64>, u32> {
+        self.host = self.loaded.clone();
         stage(&mut self.host, tape);
-        let room = 8 * tape.len() + 8;
         let out = Loc {
             buffer: Buffer::Io,
             offset: tape.len().next_multiple_of(16),
         };
+        let steps = tape
+            .get(51..55)
+            .map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .min(MAX_TRACE_STEPS);
+        let room = usize::try_from(steps).map_err(|_| status::BAD_ARG)? * 8 + TRACE_HEADER;
         self.host.io.resize(out.offset + room, 0);
-        self.host.io[out.offset..].fill(0);
         match self.host.trace(IO, tape.len(), out) {
-            status::OK => Ok(self.host.io[out.offset..]
-                .as_chunks::<8>()
-                .0
-                .iter()
-                .map(|c| c.iter().rev().fold(0u64, |a, b| (a << 8) | u64::from(*b)))
-                .take_while(|h| *h != 0)
-                .collect()),
+            status::OK => {
+                let trace = &self.host.io[out.offset..];
+                let run = u32::from_le_bytes([trace[4], trace[5], trace[6], trace[7]]);
+                Ok(trace[TRACE_HEADER..]
+                    .as_chunks::<8>()
+                    .0
+                    .iter()
+                    .take(usize::try_from(run).unwrap_or(0))
+                    .map(|c| u64::from_le_bytes(*c))
+                    .collect())
+            }
             code => Err(code),
         }
     }
