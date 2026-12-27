@@ -185,11 +185,11 @@ impl ModuleState {
             return;
         }
         s.begin(SECTION);
-        for (module, game, len) in self.entries() {
+        for (module, instance, len) in self.entries() {
             let owners: Vec<&Block> = self
                 .blocks
                 .iter()
-                .filter(|b| b.module == module && (b.slot == GAME_OWNER) == game)
+                .filter(|b| b.module == module && (b.slot != GAME_OWNER) == instance)
                 .filter(|b| b.words.len() == len)
                 .collect();
             s.u16(module);
@@ -209,10 +209,8 @@ impl ModuleState {
     fn entries(&self) -> Vec<(u16, bool, usize)> {
         let mut out: Vec<(u16, bool, usize)> = Vec::new();
         for b in &self.blocks {
-            let entry = (b.module, b.slot == GAME_OWNER, b.words.len());
-            let rank = |e: &(u16, bool, usize)| (e.0, !e.1, e.2);
-            let at = out.partition_point(|e| rank(e) < rank(&entry));
-            if out.get(at) != Some(&entry) {
+            let entry = (b.module, b.slot != GAME_OWNER, b.words.len());
+            if let Err(at) = out.binary_search(&entry) {
                 out.insert(at, entry);
             }
         }
@@ -235,16 +233,12 @@ impl ModuleState {
                 let words = (0..len / 4)
                     .map(|_| r.u32())
                     .collect::<Option<Vec<u32>>>()?;
-                let at = self
+                let Err(at) = self
                     .blocks
-                    .partition_point(|b| (b.module, b.slot) < (module, slot));
-                if self
-                    .blocks
-                    .get(at)
-                    .is_some_and(|b| (b.module, b.slot) == (module, slot))
-                {
+                    .binary_search_by_key(&(module, slot), |b| (b.module, b.slot))
+                else {
                     return None;
-                }
+                };
                 self.blocks.insert(
                     at,
                     Block {
