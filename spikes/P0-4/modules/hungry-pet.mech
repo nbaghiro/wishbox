@@ -2,14 +2,14 @@ import { mechanic, param, need } from "@wishbox/mechanics";
 
 export default mechanic({
     name: "hungry-pet",
-    about: "The pet gets hungrier over time, and the hero feeds it by touching it",
+    about: "The pet gets hungrier over time and is fed when the hero touches it",
     attach: "instance",
     params: {
-        rate: param.stops([0.5, 1, 2], 1, "How fast the pet gets hungry"),
-        limit: param.stops([5, 10, 20], 10, "How much hunger it takes before the pet is hungry"),
+        rate: param.stops([2, 5, 10], 5, "How fast the pet gets hungry"),
+        threshold: param.stops([25, 50, 75], 50, "How hungry the pet is before it counts as hungry"),
     },
     needs: {
-        hunger: need.stat({ owner: "instance", access: ["read", "change", "set"], sign: "any" }),
+        hunger: need.stat({ owner: "instance", access: ["read", "change", "set"], sign: "any", most: 100 }),
         mood: need.machine({ states: ["fed", "hungry"], access: ["read", "set"] }),
         hero: need.selector({ returns: "instance", most: 1 }),
     },
@@ -21,28 +21,25 @@ export default mechanic({
     says: {},
 
     onStep(ctx, self) {
+        // An instance stat is addressed through the owner of the pet.
         const owner = ctx.owner(self);
-        const hunger = self.needs.hunger;
-        const limit = self.params.limit;
-        const now = ctx.stat.get(hunger, owner);
-        if (now < limit) {
-            ctx.stat.change(hunger, owner, ctx.math.min(self.params.rate * ctx.dt, limit - now));
-        }
-        if (ctx.stat.get(hunger, owner) >= limit && ctx.machine.is(self, self.needs.mood, "fed")) {
+        const hunger = ctx.stat.get(self.needs.hunger, owner);
+        const rise = ctx.math.min(self.params.rate * ctx.dt, 100 - hunger);
+        if (rise > 0) ctx.stat.change(self.needs.hunger, owner, rise);
+        if (ctx.machine.is(self, self.needs.mood, "fed") && hunger >= self.params.threshold) {
             ctx.machine.set(self, self.needs.mood, "hungry");
         }
     },
 
     onContact(ctx, self, contacts) {
         const hero = ctx.select(self, self.needs.hero);
-        let touched = false;
+        if (hero === null) return;
         for (const other of contacts) {
-            if (other === hero) touched = true;
-        }
-        if (hero === null || !touched) return;
-        ctx.stat.set(self.needs.hunger, ctx.owner(self), 0);
-        if (ctx.machine.is(self, self.needs.mood, "hungry")) {
-            ctx.machine.set(self, self.needs.mood, "fed");
+            if (other === hero) {
+                ctx.stat.set(self.needs.hunger, ctx.owner(self), 0);
+                ctx.machine.set(self, self.needs.mood, "fed");
+                return;
+            }
         }
     },
 });

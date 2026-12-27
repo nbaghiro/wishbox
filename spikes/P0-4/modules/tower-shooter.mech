@@ -1,5 +1,8 @@
 import { mechanic, param, state, need } from "@wishbox/mechanics";
 
+// The nearest foe is whatever the "foe" selector picks.
+// Shots are not removed here: the shot itself has to disappear when it hits or expires,
+// or the tower stops firing once the limit is reached.
 export default mechanic({
     name: "tower-shooter",
     about: "A tower that shoots at the nearest foe every so often",
@@ -20,22 +23,26 @@ export default mechanic({
     says: {},
 
     onStep(ctx, self) {
-        self.state.waited = self.state.waited + 1;
-        if (self.state.waited * ctx.dt < self.params.every) return;
+        if (self.state.waited * ctx.dt < self.params.every) {
+            self.state.waited = self.state.waited + 1;
+            if (self.state.waited * ctx.dt < self.params.every) return;
+        }
 
-        // With no foe in reach, the tower stays ready and fires as soon as one shows up.
+        // Loaded: stay ready until there is someone to shoot at.
         const foe = ctx.select(self, self.needs.foe);
         if (foe === null) return;
 
-        const here = ctx.pos(self);
-        const aim = ctx.vec.sub(ctx.pos(foe), here);
-        const distance = ctx.vec.length(aim);
+        const from = ctx.pos(self);
+        const toFoe = ctx.vec.sub(ctx.pos(foe), from);
+        const distance = ctx.vec.length(toFoe);
         if (distance <= 0) return;
 
-        const shot = ctx.spawn(self.needs.shot, here);
+        const shot = ctx.spawn(self.needs.shot, from);
         if (shot === null) return;
 
-        ctx.move.impulse(shot, ctx.vec.scale(aim, self.params.speed / distance));
+        // Fly straight at where the foe is now, long enough to get there and a second beyond.
+        const velocity = ctx.vec.scale(toFoe, self.params.speed / distance);
+        ctx.move.channel(shot, velocity, distance / self.params.speed + 1);
         self.state.waited = 0;
     },
 });

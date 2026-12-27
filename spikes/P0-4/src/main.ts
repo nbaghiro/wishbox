@@ -2,8 +2,9 @@
 // ported examples, k = 3 samples each with at most two repairs, and the real compiler judges each
 // answer. Calls run on the signed-in Claude subscription through `claude -p` (build-plan.md D27),
 // metered from its `total_cost_usd`. The first sample of each mechanic that compiles is kept in
-// ../modules/, and the tally goes to ../results/samples.json. Run with
-// `node spikes/P0-4/src/main.ts`.
+// ../modules/, and the tally goes to ../results/samples.json with the source of every attempt.
+// Run with `node spikes/P0-4/src/main.ts`; `--rejudge` makes no calls and judges the stored
+// attempts again with the current compiler, writing ../results/rejudged.json.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -185,6 +186,47 @@ interface Sample {
     ms: number[];
     capped: boolean;
     diagnostics: string[][];
+    sources: string[];
+}
+
+interface Tally {
+    first: number;
+    within: number;
+}
+
+function tally(samples: readonly Pick<Sample, "passed" | "attempts">[]): Tally {
+    return {
+        first: samples.filter((s) => s.passed && s.attempts === 1).length / samples.length,
+        within: samples.filter((s) => s.passed).length / samples.length,
+    };
+}
+
+function found(source: string): string[] {
+    return compiled(source).diagnostics.map((d) => `${String(d.line)}: ${d.message}`);
+}
+
+// A stored sample passes again when one of its attempts, in order, compiles now; it counts as
+// first try when that is its first attempt.
+function rejudge(): void {
+    const stored = JSON.parse(readFileSync(here("../results/samples.json"), "utf8")) as {
+        samples: Sample[];
+    };
+    const samples = stored.samples.map((s) => {
+        const diagnostics = s.sources.map(found);
+        const at = diagnostics.findIndex((d) => d.length === 0);
+        return {
+            mechanic: s.mechanic,
+            sample: s.sample,
+            passed: at >= 0,
+            attempts: at >= 0 ? at + 1 : s.attempts,
+            diagnostics,
+        };
+    });
+    const result = { judged: "the compiler as it stands", ...tally(samples), samples };
+    writeFileSync(here("../results/rejudged.json"), `${JSON.stringify(result, null, 4)}\n`);
+    process.stdout.write(
+        `rejudged: first try ${(result.first * 100).toFixed(0)}%, within two repairs ${(result.within * 100).toFixed(0)}%\n`,
+    );
 }
 
 function main(): void {
@@ -206,6 +248,7 @@ function main(): void {
                 ms: [],
                 capped: false,
                 diagnostics: [],
+                sources: [],
             };
             let prompt = `Write this mechanic.\n\n${m.ask}`;
             while (sample.attempts <= REPAIRS && !sample.passed) {
@@ -219,18 +262,17 @@ function main(): void {
                 sample.ms.push(answer.ms);
                 sample.attempts += 1;
                 const source = code(answer.text);
-                const found = compiled(source).diagnostics.map(
-                    (d) => `${String(d.line)}: ${d.message}`,
-                );
-                sample.diagnostics.push(found);
-                if (found.length === 0) {
+                const refused = found(source);
+                sample.sources.push(source);
+                sample.diagnostics.push(refused);
+                if (refused.length === 0) {
                     sample.passed = true;
                     if (!kept) {
                         writeFileSync(here(`../modules/${m.name}.mech`), source);
                         kept = true;
                     }
                 } else {
-                    prompt = `Write this mechanic.\n\n${m.ask}\n\nYou wrote:\n\n${source}\n\nThe compiler refused it:\n${found.join("\n")}\n\nAnswer with the whole fixed module.`;
+                    prompt = `Write this mechanic.\n\n${m.ask}\n\nYou wrote:\n\n${source}\n\nThe compiler refused it:\n${refused.join("\n")}\n\nAnswer with the whole fixed module.`;
                 }
             }
             samples.push(sample);
@@ -239,8 +281,7 @@ function main(): void {
             );
         }
     }
-    const first = samples.filter((s) => s.passed && s.attempts === 1).length / samples.length;
-    const within = samples.filter((s) => s.passed).length / samples.length;
+    const { first, within } = tally(samples);
     const usd = samples.reduce((n, s) => n + s.usd, 0);
     const result = {
         models: [...models],
@@ -260,4 +301,8 @@ function main(): void {
     );
 }
 
-main();
+if (process.argv.includes("--rejudge")) {
+    rejudge();
+} else {
+    main();
+}
