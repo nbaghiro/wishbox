@@ -62,6 +62,7 @@ struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
+    #[inline(never)]
     fn take(&mut self, n: usize) -> Result<&'a [u8], TapeError> {
         let end = self.at.checked_add(n).ok_or(TapeError::Truncated)?;
         let out = self.bytes.get(self.at..end).ok_or(TapeError::Truncated)?;
@@ -69,16 +70,20 @@ impl<'a> Reader<'a> {
         Ok(out)
     }
 
-    fn array<const N: usize>(&mut self) -> Result<[u8; N], TapeError> {
-        self.take(N)?.try_into().map_err(|_| TapeError::Truncated)
+    #[inline(never)]
+    fn fill(&mut self, out: &mut [u8]) -> Result<(), TapeError> {
+        out.copy_from_slice(self.take(out.len())?);
+        Ok(())
     }
 
     fn u8(&mut self) -> Result<u8, TapeError> {
-        Ok(u8::from_le_bytes(self.array()?))
+        Ok(self.take(1)?[0])
     }
 
     fn u32(&mut self) -> Result<u32, TapeError> {
-        Ok(u32::from_le_bytes(self.array()?))
+        let mut word = [0u8; 4];
+        self.fill(&mut word)?;
+        Ok(u32::from_le_bytes(word))
     }
 
     /// A record count, refused as truncated when its records can't fit in what's left.
@@ -90,6 +95,12 @@ impl<'a> Reader<'a> {
         }
         Ok(n)
     }
+}
+
+/// Appends bytes; kept out of line so `sim.wasm` carries one copy.
+#[inline(never)]
+fn put(out: &mut Vec<u8>, bytes: &[u8]) {
+    out.extend_from_slice(bytes);
 }
 
 fn index(n: usize) -> u32 {
@@ -218,84 +229,67 @@ impl Tape {
 
     /// The seats the tape covers: every seat with Pad bytes or an event, and at least one.
     fn seats(&self) -> usize {
-        let pads = self.steps.iter().map(|s| s.pads.len().div_ceil(PAD));
-        let events = self
-            .steps
-            .iter()
-            .flat_map(|s| &s.events)
-            .map(|e| usize::try_from(e.seat).map_or(SEATS_MAX, |n| n.saturating_add(1)));
-        pads.chain(events).max().unwrap_or(0).clamp(1, SEATS_MAX)
+        let mut seats = 1;
+        for s in &self.steps {
+            seats = seats.max(s.pads.len().div_ceil(PAD));
+            for e in &s.events {
+                seats = seats.max(usize::try_from(e.seat).map_or(SEATS_MAX, |n| n + 1));
+            }
+        }
+        seats.min(SEATS_MAX)
     }
 
-    /// Each seat's events and Pad changes. A Pad is kept only inside the seat's Pad window and
-    /// when it differs from the Pad in effect (abi-v1.md 11.3 rules 6 and 7).
-    fn streams(&self, seats: usize) -> Vec<Stream> {
-        let mut streams: Vec<(Stream, [u8; PAD], bool)> = (0..seats)
-            .map(|_| (Stream::default(), [0; PAD], false))
-            .collect();
+    /// One seat's stream as bytes. A Pad is kept only inside the seat's Pad window and when it
+    /// differs from the Pad in effect (abi-v1.md 11.3 rules 6 and 7).
+    fn write_stream(&self, seat: usize, out: &mut Vec<u8>) {
+        let (mut events, mut pads) = (Vec::new(), Vec::new());
+        let (mut event_count, mut pad_count) = (0u32, 0u32);
+        let mut last = [0u8; PAD];
+        let mut open = false;
         for (step, s) in (0u32..).zip(&self.steps) {
-            for e in &s.events {
-                let seat = usize::try_from(e.seat).unwrap_or(usize::MAX);
-                let Some((stream, _, open)) = streams.get_mut(seat) else {
-                    continue;
-                };
-                let kind = u8::try_from(e.kind).unwrap_or(0);
-                stream.events.push((step, kind, e.arg));
+            for e in s.events.iter().filter(|e| e.seat == index(seat)) {
+                put(&mut events, &step.to_le_bytes());
+                events.push(u8::try_from(e.kind).unwrap_or(0));
+                put(&mut events, &e.arg.to_le_bytes());
+                event_count += 1;
                 match e.kind {
-                    JOIN => *open = e.arg == 0,
-                    LEAVE => *open = false,
+                    JOIN => open = e.arg == 0,
+                    LEAVE => open = false,
                     _ => {}
                 }
             }
-            for ((stream, last, open), pad) in streams.iter_mut().zip(s.pads.as_chunks::<PAD>().0) {
-                if *open && pad != last {
-                    *last = *pad;
-                    stream.pads.push((step, *pad));
-                }
+            if let Some(pad) = s.pads.get(seat * PAD..(seat + 1) * PAD)
+                && open
+                && pad != last
+            {
+                last.copy_from_slice(pad);
+                put(&mut pads, &step.to_le_bytes());
+                put(&mut pads, pad);
+                pad_count += 1;
             }
         }
-        streams.into_iter().map(|(s, _, _)| s).collect()
+        put(out, &event_count.to_le_bytes());
+        out.append(&mut events);
+        put(out, &pad_count.to_le_bytes());
+        out.append(&mut pads);
     }
 
     /// The canonical Tape v1 bytes, with no end fields.
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
-        self.encode_with_end(&(None, None))
-    }
-
-    /// The canonical Tape v1 bytes, with the final hash and the outcome when given.
-    #[must_use]
-    fn encode_with_end(&self, end: &TapeEnd) -> Vec<u8> {
         let seats = self.seats();
         let mut out = Vec::new();
-        out.extend_from_slice(&TAPE_MAGIC);
-        out.extend_from_slice(&TAPE_VERSION.to_le_bytes());
-        out.extend_from_slice(&ABI_VERSION.to_le_bytes());
-        out.extend_from_slice(&self.sim_hash);
-        out.extend_from_slice(&self.seed.to_le_bytes());
+        put(&mut out, &TAPE_MAGIC);
+        put(&mut out, &TAPE_VERSION.to_le_bytes());
+        put(&mut out, &ABI_VERSION.to_le_bytes());
+        put(&mut out, &self.sim_hash);
+        put(&mut out, &self.seed.to_le_bytes());
         out.push(u8::try_from(seats).unwrap_or(0));
-        out.extend_from_slice(&index(self.steps.len()).to_le_bytes());
-        for s in self.streams(seats) {
-            out.extend_from_slice(&index(s.events.len()).to_le_bytes());
-            for (step, kind, arg) in s.events {
-                out.extend_from_slice(&step.to_le_bytes());
-                out.push(kind);
-                out.extend_from_slice(&arg.to_le_bytes());
-            }
-            out.extend_from_slice(&index(s.pads.len()).to_le_bytes());
-            for (step, pad) in s.pads {
-                out.extend_from_slice(&step.to_le_bytes());
-                out.extend_from_slice(&pad);
-            }
+        put(&mut out, &index(self.steps.len()).to_le_bytes());
+        for seat in 0..seats {
+            self.write_stream(seat, &mut out);
         }
-        let (final_hash, outcome) = end;
-        out.push(u8::from(final_hash.is_some()) | (u8::from(outcome.is_some()) << 1));
-        if let Some(hash) = final_hash {
-            out.extend_from_slice(hash);
-        }
-        for record in outcome.iter().flatten() {
-            out.extend_from_slice(record);
-        }
+        out.push(0);
         out
     }
 
@@ -303,7 +297,7 @@ impl Tape {
     ///
     /// When the bytes aren't one canonical Tape v1.
     pub fn decode(b: &[u8]) -> Result<Tape, TapeError> {
-        Tape::decode_with_end(b).map(|(tape, _)| tape)
+        Tape::decode_checked(b, None).map(|(tape, _)| tape)
     }
 
     /// Decodes a tape and checks it against a loaded game as `trace` does (abi-v1.md 11.6):
@@ -313,14 +307,7 @@ impl Tape {
     ///
     /// The first check the bytes fail.
     pub fn decode_for(b: &[u8], game: &Game) -> Result<(Tape, TapeEnd), TapeError> {
-        let decoded = Tape::decode_with_end(b)?;
-        if b.get(50) != Some(&game.seat_capacity()) || decoded.0.seed != game.seed() {
-            return Err(TapeError::Header);
-        }
-        if decoded.0.sim_hash != game.sim_hash() {
-            return Err(TapeError::Recipe);
-        }
-        Ok(decoded)
+        Tape::decode_checked(b, Some(game))
     }
 
     /// Each seat's outcome record once the game's round has ended (abi-v1.md 11.1), in the
@@ -330,12 +317,8 @@ impl Tape {
         game.seat_results()
     }
 
-    /// Decodes a tape with its optional end.
-    ///
-    /// # Errors
-    ///
-    /// When the bytes aren't one canonical Tape v1.
-    pub fn decode_with_end(b: &[u8]) -> Result<(Tape, TapeEnd), TapeError> {
+    /// Decodes a tape with its optional end, checked against `game` when there's one.
+    fn decode_checked(b: &[u8], game: Option<&Game>) -> Result<(Tape, TapeEnd), TapeError> {
         let mut r = Reader { bytes: b, at: 0 };
         if r.take(4)? != TAPE_MAGIC {
             return Err(TapeError::BadMagic);
@@ -349,8 +332,11 @@ impl Tape {
             rule,
         };
         let abi = r.u32()?;
-        let sim_hash = r.array::<32>()?;
-        let seed = u64::from_le_bytes(r.array()?);
+        let mut sim_hash = [0u8; 32];
+        r.fill(&mut sim_hash)?;
+        let mut seed = [0u8; 8];
+        r.fill(&mut seed)?;
+        let seed = u64::from_le_bytes(seed);
         let seats = usize::from(r.u8()?);
         let steps = r.u32()?;
         if abi != ABI_VERSION || !(1..=SEATS_MAX).contains(&seats) {
@@ -363,7 +349,10 @@ impl Tape {
                 s.events.push((r.u32()?, r.u8()?, r.u32()?));
             }
             for _ in 0..r.count(20)? {
-                s.pads.push((r.u32()?, r.array()?));
+                let step = r.u32()?;
+                let mut pad = [0u8; PAD];
+                r.fill(&mut pad)?;
+                s.pads.push((step, pad));
             }
             check_stream(seat, &s, steps)?;
             streams.push(s);
@@ -375,14 +364,19 @@ impl Tape {
         let final_hash = if flags & 1 == 0 {
             None
         } else {
-            Some(r.array::<32>()?)
+            let mut hash = [0u8; 32];
+            r.fill(&mut hash)?;
+            Some(hash)
         };
         let outcome = if flags & 2 == 0 {
             None
         } else {
-            let records = (0..seats)
-                .map(|_| r.array::<8>())
-                .collect::<Result<Vec<_>, _>>()?;
+            let mut records = Vec::with_capacity(seats);
+            for _ in 0..seats {
+                let mut record = [0u8; 8];
+                r.fill(&mut record)?;
+                records.push(record);
+            }
             if let Some(n) = records.iter().position(|o| o[3] != 0) {
                 return Err(canonical(index(n), 8));
             }
@@ -390,6 +384,14 @@ impl Tape {
         };
         if r.at != b.len() {
             return Err(TapeError::Trailing);
+        }
+        if let Some(g) = game {
+            if usize::from(g.seat_capacity()) != seats || g.seed() != seed {
+                return Err(TapeError::Header);
+            }
+            if g.sim_hash() != sim_hash {
+                return Err(TapeError::Recipe);
+            }
         }
         let tape = Tape {
             seed,

@@ -532,25 +532,31 @@ impl SimHost {
             }
             if let Some(expected) = outcome {
                 let got = sim::Tape::outcome_of(g).unwrap_or_default();
-                match (0..expected.len()).find(|&n| got.get(n) != expected.get(n)) {
-                    None => flags |= 2,
-                    Some(seat) if code == status::OK => {
-                        let seat = u32::try_from(seat).unwrap_or(u32::MAX);
-                        (code, detail) = (status::TAPE_OUTCOME | (seat << 16), [seat, 0, 0]);
-                    }
-                    Some(_) => {}
+                let mut seat = 0;
+                while got.get(seat).is_some_and(|r| expected.get(seat) == Some(r)) {
+                    seat += 1;
+                }
+                if seat == expected.len() {
+                    flags |= 2;
+                } else if code == status::OK {
+                    let seat = u32::try_from(seat).unwrap_or(u32::MAX);
+                    (code, detail) = (status::TAPE_OUTCOME | (seat << 16), [seat, 0, 0]);
                 }
             }
         }
         let steps_run = u32::try_from((trace.len() - TRACE_HEADER) / 8).unwrap_or(u32::MAX);
-        let fault = g.fault();
-        trace[0..4].copy_from_slice(&code.to_le_bytes());
-        trace[4..8].copy_from_slice(&steps_run.to_le_bytes());
-        trace[8] = u8::try_from(stop).unwrap_or(0);
-        trace[9] = flags;
-        trace[10..12].copy_from_slice(&fault.map_or(0, |f| f.kind as u16).to_le_bytes());
-        let fault_step = if fault.is_some() { g.current_step() } else { 0 };
-        trace[12..16].copy_from_slice(&fault_step.to_le_bytes());
+        let (fault_kind, fault_step) = g
+            .fault()
+            .map_or((0, 0), |f| (f.kind as u32, g.current_step()));
+        let words = [
+            code,
+            steps_run,
+            (stop & 0xFF) | (u32::from(flags) << 8) | (fault_kind << 16),
+            fault_step,
+        ];
+        for (at, word) in trace.as_chunks_mut::<4>().0.iter_mut().zip(words) {
+            *at = word.to_le_bytes();
+        }
         trace[24..56].copy_from_slice(&end);
         let wrote = self.write(out, &trace);
         if wrote != status::OK {
