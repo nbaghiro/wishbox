@@ -477,12 +477,12 @@ mod surface {
         };
         assert_eq!(
             call(&[Op::Load(0), num(-START)], 11),
-            (Stop::Outcome, Status::Lost, 0.0),
+            (Stop::Ended, Status::Lost, 0.0),
             "a change down to zero"
         );
         assert_eq!(
             call(&[Op::Load(0), num(0.0)], 12),
-            (Stop::Outcome, Status::Lost, 0.0),
+            (Stop::Ended, Status::Lost, 0.0),
             "a set to zero"
         );
         assert_eq!(

@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod spike {
     use script::{FUEL_PER_STEP, Module, Scripts, VerifyError, api_registry, encode, verify};
-    use sim::{Fault, FaultKind, Game, Stop};
+    use sim::{Fault, FaultKind, Game, Status, Stop};
     use std::collections::BTreeMap;
     use std::fmt::Write as _;
     use std::io::Write as _;
@@ -914,6 +914,16 @@ mod spike {
         }
     }
 
+    /// build-plan.md 3.5: a call that sets `time` from 1000 to at or below zero raises
+    /// `stat-zero` as `change-stat` does, so the skeleton's rule loses and ends the round.
+    fn zero_ends(value: f64) -> (Stop, Status) {
+        if value <= 0.0 {
+            (Stop::Ended, Status::Lost)
+        } else {
+            (Stop::Completed, Status::Playing)
+        }
+    }
+
     #[test]
     fn compiled_code_computes_what_the_subset_says() {
         let mut wrong = String::new();
@@ -929,7 +939,12 @@ mod spike {
             let mut g = Game::load(&schema::to_binary(&recipe).unwrap(), 1).unwrap();
             g.seat_event(0, sim::JOIN, 0).unwrap();
             let run = g.step_with(1, &mut s);
-            assert_eq!(run.stop, Stop::Completed, "{name}: {:?}", g.fault());
+            assert_eq!(
+                (run.stop, g.status()),
+                zero_ends(expected),
+                "{name}: {:?}",
+                g.fault()
+            );
             let got = g.stat_value(0, 0).unwrap();
             if (got - expected).abs() > 1e-9 {
                 writeln!(wrong, "{name}: {got}, not {expected}").unwrap();
@@ -985,7 +1000,12 @@ mod spike {
             let mut g = game(1);
             g.seat_event(0, sim::JOIN, 0).unwrap();
             let run = g.step_with(1, &mut s);
-            assert_eq!(run.stop, Stop::Completed, "{name}: {:?}", g.fault());
+            assert_eq!(
+                (run.stop, g.status()),
+                zero_ends(expected),
+                "{name}: {:?}",
+                g.fault()
+            );
             let got = g.stat_value(0, 0).unwrap();
             if (got - expected).abs() > 1e-9 {
                 writeln!(wrong, "{name}: {got}, not {expected}").unwrap();
