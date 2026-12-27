@@ -179,7 +179,10 @@ describe("the subset compiles", () => {
             self.state.who = touching[0];
         }
         self.state.x = total;`,
-                { state: STATE },
+                {
+                    state: STATE,
+                    reads: `{ field: "position", of: "self" }, { field: "contacts", of: "self" }`,
+                },
             ),
         );
     });
@@ -281,6 +284,7 @@ describe("the subset compiles", () => {
             mech({
                 inputs: `"left", "jump"`,
                 state: STATE,
+                reads: `{ field: "position", of: "self" }, { field: "grid", of: "self" }`,
                 handlers: `    onInput(ctx, self, action) {
         const dir = ctx.grid.dirOf(action);
         const cell = ctx.grid.cellOf(self);
