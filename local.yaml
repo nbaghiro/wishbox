@@ -1,0 +1,11 @@
+# Local hostnames for this repo, served at http://<name>.localhost by ~/Documents/code/dev-proxy.
+# The ports are the block in build-plan.md O16. After changing this file, run:
+#   node ~/Documents/code/dev-proxy/sync.mjs
+name: wishbox
+hosts:
+    wishbox: 8470 # apps/web, the kid-facing app
+    api.wishbox: 8472 # apps/server, turns and SSE
+    design.wishbox: 8471 # the design explorer, served from the design scratchpad by its own server
+    storage.wishbox: 8475 # object storage console (infra/compose.yaml)
+    mail.wishbox: 8477 # Mailpit (infra/compose.yaml)
+    studio.wishbox: 8479 # Drizzle Studio

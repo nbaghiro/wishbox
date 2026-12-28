@@ -1,0 +1,5 @@
+#!/bin/sh
+# Commit messages carry no co-author or tool attribution trailer (CLAUDE.md, Commits).
+set -eu
+
+! grep -qiE '^(co-authored-by|generated-by|signed-off-by: claude)' "$1"

@@ -47,6 +47,12 @@ oracles above and every crate and tool manifest. The manifests stay outside the 
 crates and dependencies go to founder review (build-plan.md 7.2), and the guard checks every lint
 table and rejects a manifest that turns off a test target.
 
+## Commits
+
+One line, imperative and specific, no body. A unit's commits start with its id (`P0-5: ...`);
+plan, doc and tooling commits have no prefix. No `Co-Authored-By` line or other attribution,
+whoever writes the commit: `.githooks/commit-msg` rejects one, and `--no-verify` is never used.
+
 ## Code
 
 - One longer file per concept, one entry file per crate or package, at most one level of feature

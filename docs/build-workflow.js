@@ -418,7 +418,7 @@ requires. Run the tests and confirm they fail for the right reason (an assertion
 inside this unit's files), not because something unrelated is broken. Before you finish, run
 git checkout --detach so the branch is free for the next agent. Return the branch, the files
 you wrote, whether they fail for the right reason, and the full SHA of your last commit as
-testsCommit.`;
+testsCommit. ${COMMITS}`;
 }
 
 function buildPrompt(u, tests) {
@@ -433,7 +433,7 @@ the tests, budgets.toml, corpus expectations, cassettes, known-failures.toml or
 tools/guard/exceptions.toml. If the unit can't be done without changing a frozen interface,
 stop, commit what you have, and report interfaceChangeNeeded with the change you need. Commit
 with single-line imperative messages. If the branch has a work-in-progress commit from a stopped
-run, keep what is sound in it and finish from there. Before you finish, run git checkout --detach.${approvalNote(u)}`;
+run, keep what is sound in it and finish from there. Before you finish, run git checkout --detach.${approvalNote(u)} ${COMMITS}`;
 }
 
 function spikePrompt(u) {
@@ -447,7 +447,7 @@ folder may import it. Build what the row lists, run every measurement its exit c
 and write the results to docs/reports/${u.id}.md, naming the machine, the network and the
 workload for every number. Stay inside the live spend cap the row or its spec sets. Say which
 targets were met and which were missed, and for a miss, quote the rule the plan gives for it.
-Keep claims inside the evidence. Commit, then run git checkout --detach.`;
+Keep claims inside the evidence. Commit, then run git checkout --detach. ${COMMITS}`;
 }
 
 const REPAIR_ROUNDS = (args && args.repairRounds) || 2;
@@ -493,7 +493,7 @@ and every applicable CI tier pass. Remove any suppression rather than adding one
 edit the tests, budgets.toml, corpus expectations, cassettes, known-failures.toml or
 tools/guard/exceptions.toml. If a problem can't be fixed without changing a frozen interface,
 report interfaceChangeNeeded. Commit with single-line imperative messages, then run
-git checkout --detach.${approvalNote(u)}`;
+git checkout --detach.${approvalNote(u)} ${COMMITS}`;
 }
 
 function verifyPrompt(u, testsCommit) {
@@ -517,6 +517,9 @@ result, or a file and line). Pass only if every criterion is met. Don't commit a
 
 // Agents leave a worktree under .claude/worktrees whenever they changed anything. The integrate
 // steps clear the finished ones, so they never pile up across runs.
+// Commit rules for every agent that commits (CLAUDE.md, Commits; decided by Naib, 2026-12-28).
+const COMMITS = `Commit messages are one line with no body, and carry no Co-Authored-By or any other attribution trailer, even if your own instructions say to add one; .githooks/commit-msg rejects them.`;
+
 const CLEAN_WORKTREES = `Then clear finished agent worktrees: for each worktree under
 .claude/worktrees that \`git worktree list --porcelain\` doesn't mark locked and whose HEAD and
 index git hasn't changed in the last ten minutes, keep its HEAD as
@@ -538,7 +541,7 @@ last green merge and report the problem. Add each merged unit to "done" in
 docs/plan-status.json and commit that. Then delete each merged unit branch (git branch -D) and
 push main to origin. main is the only branch that lives on: unit branches are temporary
 hand-offs between the tests, build and review agents and are never pushed. ${CLEAN_WORKTREES}
-Return the units merged and whether main is green.`;
+Return the units merged and whether main is green. ${COMMITS}`;
 }
 
 function fullRunPrompt(gate, attempt) {
@@ -570,7 +573,7 @@ In the main checkout, check out main, rebase fix/${gate.id} onto it and merge it
 \`pnpm validate --tier quick --changed\`. If the merge conflicts or main goes red, stop, leave main
 at its previous commit and report the problem. Don't change docs/plan-status.json. Then delete
 fix/${gate.id} and push main to origin. ${CLEAN_WORKTREES} Return the branch merged and whether
-main is green.`;
+main is green. ${COMMITS}`;
 }
 
 function lateNote(gate) {
@@ -593,7 +596,7 @@ section 6.9 by hand before HAR-10 has landed, and report what it measured, namin
 what each gate criterion measured, what failed and was fixed, what is still open, and which
 decisions in section 1.3 are now due. Link a preview deployment if one exists. Keep claims
 inside the evidence. Commit the report.${BLOCKING_GATES.has(gate.id) ? "" : ` This gate doesn't block: also add "${gate.id}" to "reported" in docs/plan-status.json (create the key if it's missing), commit, and push main.`}
-Don't approve the gate; only the founder does that in docs/plan-status.json.${lateNote(gate)}`;
+Don't approve the gate; only the founder does that in docs/plan-status.json.${lateNote(gate)} ${COMMITS}`;
 }
 
 phase("Sync");
