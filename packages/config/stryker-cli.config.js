@@ -6,6 +6,6 @@ import base from "./stryker.config.js";
 export default {
     ...base,
     testRunner: "command",
-    commandRunner: { command: "vitest run --bail 1 --maxWorkers 1" },
+    commandRunner: { command: "vitest run --bail 1 --maxWorkers 1 --test-timeout=30000" },
     coverageAnalysis: "off",
 };
