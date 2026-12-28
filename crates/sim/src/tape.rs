@@ -300,6 +300,15 @@ impl Tape {
         Tape::decode_checked(b, None).map(|(tape, _)| tape)
     }
 
+    /// Decodes a tape with its optional end: the final hash and the seats' outcome records.
+    ///
+    /// # Errors
+    ///
+    /// When the bytes aren't one canonical Tape v1.
+    pub fn decode_with_end(b: &[u8]) -> Result<(Tape, TapeEnd), TapeError> {
+        Tape::decode_checked(b, None)
+    }
+
     /// Decodes a tape and checks it against a loaded game as `trace` does (abi-v1.md 11.6):
     /// the ABI version, seat capacity and seed (`Header`), then the sim hash (`Recipe`).
     ///
