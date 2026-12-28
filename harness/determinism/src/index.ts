@@ -4,6 +4,8 @@ import { loadSim } from "@wishbox/engine";
 import type { Recipe } from "@wishbox/spec";
 import { traceInBrowser } from "./browser.ts";
 import { traceNative } from "./native.ts";
+import { traceInWebView } from "./webview.ts";
+import { traceInWorkerd } from "./workerd.ts";
 
 export type Target =
     | "native-x86_64"
@@ -65,12 +67,10 @@ async function run(
         case "webkit":
             return traceInBrowser(target, jobs);
         case "workerd":
-            throw new Error(
-                "workerd refuses WebAssembly.compile on bytes, and @wishbox/engine has no way to take a compiled module yet",
-            );
+            return traceInWorkerd(jobs);
         case "ios-wkwebview":
         case "android-webview":
-            throw new Error(`the ${target} app isn't built yet`);
+            return traceInWebView(target, jobs);
     }
 }
 

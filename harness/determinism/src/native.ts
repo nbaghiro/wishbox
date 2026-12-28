@@ -24,8 +24,33 @@ function triple(arch: Arch): string {
     throw new Error(`no native host target for ${process.platform}`);
 }
 
-function run(command: string, args: readonly string[]): void {
-    const done = spawnSync(command, args, { cwd: root, encoding: "utf8", timeout: 1_800_000 });
+const host: Arch = process.arch === "arm64" ? "aarch64" : "x86_64";
+
+// On Linux the other architecture is cross-built with its GNU toolchain and runs under qemu-user
+// through binfmt, with that toolchain's libraries as the loader prefix. macOS builds both with
+// its own toolchain, and Apple Silicon runs x86-64 under Rosetta 2.
+function cross(arch: Arch): NodeJS.ProcessEnv {
+    if (process.platform !== "linux" || arch === host) {
+        return {};
+    }
+    const triple = `${arch}-unknown-linux-gnu`.toUpperCase().replaceAll("-", "_");
+    return {
+        [`CARGO_TARGET_${triple}_LINKER`]: `${arch}-linux-gnu-gcc`,
+        QEMU_LD_PREFIX: `/usr/${arch}-linux-gnu`,
+    };
+}
+
+function compiler(arch: Arch): string {
+    return process.platform === "linux" && arch !== host ? `${arch}-linux-gnu-gcc` : "cc";
+}
+
+function run(command: string, args: readonly string[], env: NodeJS.ProcessEnv = {}): void {
+    const done = spawnSync(command, args, {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 1_800_000,
+        env: { ...process.env, ...env },
+    });
     if (done.error !== undefined) {
         throw done.error;
     }
@@ -43,20 +68,24 @@ function runner(arch: Arch): string {
         return found;
     }
     const target = triple(arch);
-    run("cargo", [
-        "build",
-        "--release",
-        "--locked",
-        "--manifest-path",
-        join(root, "crates/engine/Cargo.toml"),
-        "--target",
-        target,
-    ]);
+    run(
+        "cargo",
+        [
+            "build",
+            "--release",
+            "--locked",
+            "--manifest-path",
+            join(root, "crates/engine/Cargo.toml"),
+            "--target",
+            target,
+        ],
+        cross(arch),
+    );
     const lib = join(root, "target", target, "release");
     const exe = join(lib, "wishbox-trace");
     const flags =
         process.platform === "darwin" ? ["-arch", arch === "aarch64" ? "arm64" : arch] : [];
-    run("cc", [
+    run(compiler(arch), [
         ...flags,
         "-std=c11",
         "-O2",
@@ -104,7 +133,7 @@ export async function traceNative(
         const input = join(dir, "jobs.bin");
         const output = join(dir, "results.bin");
         writeFileSync(input, await encodeJobs(jobs));
-        run(exe, [input, output]);
+        run(exe, [input, output], cross(arch));
         const bytes = readFileSync(output);
         let at = 0;
         const next = (): number => {

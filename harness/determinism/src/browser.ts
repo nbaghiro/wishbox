@@ -7,11 +7,11 @@ import { fileURLToPath } from "node:url";
 import { chromium, firefox, webkit, type BrowserType } from "playwright";
 import { createServer, type Plugin } from "vite";
 import type { TraceJob, TraceResult } from "./index.ts";
-import type { PageJob, PageRun } from "./page.ts";
+import { fromPageRun, toPageJobs, type PageRun } from "./jobs.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-interface Served {
+export interface Served {
     readonly url: string;
     readonly run: Promise<{ runtime: string; results: TraceResult[] }>;
     fail(error: Error): void;
@@ -30,15 +30,9 @@ function body(request: IncomingMessage): Promise<string> {
 }
 
 // Serves the page for `jobs` on 127.0.0.1, from the first free port at or after 8480.
-async function serve(jobs: readonly TraceJob[]): Promise<Served> {
+export async function serve(jobs: readonly TraceJob[]): Promise<Served> {
     const host = "127.0.0.1";
-    const payload = JSON.stringify(
-        jobs.map((job): PageJob => ({
-            recipe: job.recipe,
-            seed: job.seed.toString(),
-            tape: Buffer.from(job.tape).toString("base64"),
-        })),
-    );
+    const payload = JSON.stringify(toPageJobs(jobs));
     let settle: { done: (run: PageRun) => void; fail: (error: Error) => void } | undefined;
     const posted = new Promise<PageRun>((done, fail) => {
         settle = { done, fail };
@@ -79,18 +73,7 @@ async function serve(jobs: readonly TraceJob[]): Promise<Served> {
         await server.close();
         throw new Error("the page server has no port");
     }
-    const run = posted.then((page) => {
-        if (page.error !== undefined) {
-            throw new Error(`the page failed: ${page.error}`);
-        }
-        return {
-            runtime: page.runtime,
-            results: page.results.map((r): TraceResult => ({
-                status: r.status,
-                out: new Uint8Array(Buffer.from(r.out, "base64")),
-            })),
-        };
-    });
+    const run = posted.then((page) => fromPageRun(page, "the page"));
     return {
         url: `http://${host}:${String(address.port)}/`,
         run,
