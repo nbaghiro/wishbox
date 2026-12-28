@@ -109,7 +109,7 @@ pub fn engine::Game::seat_capacity(&self) -> u32
 pub fn engine::Game::seat_event(&mut self, u32, u32, u32) -> u32
 pub fn engine::Game::snapshot(&self) -> alloc::vec::Vec<u8>
 pub fn engine::Game::step(&mut self, u32) -> u32
-pub fn engine::Game::trace(&mut self, &[u8]) -> core::result::Result<alloc::vec::Vec<u64>, u32>
+pub fn engine::Game::trace(&mut self, &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, u32>
 impl core::clone::Clone for engine::Game
 pub fn engine::Game::clone(&self) -> Self
 impl core::cmp::PartialEq for engine::Game

@@ -1008,3 +1008,17 @@ statement = "trace sets flag bit 1 and returns Ok when a tape's outcome equals t
 source = "spec/abi-v1.md 11.1, 11.6"
 test = "crates/engine/src/sim.rs"
 name = "stops_a_trace_at_the_round_end_and_checks_the_outcome"
+
+[[invariant]]
+id = "P0-5.native-trace"
+statement = "The native host's Game::trace returns the TraceOut of a fresh game's replay, returns TraceNotFresh on a game that has stepped, and on a wrong final hash still returns the TraceOut with every step's hash"
+source = "spec/abi-v1.md 11.6, 15 ABI-27"
+test = "crates/engine/src/native.rs"
+name = "runs_a_game_natively"
+
+[[invariant]]
+id = "P0-5.native-outcome"
+statement = "The native host's Game::trace sets flag bit 1 on a matching outcome, and on a wrong one returns the TraceOut with TapeOutcome and every step's hash"
+source = "spec/abi-v1.md 11.6"
+test = "crates/engine/src/native.rs"
+name = "traces_an_outcome_natively"

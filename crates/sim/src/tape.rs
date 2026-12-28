@@ -35,7 +35,7 @@ pub struct Tape {
 }
 
 /// Why a tape's bytes were refused. `rule` numbers the canonical form of abi-v1.md 11.3, and
-/// `record` counts a seat's events first, then its Pad records.
+/// `record` is the index in the seat's events or, for a Pad rule, in its Pad records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TapeError {
     BadMagic,
@@ -167,15 +167,14 @@ fn check_stream(seat: usize, s: &Stream, steps: u32) -> Result<(), TapeError> {
     let mut last = [0u8; PAD];
     let mut previous = None;
     for (n, &(step, pad)) in s.pads.iter().enumerate() {
-        let record = s.events.len() + n;
         if step >= steps {
-            return Err(fail(record, 2));
+            return Err(fail(n, 2));
         }
         if previous.is_some_and(|p| step <= p) || pad == last {
-            return Err(fail(record, 6));
+            return Err(fail(n, 6));
         }
         if step < window.0 || step >= window.1 {
-            return Err(fail(record, 7));
+            return Err(fail(n, 7));
         }
         previous = Some(step);
         last = pad;
@@ -298,15 +297,6 @@ impl Tape {
     /// When the bytes aren't one canonical Tape v1.
     pub fn decode(b: &[u8]) -> Result<Tape, TapeError> {
         Tape::decode_checked(b, None).map(|(tape, _)| tape)
-    }
-
-    /// Decodes a tape with its optional end: the final hash and the seats' outcome records.
-    ///
-    /// # Errors
-    ///
-    /// When the bytes aren't one canonical Tape v1.
-    pub fn decode_with_end(b: &[u8]) -> Result<(Tape, TapeEnd), TapeError> {
-        Tape::decode_checked(b, None)
     }
 
     /// Decodes a tape and checks it against a loaded game as `trace` does (abi-v1.md 11.6):

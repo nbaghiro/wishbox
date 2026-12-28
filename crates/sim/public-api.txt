@@ -1420,7 +1420,6 @@ pub sim::Tape::steps: alloc::vec::Vec<sim::TapeStep>
 impl sim::Tape
 pub fn sim::Tape::decode(&[u8]) -> core::result::Result<sim::Tape, sim::TapeError>
 pub fn sim::Tape::decode_for(&[u8], &sim::Game) -> core::result::Result<(sim::Tape, (core::option::Option<[u8; 32]>, core::option::Option<alloc::vec::Vec<[u8; 8]>>)), sim::TapeError>
-pub fn sim::Tape::decode_with_end(&[u8]) -> core::result::Result<(sim::Tape, (core::option::Option<[u8; 32]>, core::option::Option<alloc::vec::Vec<[u8; 8]>>)), sim::TapeError>
 pub fn sim::Tape::encode(&self) -> alloc::vec::Vec<u8>
 pub fn sim::Tape::new(&sim::Game) -> sim::Tape
 pub fn sim::Tape::outcome_of(&sim::Game) -> core::option::Option<alloc::vec::Vec<[u8; 8]>>

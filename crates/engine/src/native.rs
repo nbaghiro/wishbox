@@ -19,11 +19,10 @@ fn stage(host: &mut SimHost, bytes: &[u8]) {
     host.io[..bytes.len()].copy_from_slice(bytes);
 }
 
-/// A loaded game, with the instance as it was loaded, which `trace` replays from.
+/// A loaded game.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Game {
     host: SimHost,
-    loaded: SimHost,
 }
 
 /// A binary recipe from recipe JSON, or why there's none.
@@ -54,10 +53,7 @@ impl Game {
     ///
     /// The `load` status.
     pub fn load(binary: &[u8], seed: u64) -> Result<Game, u32> {
-        loaded(binary, seed, 0).map(|host| Game {
-            loaded: host.clone(),
-            host,
-        })
+        loaded(binary, seed, 0).map(|host| Game { host })
     }
 
     #[must_use]
@@ -106,14 +102,14 @@ impl Game {
         self.host.restore_from(IO, snapshot.len())
     }
 
-    /// Each step's hash64 when the tape is replayed on the game as it was loaded (abi-v1.md
-    /// 11.6), which leaves the game at the tape's end.
+    /// The `TraceOut` of replaying a tape on this freshly loaded game (abi-v1.md 11.6), which
+    /// leaves the game at the tape's end. A `TraceOut` whose status is `TapeFinalHash` or
+    /// `TapeOutcome` still holds every step's hash.
     ///
     /// # Errors
     ///
-    /// The `trace` status when it isn't `Ok`.
-    pub fn trace(&mut self, tape: &[u8]) -> Result<Vec<u64>, u32> {
-        self.host = self.loaded.clone();
+    /// The `trace` status when no replay ran to a `TraceOut`, `TraceNotFresh` included.
+    pub fn trace(&mut self, tape: &[u8]) -> Result<Vec<u8>, u32> {
         stage(&mut self.host, tape);
         let out = Loc {
             buffer: Buffer::Io,
@@ -124,20 +120,18 @@ impl Game {
             .map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
             .min(MAX_TRACE_STEPS);
         let room = usize::try_from(steps).map_err(|_| status::BAD_ARG)? * 8 + TRACE_HEADER;
-        self.host.io.resize(out.offset + room, 0);
-        match self.host.trace(IO, tape.len(), out) {
-            status::OK => {
+        if self.host.io.len() < out.offset + room {
+            self.host.io.resize(out.offset + room, 0);
+        }
+        let code = self.host.trace(IO, tape.len(), out);
+        match code & 0xFFFF {
+            status::OK | status::TAPE_FINAL_HASH | status::TAPE_OUTCOME => {
                 let trace = &self.host.io[out.offset..];
                 let run = u32::from_le_bytes([trace[4], trace[5], trace[6], trace[7]]);
-                Ok(trace[TRACE_HEADER..]
-                    .as_chunks::<8>()
-                    .0
-                    .iter()
-                    .take(usize::try_from(run).unwrap_or(0))
-                    .map(|c| u64::from_le_bytes(*c))
-                    .collect())
+                let len = usize::try_from(run).map_err(|_| status::BAD_ARG)? * 8 + TRACE_HEADER;
+                Ok(trace[..len].to_vec())
             }
-            code => Err(code),
+            _ => Err(code),
         }
     }
 }
@@ -293,30 +287,79 @@ mod tests {
             pads: vec![0; 16],
         });
         let bytes = tape.encode();
+        assert_eq!(
+            g.trace(&bytes).map_err(|c| c & 0xFFFF),
+            Err(status::TRACE_NOT_FRESH)
+        );
         let mut straight = fresh.clone();
         straight.seat_event(0, sim::JOIN, 0).unwrap();
         straight.step(1);
-        assert_eq!(g.trace(&bytes), Ok(vec![straight.hash64()]));
-        assert_eq!(g.hash64(), straight.hash64());
         let mut t = Game::load(&bin, 7).unwrap();
-        assert_eq!(t.trace(&bytes), Ok(vec![straight.hash64()]));
+        let out = t.trace(&bytes).unwrap();
+        assert_eq!(out.len(), 56 + 8);
+        assert_eq!(out[..10], [0, 0, 0, 0, 1, 0, 0, 0, 0, 0]);
+        assert_eq!(out[24..56], straight.hash256());
+        assert_eq!(out[56..], straight.hash64().to_le_bytes());
         assert_eq!(t.hash64(), straight.hash64());
+        assert_eq!(
+            t.trace(&bytes).map_err(|c| c & 0xFFFF),
+            Err(status::TRACE_NOT_FRESH)
+        );
         let mut wrong = bytes.clone();
         wrong.pop();
         wrong.push(1);
         wrong.extend_from_slice(&[0; 32]);
+        let mismatch = Game::load(&bin, 7).unwrap().trace(&wrong).unwrap();
+        assert_eq!(mismatch.len(), 56 + 8);
         assert_eq!(
-            Game::load(&bin, 7)
-                .unwrap()
-                .trace(&wrong)
-                .map_err(|c| c & 0xFFFF),
-            Err(status::TAPE_FINAL_HASH)
+            u32::from_le_bytes(mismatch[..4].try_into().unwrap()) & 0xFFFF,
+            status::TAPE_FINAL_HASH
         );
+        assert_eq!(mismatch[9] & 1, 0);
+        assert_eq!(mismatch[56..], out[56..]);
         let mut other = Game::load(&bin, 7).unwrap();
         assert_eq!(other.trace(b"nope"), Err(status::TAPE_BAD_MAGIC));
         assert_eq!(Game::load(&[0; 4], 1), Err(status::RECIPE_BAD_MAGIC));
         assert!(recipe_binary("{").is_err());
         assert!(recipe_binary("{}").is_err());
+    }
+
+    #[test]
+    fn traces_an_outcome_natively() {
+        let bin = recipe_binary(WIN).unwrap();
+        let fresh = sim::Game::load(&bin, 7).unwrap();
+        let mut tape = sim::Tape::new(&fresh);
+        tape.steps.push(sim::TapeStep {
+            events: vec![sim::TapeEvent {
+                seat: 0,
+                kind: sim::JOIN,
+                arg: 0,
+            }],
+            pads: vec![0; 16],
+        });
+        let with_outcome = |result: u8| {
+            let mut bytes = tape.encode();
+            bytes.pop();
+            bytes.push(2);
+            bytes.extend_from_slice(&[result, 1, 0, 0, 0, 0, 0, 0]);
+            bytes
+        };
+        let won = Game::load(&bin, 7)
+            .unwrap()
+            .trace(&with_outcome(1))
+            .unwrap();
+        assert_eq!(won[..10], [0, 0, 0, 0, 1, 0, 0, 0, 2, 2]);
+        let lost = Game::load(&bin, 7)
+            .unwrap()
+            .trace(&with_outcome(2))
+            .unwrap();
+        assert_eq!(
+            u32::from_le_bytes(lost[..4].try_into().unwrap()) & 0xFFFF,
+            status::TAPE_OUTCOME
+        );
+        assert_eq!(lost[9] & 2, 0);
+        assert_eq!(lost.len(), 56 + 8);
+        assert_eq!(lost[56..], won[56..]);
     }
 
     #[test]
