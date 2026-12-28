@@ -19,7 +19,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
-const tiers = ["quick", "pre-commit", "commit", "nightly", "weekly", "release"];
+// The six tiers of section 6.9 and `devices`, which holds the WebView determinism suite and runs
+// nightly on GitHub-hosted phone runners and on the founder's Mac before each gate (decided
+// 2026-12-28).
+const tiers = ["quick", "pre-commit", "commit", "nightly", "devices", "weekly", "release"];
 
 function runnerPath(): string {
     const scripts = (
@@ -152,6 +155,8 @@ describe("pnpm validate (build-plan.md 6.10)", () => {
             ["--level", "quick"],
             ["--tier", "hourly"],
             ["--tier", "Quick"],
+            ["--tier", "device"],
+            ["--tier", "Devices"],
             ["--tier", "quick", "--fast"],
             ["--tier", "quick", "--changed", "--changed"],
             ["--tier", "quick", "--changed", "main"],
@@ -166,7 +171,16 @@ describe("pnpm validate (build-plan.md 6.10)", () => {
         expect(reports(dir)).toEqual([]);
     });
 
-    it("accepts each of the six tiers of section 6.9", () => {
+    it("names every tier in its usage", () => {
+        const { status, err } = validate(scratch(suite("a", ["quick"])), ["--tier", "hourly"]);
+        expect(status).toBe(2);
+        const usage = err.split("\n").find((line) => /usage/i.test(line)) ?? "";
+        for (const t of tiers) {
+            expect(usage, t).toMatch(new RegExp(`[<|]${t}[|>]`));
+        }
+    });
+
+    it("accepts each of the seven tiers", () => {
         const dir = scratch(tiers.map((t) => suite(t, [t])).join("\n"));
         for (const t of tiers) {
             const { status, err } = validate(dir, ["--tier", t]);
@@ -182,6 +196,7 @@ describe("pnpm validate (build-plan.md 6.10)", () => {
                 suite("first", ["quick", "commit"]),
                 suite("second", ["commit"]),
                 suite("nightly only", ["nightly"]),
+                suite("devices only", ["devices"]),
                 suite("third", ["weekly", "commit"]),
                 suite("quick only", ["quick"]),
             ].join("\n"),

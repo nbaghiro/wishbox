@@ -2,7 +2,10 @@
 //! the C header for the `wb_*` functions `abi.rs` exports from it. Never on the verdict path.
 
 use crate::review::ReviewHost;
-use crate::sim::{Buffer, Loc, SimHost, status};
+use crate::sim::{Buffer, Loc, SimHost, TRACE_HEADER, status};
+
+/// The largest `TraceOut` `Game::trace` makes room for, enough for about 16 million steps.
+const MAX_TRACE_BYTES: u32 = 1 << 27;
 
 const IO: Loc = Loc {
     buffer: Buffer::Io,
@@ -99,29 +102,38 @@ impl Game {
         self.host.restore_from(IO, snapshot.len())
     }
 
-    /// Each step's hash64 when the tape is replayed from the current state.
+    /// The `TraceOut` of replaying a tape on this freshly loaded game (abi-v1.md 11.6), which
+    /// leaves the game at the tape's end. A `TraceOut` whose status is `TapeFinalHash` or
+    /// `TapeOutcome` still holds every step's hash.
     ///
     /// # Errors
     ///
-    /// The `trace` status.
-    pub fn trace(&mut self, tape: &[u8]) -> Result<Vec<u64>, u32> {
+    /// The `trace` status when no replay ran to a `TraceOut`, `TraceNotFresh` included.
+    pub fn trace(&mut self, tape: &[u8]) -> Result<Vec<u8>, u32> {
         stage(&mut self.host, tape);
-        let room = 8 * tape.len() + 8;
         let out = Loc {
             buffer: Buffer::Io,
             offset: tape.len().next_multiple_of(16),
         };
-        self.host.io.resize(out.offset + room, 0);
-        self.host.io[out.offset..].fill(0);
-        match self.host.trace(IO, tape.len(), out) {
-            status::OK => Ok(self.host.io[out.offset..]
-                .as_chunks::<8>()
-                .0
-                .iter()
-                .map(|c| c.iter().rev().fold(0u64, |a, b| (a << 8) | u64::from(*b)))
-                .take_while(|h| *h != 0)
-                .collect()),
-            code => Err(code),
+        let mut code = self.host.trace(IO, tape.len(), out);
+        if code == status::NO_ROOM {
+            let r = self.host.report();
+            let need = u32::from_le_bytes([r[8], r[9], r[10], r[11]]).min(MAX_TRACE_BYTES);
+            let end = usize::try_from(need)
+                .ok()
+                .and_then(|n| n.checked_add(out.offset))
+                .ok_or(status::BAD_ARG)?;
+            self.host.io.resize(end, 0);
+            code = self.host.trace(IO, tape.len(), out);
+        }
+        match code & 0xFFFF {
+            status::OK | status::TAPE_FINAL_HASH | status::TAPE_OUTCOME => {
+                let trace = &self.host.io[out.offset..];
+                let run = u32::from_le_bytes([trace[4], trace[5], trace[6], trace[7]]);
+                let len = usize::try_from(run).map_err(|_| status::BAD_ARG)? * 8 + TRACE_HEADER;
+                Ok(trace[..len].to_vec())
+            }
+            _ => Err(code),
         }
     }
 }
@@ -266,20 +278,129 @@ mod tests {
         g.step(3);
         assert_eq!(g.restore(&snap), 0);
         assert_eq!(g.hash64(), at);
-        let mut tape = sim::Tape {
-            seed: 7,
-            sim_hash: sim::Game::load(&bin, 7).unwrap().sim_hash(),
-            steps: vec![],
-        };
+        let fresh = sim::Game::load(&bin, 7).unwrap();
+        let mut tape = sim::Tape::new(&fresh);
         tape.steps.push(sim::TapeStep {
-            events: vec![],
+            events: vec![sim::TapeEvent {
+                seat: 0,
+                kind: sim::JOIN,
+                arg: 0,
+            }],
             pads: vec![0; 16],
         });
-        assert_eq!(g.trace(&tape.encode()).map(|h| h.len()), Ok(1));
-        assert_eq!(g.trace(b"nope"), Err(status::TAPE_BAD_MAGIC));
+        let bytes = tape.encode();
+        assert_eq!(
+            g.trace(&bytes).map_err(|c| c & 0xFFFF),
+            Err(status::TRACE_NOT_FRESH)
+        );
+        let mut straight = fresh.clone();
+        straight.seat_event(0, sim::JOIN, 0).unwrap();
+        straight.step(1);
+        let mut t = Game::load(&bin, 7).unwrap();
+        let out = t.trace(&bytes).unwrap();
+        assert_eq!(out.len(), 56 + 8);
+        assert_eq!(out[..10], [0, 0, 0, 0, 1, 0, 0, 0, 0, 0]);
+        assert_eq!(out[24..56], straight.hash256());
+        assert_eq!(out[56..], straight.hash64().to_le_bytes());
+        assert_eq!(t.hash64(), straight.hash64());
+        assert_eq!(
+            t.trace(&bytes).map_err(|c| c & 0xFFFF),
+            Err(status::TRACE_NOT_FRESH)
+        );
+        let mut wrong = bytes.clone();
+        wrong.pop();
+        wrong.push(1);
+        wrong.extend_from_slice(&[0; 32]);
+        let mismatch = Game::load(&bin, 7).unwrap().trace(&wrong).unwrap();
+        assert_eq!(mismatch.len(), 56 + 8);
+        assert_eq!(
+            u32::from_le_bytes(mismatch[..4].try_into().unwrap()) & 0xFFFF,
+            status::TAPE_FINAL_HASH
+        );
+        assert_eq!(mismatch[9] & 1, 0);
+        assert_eq!(mismatch[56..], out[56..]);
+        let mut other = Game::load(&bin, 7).unwrap();
+        assert_eq!(other.trace(b"nope"), Err(status::TAPE_BAD_MAGIC));
         assert_eq!(Game::load(&[0; 4], 1), Err(status::RECIPE_BAD_MAGIC));
         assert!(recipe_binary("{").is_err());
         assert!(recipe_binary("{}").is_err());
+    }
+
+    #[test]
+    fn traces_an_outcome_natively() {
+        let bin = recipe_binary(WIN).unwrap();
+        let fresh = sim::Game::load(&bin, 7).unwrap();
+        let mut tape = sim::Tape::new(&fresh);
+        tape.steps.push(sim::TapeStep {
+            events: vec![sim::TapeEvent {
+                seat: 0,
+                kind: sim::JOIN,
+                arg: 0,
+            }],
+            pads: vec![0; 16],
+        });
+        let with_outcome = |result: u8| {
+            let mut bytes = tape.encode();
+            bytes.pop();
+            bytes.push(2);
+            bytes.extend_from_slice(&[result, 1, 0, 0, 0, 0, 0, 0]);
+            bytes
+        };
+        let won = Game::load(&bin, 7)
+            .unwrap()
+            .trace(&with_outcome(1))
+            .unwrap();
+        assert_eq!(won[..10], [0, 0, 0, 0, 1, 0, 0, 0, 2, 2]);
+        let lost = Game::load(&bin, 7)
+            .unwrap()
+            .trace(&with_outcome(2))
+            .unwrap();
+        assert_eq!(
+            u32::from_le_bytes(lost[..4].try_into().unwrap()) & 0xFFFF,
+            status::TAPE_OUTCOME
+        );
+        assert_eq!(lost[9] & 2, 0);
+        assert_eq!(lost.len(), 56 + 8);
+        assert_eq!(lost[56..], won[56..]);
+    }
+
+    // spec/abi-v1.md 11.6: the TraceOut holds 56 + 8 × steps bytes, so a long tape needs more
+    // than the io region `load` left.
+    #[test]
+    fn makes_room_for_a_long_trace_natively() {
+        let bin = recipe_binary(SKELETON).unwrap();
+        let fresh = sim::Game::load(&bin, 7).unwrap();
+        let mut tape = sim::Tape::new(&fresh);
+        let mut straight = fresh.clone();
+        straight.seat_event(0, sim::JOIN, 0).unwrap();
+        let mut hashes = Vec::new();
+        for n in 0..900u32 {
+            let mut pad = vec![0; 16];
+            pad[0] = 1;
+            pad[4] = u8::try_from(n % 200).unwrap();
+            straight.pads_mut().copy_from_slice(&pad);
+            straight.step(1);
+            hashes.extend_from_slice(&straight.hash64().to_le_bytes());
+            tape.steps.push(sim::TapeStep {
+                events: if n == 0 {
+                    vec![sim::TapeEvent {
+                        seat: 0,
+                        kind: sim::JOIN,
+                        arg: 0,
+                    }]
+                } else {
+                    vec![]
+                },
+                pads: pad,
+            });
+        }
+        let bytes = tape.encode();
+        let mut g = Game::load(&bin, 7).unwrap();
+        let out = g.trace(&bytes).unwrap();
+        assert_eq!(out.len(), 56 + 8 * 900);
+        assert_eq!(out[..8], [0, 0, 0, 0, 0x84, 0x03, 0, 0]);
+        assert_eq!(out[24..56], straight.hash256());
+        assert_eq!(out[56..], hashes[..]);
     }
 
     #[test]

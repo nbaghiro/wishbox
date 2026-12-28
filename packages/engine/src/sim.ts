@@ -9,6 +9,7 @@ const REVIEW_BYTES = 1 << 17;
 const REPORT_REGION = 3;
 const FRAME_REGION = 4;
 const REVIEW_REGION = 7;
+const TRACE_HEADER = 56;
 
 // The report region's last_status (spec/abi-v1.md 3.3).
 function lastStatus(wasm: Instance): number {
@@ -76,6 +77,17 @@ export class Game {
         return this.wasm.callBig("hash64");
     }
 
+    // One hash per state section (spec/abi-v1.md 9.3): a u32 count, a reserved u32, then 16
+    // bytes per section in id order. Empty when the game has faulted, as a native host's runner
+    // reports it.
+    hashGroups(): Uint8Array {
+        if ((this.wasm.call("hash_groups", this.io) & 0xffff) !== 0) {
+            return new Uint8Array(0);
+        }
+        const count = new DataView(this.wasm.read(this.io, 4).buffer).getUint32(0, true);
+        return this.wasm.read(this.io, 8 + 16 * count);
+    }
+
     frame(): Uint8Array {
         const region = this.wasm.regions().get(FRAME_REGION);
         return this.wasm.read(this.wasm.call("frame_ptr"), region?.capacity ?? 0);
@@ -93,6 +105,23 @@ export class Game {
     restore(snapshot: Uint8Array): number {
         this.wasm.write(this.io, snapshot);
         return this.wasm.call("restore_from", this.io, snapshot.length);
+    }
+
+    // Replays a Tape v1 on this freshly loaded game (spec/abi-v1.md 11.6). `out` is the
+    // TraceOut it wrote, and empty when the tape was refused before replaying.
+    trace(tape: Uint8Array): { readonly status: number; readonly out: Uint8Array } {
+        const out = this.io + Math.ceil(tape.length / 16) * 16;
+        if (out + TRACE_HEADER > this.io + IO_BYTES) {
+            throw new RangeError(`a ${String(tape.length)}-byte tape doesn't fit in io`);
+        }
+        this.wasm.write(this.io, tape);
+        this.wasm.write(out, new Uint8Array([0xff, 0xff, 0xff, 0xff]));
+        const status = this.wasm.call("trace", this.io, tape.length, out);
+        const header = new DataView(this.wasm.read(out, 8).buffer);
+        if (header.getUint32(0, true) !== status) {
+            return { status, out: new Uint8Array(0) };
+        }
+        return { status, out: this.wasm.read(out, TRACE_HEADER + 8 * header.getUint32(4, true)) };
     }
 }
 

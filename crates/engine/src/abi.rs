@@ -290,7 +290,7 @@ mod schema_exports {
 #[cfg(not(target_arch = "wasm32"))]
 pub mod c {
     use crate::review::ReviewHost;
-    use crate::sim::{Buffer, Loc, status};
+    use crate::sim::{Buffer, Loc, TRACE_HEADER, status};
     use std::ptr;
 
     /// Copies `len` bytes the caller owns.
@@ -619,8 +619,21 @@ pub mod c {
         let bytes = bytes.to_vec();
         let loc = stage(h, &bytes);
         let room = usize::try_from(cap).unwrap_or(0);
+        let o = scratch(h, bytes.len(), room.max(4));
+        h.sim.io[o.offset..o.offset + 4].fill(0xFF);
+        let code = h.sim.trace_within(loc, bytes.len(), o, room);
+        let trace = &h.sim.io[o.offset..];
+        if trace[..4] != code.to_le_bytes() {
+            return code;
+        }
+        let run = u32::from_le_bytes([trace[4], trace[5], trace[6], trace[7]]);
+        let len = usize::try_from(run).map_or(usize::MAX, |n| 8 * n + TRACE_HEADER);
+        let data = trace[..len.min(trace.len())].to_vec();
         // SAFETY: forwarded from the caller.
-        unsafe { through(h, room, out, cap, |h, o| h.sim.trace(loc, bytes.len(), o)) }
+        match unsafe { write(out, cap, &data) } {
+            status::OK => code,
+            failed => failed,
+        }
     }
 
     /// # Safety
@@ -687,14 +700,36 @@ pub mod c {
                 let args = [0u8; 12];
                 assert_eq!(wb_query(h, 1, args.as_ptr(), out.as_mut_ptr()), 0);
                 assert_eq!(wb_restore_from(h, snap.as_ptr(), n), 0);
-                let tape = sim::Tape {
-                    seed: 7,
-                    sim_hash: (*h).sim.game.as_ref().unwrap().sim_hash(),
-                    steps: vec![],
-                }
-                .encode();
+                let mut v1 = sim::Tape::new((*h).sim.game.as_ref().unwrap());
+                v1.steps.push(sim::TapeStep {
+                    events: vec![sim::TapeEvent {
+                        seat: 0,
+                        kind: sim::JOIN,
+                        arg: 0,
+                    }],
+                    pads: vec![0; 16],
+                });
+                let tape = v1.encode();
                 let tlen = u32::try_from(tape.len()).unwrap();
-                assert_eq!(wb_trace(h, tape.as_ptr(), tlen, out.as_mut_ptr(), 8), 0);
+                let t = wb_new(1);
+                assert_eq!(wb_prepare(t, len, 4096, 70_000, 0), 0);
+                assert_eq!(wb_load(t, bin.as_ptr(), len, ptr::null(), 0, 7), 0);
+                assert_eq!(
+                    wb_trace(t, tape.as_ptr(), tlen, out.as_mut_ptr(), 63) & 0xFFFF,
+                    status::NO_ROOM
+                );
+                assert_eq!(
+                    wb_trace(t, ptr::null(), tlen, out.as_mut_ptr(), 64),
+                    status::BAD_POINTER
+                );
+                assert_eq!(wb_trace(t, tape.as_ptr(), tlen, out.as_mut_ptr(), 64), 0);
+                assert_eq!(out[..10], [0, 0, 0, 0, 1, 0, 0, 0, 2, 0]);
+                assert_ne!(out[56..64], [0; 8]);
+                assert_eq!(
+                    wb_trace(t, tape.as_ptr(), tlen, out.as_mut_ptr(), 64) & 0xFFFF,
+                    status::TRACE_NOT_FRESH
+                );
+                wb_free(t);
                 assert_eq!(wb_review_begin(h, args.as_ptr(), 12), status::REVIEW_CONFIG);
                 assert_eq!(wb_review_poll(h, 1) & 0xFF, 3);
                 assert!(!wb_review_out_ptr(h).is_null());

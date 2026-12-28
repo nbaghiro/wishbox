@@ -317,11 +317,14 @@ fn replay(recipe: &Path, tape: &Path) -> Result<(), String> {
     let decoded = sim::Tape::decode(&bytes).map_err(|e| format!("tape: {e:?}"))?;
     let binary = recipe_binary(&text)?;
     let mut game = Game::load(&binary, decoded.seed).map_err(|c| format!("load {c:#06x}"))?;
-    let hashes = game.trace(&bytes).map_err(|c| format!("trace {c:#06x}"))?;
-    for (n, h) in hashes.iter().enumerate() {
-        say(&format!("{n} {h:016x}"));
+    let out = game.trace(&bytes).map_err(|c| format!("trace {c:#06x}"))?;
+    for (n, h) in out[56..].as_chunks::<8>().0.iter().enumerate() {
+        say(&format!("{n} {:016x}", u64::from_le_bytes(*h)));
     }
-    Ok(())
+    match u32::from_le_bytes([out[0], out[1], out[2], out[3]]) {
+        0 => Ok(()),
+        code => Err(format!("trace {code:#06x}")),
+    }
 }
 
 fn run(args: &[String]) -> Result<bool, String> {

@@ -45,9 +45,15 @@ pub const engine::status::REVIEW_NOT_STARTED: u32
 pub const engine::status::REVIEW_POOL_TOO_SMALL: u32
 pub const engine::status::ROUND_OVER: u32
 pub const engine::status::TAPE_BAD_MAGIC: u32
+pub const engine::status::TAPE_FINAL_HASH: u32
+pub const engine::status::TAPE_HEADER: u32
+pub const engine::status::TAPE_NOT_CANONICAL: u32
+pub const engine::status::TAPE_OUTCOME: u32
 pub const engine::status::TAPE_SIM_HASH: u32
+pub const engine::status::TAPE_TRAILING: u32
 pub const engine::status::TAPE_TRUNCATED: u32
 pub const engine::status::TAPE_VERSION: u32
+pub const engine::status::TRACE_NOT_FRESH: u32
 pub enum engine::Buffer
 pub engine::Buffer::Io
 pub engine::Buffer::Snapshot
@@ -103,7 +109,7 @@ pub fn engine::Game::seat_capacity(&self) -> u32
 pub fn engine::Game::seat_event(&mut self, u32, u32, u32) -> u32
 pub fn engine::Game::snapshot(&self) -> alloc::vec::Vec<u8>
 pub fn engine::Game::step(&mut self, u32) -> u32
-pub fn engine::Game::trace(&mut self, &[u8]) -> core::result::Result<alloc::vec::Vec<u64>, u32>
+pub fn engine::Game::trace(&mut self, &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, u32>
 impl core::clone::Clone for engine::Game
 pub fn engine::Game::clone(&self) -> Self
 impl core::cmp::PartialEq for engine::Game

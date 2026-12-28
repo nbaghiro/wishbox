@@ -84,7 +84,7 @@ impl ReviewHost {
         if self.state == RUNNING {
             return self.code(status::REVIEW_BUSY);
         }
-        let Some(game) = self.sim.game.clone() else {
+        let Some(game) = self.sim.game.as_ref() else {
             return self.code(status::NOT_LOADED);
         };
         let bytes = self.sim.io().get(cfg.offset..).unwrap_or(&[]).to_vec();
@@ -99,7 +99,7 @@ impl ReviewHost {
             self.state = FAILED;
             return self.code(status::REVIEW_POOL_TOO_SMALL);
         }
-        let Ok(r) = Reviewer::begin(&game, &config) else {
+        let Ok(r) = Reviewer::begin(game, &config) else {
             self.state = FAILED;
             return self.code(status::REVIEW_CONFIG);
         };

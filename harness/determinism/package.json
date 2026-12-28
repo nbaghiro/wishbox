@@ -1,0 +1,25 @@
+{
+    "name": "@wishbox/determinism",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "WISHBOX_DETERMINISM_TARGETS=node vitest run",
+        "determinism:commit": "vitest run",
+        "determinism:nightly": "WISHBOX_DETERMINISM_TIER=nightly vitest run",
+        "determinism:devices": "WISHBOX_DETERMINISM_TIER=devices vitest run"
+    },
+    "dependencies": {
+        "@wishbox/engine": "workspace:*",
+        "@wishbox/spec": "workspace:*",
+        "@wishbox/trace-compare": "workspace:*"
+    },
+    "devDependencies": {
+        "@types/node": "26.6.12",
+        "@vitest/coverage-v8": "5.1.2",
+        "playwright": "1.64.1",
+        "vite": "8.4.6",
+        "vitest": "5.1.2",
+        "workerd": "1.20261223.1"
+    }
+}

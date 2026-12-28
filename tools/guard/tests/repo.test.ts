@@ -251,6 +251,40 @@ describe("the TypeScript workspace (P0-2, D8, monorepo.md)", () => {
         expect(String(scripts["prepare"])).toContain("core.hooksPath .githooks");
     });
 
+    // The determinism runner's pure logic is its own package, so its tests and mutation run need no
+    // browser, device, native build or engine (decided 2026-12-28).
+    it("keeps the matrix's pure runner logic in @wishbox/trace-compare, tested and mutated", () => {
+        const workspace = parseYaml(text("pnpm-workspace.yaml")) as { packages: string[] };
+        expect(
+            workspace.packages.some((g) => g === "harness/trace-compare" || g === "harness/*"),
+        ).toBe(true);
+        const pkg = json("harness/trace-compare/package.json");
+        expect(pkg["name"]).toBe("@wishbox/trace-compare");
+        expect(pkg["exports"]).toBe("./src/index.ts");
+        expect(existsSync(join(root, "harness/trace-compare/src/index.ts"))).toBe(true);
+        const scripts = table(pkg["scripts"]);
+        expect(String(scripts["test"])).toMatch(/^vitest run( --test-timeout=\d+)?$/);
+        expect(String(scripts["mutate"])).toBe(
+            "stryker run ../../packages/config/stryker.config.js",
+        );
+        const deps = Object.keys({
+            ...(pkg["dependencies"] as Table | undefined),
+            ...(pkg["devDependencies"] as Table | undefined),
+        });
+        for (const launcher of [
+            "@wishbox/engine",
+            "@wishbox/determinism",
+            "playwright",
+            "workerd",
+        ]) {
+            expect(deps, launcher).not.toContain(launcher);
+        }
+        expect(deps).toContain("@stryker-mutator/core");
+        const determinism = json("harness/determinism/package.json");
+        expect(table(determinism["dependencies"])["@wishbox/trace-compare"]).toBe("workspace:*");
+        expect(existsSync(join(root, "harness/determinism/src/compare.ts"))).toBe(false);
+    });
+
     it("includes the guard in the pnpm workspace", () => {
         const workspace = parseYaml(text("pnpm-workspace.yaml")) as { packages: string[] };
         const matches = workspace.packages.some(
@@ -680,12 +714,20 @@ describe("hooks, agents and the local stack (D19, section 7.4, O16)", () => {
 });
 
 describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
-    type Step = { if?: string; run?: string; uses?: string };
-    type Job = { "runs-on"?: unknown; strategy?: unknown; uses?: string; steps?: Step[] };
+    type Step = { if?: string; run?: string; uses?: string; with?: Table; env?: Table };
+    type Job = {
+        "runs-on"?: unknown;
+        strategy?: unknown;
+        uses?: string;
+        env?: Table;
+        steps?: Step[];
+    };
     type Workflow = { on?: unknown; jobs?: Record<string, Job> };
     type Suite = { name: string; tiers: string[]; command: string; needs: string[] };
 
-    const tierNames = ["quick", "pre-commit", "commit", "nightly", "weekly", "release"];
+    // Section 6.9's tiers and `devices`, the WebView determinism suite on the phone runners
+    // (decided 2026-12-28).
+    const tierNames = ["quick", "pre-commit", "commit", "nightly", "devices", "weekly", "release"];
 
     const dir = join(root, ".github/workflows");
     const workflows = (): { file: string; body: string; parsed: Workflow }[] =>
@@ -756,26 +798,76 @@ describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
             .map((s) => withReferences(s.command))
             .join("\n");
 
+    // What a step runs: its `run`, or the `script` it hands an action that runs commands, as the
+    // Android emulator action does.
+    const stepRuns = (step: Step): string =>
+        [step.run ?? "", typeof step.with?.["script"] === "string" ? step.with["script"] : ""]
+            .filter((run) => run.length > 0)
+            .join("\n");
+
+    const tiersRun = (job: Job): string[] =>
+        (job.steps ?? [])
+            .map(stepRuns)
+            .flatMap((run) => [...run.matchAll(/pnpm validate --tier ([\w-]+)/g)])
+            .map((m) => m[1] ?? "");
+
     // Each `pnpm validate --tier <tier>` the steps of a kind of workflow run.
     const validated = (kind: "commit" | "nightly" | "weekly"): string[] =>
         workflows()
             .filter(({ parsed }) => kindOf(parsed, kind))
             .flatMap(({ parsed }) => Object.values(parsed.jobs ?? {}))
-            .flatMap((job) => (job.steps ?? []).map((s) => s.run ?? ""))
-            .flatMap((run) => [...run.matchAll(/pnpm validate --tier ([\w-]+)/g)])
-            .map((m) => m[1] ?? "");
+            .flatMap(tiersRun);
+
+    // The two phone jobs of nightly.yml run the devices tier and nothing else, iOS on macos-15 and
+    // Android on ubuntu-24.04, both GitHub-hosted (decided 2026-12-28).
+    const phones: Record<string, string> = { "macos-15": "ios", "ubuntu-24.04": "android" };
+    const phoneOf = (file: string, job: Job): string | null => {
+        const tiers = tiersRun(job);
+        if (file !== "nightly.yml" || tiers.length === 0 || tiers.some((t) => t !== "devices")) {
+            return null;
+        }
+        return typeof job["runs-on"] === "string" ? (phones[job["runs-on"]] ?? null) : null;
+    };
 
     const setup = [
         /^pnpm install( --frozen-lockfile)?$/,
         /^rustup toolchain install$/,
         /^docker compose -f infra\/compose\.yaml up -d --wait$/,
     ];
+    // The per-commit and nightly workflows may also install the browsers the determinism matrix
+    // runs on (build-plan.md 6.7, decided 2026-12-27).
+    const browsers =
+        /^pnpm (--dir harness\/determinism )?exec playwright install --with-deps( (chromium|firefox|webkit))+$/;
     const validateLine = new RegExp(`^pnpm validate --tier (${tierNames.join("|")})$`);
+    // The phone jobs may also set up their device: iOS creates a throwaway simulator named like
+    // the founder's shared one on the ephemeral runner, and Android gives the runner user KVM,
+    // installs a system image and starts the emulator.
+    const arg = String.raw`("[^"]+"|[\w.-]+)`;
+    const android = (tool: string): string =>
+        String.raw`"?(\$\{?ANDROID_(HOME|SDK_ROOT)\}?\/[\w./-]+\/)?` + `${tool}"?`;
+    const phoneSetup: Record<string, RegExp[]> = {
+        ios: [new RegExp(`^xcrun simctl create "Shared iPhone 17 Pro" ${arg} ${arg}$`)],
+        android: [
+            /^(echo|printf) (['"]).*KERNEL==\\?"kvm\\?".*\2 \| sudo tee \/etc\/udev\/rules\.d\/[\w-]+\.rules( > ?\/dev\/null)?$/,
+            /^sudo udevadm control --reload-rules$/,
+            /^sudo udevadm trigger --name-match=kvm$/,
+            new RegExp(
+                `^((yes|echo y) \\| )?${android("sdkmanager")}( --install)?( ("[\\w;.-]+"|[\\w.-]+))+$`,
+            ),
+            new RegExp(`^((yes|echo y) \\| )?${android("sdkmanager")} --licenses$`),
+            new RegExp(`^(echo no \\| )?${android("avdmanager")} create avd( -?-[\\w-]+ ${arg})+$`),
+            new RegExp(`^${android("emulator")} -avd [\\w.-]+( -[\\w-]+( [\\w.:-]+)?)*$`),
+            new RegExp(`^${android("adb")} wait-for-device$`),
+        ],
+    };
 
     it("calls pnpm validate with a tier and nothing else in every job (section 6.10)", () => {
         const problems: string[] = [];
         for (const { file, parsed } of workflows()) {
+            const mayInstallBrowsers = kindOf(parsed, "commit") || kindOf(parsed, "nightly");
             for (const [id, job] of Object.entries(parsed.jobs ?? {})) {
+                const phone = phoneOf(file, job);
+                const device = phone === null ? [] : (phoneSetup[phone] ?? []);
                 if (job.uses !== undefined) {
                     if (!/^\.\/\.github\/workflows\/[\w-]+\.ya?ml$/.test(job.uses)) {
                         problems.push(`${file} ${id}: calls ${job.uses}`);
@@ -784,10 +876,11 @@ describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
                 }
                 let calls = 0;
                 for (const step of job.steps ?? []) {
-                    if (step.run === undefined) {
+                    const runs = stepRuns(step);
+                    if (runs.length === 0) {
                         continue;
                     }
-                    const lines = step.run
+                    const lines = runs
                         .split("\n")
                         .map((line) => line.trim())
                         .filter((line) => line.length > 0 && !line.startsWith("#"));
@@ -797,7 +890,11 @@ describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
                             if (step.if !== undefined) {
                                 problems.push(`${file} ${id}: runs "${line}" only if ${step.if}`);
                             }
-                        } else if (!setup.some((p) => p.test(line))) {
+                        } else if (
+                            !setup.some((p) => p.test(line)) &&
+                            !(mayInstallBrowsers && phone === null && browsers.test(line)) &&
+                            !device.some((p) => p.test(line))
+                        ) {
                             problems.push(`${file} ${id}: runs "${line}"`);
                         }
                     }
@@ -1130,8 +1227,114 @@ describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
         const quick = validated("commit");
         expect(quick.length).toBeGreaterThan(0);
         expect(new Set(quick)).toEqual(new Set(["quick"]));
-        expect(validated("nightly")).toEqual(expect.arrayContaining(["commit", "nightly"]));
+        expect(validated("nightly")).toEqual(
+            expect.arrayContaining(["commit", "nightly", "devices"]),
+        );
         expect(validated("weekly")).toContain("weekly");
+    });
+
+    const targetsSet = (job: Job): string[] =>
+        [job.env, ...(job.steps ?? []).map((step) => step.env)]
+            .map((env) => env?.["WISHBOX_DETERMINISM_TARGETS"])
+            .filter((value) => value !== undefined)
+            .map(String);
+
+    it("runs the devices tier in the two phone jobs of the nightly workflow and nowhere else", () => {
+        const found: string[] = [];
+        for (const { file, parsed } of workflows()) {
+            for (const [id, job] of Object.entries(parsed.jobs ?? {})) {
+                const tiers = tiersRun(job);
+                if (!tiers.includes("devices")) {
+                    continue;
+                }
+                const phone = phoneOf(file, job);
+                expect(phone, `${file} ${id} runs ${tiers.join(", ")}`).not.toBeNull();
+                found.push(phone ?? "");
+                expect(job.strategy, `${file} ${id}`).toBeUndefined();
+                const own = phone === "ios" ? "ios-wkwebview" : "android-webview";
+                expect(targetsSet(job), `${file} ${id} names its own WebView target`).toEqual([
+                    own,
+                ]);
+            }
+        }
+        expect(found.sort()).toEqual(["android", "ios"]);
+    });
+
+    it("names no WebView target in a job outside the phone jobs", () => {
+        for (const { file, parsed } of workflows()) {
+            for (const [id, job] of Object.entries(parsed.jobs ?? {})) {
+                if (phoneOf(file, job) !== null) {
+                    continue;
+                }
+                for (const list of targetsSet(job)) {
+                    expect(list, `${file} ${id}`).not.toMatch(/wkwebview|android-webview/);
+                }
+            }
+        }
+    });
+
+    it("pins every third-party action a phone job adds by its full commit SHA", () => {
+        const all = workflows();
+        const elsewhere = new Set(
+            all.flatMap(({ file, parsed }) =>
+                Object.values(parsed.jobs ?? {})
+                    .filter((job) => phoneOf(file, job) === null)
+                    .flatMap((job) => (job.steps ?? []).map((step) => step.uses ?? "")),
+            ),
+        );
+        for (const { file, parsed } of all) {
+            for (const [id, job] of Object.entries(parsed.jobs ?? {})) {
+                if (phoneOf(file, job) === null) {
+                    continue;
+                }
+                for (const step of job.steps ?? []) {
+                    const uses = step.uses;
+                    if (uses === undefined || uses.startsWith("actions/") || elsewhere.has(uses)) {
+                        continue;
+                    }
+                    expect(uses, `${file} ${id}`).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
+                }
+            }
+        }
+    });
+
+    it("holds only the WebView determinism suite in the devices tier, and the WebViews nowhere else", () => {
+        const pkg = json("harness/determinism/package.json");
+        const scripts = table(pkg["scripts"]);
+        const scriptOf = (command: string): string[] =>
+            [...command.matchAll(/\bturbo run ([\w:-]+)/g)].map((m) => String(scripts[m[1] ?? ""]));
+        const devices = inTier("devices");
+        expect(devices.length).toBeGreaterThan(0);
+        for (const s of devices) {
+            expect(s.tiers, s.name).toEqual(["devices"]);
+            expect(s.needs, s.name).toContain("harness/determinism/package.json");
+            const run = scriptOf(s.command);
+            expect(run.length, s.name).toBeGreaterThan(0);
+            for (const script of run) {
+                expect(script, s.name).toMatch(/(^|\s)WISHBOX_DETERMINISM_TIER=devices\s/);
+                expect(script, s.name).toMatch(/\bvitest run$/);
+            }
+        }
+        for (const s of suites().filter((x) => !x.tiers.includes("devices"))) {
+            for (const script of scriptOf(s.command)) {
+                expect(script, s.name).not.toMatch(/WISHBOX_DETERMINISM_TIER=devices/);
+                expect(script, s.name).not.toMatch(/wkwebview|android-webview/);
+            }
+        }
+        const nightly = inTier("nightly").filter((s) => /determinism/.test(s.command));
+        expect(nightly.length, "the full matrix still runs nightly").toBeGreaterThan(0);
+    });
+
+    it("names the devices tier in CLAUDE.md's commands and section 6.9 of the plan", () => {
+        const claude = text("CLAUDE.md");
+        const usage = /pnpm validate --tier <([^>]+)>/.exec(claude)?.[1] ?? "";
+        expect(usage.split(/\\?\|/).sort()).toEqual([...tierNames].sort());
+        const plan = text("docs/build-plan.md");
+        const start = plan.indexOf("### 6.9 CI tiers");
+        expect(start).toBeGreaterThan(0);
+        const section = plan.slice(start, plan.indexOf("\n### ", start + 1));
+        expect(section).toMatch(/`devices`/);
+        expect(section).toMatch(/WebView/);
     });
 
     it("registers each 6.9 job that has no unit yet as a suite of its tier (section 6.10)", () => {

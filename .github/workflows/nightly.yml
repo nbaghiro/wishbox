@@ -1,6 +1,9 @@
 # The nightly schedule (build-plan.md 6.9, 6.10): the commit tier of harness/suites.toml on
-# x86-64 and aarch64, Linux and macOS, so the native host builds on all four, then the nightly
-# tier. The stack from infra/compose.yaml starts on Linux, where the runners have Docker.
+# x86-64 and aarch64, Linux and macOS, so the native host builds and runs the determinism matrix
+# on all four, then the nightly tier. Both install the browsers the matrix runs on. The stack from
+# infra/compose.yaml starts on Linux, where the runners have Docker. The two phone jobs run the
+# devices tier, the WebView determinism suite: iOS on macos-15 with a throwaway simulator named
+# like the founder's shared one, and Android on ubuntu-24.04 with KVM and the emulator.
 name: nightly
 
 on:
@@ -40,6 +43,7 @@ jobs:
                   node-version: 24
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
+            - run: pnpm --dir harness/determinism exec playwright install --with-deps chromium firefox webkit
             - uses: taiki-e/install-action@v2
               with:
                   tool: cargo-deny,cargo-vet,cargo-machete,cargo-llvm-cov,cargo-public-api
@@ -67,6 +71,7 @@ jobs:
                   node-version: 24
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
+            - run: pnpm --dir harness/determinism exec playwright install --with-deps chromium firefox webkit
             - uses: taiki-e/install-action@v2
               with:
                   tool: cargo-fuzz,cargo-mutants
@@ -83,5 +88,61 @@ jobs:
               uses: actions/upload-artifact@v4
               with:
                   name: validate-nightly
+                  path: harness/reports/
+                  if-no-files-found: ignore
+
+    ios:
+        runs-on: macos-15
+        timeout-minutes: 90
+        env:
+            WISHBOX_DETERMINISM_TARGETS: ios-wkwebview
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - run: rustup toolchain install
+            - run: xcrun simctl create "Shared iPhone 17 Pro" "iPhone 16 Pro" com.apple.CoreSimulator.SimRuntime.iOS-18-5
+            - run: pnpm validate --tier devices
+            - if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: validate-devices-ios
+                  path: harness/reports/
+                  if-no-files-found: ignore
+
+    android:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 90
+        env:
+            WISHBOX_DETERMINISM_TARGETS: android-webview
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - run: rustup toolchain install
+            - name: Give the runner user KVM, so the emulator runs accelerated
+              run: |
+                  echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+                  sudo udevadm control --reload-rules
+                  sudo udevadm trigger --name-match=kvm
+            - name: Install the system image, start the emulator and run the devices tier on it
+              uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+              with:
+                  api-level: 35
+                  target: google_apis
+                  arch: x86_64
+                  script: pnpm validate --tier devices
+            - if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: validate-devices-android
                   path: harness/reports/
                   if-no-files-found: ignore

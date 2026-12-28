@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "smol-toml";
 
-const tiers = ["quick", "pre-commit", "commit", "nightly", "weekly", "release"];
+const tiers = ["quick", "pre-commit", "commit", "nightly", "devices", "weekly", "release"];
 
 interface Suite {
     name: string;
