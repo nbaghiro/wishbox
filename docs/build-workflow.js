@@ -31,7 +31,7 @@ const PER_BATCH = (args && args.parallel) || 5;
 // "LIVE" is live play at home (L1) and with friends (L3), built after G4 inside R1 (build-plan.md O27).
 const GATES = [
     { id: "G0", milestone: "M0", title: "Phase 0" },
-    { id: "G1", milestone: "M1", title: "The engine runs the two slice bases (the goose's top-down collect game and Lantern Peaks), and a typed sentence becomes a playable game" },
+    { id: "G1", milestone: "M1", title: "The engine runs the two slice bases (the goose's top-down collect game and Lantern Peaks), a typed sentence becomes a playable game, and the first family playtest has run on it" },
     { id: "G2", milestone: "M2", title: "Lumen and mechanics on real games" },
     { id: "G3", milestone: "M3", title: "A kid can make, change and play a game in the wave 1 families" },
     { id: "R0", milestone: "R0", title: "The R0 checks on Naib's devices, the home build" },
@@ -129,6 +129,9 @@ const UNITS = [
     // TRN-11 runs as two units: the server and web parts, then the last part that waits for the sim.
     { id: "TRN-11a", m: "M1", lane: "TRN", kind: "build", deps: ["SCH-2", "DAT-3", "CON-1", "HAR-11"] },
     { id: "TRN-11b", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11a", "SIM-6", "SIM-9", "HAR-12"] },
+    // The family-test kit and the first family playtest on the slice (decided 2026-12-28).
+    { id: "TRN-11c", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11b", "HAR-12"] },
+    { id: "PIL-7", m: "M1", lane: "PIL", kind: "founder", deps: ["TRN-11c"] },
 
     { id: "MEC-1", m: "M2", lane: "MEC", kind: "build", deps: ["P0-4", "SIM-3"] },
     { id: "MEC-2", m: "M2", lane: "MEC", kind: "build", deps: ["MEC-1", "SCH-6"] },
@@ -681,11 +684,48 @@ function previousGateApproved(gate) {
     return approved.has(previous) || (!BLOCKING_GATES.has(previous) && reported.has(previous));
 }
 
+// Units on the chain to the family playtest run first (build-plan.md 7.6, decided 2026-12-28).
+const FIRST = (() => {
+    const chain = new Set();
+    const walk = (id) => {
+        if (chain.has(id)) return;
+        chain.add(id);
+        const u = UNITS.find((x) => x.id === id);
+        if (u) u.deps.forEach(walk);
+    };
+    walk("TRN-11c");
+    return chain;
+})();
+
+// When a unit makes something the family can play, check it runs and tell the founder how to start it
+// (decided by Naib, 2026-12-28): the slice on the laptop at TRN-11b, on the family devices at TRN-11c.
+const PLAYABLE = {
+    "TRN-11b": "the thin slice, played on this Mac in a browser",
+    "TRN-11c": "the thin slice in family mode, played on the family devices over the home network",
+};
+
+const PLAY_SCHEMA = {
+    type: "object",
+    properties: {
+        works: { type: "boolean" },
+        start: { type: "string" },
+        stop: { type: "string" },
+        address: { type: "string" },
+        notes: { type: "string" },
+    },
+    required: ["works", "start", "stop", "address", "notes"],
+};
+
+function playPrompt(u) {
+    return `${u.id} is merged into main, so ${PLAYABLE[u.id]} can now be played. In the main checkout at ${REPO}, on main, start it exactly as a person would, from a clean shell, with the commands docs/ and the unit's README give. Check it works: a typed wish becomes a game, the game plays to a win and a loss, and one edit replays${u.id === "TRN-11c" ? "; open it on the Playwright descriptors for an iPhone, the foldable in both postures and a MacBook through the home-network address, and play one game by touch; record one session and run \`wbx sessions export\` on it" : ""}. Then stop everything you started, leaving the compose volumes. Return the exact commands to start and stop it, the address to open${u.id === "TRN-11c" ? " on each device and how the grown-up's code is shown" : ""}, what worked, and anything that didn't. Change no files and commit nothing.`;
+}
+
 function readyUnits(gate, limit = PER_BATCH) {
     const ready = UNITS.filter(
         (u) => u.m === gate.milestone && !done.has(u.id) && !BY_HAND.has(u.kind) && !HELD.has(u.id)
             && u.deps.every((d) => done.has(d)) && adrsMissing(u).length === 0,
     );
+    ready.sort((a, b) => Number(FIRST.has(b.id)) - Number(FIRST.has(a.id)));
     const picked = [];
     const lanes = new Set();
     for (const u of ready) {
@@ -895,6 +935,15 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
                     }
                     done.add(u.id);
                     passedIds.push(u.id);
+                    if (PLAYABLE[u.id]) {
+                        const play = await agent(playPrompt(u), {
+                            label: `${u.id} ready to play`,
+                            phase: u.phaseTitle,
+                            schema: PLAY_SCHEMA,
+                        });
+                        history.push({ playReady: u.id, what: PLAYABLE[u.id], play });
+                        log(`${u.id}: ${PLAYABLE[u.id]} is ready to play. ${play ? play.start : "The check didn't return; start it by hand."}`);
+                    }
                     return true;
                 });
                 return mergeQueue;
