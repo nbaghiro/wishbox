@@ -874,10 +874,24 @@ pub(crate) mod tests {
         let out = trace_out(&h);
         assert_eq!((out.steps_run, out.stop), (1, 2));
         assert_eq!(out.hashes.len(), 1);
+        let hash = out.hashes[0];
+        let won = [1, 1, 0, 0, 0, 0, 0, 0];
+        let mut h = loaded("skeleton-win", 3);
+        assert_eq!(run(&mut h, &ended(&tape, None, &[won])), status::OK);
+        let out = trace_out(&h);
+        assert_eq!((out.status, out.flags), (0, 2));
+        assert_eq!(out.hashes, [hash]);
+        let both = ended(&tape, Some(out.final_hash), &[won]);
+        let mut h = loaded("skeleton-win", 3);
+        assert_eq!(run(&mut h, &both), status::OK);
+        assert_eq!(trace_out(&h).flags, 3);
         let wrong = ended(&tape, None, &[[3, 0, 0, 0, 0, 0, 0, 0]]);
         let mut h = loaded("skeleton-win", 3);
         assert_eq!(run(&mut h, &wrong) & 0xFFFF, status::TAPE_OUTCOME);
-        assert_eq!(trace_out(&h).flags & 2, 0);
+        let out = trace_out(&h);
+        assert_eq!(out.status & 0xFFFF, status::TAPE_OUTCOME);
+        assert_eq!((out.steps_run, out.flags & 2), (1, 0));
+        assert_eq!(out.hashes, [hash]);
     }
 
     #[test]
@@ -912,7 +926,14 @@ pub(crate) mod tests {
         for s in &mut two.steps {
             s.pads.extend_from_slice(&[0; 16]);
         }
-        assert_eq!(rejected(&two.encode()).0, status::TAPE_HEADER);
+        let two = two.encode();
+        assert_eq!(two[50], 2);
+        assert_eq!(rejected(&two).0, status::TAPE_HEADER);
+        bad = bytes.clone();
+        bad[6] = 2;
+        let (code, detail) = rejected(&bad);
+        assert_eq!(code, status::TAPE_NOT_CANONICAL);
+        assert_eq!(detail[8..], [1, 0, 0, 0]);
         bad = bytes.clone();
         bad.push(0);
         assert_eq!(rejected(&bad).0, status::TAPE_TRAILING);
@@ -920,7 +941,7 @@ pub(crate) mod tests {
         bad[96..112].copy_from_slice(&pad(1, 9));
         let (code, detail) = rejected(&bad);
         assert_eq!(code, status::TAPE_NOT_CANONICAL);
-        assert_eq!(detail, [0, 0, 0, 0, 2, 0, 0, 0, 6, 0, 0, 0]);
+        assert_eq!(detail, [0, 0, 0, 0, 1, 0, 0, 0, 6, 0, 0, 0]);
 
         let mut h = loaded("skeleton", 3);
         h.io_mut()[..bytes.len()].copy_from_slice(&bytes);

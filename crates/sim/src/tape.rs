@@ -447,7 +447,7 @@ mod tests {
     use crate::seats::{JOIN, LEAVE};
 
     // Tape v1 as spec/abi-v1.md 11.1 lays it out, with the canonical form of 11.3. `record` in
-    // `NotCanonical` counts the seat's events, then its Pad records.
+    // `NotCanonical` is the index in the seat's events or in its Pad records.
 
     fn game(seed: u64) -> Game {
         let json = include_str!("../../../harness/corpus/recipes/skeleton.json");
@@ -590,16 +590,25 @@ mod tests {
         assert_eq!(rule(&bad).map(|r| r.2), Some(1));
         bad = bytes.clone();
         bad[92..96].copy_from_slice(&3u32.to_le_bytes());
-        assert_eq!(rule(&bad), Some((0, 2, 2)));
+        assert_eq!(rule(&bad), Some((0, 1, 2)));
         bad = bytes.clone();
         bad[96..112].copy_from_slice(&pad(1, 9));
-        assert_eq!(rule(&bad), Some((0, 2, 6)));
+        assert_eq!(rule(&bad), Some((0, 1, 6)));
         bad = bytes.clone();
         bad[92..96].copy_from_slice(&0u32.to_le_bytes());
-        assert_eq!(rule(&bad), Some((0, 2, 6)));
+        assert_eq!(rule(&bad), Some((0, 1, 6)));
         bad = bytes.clone();
         bad[59..63].copy_from_slice(&1u32.to_le_bytes());
-        assert_eq!(rule(&bad), Some((0, 1, 7)));
+        assert_eq!(rule(&bad), Some((0, 0, 7)));
+        bad = bytes.clone();
+        bad[59..63].copy_from_slice(&3u32.to_le_bytes());
+        assert_eq!(rule(&bad), Some((0, 0, 2)));
+        bad = bytes.clone();
+        bad[6] = 2;
+        assert_eq!(rule(&bad), Some((0, 0, 1)));
+        bad = bytes.clone();
+        bad[50] = 9;
+        assert_eq!(rule(&bad).map(|r| r.2), Some(1));
         bad = bytes.clone();
         bad[112] = 4;
         assert_eq!(rule(&bad).map(|r| r.2), Some(8));
@@ -631,9 +640,9 @@ mod tests {
         let after_leave = [(0, pad(1, 9)), (2, pad(2, 200))];
         assert_eq!(
             rule(&raw(&bytes, &[join, (1, 2, 0)], &after_leave)),
-            Some((0, 3, 7))
+            Some((0, 1, 7))
         );
-        assert_eq!(rule(&raw(&bytes, &[(0, 1, 1)], &first)), Some((0, 1, 7)));
+        assert_eq!(rule(&raw(&bytes, &[(0, 1, 1)], &first)), Some((0, 0, 7)));
     }
 
     #[test]
@@ -647,6 +656,7 @@ mod tests {
         for s in &mut other.steps {
             s.pads.extend_from_slice(&[0; 16]);
         }
+        assert_eq!(other.encode()[50], 2);
         assert_eq!(check(&other, &g), Err(TapeError::Header));
         other = tape.clone();
         other.sim_hash[0] ^= 1;

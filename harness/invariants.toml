@@ -1001,3 +1001,10 @@ statement = "Tape v1 decoding rejects each broken rule of the canonical form wit
 source = "spec/abi-v1.md 11.1, 11.3, 15 ABI-3"
 test = "crates/sim/src/tape.rs"
 name = "rejects_malformed_and_non_canonical_tapes"
+
+[[invariant]]
+id = "P0-5.outcome-flag"
+statement = "trace sets flag bit 1 and returns Ok when a tape's outcome equals the replay's seat results, and on a wrong outcome returns TapeOutcome with the flag clear and every step's hash still written"
+source = "spec/abi-v1.md 11.1, 11.6"
+test = "crates/engine/src/sim.rs"
+name = "stops_a_trace_at_the_round_end_and_checks_the_outcome"
