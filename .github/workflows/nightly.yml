@@ -1,7 +1,8 @@
 # The nightly schedule (build-plan.md 6.9, 6.10): the commit tier of harness/suites.toml on
 # x86-64 and aarch64, Linux and macOS, so the native host builds and runs the determinism matrix
 # on all four, then the nightly tier. Both install the browsers the matrix runs on. The stack from
-# infra/compose.yaml starts on Linux, where the runners have Docker.
+# infra/compose.yaml starts on Linux, where the runners have Docker. The nightly job names its
+# determinism targets, leaving out the iOS and Android WebView apps, which need their own runners.
 name: nightly
 
 on:
@@ -59,6 +60,8 @@ jobs:
     nightly:
         runs-on: ubuntu-24.04
         timeout-minutes: 180
+        env:
+            WISHBOX_DETERMINISM_TARGETS: native-x86_64,node,chromium,firefox,webkit,workerd
         steps:
             - uses: actions/checkout@v5
               with:

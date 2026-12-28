@@ -920,10 +920,10 @@ name = "loads the play page within the first-load line on the throttled profile"
 
 [[invariant]]
 id = "P0-5.targets-on-their-runtimes"
-statement = "Every target of the tier's determinism matrix runs its traces on the runtime it names: both native architectures, Node, Chromium, Firefox, WebKit and workerd per commit, plus the iOS WKWebView and Android WebView apps nightly"
+statement = "Every target a determinism matrix run is given runs its traces on the runtime it names: both native architectures, Node, Chromium, Firefox, WebKit and workerd per commit, plus the iOS WKWebView and Android WebView apps nightly"
 source = "build-plan.md 4.1 P0-5, A1, A5, 6.7, live-play.md 6.3"
 test = "harness/determinism/tests/matrix.test.ts"
-name = "runs every target of its tier on the runtime it names"
+name = "runs every target it was given on the runtime it names"
 
 [[invariant]]
 id = "P0-5.trace-equals-stepping"
@@ -973,6 +973,27 @@ statement = "trace rejects a bad magic, an unknown version, another seed, anothe
 source = "spec/abi-v1.md 5.1, 11.3, 11.6"
 test = "harness/determinism/tests/matrix.test.ts"
 name = "rejects a malformed tape with the same status on every target"
+
+[[invariant]]
+id = "P0-5.targets-chosen-explicitly"
+statement = "A matrix run covers its tier's whole target list unless the job names a set in WISHBOX_DETERMINISM_TARGETS, and then exactly those, refusing an empty set and a target outside the tier or the host's architecture; it never picks targets by detecting tools"
+source = "build-plan.md 6.7, A5 (WebView jobs decided 2026-12-28)"
+test = "harness/determinism/tests/runner.test.ts"
+name = "gives only the targets the run names, in the tier's order and once each"
+
+[[invariant]]
+id = "P0-5.compared-steps"
+statement = "The matrix compares every step for the first 600 steps, then every 60th and the last, and names the first differing step"
+source = "build-plan.md 6.7"
+test = "harness/determinism/tests/runner.test.ts"
+name = "compares every 60th step after the first 600"
+
+[[invariant]]
+id = "P0-5.first-difference-group"
+statement = "The first difference names the first state section, in id order, whose hash_groups entry differs in version or hash or is missing on one side"
+source = "build-plan.md 6.7, spec/abi-v1.md 9.2, 9.3"
+test = "harness/determinism/tests/runner.test.ts"
+name = "names the first state section, in id order, whose group hash differs there"
 
 [[invariant]]
 id = "P0-5.reproducible-build"

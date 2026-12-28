@@ -4,23 +4,31 @@ import { fileURLToPath } from "node:url";
 import { loadSim, Schema } from "@wishbox/engine";
 import type { Recipe } from "@wishbox/spec";
 import { describe, expect, it } from "vitest";
-import { trace, type Target, type TraceJob, type TraceRun } from "../src/index.ts";
 import {
-    Controller,
+    compareTraces,
     describeDifference,
-    encodeTape,
     firstDifference,
     groupName,
+    matrixReport,
+    matrixTargets,
+    readHashGroups,
+    readTraceOut,
+    trace,
+    type GroupsAt,
+    type Target,
+    type TraceJob,
+    type TraceOut,
+    type TraceRun,
+} from "../src/index.ts";
+import {
+    Controller,
+    encodeTape,
     hexBytes,
     Kind,
     padRun,
-    readHashGroups,
-    readTraceOut,
     Stop,
     truncateTape,
-    type GroupsAt,
     type Tape,
-    type TraceOut,
 } from "./tape.ts";
 
 // The determinism matrix of P0-5 (build-plan.md 4.1, A1, A5, 6.7; spec/abi-v1.md 11.6, ABI-8;
@@ -32,41 +40,15 @@ import {
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
 
-// The native host runs on the runner's own architecture, and CI covers both by running the
-// matrix on x86-64 and aarch64 runners (A1, decided 2026-12-27).
-function nativeTarget(): Target {
-    if (process.arch === "x64") {
-        return "native-x86_64";
-    }
-    if (process.arch === "arm64") {
-        return "native-aarch64";
-    }
-    throw new Error(`no native host target for the ${process.arch} architecture`);
-}
-
-// build-plan.md 6.7 and live-play.md 6.3: the per-commit targets, and the nightly ones on top.
-const COMMIT: readonly Target[] = [
-    nativeTarget(),
-    "node",
-    "chromium",
-    "firefox",
-    "webkit",
-    "workerd",
-];
-const NIGHTLY: readonly Target[] = [...COMMIT, "ios-wkwebview", "android-webview"];
-
-function tierTargets(): readonly Target[] {
-    const tier = process.env["WISHBOX_DETERMINISM_TIER"] ?? "commit";
-    if (tier === "commit") {
-        return COMMIT;
-    }
-    if (tier === "nightly") {
-        return NIGHTLY;
-    }
-    throw new Error(`WISHBOX_DETERMINISM_TIER is commit or nightly, not ${tier}`);
-}
-
-const targets = tierTargets();
+// The tier's targets (build-plan.md 6.7), narrowed to the ones WISHBOX_DETERMINISM_TARGETS lists
+// when the CI job or the local run sets it: the WebView jobs list only the WebView targets, and
+// the Linux nightly job every other one. The native host is the runner's own architecture, and CI
+// covers both by running the matrix on x86-64 and aarch64 runners (A1, decided 2026-12-27).
+const targets = matrixTargets(
+    process.env["WISHBOX_DETERMINISM_TIER"] ?? "commit",
+    process.env["WISHBOX_DETERMINISM_TARGETS"],
+    process.arch,
+);
 const others = targets.filter((target) => target !== "node");
 
 // What each target's runtime string must look like, so a runner can't stand one target in for
@@ -290,29 +272,18 @@ function againstNode(target: Target, recipe: Recipe, tape: Tape): GroupsAt {
 
 async function expectEqualTraces(
     target: Target,
+    runtime: string,
     c: Case,
     reference: TraceOut,
     out: TraceOut,
 ): Promise<void> {
-    const id = c.job.id;
-    const difference = await firstDifference(
-        reference.hashes,
-        out.hashes,
+    const comparison = await compareTraces(
+        reference,
+        out,
         againstNode(target, c.job.recipe, c.tape),
     );
-    expect(
-        difference,
-        `${id} on ${target} first differs from Node at ${describeDifference(difference)}`,
-    ).toBeNull();
-    expect(out.stepsRun, `${id} on ${target}: steps run`).toBe(reference.stepsRun);
-    expect(out.stop, `${id} on ${target}: stop`).toBe(reference.stop);
-    expect(out.flags, `${id} on ${target}: flags`).toBe(reference.flags);
-    expect(out.faultKind, `${id} on ${target}: fault kind`).toBe(reference.faultKind);
-    expect(out.faultStep, `${id} on ${target}: fault step`).toBe(reference.faultStep);
-    expect(out.faultPhase, `${id} on ${target}: fault phase`).toBe(reference.faultPhase);
-    expect(Buffer.from(out.finalHash).toString("hex"), `${id} on ${target}: final hash`).toBe(
-        Buffer.from(reference.finalHash).toString("hex"),
-    );
+    const report = matrixReport([{ target, runtime, id: c.job.id, comparison }]);
+    expect(comparison, report).toEqual({ difference: null, fields: [] });
 }
 
 async function expectEqualOnEveryTarget(ids: readonly string[]): Promise<void> {
@@ -320,12 +291,13 @@ async function expectEqualOnEveryTarget(ids: readonly string[]): Promise<void> {
     const reference = await outputs("node");
     for (const target of others) {
         const found = await outputs(target);
+        const { runtime } = await runOn(target);
         for (const id of ids) {
             const c = cases.find((k) => k.job.id === id);
             if (c === undefined) {
                 throw new Error(`no case ${id}`);
             }
-            await expectEqualTraces(target, c, traced(reference, id), traced(found, id));
+            await expectEqualTraces(target, runtime, c, traced(reference, id), traced(found, id));
         }
     }
 }
@@ -334,7 +306,7 @@ const LONG = 1_800_000;
 
 describe("the determinism matrix (P0-5, ABI-8, build-plan.md 6.7)", () => {
     it(
-        "runs every target of its tier on the runtime it names",
+        "runs every target it was given on the runtime it names",
         async () => {
             const { cases } = await build();
             for (const target of targets) {
