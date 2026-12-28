@@ -1,6 +1,7 @@
 # The nightly schedule (build-plan.md 6.9, 6.10): the commit tier of harness/suites.toml on
-# x86-64 and aarch64, Linux and macOS, so the native host builds on all four, then the nightly
-# tier. The stack from infra/compose.yaml starts on Linux, where the runners have Docker.
+# x86-64 and aarch64, Linux and macOS, so the native host builds and runs the determinism matrix
+# on all four, then the nightly tier. Both install the browsers the matrix runs on. The stack from
+# infra/compose.yaml starts on Linux, where the runners have Docker.
 name: nightly
 
 on:
@@ -40,6 +41,7 @@ jobs:
                   node-version: 24
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
+            - run: pnpm --dir harness/determinism exec playwright install --with-deps chromium firefox webkit
             - uses: taiki-e/install-action@v2
               with:
                   tool: cargo-deny,cargo-vet,cargo-machete,cargo-llvm-cov,cargo-public-api
@@ -67,6 +69,7 @@ jobs:
                   node-version: 24
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
+            - run: pnpm --dir harness/determinism exec playwright install --with-deps chromium firefox webkit
             - uses: taiki-e/install-action@v2
               with:
                   tool: cargo-fuzz,cargo-mutants
