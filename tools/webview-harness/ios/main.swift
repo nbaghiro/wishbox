@@ -1,20 +1,28 @@
 // The iOS WKWebView host for the determinism matrix: it opens the page the runner passes as
-// `-url <page>` at launch, served on the host's 127.0.0.1, which the simulator shares.
+// `-url <page>` at launch, served on the host's 127.0.0.1, which the simulator shares. iOS 27
+// stops an app that doesn't adopt the scene lifecycle, so the window comes from a scene.
 
 import UIKit
 import WebKit
 
-final class AppDelegate: UIResponder, UIApplicationDelegate {
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
-    func application(
-        _ application: UIApplication,
-        didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
-    ) -> Bool {
-        let view = WKWebView(frame: UIScreen.main.bounds, configuration: WKWebViewConfiguration())
+    func scene(
+        _ scene: UIScene,
+        willConnectTo session: UISceneSession,
+        options connectionOptions: UIScene.ConnectionOptions
+    ) {
+        guard let windowScene = scene as? UIWindowScene else {
+            return
+        }
+        let view = WKWebView(
+            frame: windowScene.coordinateSpace.bounds,
+            configuration: WKWebViewConfiguration()
+        )
         let controller = UIViewController()
         controller.view = view
-        let window = UIWindow(frame: UIScreen.main.bounds)
+        let window = UIWindow(windowScene: windowScene)
         window.rootViewController = controller
         window.makeKeyAndVisible()
         self.window = window
@@ -22,7 +30,18 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         if let url = URL(string: page) {
             view.load(URLRequest(url: url))
         }
-        return true
+    }
+}
+
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting session: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
+        configuration.delegateClass = SceneDelegate.self
+        return configuration
     }
 }
 

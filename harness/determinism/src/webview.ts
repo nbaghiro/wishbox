@@ -213,9 +213,10 @@ function systemImage(): string {
     throw new Error(`no Android system image for ${abi}`);
 }
 
-async function emulator(): Promise<void> {
+// Boots the harness's AVD unless an emulator is already online, and says whether it booted one.
+async function emulator(): Promise<boolean> {
     if (onlineDevice()) {
-        return;
+        return false;
     }
     const sdk = androidSdk();
     const avds = run(join(sdk, "emulator/emulator"), ["-list-avds"]);
@@ -236,9 +237,6 @@ async function emulator(): Promise<void> {
         { stdio: "ignore", detached: true },
     );
     child.unref();
-    process.on("exit", () => {
-        spawnSync(join(sdk, "platform-tools/adb"), ["emu", "kill"]);
-    });
     adb(["wait-for-device"]);
     const deadline = Date.now() + 600_000;
     while (adb(["shell", "getprop", "sys.boot_completed"]).trim() !== "1") {
@@ -246,6 +244,19 @@ async function emulator(): Promise<void> {
             throw new Error(`the ${AVD} emulator didn't boot within ten minutes`);
         }
         await pause(2_000);
+    }
+    return true;
+}
+
+// Stops the emulator this runner booted, once it has gone from adb's list.
+async function stopEmulator(): Promise<void> {
+    adb(["emu", "kill"]);
+    const deadline = Date.now() + 120_000;
+    while (onlineDevice()) {
+        if (Date.now() > deadline) {
+            throw new Error(`the ${AVD} emulator didn't stop within two minutes`);
+        }
+        await pause(1_000);
     }
 }
 
@@ -341,26 +352,33 @@ async function traceOnAndroid(
     jobs: readonly TraceJob[],
 ): Promise<{ runtime: string; results: TraceResult[] }> {
     const apk = buildAndroid();
-    await emulator();
-    // Each build signs with a new debug key, so an earlier install of the harness comes off first.
-    spawnSync(join(androidSdk(), "platform-tools/adb"), ["uninstall", BUNDLE]);
-    adb(["install", apk]);
-    return traceOnPage(
-        jobs,
-        (url, port) => {
-            adb(["reverse", `tcp:${String(port)}`, `tcp:${String(port)}`]);
-            adb(["shell", "am", "start", "-W", "-n", `${BUNDLE}/.MainActivity`, "-d", url]);
-        },
-        () => {
-            spawnSync(join(androidSdk(), "platform-tools/adb"), [
-                "shell",
-                "am",
-                "force-stop",
-                BUNDLE,
-            ]);
-            spawnSync(join(androidSdk(), "platform-tools/adb"), ["reverse", "--remove-all"]);
-        },
-    );
+    const booted = await emulator();
+    try {
+        // Each build signs with a new debug key, so an earlier install of the harness comes off
+        // first.
+        spawnSync(join(androidSdk(), "platform-tools/adb"), ["uninstall", BUNDLE]);
+        adb(["install", apk]);
+        return await traceOnPage(
+            jobs,
+            (url, port) => {
+                adb(["reverse", `tcp:${String(port)}`, `tcp:${String(port)}`]);
+                adb(["shell", "am", "start", "-W", "-n", `${BUNDLE}/.MainActivity`, "-d", url]);
+            },
+            () => {
+                spawnSync(join(androidSdk(), "platform-tools/adb"), [
+                    "shell",
+                    "am",
+                    "force-stop",
+                    BUNDLE,
+                ]);
+                spawnSync(join(androidSdk(), "platform-tools/adb"), ["reverse", "--remove-all"]);
+            },
+        );
+    } finally {
+        if (booted) {
+            await stopEmulator();
+        }
+    }
 }
 
 export function traceInWebView(
