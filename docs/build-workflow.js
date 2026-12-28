@@ -31,7 +31,7 @@ const PER_BATCH = (args && args.parallel) || 5;
 // "LIVE" is live play at home (L1) and with friends (L3), built after G4 inside R1 (build-plan.md O27).
 const GATES = [
     { id: "G0", milestone: "M0", title: "Phase 0" },
-    { id: "G1", milestone: "M1", title: "The engine runs the two slice bases (the goose's top-down collect game and Lantern Peaks), and a typed sentence becomes a playable game" },
+    { id: "G1", milestone: "M1", title: "The engine runs the two slice bases (the goose's top-down collect game and Lantern Peaks), a typed sentence becomes a playable game, and the first family playtest has run on it" },
     { id: "G2", milestone: "M2", title: "Lumen and mechanics on real games" },
     { id: "G3", milestone: "M3", title: "A kid can make, change and play a game in the wave 1 families" },
     { id: "R0", milestone: "R0", title: "The R0 checks on Naib's devices, the home build" },
@@ -129,6 +129,9 @@ const UNITS = [
     // TRN-11 runs as two units: the server and web parts, then the last part that waits for the sim.
     { id: "TRN-11a", m: "M1", lane: "TRN", kind: "build", deps: ["SCH-2", "DAT-3", "CON-1", "HAR-11"] },
     { id: "TRN-11b", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11a", "SIM-6", "SIM-9", "HAR-12"] },
+    // The family-test kit and the first family playtest on the slice (decided 2026-12-28).
+    { id: "TRN-11c", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11b", "HAR-12"] },
+    { id: "PIL-7", m: "M1", lane: "PIL", kind: "founder", deps: ["TRN-11c"] },
 
     { id: "MEC-1", m: "M2", lane: "MEC", kind: "build", deps: ["P0-4", "SIM-3"] },
     { id: "MEC-2", m: "M2", lane: "MEC", kind: "build", deps: ["MEC-1", "SCH-6"] },
@@ -681,11 +684,25 @@ function previousGateApproved(gate) {
     return approved.has(previous) || (!BLOCKING_GATES.has(previous) && reported.has(previous));
 }
 
+// Units on the chain to the family playtest run first (build-plan.md 7.6, decided 2026-12-28).
+const FIRST = (() => {
+    const chain = new Set();
+    const walk = (id) => {
+        if (chain.has(id)) return;
+        chain.add(id);
+        const u = UNITS.find((x) => x.id === id);
+        if (u) u.deps.forEach(walk);
+    };
+    walk("TRN-11c");
+    return chain;
+})();
+
 function readyUnits(gate, limit = PER_BATCH) {
     const ready = UNITS.filter(
         (u) => u.m === gate.milestone && !done.has(u.id) && !BY_HAND.has(u.kind) && !HELD.has(u.id)
             && u.deps.every((d) => done.has(d)) && adrsMissing(u).length === 0,
     );
+    ready.sort((a, b) => Number(FIRST.has(b.id)) - Number(FIRST.has(a.id)));
     const picked = [];
     const lanes = new Set();
     for (const u of ready) {
