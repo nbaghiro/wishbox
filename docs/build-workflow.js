@@ -697,6 +697,29 @@ const FIRST = (() => {
     return chain;
 })();
 
+// When a unit makes something the family can play, check it runs and tell the founder how to start it
+// (decided by Naib, 2026-12-28): the slice on the laptop at TRN-11b, on the family devices at TRN-11c.
+const PLAYABLE = {
+    "TRN-11b": "the thin slice, played on this Mac in a browser",
+    "TRN-11c": "the thin slice in family mode, played on the family devices over the home network",
+};
+
+const PLAY_SCHEMA = {
+    type: "object",
+    properties: {
+        works: { type: "boolean" },
+        start: { type: "string" },
+        stop: { type: "string" },
+        address: { type: "string" },
+        notes: { type: "string" },
+    },
+    required: ["works", "start", "stop", "address", "notes"],
+};
+
+function playPrompt(u) {
+    return `${u.id} is merged into main, so ${PLAYABLE[u.id]} can now be played. In the main checkout at ${REPO}, on main, start it exactly as a person would, from a clean shell, with the commands docs/ and the unit's README give. Check it works: a typed wish becomes a game, the game plays to a win and a loss, and one edit replays${u.id === "TRN-11c" ? "; open it on the Playwright descriptors for an iPhone, the foldable in both postures and a MacBook through the home-network address, and play one game by touch; record one session and run \`wbx sessions export\` on it" : ""}. Then stop everything you started, leaving the compose volumes. Return the exact commands to start and stop it, the address to open${u.id === "TRN-11c" ? " on each device and how the grown-up's code is shown" : ""}, what worked, and anything that didn't. Change no files and commit nothing.`;
+}
+
 function readyUnits(gate, limit = PER_BATCH) {
     const ready = UNITS.filter(
         (u) => u.m === gate.milestone && !done.has(u.id) && !BY_HAND.has(u.kind) && !HELD.has(u.id)
@@ -912,6 +935,15 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
                     }
                     done.add(u.id);
                     passedIds.push(u.id);
+                    if (PLAYABLE[u.id]) {
+                        const play = await agent(playPrompt(u), {
+                            label: `${u.id} ready to play`,
+                            phase: u.phaseTitle,
+                            schema: PLAY_SCHEMA,
+                        });
+                        history.push({ playReady: u.id, what: PLAYABLE[u.id], play });
+                        log(`${u.id}: ${PLAYABLE[u.id]} is ready to play. ${play ? play.start : "The check didn't return; start it by hand."}`);
+                    }
                     return true;
                 });
                 return mergeQueue;
