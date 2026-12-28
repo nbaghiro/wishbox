@@ -408,7 +408,7 @@ describe("the TypeScript workspace (P0-2, D8, monorepo.md)", () => {
     // pnpm check reaches the guard's tests only through this script.
     it("runs the guard's whole test suite from its test script", () => {
         const scripts = table(json("tools/guard/package.json")["scripts"]);
-        expect(scripts["test"]).toBe("vitest run");
+        expect(scripts["test"]).toBe("vitest run --test-timeout=30000");
     });
 
     // The guard's tests read root files that belong to no package and scan the whole tree, so a
