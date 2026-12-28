@@ -9,6 +9,6 @@ pnpm-lock.yaml
 packages/spec/
 coverage/
 harness/reports/
-reports/mutation/
+**/reports/mutation/
 .stryker-tmp/
 stryker-setup-*.js

@@ -13,3 +13,5 @@ harness/reports/
 stryker-setup-*.js
 test-results/
 playwright-report/
+mutants.out/
+mutants.out.old/
