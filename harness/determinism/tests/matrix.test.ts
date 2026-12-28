@@ -27,10 +27,21 @@ import {
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
 
+// The native host runs on the runner's own architecture, and CI covers both by running the
+// matrix on x86-64 and aarch64 runners (A1, decided 2026-12-27).
+function nativeTarget(): Target {
+    if (process.arch === "x64") {
+        return "native-x86_64";
+    }
+    if (process.arch === "arm64") {
+        return "native-aarch64";
+    }
+    throw new Error(`no native host target for the ${process.arch} architecture`);
+}
+
 // build-plan.md 6.7 and live-play.md 6.3: the per-commit targets, and the nightly ones on top.
 const COMMIT: readonly Target[] = [
-    "native-x86_64",
-    "native-aarch64",
+    nativeTarget(),
     "node",
     "chromium",
     "firefox",

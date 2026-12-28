@@ -770,11 +770,16 @@ describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
         /^rustup toolchain install$/,
         /^docker compose -f infra\/compose\.yaml up -d --wait$/,
     ];
+    // The per-commit and nightly workflows may also install the browsers the determinism matrix
+    // runs on (build-plan.md 6.7, decided 2026-12-27).
+    const browsers =
+        /^pnpm (--dir harness\/determinism )?exec playwright install --with-deps( (chromium|firefox|webkit))+$/;
     const validateLine = new RegExp(`^pnpm validate --tier (${tierNames.join("|")})$`);
 
     it("calls pnpm validate with a tier and nothing else in every job (section 6.10)", () => {
         const problems: string[] = [];
         for (const { file, parsed } of workflows()) {
+            const mayInstallBrowsers = kindOf(parsed, "commit") || kindOf(parsed, "nightly");
             for (const [id, job] of Object.entries(parsed.jobs ?? {})) {
                 if (job.uses !== undefined) {
                     if (!/^\.\/\.github\/workflows\/[\w-]+\.ya?ml$/.test(job.uses)) {
@@ -797,7 +802,10 @@ describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
                             if (step.if !== undefined) {
                                 problems.push(`${file} ${id}: runs "${line}" only if ${step.if}`);
                             }
-                        } else if (!setup.some((p) => p.test(line))) {
+                        } else if (
+                            !setup.some((p) => p.test(line)) &&
+                            !(mayInstallBrowsers && browsers.test(line))
+                        ) {
                             problems.push(`${file} ${id}: runs "${line}"`);
                         }
                     }
