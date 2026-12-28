@@ -33,6 +33,7 @@
         "migrations:check": { "cache": false },
         "determinism:commit": { "dependsOn": ["^build"], "cache": false },
         "determinism:nightly": { "dependsOn": ["^build"], "cache": false },
+        "determinism:devices": { "dependsOn": ["^build"], "cache": false },
         "harness:commit": { "dependsOn": ["^build"], "cache": false },
         "harness:nightly": { "dependsOn": ["^build"], "cache": false },
         "harness:weekly": { "dependsOn": ["^build"], "cache": false },

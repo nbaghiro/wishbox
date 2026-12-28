@@ -920,8 +920,8 @@ name = "loads the play page within the first-load line on the throttled profile"
 
 [[invariant]]
 id = "P0-5.targets-on-their-runtimes"
-statement = "Every target a determinism matrix run is given runs its traces on the runtime it names: both native architectures, Node, Chromium, Firefox, WebKit and workerd per commit, plus the iOS WKWebView and Android WebView apps nightly"
-source = "build-plan.md 4.1 P0-5, A1, A5, 6.7, live-play.md 6.3"
+statement = "Every target a determinism matrix run is given runs its traces on the runtime it names: both native architectures, Node, Chromium, Firefox, WebKit and workerd per commit and nightly, and the iOS WKWebView and Android WebView apps in the devices tier"
+source = "build-plan.md 4.1 P0-5, A1, A5, 6.7, live-play.md 6.3 (devices tier decided 2026-12-28)"
 test = "harness/determinism/tests/matrix.test.ts"
 name = "runs every target it was given on the runtime it names"
 
@@ -976,23 +976,30 @@ name = "rejects a malformed tape with the same status on every target"
 
 [[invariant]]
 id = "P0-5.targets-chosen-explicitly"
-statement = "A matrix run covers its tier's whole target list unless the job names a set in WISHBOX_DETERMINISM_TARGETS, and then exactly those, refusing an empty set and a target outside the tier or the host's architecture; it never picks targets by detecting tools"
-source = "build-plan.md 6.7, A5 (WebView jobs decided 2026-12-28)"
-test = "harness/determinism/tests/runner.test.ts"
+statement = "A matrix run covers its tier's whole target list unless the job names a set in WISHBOX_DETERMINISM_TARGETS, and then exactly those, refusing an empty set and a target outside the tier or the host's architecture; the WebView apps are the devices tier's only targets and in no other tier; it never picks targets by detecting tools"
+source = "build-plan.md 6.7, A5 (WebView jobs and the devices tier decided 2026-12-28)"
+test = "harness/trace-compare/tests/compare.test.ts"
 name = "gives only the targets the run names, in the tier's order and once each"
+
+[[invariant]]
+id = "P0-5.webviews-in-devices"
+statement = "The iOS WKWebView and Android WebView targets run only in the devices tier, which holds nothing else, so the nightly matrix on Linux never needs a phone"
+source = "build-plan.md 6.7, 6.9, A5 (devices tier decided 2026-12-28)"
+test = "harness/trace-compare/tests/compare.test.ts"
+name = "runs the WebView apps only in the devices tier, and nothing else there"
 
 [[invariant]]
 id = "P0-5.compared-steps"
 statement = "The matrix compares every step for the first 600 steps, then every 60th and the last, and names the first differing step"
 source = "build-plan.md 6.7"
-test = "harness/determinism/tests/runner.test.ts"
+test = "harness/trace-compare/tests/compare.test.ts"
 name = "compares every 60th step after the first 600"
 
 [[invariant]]
 id = "P0-5.first-difference-group"
 statement = "The first difference names the first state section, in id order, whose hash_groups entry differs in version or hash or is missing on one side"
 source = "build-plan.md 6.7, spec/abi-v1.md 9.2, 9.3"
-test = "harness/determinism/tests/runner.test.ts"
+test = "harness/trace-compare/tests/compare.test.ts"
 name = "names the first state section, in id order, whose group hash differs there"
 
 [[invariant]]

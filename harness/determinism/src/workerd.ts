@@ -9,8 +9,13 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
-import { fromPageRun, toPageJobs, type PageRun } from "./jobs.ts";
-import type { TraceJob, TraceResult } from "./index.ts";
+import {
+    fromPageRun,
+    toPageJobs,
+    type PageRun,
+    type TraceJob,
+    type TraceResult,
+} from "@wishbox/trace-compare";
 import type { serve } from "./worker.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));

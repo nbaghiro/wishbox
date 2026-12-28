@@ -5,6 +5,7 @@ packages:
     - "harness/budgets"
     - "harness/determinism"
     - "harness/flows"
+    - "harness/trace-compare"
 
 # workerd's postinstall only checks its platform binary, which the bin finds without it.
 allowBuilds:

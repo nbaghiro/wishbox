@@ -13,13 +13,13 @@ import {
     matrixTargets,
     readHashGroups,
     readTraceOut,
-    trace,
     type GroupsAt,
     type Target,
     type TraceJob,
     type TraceOut,
     type TraceRun,
-} from "../src/index.ts";
+} from "@wishbox/trace-compare";
+import { trace } from "../src/index.ts";
 import {
     Controller,
     encodeTape,
@@ -41,8 +41,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
 
 // The tier's targets (build-plan.md 6.7), narrowed to the ones WISHBOX_DETERMINISM_TARGETS lists
-// when the CI job or the local run sets it: the WebView jobs list only the WebView targets, and
-// the Linux nightly job every other one. The native host is the runner's own architecture, and CI
+// when the CI job or the local run sets it. The devices tier holds the WebView apps, each phone
+// job naming its own, and the commit and nightly tiers every other target. The native host is the runner's own architecture, and CI
 // covers both by running the matrix on x86-64 and aarch64 runners (A1, decided 2026-12-27).
 const targets = matrixTargets(
     process.env["WISHBOX_DETERMINISM_TIER"] ?? "commit",

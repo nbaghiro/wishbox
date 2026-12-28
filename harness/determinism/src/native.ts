@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Schema } from "@wishbox/engine";
-import type { TraceJob, TraceResult } from "./index.ts";
+import type { TraceJob, TraceResult } from "@wishbox/trace-compare";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");

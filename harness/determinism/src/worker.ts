@@ -3,7 +3,8 @@
 // `serve` passes to the engine unopened before tracing.
 
 import { provideBuild } from "@wishbox/engine";
-import { traceJobs, type PageJob } from "./jobs.ts";
+import type { PageJob } from "@wishbox/trace-compare";
+import { traceJobs } from "./jobs.ts";
 
 type Binding = Parameters<typeof provideBuild>[1];
 

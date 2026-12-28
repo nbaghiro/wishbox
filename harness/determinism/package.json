@@ -6,11 +6,13 @@
     "scripts": {
         "test": "WISHBOX_DETERMINISM_TARGETS=node vitest run",
         "determinism:commit": "vitest run",
-        "determinism:nightly": "WISHBOX_DETERMINISM_TIER=nightly vitest run"
+        "determinism:nightly": "WISHBOX_DETERMINISM_TIER=nightly vitest run",
+        "determinism:devices": "WISHBOX_DETERMINISM_TIER=devices vitest run"
     },
     "dependencies": {
         "@wishbox/engine": "workspace:*",
-        "@wishbox/spec": "workspace:*"
+        "@wishbox/spec": "workspace:*",
+        "@wishbox/trace-compare": "workspace:*"
     },
     "devDependencies": {
         "@types/node": "26.6.12",

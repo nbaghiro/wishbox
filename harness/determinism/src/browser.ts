@@ -6,8 +6,13 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, firefox, webkit, type BrowserType } from "playwright";
 import { createServer, type Plugin } from "vite";
-import type { TraceJob, TraceResult } from "./index.ts";
-import { fromPageRun, toPageJobs, type PageRun } from "./jobs.ts";
+import {
+    fromPageRun,
+    toPageJobs,
+    type PageRun,
+    type TraceJob,
+    type TraceResult,
+} from "@wishbox/trace-compare";
 
 const here = dirname(fileURLToPath(import.meta.url));
 

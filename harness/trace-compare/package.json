@@ -1,0 +1,20 @@
+{
+    "name": "@wishbox/trace-compare",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "exports": "./src/index.ts",
+    "scripts": {
+        "test": "vitest run",
+        "mutate": "stryker run ../../packages/config/stryker.config.js"
+    },
+    "dependencies": {
+        "@wishbox/spec": "workspace:*"
+    },
+    "devDependencies": {
+        "@stryker-mutator/core": "10.2.0",
+        "@types/node": "26.6.12",
+        "@vitest/coverage-v8": "5.1.2",
+        "vitest": "5.1.2"
+    }
+}
