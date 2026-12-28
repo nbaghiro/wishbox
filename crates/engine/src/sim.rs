@@ -939,14 +939,19 @@ pub(crate) mod tests {
         assert_eq!(rejected(&bad).0, status::TAPE_SIM_HASH);
         bad = bytes.clone();
         bad[42] ^= 1;
-        assert_eq!(rejected(&bad).0, status::TAPE_HEADER);
+        let (code, detail) = rejected(&bad);
+        assert_eq!(code, status::TAPE_HEADER);
+        assert_eq!(detail, [42, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         let mut two = base.clone();
+        two.seat_capacity = 2;
         for s in &mut two.steps {
             s.pads.extend_from_slice(&[0; 16]);
         }
         let two = two.encode();
         assert_eq!(two[50], 2);
-        assert_eq!(rejected(&two).0, status::TAPE_HEADER);
+        let (code, detail) = rejected(&two);
+        assert_eq!(code, status::TAPE_HEADER);
+        assert_eq!(detail, [50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         bad = bytes.clone();
         bad[6] = 2;
         let (code, detail) = rejected(&bad);

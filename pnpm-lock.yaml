@@ -349,6 +349,9 @@ importers:
         specifier: workspace:*
         version: link:../spec
     devDependencies:
+      '@stryker-mutator/core':
+        specifier: 10.2.0
+        version: 10.2.0(@types/node@26.6.12)
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12

@@ -14,7 +14,11 @@ export interface PageJob {
 
 export interface PageRun {
     readonly runtime: string;
-    readonly results: readonly { readonly status: number; readonly out: string }[];
+    readonly results: readonly {
+        readonly status: number;
+        readonly out: string;
+        readonly groups: string;
+    }[];
     readonly error?: string;
 }
 
@@ -35,7 +39,7 @@ async function traceEach(jobs: readonly PageJob[], runtime: string): Promise<Pag
     for (const job of jobs) {
         const game = await loadSim(job.recipe, BigInt(job.seed));
         const { status, out } = game.trace(fromBase64(job.tape));
-        results.push({ status, out: toBase64(out) });
+        results.push({ status, out: toBase64(out), groups: toBase64(game.hashGroups()) });
     }
     return { runtime, results };
 }
@@ -67,6 +71,10 @@ export function fromPageRun(
     }
     return {
         runtime: page.runtime,
-        results: page.results.map((r) => ({ status: r.status, out: fromBase64(r.out) })),
+        results: page.results.map((r) => ({
+            status: r.status,
+            out: fromBase64(r.out),
+            groups: fromBase64(r.groups),
+        })),
     };
 }

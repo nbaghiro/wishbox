@@ -7,13 +7,18 @@ import { describe, expect, it } from "vitest";
 import { trace, type Target, type TraceJob, type TraceRun } from "../src/index.ts";
 import {
     Controller,
+    describeDifference,
     encodeTape,
     firstDifference,
+    groupName,
     hexBytes,
     Kind,
     padRun,
+    readHashGroups,
     readTraceOut,
     Stop,
+    truncateTape,
+    type GroupsAt,
     type Tape,
     type TraceOut,
 } from "./tape.ts";
@@ -227,7 +232,10 @@ function traced(found: Map<string, TraceOut>, id: string): TraceOut {
 
 // Steps the same inputs through the plain exports: for each step, each seat's events for it in
 // record order, then each seat's Pad in effect, then step(1) and hash64 (abi-v1.md 11.6).
-async function stepped(recipe: Recipe, tape: Tape): Promise<{ hashes: bigint[]; stop: number }> {
+async function stepped(
+    recipe: Recipe,
+    tape: Tape,
+): Promise<{ hashes: bigint[]; stop: number; groups: Uint8Array }> {
     const game = await loadSim(recipe, tape.seed);
     const current = tape.seats.map((): Uint8Array => new Uint8Array(16));
     const hashes: bigint[] = [];
@@ -250,15 +258,52 @@ async function stepped(recipe: Recipe, tape: Tape): Promise<{ hashes: bigint[]; 
             hashes.push(game.hash64());
         }
         if (stop !== Stop.Completed) {
-            return { hashes, stop };
+            return { hashes, stop, groups: game.hashGroups() };
         }
     }
-    return { hashes, stop: Stop.Completed };
+    return { hashes, stop: Stop.Completed, groups: game.hashGroups() };
 }
 
-function expectEqualTraces(target: Target, id: string, reference: TraceOut, out: TraceOut): void {
-    const at = firstDifference(reference.hashes, out.hashes);
-    expect(at, `${id} on ${target} first differs from Node at step ${String(at)}`).toBeNull();
+// What `hash_groups` gives on `target` once a trace of the tape's first `step + 1` steps ends.
+async function groupsOn(
+    target: Target,
+    recipe: Recipe,
+    tape: Tape,
+    step: number,
+): Promise<Uint8Array> {
+    const short = encodeTape(truncateTape(tape, step + 1));
+    const run = await trace(target, [{ id: "groups", recipe, seed: tape.seed, tape: short }]);
+    const result = run.results[0];
+    if (result === undefined) {
+        throw new Error(`${target} returned no hash groups for step ${String(step)}`);
+    }
+    return result.groups;
+}
+
+// The group hashes of a trace on Node and on `target`, each after the same step of one tape.
+function againstNode(target: Target, recipe: Recipe, tape: Tape): GroupsAt {
+    return async (step) => [
+        await groupsOn("node", recipe, tape, step),
+        await groupsOn(target, recipe, tape, step),
+    ];
+}
+
+async function expectEqualTraces(
+    target: Target,
+    c: Case,
+    reference: TraceOut,
+    out: TraceOut,
+): Promise<void> {
+    const id = c.job.id;
+    const difference = await firstDifference(
+        reference.hashes,
+        out.hashes,
+        againstNode(target, c.job.recipe, c.tape),
+    );
+    expect(
+        difference,
+        `${id} on ${target} first differs from Node at ${describeDifference(difference)}`,
+    ).toBeNull();
     expect(out.stepsRun, `${id} on ${target}: steps run`).toBe(reference.stepsRun);
     expect(out.stop, `${id} on ${target}: stop`).toBe(reference.stop);
     expect(out.flags, `${id} on ${target}: flags`).toBe(reference.flags);
@@ -271,11 +316,16 @@ function expectEqualTraces(target: Target, id: string, reference: TraceOut, out:
 }
 
 async function expectEqualOnEveryTarget(ids: readonly string[]): Promise<void> {
+    const { cases } = await build();
     const reference = await outputs("node");
     for (const target of others) {
         const found = await outputs(target);
         for (const id of ids) {
-            expectEqualTraces(target, id, traced(reference, id), traced(found, id));
+            const c = cases.find((k) => k.job.id === id);
+            if (c === undefined) {
+                throw new Error(`no case ${id}`);
+            }
+            await expectEqualTraces(target, c, traced(reference, id), traced(found, id));
         }
     }
 }
@@ -314,7 +364,15 @@ describe("the determinism matrix (P0-5, ABI-8, build-plan.md 6.7)", () => {
                 const out = traced(found, id);
                 expect(out.stepsRun, `${id}: steps run`).toBe(straight.hashes.length);
                 expect(out.stop, `${id}: stop`).toBe(straight.stop);
-                expect(firstDifference(straight.hashes, out.hashes), id).toBeNull();
+                const difference = await firstDifference(
+                    straight.hashes,
+                    out.hashes,
+                    async (step) => [
+                        (await stepped(c.job.recipe, truncateTape(c.tape, step + 1))).groups,
+                        await groupsOn("node", c.job.recipe, c.tape, step),
+                    ],
+                );
+                expect(difference, `${id}: ${describeDifference(difference)}`).toBeNull();
             }
         },
         LONG,
@@ -379,6 +437,68 @@ describe("the determinism matrix (P0-5, ABI-8, build-plan.md 6.7)", () => {
         },
         LONG,
     );
+
+    // spec/abi-v1.md 9.3: the group hashes a difference is named by are equal on every target
+    // too, one per state section in id order.
+    it(
+        "gives equal hash groups at the end of each trace on every target",
+        async () => {
+            const { cases } = await build();
+            const reference = await runOn("node");
+            for (const target of others) {
+                const run = await runOn(target);
+                cases.forEach((c, n) => {
+                    const want = reference.results[n]?.groups ?? new Uint8Array(0);
+                    const got = run.results[n]?.groups ?? new Uint8Array(0);
+                    expect(Buffer.from(got).toString("hex"), `${c.job.id} on ${target}`).toBe(
+                        Buffer.from(want).toString("hex"),
+                    );
+                });
+            }
+            for (const [n, c] of cases.entries()) {
+                const groups = readHashGroups(reference.results[n]?.groups ?? new Uint8Array(0));
+                const ids = groups.map((g) => g.id);
+                expect(ids, c.job.id).toEqual([...ids].sort((a, b) => a - b));
+                expect(new Set(ids).size, c.job.id).toBe(ids.length);
+                expect(ids, c.job.id).toContain(1);
+                expect(ids, c.job.id).toContain(15);
+            }
+        },
+        LONG,
+    );
+
+    // build-plan.md 6.7: the first difference reports the step and the component group. Two
+    // seeds differ in the core section's seed from the first step.
+    it(
+        "names the step and the state section where two traces first differ",
+        async () => {
+            const { stopped } = await build();
+            const tape = await oneSeat(stopped, 120, 7, 81);
+            const reseeded: Tape = { ...tape, seed: SEED + 1n };
+            const run = await trace("node", [
+                job("seed", stopped, tape).job,
+                job("reseeded", stopped, reseeded).job,
+            ]);
+            const [a, b] = run.results.map((r) => readTraceOut(r.out));
+            if (a === undefined || b === undefined) {
+                throw new Error("node returned too few results");
+            }
+            const difference = await firstDifference(a.hashes, b.hashes, async (step) => [
+                await groupsOn("node", stopped, tape, step),
+                await groupsOn("node", stopped, reseeded, step),
+            ]);
+            expect(difference).toEqual({ step: 0, group: "core (section 1)" });
+            expect(describeDifference(difference)).toBe("step 0, group core (section 1)");
+            expect(groupName(15)).toBe("seats (section 15)");
+            expect(groupName(19)).toBe("events (section 19)");
+            const same = await firstDifference(a.hashes, a.hashes, () => {
+                throw new Error("equal traces need no group hashes");
+            });
+            expect(same).toBeNull();
+            expect(describeDifference(same)).toBe("no difference");
+        },
+        LONG,
+    );
 });
 
 describe("trace's end checks and rejections, the same on every target (abi-v1.md 11, 11.6)", () => {
@@ -409,13 +529,20 @@ describe("trace's end checks and rejections, the same on every target (abi-v1.md
                 expect(right.status & 0xffff, target).toBe(Status.Ok);
                 const checked = readTraceOut(right.out);
                 expect(checked.flags & 1, `${target}: final hash checked and equal`).toBe(1);
-                expect(firstDifference(checked.hashes, good.hashes), target).toBeNull();
+                const differs = againstNode(target, stopped, base);
+                expect(
+                    await firstDifference(good.hashes, checked.hashes, differs),
+                    target,
+                ).toBeNull();
                 expect(bad.status & 0xffff, target).toBe(Status.TapeFinalHash);
                 const unequal = readTraceOut(bad.out);
                 expect(unequal.status & 0xffff, target).toBe(Status.TapeFinalHash);
                 expect(unequal.flags & 1, target).toBe(0);
                 expect(unequal.stepsRun, target).toBe(600);
-                expect(firstDifference(unequal.hashes, good.hashes), target).toBeNull();
+                expect(
+                    await firstDifference(good.hashes, unequal.hashes, differs),
+                    target,
+                ).toBeNull();
             }
         },
         LONG,
@@ -445,7 +572,8 @@ describe("trace's end checks and rejections, the same on every target (abi-v1.md
                 expect(out.status & 0xffff, target).toBe(Status.TapeOutcome);
                 expect(out.flags & 2, `${target}: outcome not equal`).toBe(0);
                 expect(out.stepsRun, target).toBe(good.stepsRun);
-                expect(firstDifference(out.hashes, good.hashes), target).toBeNull();
+                const differs = againstNode(target, win, base);
+                expect(await firstDifference(good.hashes, out.hashes, differs), target).toBeNull();
             }
         },
         LONG,

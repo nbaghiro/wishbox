@@ -28,10 +28,12 @@ export interface TraceJob {
 }
 
 // `status` is what `trace` returned; `out` is the TraceOut it wrote, 56 + 8 × steps_run bytes,
-// and empty when it wrote none.
+// and empty when it wrote none. `groups` is what `hash_groups` wrote once the trace returned
+// (spec/abi-v1.md 9.3), and empty when the recipe didn't load or the game faulted.
 export interface TraceResult {
     readonly status: number;
     readonly out: Uint8Array;
+    readonly groups: Uint8Array;
 }
 
 // `runtime` names what ran the jobs: the target triple for the native host, `node v<version>`
@@ -46,7 +48,8 @@ async function traceInNode(jobs: readonly TraceJob[]): Promise<TraceResult[]> {
     const results: TraceResult[] = [];
     for (const job of jobs) {
         const game = await loadSim(job.recipe, job.seed);
-        results.push(game.trace(job.tape));
+        const { status, out } = game.trace(job.tape);
+        results.push({ status, out, groups: game.hashGroups() });
     }
     return results;
 }

@@ -143,6 +143,7 @@ mod tests {
         let tape = Tape {
             seed: 1,
             sim_hash: [0; 32],
+            seat_capacity: 1,
             steps: vec![],
         };
         let out = encode(&[claim], &[finding], &[tape], 5, 4096);

@@ -77,6 +77,17 @@ export class Game {
         return this.wasm.callBig("hash64");
     }
 
+    // One hash per state section (spec/abi-v1.md 9.3): a u32 count, a reserved u32, then 16
+    // bytes per section in id order. Empty when the game has faulted, as a native host's runner
+    // reports it.
+    hashGroups(): Uint8Array {
+        if ((this.wasm.call("hash_groups", this.io) & 0xffff) !== 0) {
+            return new Uint8Array(0);
+        }
+        const count = new DataView(this.wasm.read(this.io, 4).buffer).getUint32(0, true);
+        return this.wasm.read(this.io, 8 + 16 * count);
+    }
+
     frame(): Uint8Array {
         const region = this.wasm.regions().get(FRAME_REGION);
         return this.wasm.read(this.wasm.call("frame_ptr"), region?.capacity ?? 0);

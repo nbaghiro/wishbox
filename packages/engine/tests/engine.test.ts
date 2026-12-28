@@ -4,7 +4,15 @@ import { fileURLToPath } from "node:url";
 import type { Recipe } from "@wishbox/spec";
 import { describe, expect, it } from "vitest";
 import * as engine from "../src/index.ts";
-import { loadRender, loadReview, loadSim, type Game } from "../src/index.ts";
+import {
+    EnginePool,
+    loadRender,
+    loadReview,
+    loadSim,
+    Stage,
+    type Game,
+    type Renderer,
+} from "../src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
@@ -224,6 +232,35 @@ describe("the skeleton recipe through sim.wasm (P0-3)", () => {
     });
 });
 
+// A pixel hash, so two stills compare in one line.
+function digest(pixels: Uint8Array): number {
+    let hash = 0;
+    for (const byte of pixels) {
+        hash = (Math.imul(hash, 31) + byte) >>> 0;
+    }
+    return hash;
+}
+
+// The skeleton's frame at step 1, and its frame 10 steps later with the pad pushed right.
+async function twoFrames(): Promise<[Uint8Array, Uint8Array]> {
+    const game = await joined("skeleton");
+    game.step(1);
+    const first = game.frame();
+    const right = new Uint8Array(16);
+    right[0] = 1;
+    right[4] = 127;
+    game.setPad(0, right);
+    game.step(10);
+    return [first, game.frame()];
+}
+
+async function blended(from: Uint8Array, to: Uint8Array, alpha: number): Promise<number> {
+    const renderer = await loadRender("cpu");
+    expect(renderer.frame(from, 1)).toBe(Status.Ok);
+    expect(renderer.frame(to, alpha)).toBe(Status.Ok);
+    return digest(renderer.still(64, 64));
+}
+
 describe("a rectangle through render.wasm (P0-3)", () => {
     it("draws the skeleton's frame on the CPU backend", async () => {
         const game = await joined("skeleton");
@@ -237,6 +274,108 @@ describe("a rectangle through render.wasm (P0-3)", () => {
             colours.add(u32(pixels, i));
         }
         expect(colours.size).toBeGreaterThan(1);
+    });
+
+    it("draws nothing before its first frame, and the frame once it has one", async () => {
+        const [first] = await twoFrames();
+        for (const backend of ["cpu", "webgl2"] as const) {
+            const renderer = await loadRender(backend);
+            const blank = renderer.still(64, 64);
+            expect(blank.length).toBe(64 * 64 * 4);
+            expect(renderer.pick(32, 32, 64, 64)).toBe(0xffffffff);
+            expect(renderer.frame(first, 1)).toBe(Status.Ok);
+            const drawn = renderer.still(64, 64);
+            expect(drawn.length).toBe(64 * 64 * 4);
+            expect(digest(drawn)).not.toBe(digest(blank));
+            expect(renderer.still(16, 8).length).toBe(16 * 8 * 4);
+        }
+    });
+
+    // spec/abi-v1.md 5.1: a frame render.wasm can't read is BadArg.
+    it("refuses bytes that aren't a frame", async () => {
+        const renderer = await loadRender("cpu");
+        expect(renderer.frame(new Uint8Array(3), 1)).toBe(0x0002);
+        expect(renderer.frame(new Uint8Array(0), 1)).toBe(0x0002);
+    });
+
+    it("picks the skeleton's box at the centre and nothing at the edges", async () => {
+        const [first] = await twoFrames();
+        const renderer = await loadRender("cpu");
+        renderer.frame(first, 1);
+        expect(renderer.pick(32, 32, 64, 64)).toBe(0);
+        expect(renderer.pick(0, 0, 64, 64)).toBe(0xffffffff);
+        expect(renderer.pick(63, 32, 64, 64)).toBe(0xffffffff);
+        expect(renderer.pick(32, 32, 1 << 20, 64)).toBe(0xffffffff);
+    });
+
+    it("blends from the previous frame by alpha, held to 0 to 1", async () => {
+        const [first, second] = await twoFrames();
+        const zero = await blended(first, second, 0);
+        const one = await blended(first, second, 1);
+        expect(zero).not.toBe(one);
+        expect(await blended(first, second, -3)).toBe(zero);
+        expect(await blended(first, second, 4)).toBe(one);
+        expect(await blended(first, second, 0.0001)).toBe(zero);
+        expect(await blended(first, second, 0.9999)).toBe(one);
+    });
+});
+
+// The play surface: steps the game and paints the frame it ends on.
+describe("Stage (P0-3)", () => {
+    interface Painted {
+        readonly pixels: Uint8Array;
+        readonly width: number;
+        readonly height: number;
+    }
+
+    async function staged(): Promise<{ game: Game; stage: Stage; painted: Painted[] }> {
+        const game = await joined("skeleton");
+        const painted: Painted[] = [];
+        const renderer: Renderer = await loadRender("cpu");
+        const stage = new Stage(game, renderer, (pixels, width, height) => {
+            painted.push({ pixels: pixels.slice(), width, height });
+        });
+        return { game, stage, painted };
+    }
+
+    async function still(frame: Uint8Array, width: number, height: number): Promise<number> {
+        const renderer = await loadRender("cpu");
+        renderer.frame(frame, 1);
+        return digest(renderer.still(width, height));
+    }
+
+    it("steps the game, then paints the frame it ends on at the size asked for", async () => {
+        const { game, stage, painted } = await staged();
+        const result = stage.advance(5, 48, 32);
+        expect(stepsRun(result)).toBe(5);
+        expect(stop(result)).toBe(Stop.Completed);
+        const straight = await joined("skeleton");
+        run(straight, 5);
+        expect(game.hash64()).toBe(straight.hash64());
+        expect(painted.length).toBe(1);
+        const [first] = painted;
+        expect([first?.width, first?.height, first?.pixels.length]).toEqual([48, 32, 48 * 32 * 4]);
+        expect(digest(first?.pixels ?? new Uint8Array(0))).toBe(await still(game.frame(), 48, 32));
+    });
+
+    it("gives the StepResult of a step that ends the round", async () => {
+        const { stage, painted } = await staged();
+        const result = stage.advance(2000, 8, 8);
+        expect(stepsRun(result)).toBe(1000);
+        expect(stop(result)).toBe(Stop.Ended);
+        expect(painted.length).toBe(1);
+    });
+
+    it("draws without stepping", async () => {
+        const { game, stage, painted } = await staged();
+        stage.advance(0, 16, 16);
+        const before = game.hash64();
+        stage.draw(24, 24);
+        expect(game.hash64()).toBe(before);
+        expect(painted.length).toBe(2);
+        const drawn = painted[1];
+        expect([drawn?.width, drawn?.height, drawn?.pixels.length]).toEqual([24, 24, 24 * 24 * 4]);
+        expect(digest(drawn?.pixels ?? new Uint8Array(0))).toBe(await still(game.frame(), 24, 24));
     });
 });
 
@@ -291,5 +430,81 @@ describe("review.wasm's trivial Proved (P0-3)", () => {
         const out = await reviewer.output();
         expect(u16(out, 6) & 1).toBe(1);
         expect(claims(out)).toEqual([1]);
+    });
+});
+
+async function reviewed(name: string, seed: bigint): Promise<number[]> {
+    const reviewer = await loadReview(recipe(name), seed);
+    expect(code(await reviewer.begin(reviewConfig(seed)))).toBe(Status.Ok);
+    let state = 1;
+    while (state === 1) {
+        state = (await reviewer.poll(10_000)) & 0xff;
+    }
+    return [...(await reviewer.output())];
+}
+
+function reviewJob(seed: bigint): engine.ReviewJob {
+    return { recipe: recipe("skeleton-win"), seed, config: reviewConfig(seed) };
+}
+
+// The server's pool runs review.wasm in worker threads, and gives what a direct review gives.
+describe("EnginePool (P0-3)", () => {
+    it("needs a whole number of workers, at least one", () => {
+        for (const size of [0, -1, 1.5, Number.NaN]) {
+            expect(() => new EnginePool(size)).toThrow(/at least one worker/);
+        }
+    });
+
+    it("reviews a recipe in a worker to the bytes a direct review gives", async () => {
+        const pool = new EnginePool(1);
+        const out = await pool.review(reviewJob(SEED));
+        await pool.close();
+        expect(claims(out)).toEqual([1]);
+        expect([...out]).toEqual(await reviewed("skeleton-win", SEED));
+    });
+
+    it("gives each of many jobs across its workers its own output", async () => {
+        const pool = new EnginePool(2);
+        const seeds = [SEED, SEED + 1n, SEED + 2n, SEED + 3n, SEED + 4n];
+        const outs = await Promise.all(seeds.map((seed) => pool.review(reviewJob(seed))));
+        await pool.close();
+        for (const [n, seed] of seeds.entries()) {
+            expect([...(outs[n] ?? [])], `seed ${String(seed)}`).toEqual(
+                await reviewed("skeleton-win", seed),
+            );
+        }
+        expect([...(outs[0] ?? [])]).not.toEqual([...(outs[1] ?? [])]);
+    });
+
+    it("rejects a job whose review doesn't begin with its status, and keeps working", async () => {
+        const pool = new EnginePool(1);
+        const config = reviewConfig(SEED);
+        config[0] = 0;
+        const refused = pool.review({ ...reviewJob(SEED), config });
+        await expect(refused).rejects.toThrow(/^review_begin gave status 0x[0-9a-f]{3,4}$/);
+        const out = await pool.review(reviewJob(SEED));
+        await pool.close();
+        expect(claims(out)).toEqual([1]);
+    });
+
+    // The win rule names the `time` stat, so without it the recipe has a dangling reference.
+    it("rejects a job whose recipe doesn't load, with the load error", async () => {
+        const pool = new EnginePool(1);
+        const broken: Recipe = { ...recipe("skeleton-win"), stats: [] };
+        const refused = pool.review({ ...reviewJob(SEED), recipe: broken });
+        await expect(refused).rejects.toThrow(/DanglingRef/);
+        const out = await pool.review(reviewJob(SEED));
+        await pool.close();
+        expect(claims(out)).toEqual([1]);
+    });
+
+    it("closes before and after starting, and starts again on the next review", async () => {
+        await new EnginePool(1).close();
+        const pool = new EnginePool(1);
+        const first = await pool.review(reviewJob(SEED));
+        await pool.close();
+        const again = await pool.review(reviewJob(SEED));
+        await pool.close();
+        expect([...again]).toEqual([...first]);
     });
 });

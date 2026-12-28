@@ -21,7 +21,7 @@ pub struct TapeEvent {
 
 /// One step: the events sent before it, then the Pad bytes it read, seat 0 first. Empty `pads`
 /// leave every seat's Pad as it was; otherwise they hold every seat's Pad, 16 bytes per seat of
-/// the game's `seat_capacity`, since the encoder takes the header's capacity from them.
+/// the tape's `seat_capacity`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TapeStep {
     pub events: Vec<TapeEvent>,
@@ -32,6 +32,7 @@ pub struct TapeStep {
 pub struct Tape {
     pub seed: u64,
     pub sim_hash: [u8; 32],
+    pub seat_capacity: u8,
     pub steps: Vec<TapeStep>,
 }
 
@@ -214,20 +215,22 @@ impl Tape {
         Tape {
             seed: game.seed(),
             sim_hash: game.sim_hash(),
+            seat_capacity: game.seat_capacity(),
             steps: Vec::new(),
         }
     }
 
-    /// The seats the tape covers: every seat with Pad bytes or an event, and at least one.
-    fn seats(&self) -> usize {
-        let mut seats = 1;
-        for s in &self.steps {
-            seats = seats.max(s.pads.len().div_ceil(PAD));
-            for e in &s.events {
-                seats = seats.max(usize::try_from(e.seat).map_or(SEATS_MAX, |n| n + 1));
-            }
+    /// Appends a step whose `pads` are empty or 16 bytes for every seat.
+    ///
+    /// # Errors
+    ///
+    /// `Header` when the Pad bytes are another length; the tape is left as it was.
+    pub fn push(&mut self, step: TapeStep) -> Result<(), TapeError> {
+        if !step.pads.is_empty() && step.pads.len() != usize::from(self.seat_capacity) * PAD {
+            return Err(TapeError::Header);
         }
-        seats.min(SEATS_MAX)
+        self.steps.push(step);
+        Ok(())
     }
 
     /// One seat's stream as bytes. A Pad is kept only inside the seat's Pad window and when it
@@ -268,14 +271,14 @@ impl Tape {
     /// The canonical Tape v1 bytes, with no end fields.
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
-        let seats = self.seats();
+        let seats = usize::from(self.seat_capacity);
         let mut out = Vec::new();
         put(&mut out, &TAPE_MAGIC);
         put(&mut out, &TAPE_VERSION.to_le_bytes());
         put(&mut out, &ABI_VERSION.to_le_bytes());
         put(&mut out, &self.sim_hash);
         put(&mut out, &self.seed.to_le_bytes());
-        out.push(u8::try_from(seats).unwrap_or(0));
+        out.push(self.seat_capacity);
         put(&mut out, &index(self.steps.len()).to_le_bytes());
         for seat in 0..seats {
             self.write_stream(seat, &mut out);
@@ -329,7 +332,8 @@ impl Tape {
         let mut seed = [0u8; 8];
         r.fill(&mut seed)?;
         let seed = u64::from_le_bytes(seed);
-        let seats = usize::from(r.u8()?);
+        let capacity = r.u8()?;
+        let seats = usize::from(capacity);
         let steps = r.u32()?;
         if abi != ABI_VERSION || !(1..=SEATS_MAX).contains(&seats) {
             return Err(canonical(0, 1));
@@ -388,6 +392,7 @@ impl Tape {
         let tape = Tape {
             seed,
             sim_hash,
+            seat_capacity: capacity,
             steps: by_step(&streams, steps),
         };
         Ok((tape, (final_hash, outcome)))
@@ -523,6 +528,7 @@ mod tests {
         let tape = three_steps(&g);
         assert_eq!(tape.seed, 5);
         assert_eq!(tape.sim_hash, g.sim_hash());
+        assert_eq!(tape.seat_capacity, 1);
         let bytes = tape.encode();
         assert_eq!(bytes.len(), 55 + 4 + 9 + 4 + 2 * 20 + 1);
         assert_eq!(&bytes[..4], b"WBTP");
@@ -658,6 +664,7 @@ mod tests {
         assert_eq!(check(&tape, &g), Ok(()));
         assert_eq!(check(&tape, &game(6)), Err(TapeError::Header));
         let mut other = tape.clone();
+        other.seat_capacity = 2;
         for s in &mut other.steps {
             s.pads.extend_from_slice(&[0; 16]);
         }
@@ -733,12 +740,86 @@ mod tests {
         let mut joined = Tape::new(&g);
         joined.steps = vec![TapeStep {
             events: vec![seat_event(0, JOIN, 0), seat_event(1, JOIN, 1)],
-            pads: pad(1, 9),
+            pads: [pad(1, 9), vec![0; 16]].concat(),
         }];
         let bytes = joined.encode();
         assert_eq!(bytes[50], 2);
-        joined.steps[0].pads.extend_from_slice(&[0; 16]);
         assert_eq!(Tape::decode_for(&bytes, &g).map(|(t, _)| t), Ok(joined));
+    }
+
+    // The header's seat_capacity is the game's (abi-v1.md 11.1), not the seats the steps touch.
+    #[test]
+    fn carries_the_games_seat_capacity() {
+        assert_eq!(Tape::new(&game(5)).seat_capacity, 1);
+        let g = two_seats(false, 5);
+        let empty = Tape::new(&g);
+        assert_eq!(empty.seat_capacity, 2);
+        let bytes = empty.encode();
+        assert_eq!(bytes[50], 2);
+        assert_eq!(bytes.len(), 55 + 2 * 8 + 1);
+        assert_eq!(bytes[55..71], [0; 16]);
+        assert_eq!(Tape::decode(&bytes), Ok(empty.clone()));
+        assert_eq!(
+            Tape::decode_for(&bytes, &g).map(|(t, _)| t),
+            Ok(empty.clone())
+        );
+        assert_eq!(
+            Tape::decode_for(&bytes, &game(5)).map(|_| ()),
+            Err(TapeError::Header)
+        );
+
+        let mut quiet = Tape::new(&g);
+        quiet.steps = vec![TapeStep {
+            events: vec![seat_event(0, JOIN, 1)],
+            pads: vec![],
+        }];
+        let bytes = quiet.encode();
+        assert_eq!(bytes[50], 2);
+        let decoded = Tape::decode_for(&bytes, &g).map(|(t, _)| t).unwrap();
+        assert_eq!(decoded.seat_capacity, 2);
+        assert_eq!(decoded.steps[0].pads, vec![0; 32]);
+
+        let mut one = Tape::new(&game(5));
+        one.steps = vec![TapeStep {
+            events: vec![event(JOIN, 0)],
+            pads: pad(1, 9),
+        }];
+        assert_eq!(Tape::decode(&one.encode()).map(|t| t.seat_capacity), Ok(1));
+    }
+
+    // Each step holds no Pad bytes or all of them, 16 per seat (abi-v1.md 4.4, 6).
+    #[test]
+    fn refuses_a_step_whose_pads_are_not_every_seat() {
+        let step = |pads: Vec<u8>| TapeStep {
+            events: vec![],
+            pads,
+        };
+        let mut two = Tape::new(&two_seats(false, 5));
+        for pads in [
+            pad(1, 9),
+            [pad(1, 9), pad(2, 9), pad(4, 9)].concat(),
+            vec![0; 31],
+            vec![0; 33],
+        ] {
+            assert_eq!(two.push(step(pads)), Err(TapeError::Header));
+        }
+        assert_eq!(two.steps, []);
+        assert_eq!(two.push(step([pad(1, 9), pad(2, 9)].concat())), Ok(()));
+        assert_eq!(two.push(step(vec![])), Ok(()));
+        assert_eq!(
+            two.steps,
+            vec![step([pad(1, 9), pad(2, 9)].concat()), step(vec![])]
+        );
+
+        let mut one = Tape::new(&game(5));
+        assert_eq!(
+            one.push(step([pad(1, 9), pad(2, 9)].concat())),
+            Err(TapeError::Header)
+        );
+        assert_eq!(one.push(step(vec![0; 15])), Err(TapeError::Header));
+        assert_eq!(one.steps, []);
+        assert_eq!(one.push(step(pad(1, 9))), Ok(()));
+        assert_eq!(one.steps.len(), 1);
     }
 
     #[test]

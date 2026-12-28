@@ -135,7 +135,10 @@ export async function traceNative(
             const size = next();
             const out = new Uint8Array(bytes.subarray(at, at + size));
             at += size;
-            return { status, out };
+            const count = next();
+            const groups = new Uint8Array(bytes.subarray(at, at + count));
+            at += count;
+            return { status, out, groups };
         });
         return { runtime, results };
     } finally {

@@ -36,6 +36,8 @@ export class Game {
     // (undocumented)
     hash64(): bigint;
     // (undocumented)
+    hashGroups(): Uint8Array;
+    // (undocumented)
     protected readonly io: number;
     // (undocumented)
     restore(snapshot: Uint8Array): number;
@@ -203,7 +205,7 @@ export interface TapeEvent {
 //
 // @public (undocumented)
 export class TapeRecorder {
-    constructor(seed: bigint, simHash: string);
+    constructor(seed: bigint, simHash: string, seatCapacity: number);
     // (undocumented)
     bytes(): Uint8Array;
     // (undocumented)

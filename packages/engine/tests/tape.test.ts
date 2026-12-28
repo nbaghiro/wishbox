@@ -94,7 +94,7 @@ const C = pad(4, 77);
 
 describe("TapeRecorder (spec/abi-v1.md 11.1, 11.3)", () => {
     it("writes the header, one stream per seat and an empty end", () => {
-        const recorder = new TapeRecorder(SEED, SIM_HASH);
+        const recorder = new TapeRecorder(SEED, SIM_HASH, 1);
         recorder.event(0, Kind.Join, Controller.Pad);
         recorder.step(pads(A));
         recorder.step(pads(B));
@@ -114,20 +114,20 @@ describe("TapeRecorder (spec/abi-v1.md 11.1, 11.3)", () => {
 
     it("writes a seed with its top bit set as the u64 it is", () => {
         const seed = (1n << 63n) + 5n;
-        const recorder = new TapeRecorder(seed, SIM_HASH);
+        const recorder = new TapeRecorder(seed, SIM_HASH, 1);
         expect([...recorder.bytes()]).toEqual(
             expected(SIM_HASH, seed, 0, [{ events: [], pads: [] }]),
         );
     });
 
     it("writes one empty seat stream when nothing was recorded", () => {
-        const bytes = new TapeRecorder(SEED, SIM_HASH).bytes();
+        const bytes = new TapeRecorder(SEED, SIM_HASH, 1).bytes();
         expect(bytes.length).toBe(55 + 4 + 4 + 1);
         expect([...bytes]).toEqual(expected(SIM_HASH, SEED, 0, [{ events: [], pads: [] }]));
     });
 
     it("records events at the step being recorded, in the order they came", () => {
-        const recorder = new TapeRecorder(SEED, SIM_HASH);
+        const recorder = new TapeRecorder(SEED, SIM_HASH, 1);
         recorder.step(pads(ZERO));
         recorder.event(0, Kind.Join, Controller.Pad);
         recorder.step(pads(A));
@@ -155,7 +155,7 @@ describe("TapeRecorder (spec/abi-v1.md 11.1, 11.3)", () => {
 
     // Rule 6: strictly ascending steps, each Pad unlike the one in effect, the all-zero Pad first.
     it("never writes a repeated Pad, nor an all-zero Pad as the first one", () => {
-        const recorder = new TapeRecorder(SEED, SIM_HASH);
+        const recorder = new TapeRecorder(SEED, SIM_HASH, 1);
         recorder.event(0, Kind.Join, Controller.Pad);
         for (const bytes of [ZERO, ZERO, A, A, B, B, B, A, ZERO, ZERO]) {
             recorder.step(pads(bytes));
@@ -177,7 +177,7 @@ describe("TapeRecorder (spec/abi-v1.md 11.1, 11.3)", () => {
 
     // Rule 7: a Pad record lies at or after a pad join and before the seat's leave.
     it("writes Pads only inside a seat's Pad window", () => {
-        const recorder = new TapeRecorder(SEED, SIM_HASH);
+        const recorder = new TapeRecorder(SEED, SIM_HASH, 2);
         recorder.step(pads(A, A));
         recorder.event(0, Kind.Join, Controller.Pad);
         recorder.event(1, Kind.Join, Controller.Cpu);
@@ -204,7 +204,7 @@ describe("TapeRecorder (spec/abi-v1.md 11.1, 11.3)", () => {
     });
 
     it("keeps a Pad it recorded when the host later changes its buffer", () => {
-        const recorder = new TapeRecorder(SEED, SIM_HASH);
+        const recorder = new TapeRecorder(SEED, SIM_HASH, 1);
         recorder.event(0, Kind.Join, Controller.Pad);
         const live = pads(A);
         recorder.step(live);
@@ -217,11 +217,86 @@ describe("TapeRecorder (spec/abi-v1.md 11.1, 11.3)", () => {
         );
     });
 
+    // The header's seat_capacity is the game's, 1 to 8, with one stream for every seat.
+    it("writes one stream for every seat of the game, used or not", () => {
+        const empty = new TapeRecorder(SEED, SIM_HASH, 3);
+        expect([...empty.bytes()]).toEqual(
+            expected(SIM_HASH, SEED, 0, [
+                { events: [], pads: [] },
+                { events: [], pads: [] },
+                { events: [], pads: [] },
+            ]),
+        );
+        const recorder = new TapeRecorder(SEED, SIM_HASH, 3);
+        recorder.event(0, Kind.Join, Controller.Pad);
+        recorder.step(pads(A, ZERO, ZERO));
+        const bytes = recorder.bytes();
+        expect(bytes[50]).toBe(3);
+        expect([...bytes]).toEqual(
+            expected(SIM_HASH, SEED, 1, [
+                { events: [[0, Kind.Join, Controller.Pad]], pads: [[0, A]] },
+                { events: [], pads: [] },
+                { events: [], pads: [] },
+            ]),
+        );
+        expect(new TapeRecorder(SEED, SIM_HASH, 8).bytes()[50]).toBe(8);
+    });
+
+    it("refuses a seat capacity outside 1 to 8", () => {
+        for (const capacity of [0, 9, -1, 1.5, Number.NaN]) {
+            expect(() => new TapeRecorder(SEED, SIM_HASH, capacity)).toThrow(RangeError);
+        }
+    });
+
+    it("refuses a step whose Pads aren't 16 bytes for every seat, and records nothing", () => {
+        const recorder = new TapeRecorder(SEED, SIM_HASH, 2);
+        recorder.event(0, Kind.Join, Controller.Pad);
+        const before = [...recorder.bytes()];
+        for (const wrong of [
+            pads(A),
+            pads(A, B, C),
+            new Uint8Array(0),
+            new Uint8Array(31),
+            new Uint8Array(33),
+        ]) {
+            expect(() => {
+                recorder.step(wrong);
+            }).toThrow(RangeError);
+        }
+        expect(recorder.steps).toBe(0);
+        expect([...recorder.bytes()]).toEqual(before);
+        recorder.step(pads(A, B));
+        expect(recorder.steps).toBe(1);
+        const one = new TapeRecorder(SEED, SIM_HASH, 1);
+        expect(() => {
+            one.step(pads(A, A));
+        }).toThrow(RangeError);
+        expect(one.steps).toBe(0);
+    });
+
+    // spec/abi-v1.md 5.1: an event for a seat at or past seat_capacity is BadSeat, so the sim
+    // never accepts it and it never belongs on a tape.
+    it("refuses an event for a seat the game doesn't have", () => {
+        const recorder = new TapeRecorder(SEED, SIM_HASH, 2);
+        for (const seat of [2, 8, -1]) {
+            expect(() => {
+                recorder.event(seat, Kind.Join, Controller.Pad);
+            }).toThrow(RangeError);
+        }
+        recorder.event(1, Kind.Join, Controller.Pad);
+        expect([...recorder.bytes()]).toEqual(
+            expected(SIM_HASH, SEED, 0, [
+                { events: [], pads: [] },
+                { events: [[0, Kind.Join, Controller.Pad]], pads: [] },
+            ]),
+        );
+    });
+
     it("refuses a sim hash that isn't 64 lowercase hex digits", () => {
         for (const hash of ["", SIM_HASH.slice(1), `${SIM_HASH}0`, SIM_HASH.toUpperCase()]) {
-            expect(() => new TapeRecorder(SEED, hash)).toThrow(/64 hex digits/);
+            expect(() => new TapeRecorder(SEED, hash, 1)).toThrow(/64 hex digits/);
         }
-        expect(() => new TapeRecorder(SEED, `${SIM_HASH.slice(2)}zz`)).toThrow(/64 hex digits/);
+        expect(() => new TapeRecorder(SEED, `${SIM_HASH.slice(2)}zz`, 1)).toThrow(/64 hex digits/);
     });
 });
 
@@ -234,8 +309,9 @@ describe("a recorded session traces to the hashes it stepped through (spec/abi-v
             { op: "add", path: ["players", "seats"], value: { id: "p2", hero: "box" } },
         ]);
         const { sim } = await Schema.hash(twoSeat);
-        const recorder = new TapeRecorder(SEED, sim);
         const live = await loadSim(twoSeat, SEED);
+        expect(live.seatCapacity()).toBe(2);
+        const recorder = new TapeRecorder(SEED, sim, live.seatCapacity());
         const join = (seat: number): void => {
             expect(live.seatEvent(seat, Kind.Join, Controller.Pad) & 0xffff).toBe(0);
             recorder.event(seat, Kind.Join, Controller.Pad);

@@ -16,6 +16,7 @@ interface Stream {
 
 const HEADER = 55;
 const PAD = 16;
+const SEATS_MAX = 8;
 const JOIN = 1;
 const LEAVE = 2;
 
@@ -26,32 +27,34 @@ function same(a: Uint8Array, b: Uint8Array): boolean {
 export class TapeRecorder {
     readonly #seed: bigint;
     readonly #simHash: Uint8Array;
-    readonly #streams: Stream[] = [];
+    readonly #streams: readonly Stream[];
     #steps = 0;
 
-    // `simHash` is the recipe's sim hash as 64 hex digits (`Schema.hash`).
-    constructor(seed: bigint, simHash: string) {
+    // `simHash` is the recipe's sim hash as 64 hex digits (`Schema.hash`), and `seatCapacity`
+    // the game's (`Game.seatCapacity`), which the header carries with one stream per seat.
+    constructor(seed: bigint, simHash: string, seatCapacity: number) {
         if (!/^[0-9a-f]{64}$/.test(simHash)) {
             throw new Error("the sim hash must be 64 hex digits");
         }
+        if (!Number.isInteger(seatCapacity) || seatCapacity < 1 || seatCapacity > SEATS_MAX) {
+            throw new RangeError(`a seat capacity is 1 to 8, not ${String(seatCapacity)}`);
+        }
         this.#seed = seed;
         this.#simHash = Uint8Array.from(simHash.match(/../g) ?? [], (h) => parseInt(h, 16));
-    }
-
-    #seat(seat: number): Stream {
-        while (this.#streams.length <= seat) {
-            this.#streams.push({ events: [], pads: [], last: new Uint8Array(PAD), open: false });
-        }
-        const stream = this.#streams[seat];
-        if (stream === undefined) {
-            throw new RangeError(`no seat ${String(seat)}`);
-        }
-        return stream;
+        this.#streams = Array.from({ length: seatCapacity }, () => ({
+            events: [],
+            pads: [],
+            last: new Uint8Array(PAD),
+            open: false,
+        }));
     }
 
     // An event the sim accepted for the step being recorded.
     event(seat: number, kind: number, arg: number): void {
-        const stream = this.#seat(seat);
+        const stream = this.#streams[seat];
+        if (stream === undefined) {
+            throw new RangeError(`the game has no seat ${String(seat)}`);
+        }
         stream.events.push({ step: this.#steps, kind, arg });
         if (kind === JOIN) {
             stream.open = arg === 0;
@@ -61,11 +64,15 @@ export class TapeRecorder {
     }
 
     // Closes a step with the Pads the sim read for it, seat 0 first: the whole Pad region, 16
-    // bytes for every seat of the game, since the header's seat capacity comes from it. A Pad is
-    // kept only while its seat is a joined pad seat and when it changed.
+    // bytes for every seat of the game. A Pad is kept only while its seat is a joined pad seat
+    // and when it changed.
     step(pads: Uint8Array): void {
-        for (let seat = 0; seat * PAD < pads.length; seat += 1) {
-            const stream = this.#seat(seat);
+        if (pads.length !== this.#streams.length * PAD) {
+            throw new RangeError(
+                `a step has ${String(this.#streams.length * PAD)} Pad bytes, not ${String(pads.length)}`,
+            );
+        }
+        for (const [seat, stream] of this.#streams.entries()) {
             const pad = pads.slice(seat * PAD, (seat + 1) * PAD);
             if (stream.open && !same(pad, stream.last)) {
                 stream.pads.push({ step: this.#steps, pad });
@@ -80,7 +87,7 @@ export class TapeRecorder {
     }
 
     bytes(): Uint8Array {
-        const streams = this.#streams.length === 0 ? [this.#seat(0)] : this.#streams;
+        const streams = this.#streams;
         let length = HEADER + 1;
         for (const s of streams) {
             length += 8 + 9 * s.events.length + 20 * s.pads.length;

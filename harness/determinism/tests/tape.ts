@@ -176,15 +176,127 @@ export function readTraceOut(bytes: Uint8Array): TraceOut {
     };
 }
 
+// spec/abi-v1.md 9.2: the state sections by id, each a group `hash_groups` reports (9.3).
+const GROUPS: readonly string[] = [
+    "",
+    "core",
+    "instances",
+    "transform",
+    "motion",
+    "commands",
+    "contacts",
+    "modes",
+    "stats",
+    "machines",
+    "schedules",
+    "slots",
+    "graphs",
+    "controls",
+    "becomes",
+    "seats",
+    "outcome",
+    "rng",
+    "modules",
+    "events",
+];
+
+export interface HashGroup {
+    readonly id: number;
+    readonly version: number;
+    readonly hash: bigint;
+}
+
+// What `hash_groups` writes (spec/abi-v1.md 9.3): a u32 count, a reserved u32, then 16 bytes per
+// section in id order: id u16, version u16, reserved u32, g u64.
+export function readHashGroups(bytes: Uint8Array): HashGroup[] {
+    if (bytes.length < 8) {
+        throw new Error(`hash_groups writes at least 8 bytes, got ${String(bytes.length)}`);
+    }
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const count = view.getUint32(0, true);
+    if (bytes.length !== 8 + 16 * count) {
+        throw new Error(
+            `${String(count)} hash groups are ${String(8 + 16 * count)} bytes, got ${String(bytes.length)}`,
+        );
+    }
+    const groups: HashGroup[] = [];
+    for (let n = 0; n < count; n += 1) {
+        const at = 8 + 16 * n;
+        groups.push({
+            id: view.getUint16(at, true),
+            version: view.getUint16(at + 2, true),
+            hash: view.getBigUint64(at + 8, true),
+        });
+    }
+    return groups;
+}
+
+export function groupName(id: number): string {
+    return `${GROUPS[id] ?? "unknown"} (section ${String(id)})`;
+}
+
+// The first section, in id order, that one side has and the other lacks or hashes differently.
+function differingGroup(a: readonly HashGroup[], b: readonly HashGroup[]): string {
+    const ids = [...new Set([...a, ...b].map((g) => g.id))].sort((x, y) => x - y);
+    for (const id of ids) {
+        const x = a.find((g) => g.id === id);
+        const y = b.find((g) => g.id === id);
+        if (x?.version !== y?.version || x?.hash !== y?.hash) {
+            return groupName(id);
+        }
+    }
+    return "no group: the group hashes are equal";
+}
+
+// Gives both sides' `hash_groups` bytes after `step`, the step index a difference names.
+export type GroupsAt = (step: number) => Promise<readonly [Uint8Array, Uint8Array]>;
+
+export interface Difference {
+    readonly step: number;
+    readonly group: string;
+}
+
 // The steps the matrix compares (build-plan.md 6.7): every step for the first 600, then every
-// 60th. Returns the first compared step whose hashes differ, or null.
-export function firstDifference(a: readonly bigint[], b: readonly bigint[]): number | null {
+// 60th, and the last. The first difference reports the step and the component group, the first
+// state section whose group hash differs there.
+export async function firstDifference(
+    a: readonly bigint[],
+    b: readonly bigint[],
+    groupsAt: GroupsAt,
+): Promise<Difference | null> {
     const steps = Math.max(a.length, b.length);
-    for (let step = 0; step < steps; step += step < 600 ? 1 : 60) {
+    let found: number | null = null;
+    for (let step = 0; step < steps && found === null; step += step < 600 ? 1 : 60) {
         if (a[step] !== b[step]) {
-            return step;
+            found = step;
         }
     }
     const last = steps - 1;
-    return last >= 0 && a[last] !== b[last] ? last : null;
+    if (found === null && last >= 0 && a[last] !== b[last]) {
+        found = last;
+    }
+    if (found === null) {
+        return null;
+    }
+    const [x, y] = await groupsAt(found);
+    return { step: found, group: differingGroup(readHashGroups(x), readHashGroups(y)) };
+}
+
+export function describeDifference(difference: Difference | null): string {
+    return difference === null
+        ? "no difference"
+        : `step ${String(difference.step)}, group ${difference.group}`;
+}
+
+// The tape's first `steps` steps, with no end fields, so a trace of it stops after them.
+export function truncateTape(tape: Tape, steps: number): Tape {
+    return {
+        simHash: tape.simHash,
+        seed: tape.seed,
+        steps,
+        seats: tape.seats.map((seat) => ({
+            events: seat.events.filter((e) => e.step < steps),
+            pads: seat.pads.filter((p) => p.step < steps),
+        })),
+    };
 }
