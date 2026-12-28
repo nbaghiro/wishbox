@@ -1945,7 +1945,7 @@ W3C trace ids that OPS-3 later exports to Tempo (O2).
 - Interface changes, `budgets.toml`, corpus expectations, cassette additions, `exceptions.toml`,
   new dependencies (CODEOWNERS).
 - The five milestone gates: G0 (Phase 0), G1 (the engine runs the two slice bases, the goose's
-  top-down collect game and Lantern Peaks, and a typed sentence becomes a playable game), G2 (Lumen and mechanics on real games), G3 (a kid can make, change
+  top-down collect game and Lantern Peaks, a typed sentence becomes a playable game, and the first family playtest has run on it, PIL-7), G2 (Lumen and mechanics on real games), G3 (a kid can make, change
   and play a game in the wave 1 families), G4 (ready for families, one of the eight R1 gates in releases-and-turns.md section 1.4). The R0 checks
   after G3 and the R1 and R2 gates are releases-and-turns.md section 1's, proposed there. The
   workflow also stops at the LIVE gate after G4, which opens live play at home (L1) and with
