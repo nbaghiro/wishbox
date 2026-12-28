@@ -128,7 +128,8 @@ interface Fixtures {
 let fixtures: Promise<Fixtures> | undefined;
 
 // The trace set: the P0-3 recipes as committed, the skeleton with its clock stopped so a round
-// lasts as long as the tape, a two-seat game, and a 100,000-step session.
+// lasts as long as the tape, a two-seat game, and a 100,000-step session. Both seats join at step
+// 0, since the recipe has no late joins (things-and-players.md 5.5), and seat 1 leaves mid-round.
 function build(): Promise<Fixtures> {
     fixtures ??= (async () => {
         const skeleton = corpus("skeleton");
@@ -149,10 +150,10 @@ function build(): Promise<Fixtures> {
                 },
                 {
                     events: [
-                        { step: 45, kind: Kind.Join, arg: Controller.Pad },
+                        { step: 0, kind: Kind.Join, arg: Controller.Pad },
                         { step: 2_400, kind: Kind.Leave, arg: 0 },
                     ],
-                    pads: padRun(12, 45, 2_400, 5),
+                    pads: padRun(12, 0, 2_400, 5),
                 },
             ],
         };
@@ -345,7 +346,7 @@ describe("the determinism matrix (P0-5, ABI-8, build-plan.md 6.7)", () => {
     );
 
     it(
-        "gives a two-seat tape with a join and a leave mid-round equal hashes on every target",
+        "gives a two-seat tape with a leave mid-round equal hashes on every target",
         async () => {
             const found = await outputs("node");
             const two = traced(found, "two-seat");

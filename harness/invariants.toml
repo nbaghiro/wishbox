@@ -948,10 +948,10 @@ name = "gives the P0-3 recipes equal per-step hashes on every target"
 
 [[invariant]]
 id = "ABI-8.two-seat-tape"
-statement = "A two-seat tape with a join and a leave mid-round gives equal per-step hashes on every target"
+statement = "A two-seat tape whose seats join at step 0 and whose second seat leaves mid-round gives equal per-step hashes on every target"
 source = "build-plan.md 4.1 P0-5, 6.7, ADR 011, kernel-contracts.md 4.4"
 test = "harness/determinism/tests/matrix.test.ts"
-name = "gives a two-seat tape with a join and a leave mid-round equal hashes on every target"
+name = "gives a two-seat tape with a leave mid-round equal hashes on every target"
 
 [[invariant]]
 id = "P0-5.long-session"
@@ -987,3 +987,17 @@ statement = "trace compares a tape's outcome with the replay's on every target, 
 source = "spec/abi-v1.md 5.1, 11.1, 11.6"
 test = "harness/determinism/tests/matrix.test.ts"
 name = "checks a tape's outcome, and on a wrong one still writes every step's hash"
+
+[[invariant]]
+id = "ABI-27.trace-not-fresh"
+statement = "trace replays a Tape v1 to the hash64 that stepping the same inputs gives, leaves the instance at the tape's end, and returns TraceNotFresh on an instance that has stepped or has a queued seat event"
+source = "spec/abi-v1.md 11.6, 15 ABI-27"
+test = "crates/engine/src/sim.rs"
+name = "traces_a_tape"
+
+[[invariant]]
+id = "ABI-3.canonical-rules"
+statement = "Tape v1 decoding rejects each broken rule of the canonical form with its seat, record and rule number, and trailing or missing bytes with their own errors"
+source = "spec/abi-v1.md 11.1, 11.3, 15 ABI-3"
+test = "crates/sim/src/tape.rs"
+name = "rejects_malformed_and_non_canonical_tapes"

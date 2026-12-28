@@ -435,39 +435,226 @@ impl Tape {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::seats::JOIN;
+    use crate::seats::{JOIN, LEAVE};
+
+    // Tape v1 as spec/abi-v1.md 11.1 lays it out, with the canonical form of 11.3. `record` in
+    // `NotCanonical` counts the seat's events, then its Pad records.
+
+    fn game(seed: u64) -> Game {
+        let json = include_str!("../../../harness/corpus/recipes/skeleton.json");
+        let binary = schema::to_binary(&schema::Recipe::from_json(json).unwrap()).unwrap();
+        Game::load(&binary, seed).unwrap()
+    }
+
+    fn pad(buttons: u8, x: u8) -> Vec<u8> {
+        let mut bytes = vec![0; 16];
+        bytes[0] = 1;
+        bytes[2] = buttons;
+        bytes[4] = x;
+        bytes
+    }
+
+    fn event(kind: u32, arg: u32) -> TapeEvent {
+        TapeEvent { seat: 0, kind, arg }
+    }
+
+    // One seat joined as a pad at step 0, a Pad at step 0 kept through step 1, another at step 2.
+    fn three_steps(g: &Game) -> Tape {
+        let mut tape = Tape::new(g);
+        tape.steps = vec![
+            TapeStep {
+                events: vec![event(JOIN, 0)],
+                pads: pad(1, 9),
+            },
+            TapeStep {
+                events: vec![],
+                pads: pad(1, 9),
+            },
+            TapeStep {
+                events: vec![],
+                pads: pad(2, 200),
+            },
+        ];
+        tape
+    }
+
+    // A one-seat tape written byte by byte after `head`'s 55-byte header, with no end fields.
+    fn raw(head: &[u8], events: &[(u32, u8, u32)], pads: &[(u32, Vec<u8>)]) -> Vec<u8> {
+        let mut out = head[..55].to_vec();
+        out.extend_from_slice(&u32::try_from(events.len()).unwrap().to_le_bytes());
+        for (step, kind, arg) in events {
+            out.extend_from_slice(&step.to_le_bytes());
+            out.push(*kind);
+            out.extend_from_slice(&arg.to_le_bytes());
+        }
+        out.extend_from_slice(&u32::try_from(pads.len()).unwrap().to_le_bytes());
+        for (step, bytes) in pads {
+            out.extend_from_slice(&step.to_le_bytes());
+            out.extend_from_slice(bytes);
+        }
+        out.push(0);
+        out
+    }
+
+    fn rule(bytes: &[u8]) -> Option<(u32, u32, u8)> {
+        match Tape::decode(bytes) {
+            Err(TapeError::NotCanonical { seat, record, rule }) => Some((seat, record, rule)),
+            _ => None,
+        }
+    }
 
     #[test]
-    fn encodes_decodes_and_replays() {
-        let json = include_str!("../../../harness/corpus/recipes/skeleton-win.json");
-        let binary = schema::to_binary(&schema::Recipe::from_json(json).unwrap()).unwrap();
-        let game = Game::load(&binary, 5).unwrap();
-        let mut tape = Tape::new(&game);
-        tape.steps.push(TapeStep {
-            events: vec![TapeEvent {
-                seat: 0,
-                kind: JOIN,
-                arg: 0,
-            }],
-            pads: vec![0; 16],
-        });
-        tape.steps.push(TapeStep {
-            events: vec![],
-            pads: vec![],
-        });
+    fn encodes_and_decodes_tape_v1() {
+        let g = game(5);
+        let tape = three_steps(&g);
+        assert_eq!(tape.seed, 5);
+        assert_eq!(tape.sim_hash, g.sim_hash());
         let bytes = tape.encode();
-        assert_eq!(Tape::decode(&bytes), Ok(tape.clone()));
+        assert_eq!(bytes.len(), 55 + 4 + 9 + 4 + 2 * 20 + 1);
+        assert_eq!(&bytes[..4], b"WBTP");
+        assert_eq!(bytes[4..6], 1u16.to_le_bytes());
+        assert_eq!(bytes[6..10], 1u32.to_le_bytes());
+        assert_eq!(bytes[10..42], g.sim_hash());
+        assert_eq!(bytes[42..50], 5u64.to_le_bytes());
+        assert_eq!(bytes[50], 1);
+        assert_eq!(bytes[51..55], 3u32.to_le_bytes());
+        assert_eq!(bytes[55..59], 1u32.to_le_bytes());
+        assert_eq!(bytes[59..68], [0, 0, 0, 0, 1, 0, 0, 0, 0]);
+        assert_eq!(bytes[68..72], 2u32.to_le_bytes());
+        assert_eq!(bytes[72..76], 0u32.to_le_bytes());
+        assert_eq!(bytes[76..92], pad(1, 9)[..]);
+        assert_eq!(bytes[92..96], 2u32.to_le_bytes());
+        assert_eq!(bytes[96..112], pad(2, 200)[..]);
+        assert_eq!(bytes[112], 0);
+        let mut decoded = tape.clone();
+        decoded.steps[1].pads.clear();
+        assert_eq!(Tape::decode(&bytes), Ok(decoded.clone()));
+        assert_eq!(
+            Tape::decode_for(&bytes, &g),
+            Ok((decoded.clone(), (None, None)))
+        );
+
+        let mut end = bytes[..112].to_vec();
+        end.push(3);
+        end.extend_from_slice(&[7; 32]);
+        end.extend_from_slice(&[1, 1, 0, 0, 2, 0, 0, 0]);
+        assert_eq!(end.len(), bytes.len() + 32 + 8);
+        assert_eq!(end[112], 3);
+        assert_eq!(end[113..145], [7; 32]);
+        assert_eq!(end[145..153], [1, 1, 0, 0, 2, 0, 0, 0]);
+        assert_eq!(
+            Tape::decode_for(&end, &g),
+            Ok((
+                decoded,
+                (Some([7; 32]), Some(vec![[1, 1, 0, 0, 2, 0, 0, 0]]))
+            ))
+        );
+
+        let mut left = tape.clone();
+        left.steps[1].events = vec![event(LEAVE, 0)];
+        let canonical = left.encode();
+        assert_eq!(canonical[77..81], 1u32.to_le_bytes());
+        assert!(Tape::decode(&canonical).is_ok());
+    }
+
+    #[test]
+    fn rejects_malformed_and_non_canonical_tapes() {
+        let g = game(5);
+        let bytes = three_steps(&g).encode();
         assert_eq!(Tape::decode(&bytes[..10]), Err(TapeError::Truncated));
+        assert_eq!(
+            Tape::decode(&bytes[..bytes.len() - 1]),
+            Err(TapeError::Truncated)
+        );
         let mut bad = bytes.clone();
         bad[0] = 0;
         assert_eq!(Tape::decode(&bad), Err(TapeError::BadMagic));
         bad = bytes.clone();
         bad[4] = 9;
         assert_eq!(Tape::decode(&bad), Err(TapeError::Version));
-        let mut fresh = game.clone();
+        bad = bytes.clone();
+        bad.push(0);
+        assert_eq!(Tape::decode(&bad), Err(TapeError::Trailing));
+
+        bad = bytes.clone();
+        bad[50] = 0;
+        assert_eq!(rule(&bad).map(|r| r.2), Some(1));
+        bad = bytes.clone();
+        bad[92..96].copy_from_slice(&3u32.to_le_bytes());
+        assert_eq!(rule(&bad), Some((0, 2, 2)));
+        bad = bytes.clone();
+        bad[96..112].copy_from_slice(&pad(1, 9));
+        assert_eq!(rule(&bad), Some((0, 2, 6)));
+        bad = bytes.clone();
+        bad[92..96].copy_from_slice(&0u32.to_le_bytes());
+        assert_eq!(rule(&bad), Some((0, 2, 6)));
+        bad = bytes.clone();
+        bad[59..63].copy_from_slice(&1u32.to_le_bytes());
+        assert_eq!(rule(&bad), Some((0, 1, 7)));
+        bad = bytes.clone();
+        bad[112] = 4;
+        assert_eq!(rule(&bad).map(|r| r.2), Some(8));
+
+        let first = [(0, pad(1, 9))];
+        let join = (0, 1, 0);
+        let select = 1 << 16;
+        assert!(Tape::decode(&raw(&bytes, &[join, (1, 3, select)], &first)).is_ok());
+        let late_leave = raw(&bytes, &[join, (1, 3, select), (1, 2, 0)], &first);
+        assert_eq!(rule(&late_leave), Some((0, 2, 3)));
+        let choices: Vec<(u32, u8, u32)> = [join].into_iter().chain([(1, 3, select); 5]).collect();
+        assert_eq!(rule(&raw(&bytes, &choices, &first)), Some((0, 5, 3)));
+        assert_eq!(
+            rule(&raw(&bytes, &[join, (1, 3, 0)], &first)),
+            Some((0, 1, 4))
+        );
+        assert_eq!(
+            rule(&raw(&bytes, &[join, (1, 0, 0)], &first)),
+            Some((0, 1, 4))
+        );
+        assert_eq!(
+            rule(&raw(&bytes, &[join, (1, 2, 3)], &first)),
+            Some((0, 1, 4))
+        );
+        assert_eq!(
+            rule(&raw(&bytes, &[join, (1, 1, 0)], &first)),
+            Some((0, 1, 5))
+        );
+        let after_leave = [(0, pad(1, 9)), (2, pad(2, 200))];
+        assert_eq!(
+            rule(&raw(&bytes, &[join, (1, 2, 0)], &after_leave)),
+            Some((0, 3, 7))
+        );
+        assert_eq!(rule(&raw(&bytes, &[(0, 1, 1)], &first)), Some((0, 1, 7)));
+    }
+
+    #[test]
+    fn checks_a_tape_against_the_game_and_replays_it() {
+        let g = game(5);
+        let tape = three_steps(&g);
+        let check = |t: &Tape, g: &Game| Tape::decode_for(&t.encode(), g).map(|_| ());
+        assert_eq!(check(&tape, &g), Ok(()));
+        assert_eq!(check(&tape, &game(6)), Err(TapeError::Header));
+        let mut other = tape.clone();
+        for s in &mut other.steps {
+            s.pads.extend_from_slice(&[0; 16]);
+        }
+        assert_eq!(check(&other, &g), Err(TapeError::Header));
+        other = tape.clone();
+        other.sim_hash[0] ^= 1;
+        assert_eq!(check(&other, &g), Err(TapeError::Recipe));
+
+        let mut straight = g.clone();
+        straight.seat_event(0, JOIN, 0).unwrap();
+        let mut hashes = Vec::new();
+        for s in &tape.steps {
+            straight.pads_mut().copy_from_slice(&s.pads);
+            assert_eq!(straight.step(1).steps_run, 1);
+            hashes.push(straight.hash64());
+        }
+        let mut fresh = g.clone();
         let out = tape.replay(&mut fresh).unwrap();
-        assert_eq!(out.steps_run, 1);
-        let mut other = Game::load(&binary, 6).unwrap();
-        assert_eq!(tape.replay(&mut other), Err(TapeError::Recipe));
+        assert_eq!(out.steps_run, 3);
+        assert_eq!(fresh.hash64(), hashes[2]);
+        assert!(tape.replay(&mut game(6)).is_err());
     }
 }

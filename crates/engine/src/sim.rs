@@ -717,34 +717,213 @@ pub(crate) mod tests {
         }
     }
 
+    // spec/abi-v1.md 11.6: the TraceOut header's fields, then the hashes.
+    struct TraceOut {
+        status: u32,
+        steps_run: u32,
+        stop: u8,
+        flags: u8,
+        fault: [u8; 7],
+        reserved: [u8; 7],
+        final_hash: [u8; 32],
+        hashes: Vec<u64>,
+    }
+
+    const OUT: Loc = Loc {
+        buffer: Buffer::Io,
+        offset: 2048,
+    };
+
+    fn trace_out(h: &SimHost) -> TraceOut {
+        let b = &h.io()[2048..];
+        let word = |at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
+        let steps_run = word(4);
+        TraceOut {
+            status: word(0),
+            steps_run,
+            stop: b[8],
+            flags: b[9],
+            fault: b[10..17].try_into().unwrap(),
+            reserved: b[17..24].try_into().unwrap(),
+            final_hash: b[24..56].try_into().unwrap(),
+            hashes: (0..usize::try_from(steps_run).unwrap())
+                .map(|n| u64::from_le_bytes(b[56 + 8 * n..64 + 8 * n].try_into().unwrap()))
+                .collect(),
+        }
+    }
+
+    fn pad(buttons: u8, x: u8) -> Vec<u8> {
+        let mut bytes = vec![0; 16];
+        bytes[0] = 1;
+        bytes[2] = buttons;
+        bytes[4] = x;
+        bytes
+    }
+
+    fn join() -> sim::TapeEvent {
+        sim::TapeEvent {
+            seat: 0,
+            kind: sim::JOIN,
+            arg: 0,
+        }
+    }
+
+    fn tape_of(h: &SimHost, pads: &[Vec<u8>]) -> sim::Tape {
+        let mut tape = sim::Tape::new(h.game.as_ref().unwrap());
+        tape.steps = pads
+            .iter()
+            .enumerate()
+            .map(|(n, p)| sim::TapeStep {
+                events: if n == 0 { vec![join()] } else { vec![] },
+                pads: p.clone(),
+            })
+            .collect();
+        tape
+    }
+
+    // The tape's bytes with the end fields of spec/abi-v1.md 11.1.
+    fn ended(tape: &sim::Tape, final_hash: Option<[u8; 32]>, outcome: &[[u8; 8]]) -> Vec<u8> {
+        let mut bytes = tape.encode();
+        let mut end = Vec::new();
+        let mut flags = bytes.pop().unwrap();
+        if let Some(hash) = final_hash {
+            flags |= 1;
+            end.extend_from_slice(&hash);
+        }
+        if !outcome.is_empty() {
+            flags |= 2;
+            end.extend(outcome.iter().flatten());
+        }
+        bytes.push(flags);
+        bytes.append(&mut end);
+        bytes
+    }
+
+    fn run(h: &mut SimHost, tape: &[u8]) -> u32 {
+        h.io_mut()[..tape.len()].copy_from_slice(tape);
+        h.trace(IO, tape.len(), OUT)
+    }
+
     #[test]
     fn traces_a_tape() {
-        let mut h = loaded("skeleton-win", 3);
-        let g = h.game.clone().unwrap();
-        let mut tape = sim::Tape::new(&g);
-        for _ in 0..2 {
-            tape.steps.push(sim::TapeStep {
-                events: vec![],
-                pads: vec![0; 16],
-            });
+        let pads = [pad(1, 9), pad(1, 9), pad(2, 200), pad(0, 0)];
+        let mut h = loaded("skeleton", 3);
+        let tape = tape_of(&h, &pads);
+        let mut straight = h.game.clone().unwrap();
+        straight.seat_event(0, sim::JOIN, 0).unwrap();
+        let mut hashes = Vec::new();
+        for p in &pads {
+            straight.pads_mut().copy_from_slice(p);
+            assert_eq!(straight.step(1).steps_run, 1);
+            hashes.push(straight.hash64());
         }
-        let bytes = tape.encode();
-        h.io_mut()[..bytes.len()].copy_from_slice(&bytes);
-        let out = Loc {
-            buffer: Buffer::Io,
-            offset: 2048,
+
+        assert_eq!(run(&mut h, &tape.encode()), status::OK);
+        let out = trace_out(&h);
+        assert_eq!(
+            (out.status, out.steps_run, out.stop, out.flags),
+            (0, 4, 0, 0)
+        );
+        assert_eq!((out.fault, out.reserved), ([0; 7], [0; 7]));
+        assert_eq!(out.final_hash, straight.hash256());
+        assert_eq!(out.hashes, hashes);
+        assert_eq!(h.hash64(), straight.hash64());
+        assert_eq!(
+            run(&mut h, &tape.encode()) & 0xFFFF,
+            status::TRACE_NOT_FRESH
+        );
+
+        let mut stepped = loaded("skeleton", 3);
+        stepped.step(1);
+        assert_eq!(
+            run(&mut stepped, &tape.encode()) & 0xFFFF,
+            status::TRACE_NOT_FRESH
+        );
+        let mut queued = loaded("skeleton", 3);
+        assert_eq!(queued.seat_event(0, 1, 0), status::OK);
+        assert_eq!(
+            run(&mut queued, &tape.encode()) & 0xFFFF,
+            status::TRACE_NOT_FRESH
+        );
+
+        let checked = ended(&tape, Some(straight.hash256()), &[]);
+        let mut h = loaded("skeleton", 3);
+        assert_eq!(run(&mut h, &checked), status::OK);
+        assert_eq!(trace_out(&h).flags & 1, 1);
+        let checked = ended(&tape, Some([0; 32]), &[]);
+        let mut h = loaded("skeleton", 3);
+        assert_eq!(run(&mut h, &checked) & 0xFFFF, status::TAPE_FINAL_HASH);
+        let out = trace_out(&h);
+        assert_eq!(out.status & 0xFFFF, status::TAPE_FINAL_HASH);
+        assert_eq!((out.steps_run, out.flags & 1), (4, 0));
+        assert_eq!(out.hashes, hashes);
+    }
+
+    #[test]
+    fn stops_a_trace_at_the_round_end_and_checks_the_outcome() {
+        let mut h = loaded("skeleton-win", 3);
+        let zeros: [Vec<u8>; 5] = std::array::from_fn(|_| vec![0; 16]);
+        let tape = tape_of(&h, &zeros);
+        assert_eq!(run(&mut h, &tape.encode()), status::OK);
+        let out = trace_out(&h);
+        assert_eq!((out.steps_run, out.stop), (1, 2));
+        assert_eq!(out.hashes.len(), 1);
+        let wrong = ended(&tape, None, &[[3, 0, 0, 0, 0, 0, 0, 0]]);
+        let mut h = loaded("skeleton-win", 3);
+        assert_eq!(run(&mut h, &wrong) & 0xFFFF, status::TAPE_OUTCOME);
+        assert_eq!(trace_out(&h).flags & 2, 0);
+    }
+
+    #[test]
+    fn rejects_a_tape_before_replaying_it() {
+        let pads = [pad(1, 9), pad(2, 200)];
+        let base = tape_of(&loaded("skeleton", 3), &pads);
+        let bytes = base.encode();
+        let rejected = |tape: &[u8]| {
+            let mut h = loaded("skeleton", 3);
+            let code = run(&mut h, tape) & 0xFFFF;
+            assert_eq!(h.game.as_ref().unwrap().current_step(), 0);
+            (code, h.report()[8..20].to_vec())
         };
-        assert_eq!(h.trace(IO, bytes.len(), out), status::OK);
-        assert_eq!(h.trace(IO, 3, out), status::TAPE_TRUNCATED);
-        h.io_mut()[0] = b'X';
-        assert_eq!(h.trace(IO, bytes.len(), out), status::TAPE_BAD_MAGIC);
-        h.io_mut()[0] = b'W';
-        h.io_mut()[4] = 9;
-        assert_eq!(h.trace(IO, bytes.len(), out), status::TAPE_VERSION);
-        h.io_mut()[4] = 1;
-        h.io_mut()[6] ^= 1;
-        assert_eq!(h.trace(IO, bytes.len(), out), status::TAPE_SIM_HASH);
-        assert_eq!(h.trace(IO, usize::MAX, out), status::BAD_POINTER);
-        assert_eq!(h.trace(IO, 20, out), status::TAPE_TRUNCATED);
+        assert_eq!(rejected(&bytes[..3]).0, status::TAPE_TRUNCATED);
+        assert_eq!(
+            rejected(&bytes[..bytes.len() - 1]).0,
+            status::TAPE_TRUNCATED
+        );
+        let mut bad = bytes.clone();
+        bad[0] = b'X';
+        assert_eq!(rejected(&bad).0, status::TAPE_BAD_MAGIC);
+        bad = bytes.clone();
+        bad[4] = 9;
+        assert_eq!(rejected(&bad).0, status::TAPE_VERSION);
+        bad = bytes.clone();
+        bad[10] ^= 1;
+        assert_eq!(rejected(&bad).0, status::TAPE_SIM_HASH);
+        bad = bytes.clone();
+        bad[42] ^= 1;
+        assert_eq!(rejected(&bad).0, status::TAPE_HEADER);
+        let mut two = base.clone();
+        for s in &mut two.steps {
+            s.pads.extend_from_slice(&[0; 16]);
+        }
+        assert_eq!(rejected(&two.encode()).0, status::TAPE_HEADER);
+        bad = bytes.clone();
+        bad.push(0);
+        assert_eq!(rejected(&bad).0, status::TAPE_TRAILING);
+        bad = bytes.clone();
+        bad[96..112].copy_from_slice(&pad(1, 9));
+        let (code, detail) = rejected(&bad);
+        assert_eq!(code, status::TAPE_NOT_CANONICAL);
+        assert_eq!(detail, [0, 0, 0, 0, 2, 0, 0, 0, 6, 0, 0, 0]);
+
+        let mut h = loaded("skeleton", 3);
+        h.io_mut()[..bytes.len()].copy_from_slice(&bytes);
+        assert_eq!(h.trace(IO, usize::MAX, OUT), status::BAD_POINTER);
+        let tight = Loc {
+            buffer: Buffer::Io,
+            offset: h.io().len() - (56 + 8 * 2) + 1,
+        };
+        assert_eq!(h.trace(IO, bytes.len(), tight) & 0xFFFF, status::NO_ROOM);
+        assert_eq!(h.game.as_ref().unwrap().current_step(), 0);
     }
 }

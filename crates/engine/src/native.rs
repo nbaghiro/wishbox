@@ -282,17 +282,38 @@ mod tests {
         g.step(3);
         assert_eq!(g.restore(&snap), 0);
         assert_eq!(g.hash64(), at);
-        let mut tape = sim::Tape {
-            seed: 7,
-            sim_hash: sim::Game::load(&bin, 7).unwrap().sim_hash(),
-            steps: vec![],
-        };
+        let fresh = sim::Game::load(&bin, 7).unwrap();
+        let mut tape = sim::Tape::new(&fresh);
         tape.steps.push(sim::TapeStep {
-            events: vec![],
+            events: vec![sim::TapeEvent {
+                seat: 0,
+                kind: sim::JOIN,
+                arg: 0,
+            }],
             pads: vec![0; 16],
         });
-        assert_eq!(g.trace(&tape.encode()).map(|h| h.len()), Ok(1));
-        assert_eq!(g.trace(b"nope"), Err(status::TAPE_BAD_MAGIC));
+        let bytes = tape.encode();
+        let mut straight = fresh.clone();
+        straight.seat_event(0, sim::JOIN, 0).unwrap();
+        straight.step(1);
+        assert_eq!(g.trace(&bytes), Ok(vec![straight.hash64()]));
+        assert_eq!(g.hash64(), straight.hash64());
+        let mut t = Game::load(&bin, 7).unwrap();
+        assert_eq!(t.trace(&bytes), Ok(vec![straight.hash64()]));
+        assert_eq!(t.hash64(), straight.hash64());
+        let mut wrong = bytes.clone();
+        wrong.pop();
+        wrong.push(1);
+        wrong.extend_from_slice(&[0; 32]);
+        assert_eq!(
+            Game::load(&bin, 7)
+                .unwrap()
+                .trace(&wrong)
+                .map_err(|c| c & 0xFFFF),
+            Err(status::TAPE_FINAL_HASH)
+        );
+        let mut other = Game::load(&bin, 7).unwrap();
+        assert_eq!(other.trace(b"nope"), Err(status::TAPE_BAD_MAGIC));
         assert_eq!(Game::load(&[0; 4], 1), Err(status::RECIPE_BAD_MAGIC));
         assert!(recipe_binary("{").is_err());
         assert!(recipe_binary("{}").is_err());

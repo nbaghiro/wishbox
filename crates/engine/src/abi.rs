@@ -700,14 +700,36 @@ pub mod c {
                 let args = [0u8; 12];
                 assert_eq!(wb_query(h, 1, args.as_ptr(), out.as_mut_ptr()), 0);
                 assert_eq!(wb_restore_from(h, snap.as_ptr(), n), 0);
-                let tape = sim::Tape {
-                    seed: 7,
-                    sim_hash: (*h).sim.game.as_ref().unwrap().sim_hash(),
-                    steps: vec![],
-                }
-                .encode();
+                let mut v1 = sim::Tape::new((*h).sim.game.as_ref().unwrap());
+                v1.steps.push(sim::TapeStep {
+                    events: vec![sim::TapeEvent {
+                        seat: 0,
+                        kind: sim::JOIN,
+                        arg: 0,
+                    }],
+                    pads: vec![0; 16],
+                });
+                let tape = v1.encode();
                 let tlen = u32::try_from(tape.len()).unwrap();
-                assert_eq!(wb_trace(h, tape.as_ptr(), tlen, out.as_mut_ptr(), 8), 0);
+                let t = wb_new(1);
+                assert_eq!(wb_prepare(t, len, 4096, 70_000, 0), 0);
+                assert_eq!(wb_load(t, bin.as_ptr(), len, ptr::null(), 0, 7), 0);
+                assert_eq!(
+                    wb_trace(t, tape.as_ptr(), tlen, out.as_mut_ptr(), 63) & 0xFFFF,
+                    status::NO_ROOM
+                );
+                assert_eq!(
+                    wb_trace(t, ptr::null(), tlen, out.as_mut_ptr(), 64),
+                    status::BAD_POINTER
+                );
+                assert_eq!(wb_trace(t, tape.as_ptr(), tlen, out.as_mut_ptr(), 64), 0);
+                assert_eq!(out[..10], [0, 0, 0, 0, 1, 0, 0, 0, 2, 0]);
+                assert_ne!(out[56..64], [0; 8]);
+                assert_eq!(
+                    wb_trace(t, tape.as_ptr(), tlen, out.as_mut_ptr(), 64) & 0xFFFF,
+                    status::TRACE_NOT_FRESH
+                );
+                wb_free(t);
                 assert_eq!(wb_review_begin(h, args.as_ptr(), 12), status::REVIEW_CONFIG);
                 assert_eq!(wb_review_poll(h, 1) & 0xFF, 3);
                 assert!(!wb_review_out_ptr(h).is_null());
