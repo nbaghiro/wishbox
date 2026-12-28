@@ -232,6 +232,98 @@ describe("the skeleton recipe through sim.wasm (P0-3)", () => {
     });
 });
 
+// spec/abi-v1.md 9.3: a u32 count, a reserved u32, then 16 bytes per section in id order.
+type Group = { id: number; version: number; reserved: number; hash: bigint };
+
+function groups(bytes: Uint8Array): Group[] {
+    return Array.from({ length: u32(bytes, 0) }, (_, n) => ({
+        id: u16(bytes, 8 + 16 * n),
+        version: u16(bytes, 10 + 16 * n),
+        reserved: u32(bytes, 12 + 16 * n),
+        hash: u64(bytes, 16 + 16 * n),
+    }));
+}
+
+// The section headers of a snapshot's body (spec/abi-v1.md 9.2, 10.1): id, version and len.
+function sections(snapshot: Uint8Array): { id: number; version: number }[] {
+    const found: { id: number; version: number }[] = [];
+    let at = 96;
+    for (let n = 0; n < u16(snapshot, 76); n += 1) {
+        found.push({ id: u16(snapshot, at), version: u16(snapshot, at + 2) });
+        at += 8 + u32(snapshot, at + 4);
+    }
+    return found;
+}
+
+function hashOf(bytes: Uint8Array, id: number): bigint | undefined {
+    return groups(bytes).find((group) => group.id === id)?.hash;
+}
+
+describe("Game.hashGroups (spec/abi-v1.md 9.3)", () => {
+    it("writes the count, a zero reserved word and one 16-byte record per section", async () => {
+        const game = await joined("skeleton");
+        const bytes = game.hashGroups();
+        const count = u32(bytes, 0);
+        expect(count).toBeGreaterThan(0);
+        expect(u32(bytes, 4)).toBe(0);
+        expect(bytes.length).toBe(8 + 16 * count);
+        for (const group of groups(bytes)) {
+            expect(group.reserved).toBe(0);
+        }
+    });
+
+    it("names the sections of the state stream, in id order, as the snapshot body frames them", async () => {
+        const game = await joined("skeleton");
+        run(game, 3);
+        const listed = groups(game.hashGroups()).map(({ id, version }) => ({ id, version }));
+        expect(listed).toEqual(sections(game.snapshot()));
+        const ids = listed.map(({ id }) => id);
+        expect(ids).toEqual([...ids].sort((a, b) => a - b));
+        expect(new Set(ids).size).toBe(ids.length);
+        for (const id of ids) {
+            expect(id).toBeGreaterThanOrEqual(1);
+            expect(id).toBeLessThanOrEqual(19);
+        }
+    });
+
+    it("gives equal groups from equal recipes and seeds, and a rename changes none", async () => {
+        const a = await joined("skeleton");
+        const b = await joined("skeleton");
+        const text = JSON.stringify(recipe("skeleton")).replaceAll('"out-of-time"', '"clock-out"');
+        const renamed = await loadSim(JSON.parse(text) as Recipe, SEED);
+        expect(code(renamed.seatEvent(0, Join, Pad))).toBe(Status.Ok);
+        for (let n = 0; n < 20; n += 1) {
+            run(a, 1);
+            run(b, 1);
+            run(renamed, 1);
+            expect(b.hashGroups()).toEqual(a.hashGroups());
+            expect(renamed.hashGroups()).toEqual(a.hashGroups());
+        }
+    });
+
+    it("changes the core and stats groups as a step runs the stat down", async () => {
+        const game = await joined("skeleton");
+        run(game, 1);
+        const before = game.hashGroups();
+        run(game, 1);
+        const after = game.hashGroups();
+        expect(hashOf(after, 1)).not.toBe(hashOf(before, 1));
+        expect(hashOf(after, 8)).not.toBe(hashOf(before, 8));
+        expect(new Set(groups(after).map(({ hash }) => hash)).size).toBeGreaterThan(1);
+    });
+
+    it("gives back the groups of the snapshotted step after a restore", async () => {
+        const game = await joined("skeleton");
+        run(game, 50);
+        const snapshot = game.snapshot();
+        const at = game.hashGroups();
+        run(game, 50);
+        expect(game.hashGroups()).not.toEqual(at);
+        expect(code(game.restore(snapshot))).toBe(Status.Ok);
+        expect(game.hashGroups()).toEqual(at);
+    });
+});
+
 // A pixel hash, so two stills compare in one line.
 function digest(pixels: Uint8Array): number {
     let hash = 0;

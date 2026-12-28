@@ -157,4 +157,63 @@ describe("Game.trace (spec/abi-v1.md 11.6)", () => {
             expect(out.length).toBe(0);
         }
     });
+
+    it("replays a tape tens of kilobytes long and stops at the round's end", async () => {
+        const hash = (await Schema.hash(recipe("skeleton"))).sim;
+        const steps = 4000;
+        const pads = Array.from({ length: steps }, (_, step): [number, Uint8Array] => [
+            step,
+            step % 2 === 0 ? pad(1, 9) : pad(2, 200),
+        ]);
+        const bytes = tape(hash, SEED, steps, pads);
+        expect(bytes.length).toBe(73 + 20 * steps);
+
+        const straight = await loadSim(recipe("skeleton"), SEED);
+        expect(straight.seatEvent(0, 1, 0) & 0xffff).toBe(Status.Ok);
+        const expected: bigint[] = [];
+        for (const [, bytesAt] of pads.slice(0, 1000)) {
+            straight.setPad(0, bytesAt);
+            expect(straight.step(1) & 0xffff).toBe(1);
+            expected.push(straight.hash64());
+        }
+
+        const game = await loadSim(recipe("skeleton"), SEED);
+        const { status, out } = game.trace(bytes);
+        expect(word(out, 0)).toBe(status);
+        expect(word(out, 4)).toBe(1000);
+        expect(out[8]).toBe(2);
+        expect(out.length).toBe(56 + 8 * 1000);
+        expect(hashes(out)).toEqual(expected);
+    });
+
+    // The TraceOut header starts at the first 16-byte boundary after the tape and has to fit in
+    // the 1 MiB io buffer with it.
+    it("refuses a tape that leaves no room in io for the TraceOut header", async () => {
+        const io = 1 << 20;
+        const fits = (await loadSim(recipe("skeleton"), SEED)).trace(new Uint8Array(io - 64));
+        expect(fits.status & 0xffff).toBe(Status.TapeBadMagic);
+        expect(fits.out.length).toBe(0);
+        for (const length of [io - 63, io - 56, io]) {
+            const game = await loadSim(recipe("skeleton"), SEED);
+            expect(() => game.trace(new Uint8Array(length))).toThrow(RangeError);
+        }
+    });
+
+    // A refused tape writes no TraceOut, so whatever io held where it would go isn't one, even
+    // when it starts with the very status the refusal returns.
+    it("reads no TraceOut from what io held before a refused trace", async () => {
+        const short = new Uint8Array(40);
+        const refused = (await loadSim(recipe("skeleton"), SEED)).trace(short).status;
+        expect(refused & 0xffff).toBe(Status.TapeBadMagic);
+
+        const game = await loadSim(recipe("skeleton"), SEED);
+        const stale = new Uint8Array(4096);
+        const view = new DataView(stale.buffer);
+        view.setUint32(48, refused, true);
+        view.setUint32(52, 4, true);
+        expect(game.trace(stale).out.length).toBe(0);
+        const { status, out } = game.trace(short);
+        expect(status).toBe(refused);
+        expect(out.length).toBe(0);
+    });
 });
