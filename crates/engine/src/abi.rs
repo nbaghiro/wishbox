@@ -621,7 +621,7 @@ pub mod c {
         let room = usize::try_from(cap).unwrap_or(0);
         let o = scratch(h, bytes.len(), room.max(4));
         h.sim.io[o.offset..o.offset + 4].fill(0xFF);
-        let code = h.sim.trace(loc, bytes.len(), o);
+        let code = h.sim.trace_within(loc, bytes.len(), o, room);
         let trace = &h.sim.io[o.offset..];
         if trace[..4] != code.to_le_bytes() {
             return code;

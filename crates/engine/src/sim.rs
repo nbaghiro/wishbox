@@ -466,6 +466,12 @@ impl SimHost {
     /// it, and writes a `TraceOut` at `out`: the 56-byte header, then each step's hash64. The
     /// instance is left at the tape's end.
     pub fn trace(&mut self, tape: Loc, len: usize, out: Loc) -> u32 {
+        self.trace_within(tape, len, out, usize::MAX)
+    }
+
+    /// `trace` with the `TraceOut` held to `cap` bytes, for a caller whose buffer is shorter than
+    /// the rest of its region.
+    pub(crate) fn trace_within(&mut self, tape: Loc, len: usize, out: Loc, cap: usize) -> u32 {
         let Some(bytes) = self.bytes(tape, len).map(<[u8]>::to_vec) else {
             return self.set(status::BAD_POINTER);
         };
@@ -475,7 +481,7 @@ impl SimHost {
         let need = usize::try_from(steps).map_or(usize::MAX, |n| {
             n.saturating_mul(8).saturating_add(TRACE_HEADER)
         });
-        if bytes.starts_with(&sim::TAPE_MAGIC) && need > self.room(out) {
+        if bytes.starts_with(&sim::TAPE_MAGIC) && need > self.room(out).min(cap) {
             return self.set_detail(
                 status::NO_ROOM,
                 [u32::try_from(need).unwrap_or(u32::MAX), 0, 0],
