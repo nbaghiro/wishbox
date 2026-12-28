@@ -20,7 +20,8 @@ pub struct TapeEvent {
 }
 
 /// One step: the events sent before it, then the Pad bytes it read, seat 0 first. Empty `pads`
-/// leave every seat's Pad as it was.
+/// leave every seat's Pad as it was; otherwise they hold every seat's Pad, 16 bytes per seat of
+/// the game's `seat_capacity`, since the encoder takes the header's capacity from them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TapeStep {
     pub events: Vec<TapeEvent>,
@@ -84,16 +85,6 @@ impl<'a> Reader<'a> {
         let mut word = [0u8; 4];
         self.fill(&mut word)?;
         Ok(u32::from_le_bytes(word))
-    }
-
-    /// A record count, refused as truncated when its records can't fit in what's left.
-    fn count(&mut self, record: usize) -> Result<usize, TapeError> {
-        let n = usize::try_from(self.u32()?).map_err(|_| TapeError::Truncated)?;
-        let left = self.bytes.len() - self.at;
-        if n.checked_mul(record).is_none_or(|need| need > left) {
-            return Err(TapeError::Truncated);
-        }
-        Ok(n)
     }
 }
 
@@ -187,23 +178,24 @@ fn check_stream(seat: usize, s: &Stream, steps: u32) -> Result<(), TapeError> {
 fn by_step(streams: &[Stream], steps: u32) -> Vec<TapeStep> {
     let mut out = Vec::new();
     let mut current = vec![[0u8; PAD]; streams.len()];
-    let mut next = vec![(0usize, 0usize); streams.len()];
+    let mut next: Vec<_> = streams
+        .iter()
+        .map(|s| (s.events.iter().peekable(), s.pads.iter().peekable()))
+        .collect();
     for step in 0..steps {
         let mut events = Vec::new();
         let mut changed = step == 0;
-        for (seat, ((s, at), pad)) in streams.iter().zip(&mut next).zip(&mut current).enumerate() {
-            while let Some(&(_, kind, arg)) = s.events.get(at.0).filter(|e| e.0 == step) {
+        for (seat, ((events_at, pads_at), pad)) in next.iter_mut().zip(&mut current).enumerate() {
+            while let Some(&(_, kind, arg)) = events_at.next_if(|e| e.0 == step) {
                 events.push(TapeEvent {
                     seat: index(seat),
                     kind: u32::from(kind),
                     arg,
                 });
-                at.0 += 1;
             }
-            if let Some(&(_, bytes)) = s.pads.get(at.1).filter(|p| p.0 == step) {
+            if let Some(&(_, bytes)) = pads_at.next_if(|p| p.0 == step) {
                 *pad = bytes;
                 changed = true;
-                at.1 += 1;
             }
         }
         let pads = if changed {
@@ -300,7 +292,8 @@ impl Tape {
     }
 
     /// Decodes a tape and checks it against a loaded game as `trace` does (abi-v1.md 11.6):
-    /// the ABI version, seat capacity and seed (`Header`), then the sim hash (`Recipe`).
+    /// the seat capacity and seed (`Header`), then the sim hash (`Recipe`). While ABI 1 is the
+    /// only one, any other `abi_version` is unknown and fails rule 1 of 11.3 (`NotCanonical`).
     ///
     /// # Errors
     ///
@@ -344,10 +337,10 @@ impl Tape {
         let mut streams = Vec::with_capacity(seats);
         for seat in 0..seats {
             let mut s = Stream::default();
-            for _ in 0..r.count(9)? {
+            for _ in 0..r.u32()? {
                 s.events.push((r.u32()?, r.u8()?, r.u32()?));
             }
-            for _ in 0..r.count(20)? {
+            for _ in 0..r.u32()? {
                 let step = r.u32()?;
                 let mut pad = [0u8; PAD];
                 r.fill(&mut pad)?;

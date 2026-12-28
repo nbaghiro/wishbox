@@ -4,8 +4,8 @@
 use crate::review::ReviewHost;
 use crate::sim::{Buffer, Loc, SimHost, TRACE_HEADER, status};
 
-/// The longest tape `Game::trace` makes room for.
-const MAX_TRACE_STEPS: u32 = 1 << 24;
+/// The largest `TraceOut` `Game::trace` makes room for, enough for about 16 million steps.
+const MAX_TRACE_BYTES: u32 = 1 << 27;
 
 const IO: Loc = Loc {
     buffer: Buffer::Io,
@@ -115,15 +115,17 @@ impl Game {
             buffer: Buffer::Io,
             offset: tape.len().next_multiple_of(16),
         };
-        let steps = tape
-            .get(51..55)
-            .map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-            .min(MAX_TRACE_STEPS);
-        let room = usize::try_from(steps).map_err(|_| status::BAD_ARG)? * 8 + TRACE_HEADER;
-        if self.host.io.len() < out.offset + room {
-            self.host.io.resize(out.offset + room, 0);
+        let mut code = self.host.trace(IO, tape.len(), out);
+        if code == status::NO_ROOM {
+            let r = self.host.report();
+            let need = u32::from_le_bytes([r[8], r[9], r[10], r[11]]).min(MAX_TRACE_BYTES);
+            let end = usize::try_from(need)
+                .ok()
+                .and_then(|n| n.checked_add(out.offset))
+                .ok_or(status::BAD_ARG)?;
+            self.host.io.resize(end, 0);
+            code = self.host.trace(IO, tape.len(), out);
         }
-        let code = self.host.trace(IO, tape.len(), out);
         match code & 0xFFFF {
             status::OK | status::TAPE_FINAL_HASH | status::TAPE_OUTCOME => {
                 let trace = &self.host.io[out.offset..];

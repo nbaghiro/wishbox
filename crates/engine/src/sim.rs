@@ -489,7 +489,7 @@ impl SimHost {
         }
         let decoded = match self.readable() {
             Err(code) => Err((code, [0; 3])),
-            Ok(g) => sim::Tape::decode_for(&bytes, g).map_err(tape_code),
+            Ok(g) => sim::Tape::decode_for(&bytes, g).map_err(|e| tape_code(e, &bytes, g)),
         };
         let (tape, (final_hash, outcome)) = match decoded {
             Ok(d) => d,
@@ -498,8 +498,8 @@ impl SimHost {
         if !self.fresh() {
             return self.set(status::TRACE_NOT_FRESH);
         }
-        let mut trace = vec![0u8; TRACE_HEADER];
-        trace.reserve(need - TRACE_HEADER);
+        let mut trace = Vec::with_capacity(need);
+        trace.resize(TRACE_HEADER, 0);
         let mut code = status::OK;
         let mut detail = [0; 3];
         let mut stop = Stop::Completed as u32;
@@ -507,7 +507,7 @@ impl SimHost {
             for e in &s.events {
                 let c = self.seat_event(e.seat, e.kind, e.arg);
                 if c != status::OK {
-                    (code, detail) = (c | (e.seat << 16), [e.seat, e.kind, e.arg]);
+                    (code, detail) = (seated(c, e.seat), [e.seat, e.kind, e.arg]);
                     break 'steps;
                 }
             }
@@ -538,31 +538,30 @@ impl SimHost {
             }
             if let Some(expected) = outcome {
                 let got = sim::Tape::outcome_of(g).unwrap_or_default();
-                let mut seat = 0;
-                while got.get(seat).is_some_and(|r| expected.get(seat) == Some(r)) {
-                    seat += 1;
-                }
-                if seat == expected.len() {
+                let differs = expected
+                    .iter()
+                    .enumerate()
+                    .find_map(|(n, r)| (got.get(n) != Some(r)).then_some(n));
+                if let Some(seat) = differs {
+                    if code == status::OK {
+                        let seat = u32::try_from(seat).unwrap_or(u32::MAX);
+                        (code, detail) = (seated(status::TAPE_OUTCOME, seat), [seat, 0, 0]);
+                    }
+                } else {
                     flags |= 2;
-                } else if code == status::OK {
-                    let seat = u32::try_from(seat).unwrap_or(u32::MAX);
-                    (code, detail) = (status::TAPE_OUTCOME | (seat << 16), [seat, 0, 0]);
                 }
             }
         }
         let steps_run = u32::try_from((trace.len() - TRACE_HEADER) / 8).unwrap_or(u32::MAX);
         let (fault_kind, fault_step) = g
             .fault()
-            .map_or((0, 0), |f| (f.kind as u32, g.current_step()));
-        let words = [
-            code,
-            steps_run,
-            (stop & 0xFF) | (u32::from(flags) << 8) | (fault_kind << 16),
-            fault_step,
-        ];
-        for (at, word) in trace.as_chunks_mut::<4>().0.iter_mut().zip(words) {
-            *at = word.to_le_bytes();
-        }
+            .map_or((0, 0), |f| (f.kind as u16, g.current_step()));
+        trace[0..4].copy_from_slice(&code.to_le_bytes());
+        trace[4..8].copy_from_slice(&steps_run.to_le_bytes());
+        trace[8] = u8::try_from(stop).unwrap_or(u8::MAX);
+        trace[9] = flags;
+        trace[10..12].copy_from_slice(&fault_kind.to_le_bytes());
+        trace[12..16].copy_from_slice(&fault_step.to_le_bytes());
         trace[24..56].copy_from_slice(&end);
         let wrote = self.write(out, &trace);
         if wrote != status::OK {
@@ -575,13 +574,32 @@ impl SimHost {
 /// A `TraceOut`'s header (abi-v1.md 11.6).
 pub(crate) const TRACE_HEADER: usize = 56;
 
-fn tape_code(e: sim::TapeError) -> (u32, [u32; 3]) {
+/// A Status whose bits 16 to 31 name a seat (abi-v1.md 5.1).
+fn seated(code: u32, seat: u32) -> u32 {
+    code + (seat << 16)
+}
+
+/// A refused tape's Status and detail words. `TapeVersion` names the tape's version and
+/// `TapeHeader` the byte offset of the header field that doesn't match the instance.
+fn tape_code(e: sim::TapeError, tape: &[u8], game: &Game) -> (u32, [u32; 3]) {
     match e {
         sim::TapeError::BadMagic => (status::TAPE_BAD_MAGIC, [0; 3]),
-        sim::TapeError::Version => (status::TAPE_VERSION, [0; 3]),
-        sim::TapeError::Header => (status::TAPE_HEADER, [0; 3]),
+        sim::TapeError::Version => {
+            let version = tape
+                .get(4..6)
+                .map_or(0, |v| u16::from_le_bytes([v[0], v[1]]));
+            (status::TAPE_VERSION, [u32::from(version), 0, 0])
+        }
+        sim::TapeError::Header => {
+            let field = if tape.get(50) == Some(&game.seat_capacity()) {
+                42
+            } else {
+                50
+            };
+            (status::TAPE_HEADER, [field, 0, 0])
+        }
         sim::TapeError::NotCanonical { seat, record, rule } => (
-            status::TAPE_NOT_CANONICAL | (seat << 16),
+            seated(status::TAPE_NOT_CANONICAL, seat),
             [seat, record, u32::from(rule)],
         ),
         sim::TapeError::Truncated => (status::TAPE_TRUNCATED, [0; 3]),

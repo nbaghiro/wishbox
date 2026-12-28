@@ -60,8 +60,9 @@ export class TapeRecorder {
         }
     }
 
-    // Closes a step with the Pads the sim read for it, seat 0 first. A Pad is kept only while
-    // its seat is a joined pad seat and when it changed.
+    // Closes a step with the Pads the sim read for it, seat 0 first: the whole Pad region, 16
+    // bytes for every seat of the game, since the header's seat capacity comes from it. A Pad is
+    // kept only while its seat is a joined pad seat and when it changed.
     step(pads: Uint8Array): void {
         for (let seat = 0; seat * PAD < pads.length; seat += 1) {
             const stream = this.#seat(seat);
