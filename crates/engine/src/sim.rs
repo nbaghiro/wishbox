@@ -953,4 +953,136 @@ pub(crate) mod tests {
         assert_eq!(h.trace(IO, bytes.len(), tight) & 0xFFFF, status::NO_ROOM);
         assert_eq!(h.game.as_ref().unwrap().current_step(), 0);
     }
+
+    fn host_of(json: &str, seed: u64) -> SimHost {
+        let bin = schema::to_binary(&schema::Recipe::from_json(json).unwrap()).unwrap();
+        let mut h = SimHost::new();
+        let len = u32::try_from(bin.len()).unwrap();
+        assert_eq!(h.prepare(len, 4096, 0, 1), status::OK);
+        h.io_mut()[..bin.len()].copy_from_slice(&bin);
+        assert_eq!(h.load(0, bin.len(), 0, seed), status::OK);
+        h
+    }
+
+    // The skeleton, or with `win` the skeleton that's won on its first step, with a second seat
+    // on the same solo side.
+    fn two_seats(win: bool, seed: u64) -> SimHost {
+        let json = if win {
+            include_str!("../../../harness/corpus/recipes/skeleton-win.json")
+        } else {
+            include_str!("../../../harness/corpus/recipes/skeleton.json")
+        };
+        let one = r#""seats": [{ "id": "p1", "hero": "box" }]"#;
+        assert!(json.contains(one));
+        let two = r#""seats": [{ "id": "p1", "hero": "box" }, { "id": "p2", "hero": "box" }]"#;
+        let h = host_of(&json.replace(one, two), seed);
+        assert_eq!(h.seat_capacity(), 2);
+        h
+    }
+
+    fn event(seat: u32, kind: u32, arg: u32) -> sim::TapeEvent {
+        sim::TapeEvent { seat, kind, arg }
+    }
+
+    fn detail(h: &SimHost) -> [u32; 3] {
+        let r = &h.report()[8..20];
+        std::array::from_fn(|n| u32::from_le_bytes(r[4 * n..4 * n + 4].try_into().unwrap()))
+    }
+
+    // spec/abi-v1.md 5.1: a Status's bits 16 to 31 name the seat for the codes whose detail is one.
+    #[test]
+    fn names_the_seat_in_a_trace_status() {
+        let joins = vec![event(0, sim::JOIN, 0), event(1, sim::JOIN, 0)];
+        let pads = [pad(1, 9), pad(2, 200)].concat();
+
+        let mut h = two_seats(false, 3);
+        let mut tape = sim::Tape::new(h.game.as_ref().unwrap());
+        tape.steps = vec![
+            sim::TapeStep {
+                events: joins.clone(),
+                pads: pads.clone(),
+            },
+            sim::TapeStep {
+                events: vec![event(1, sim::CHOICE, (5 << 24) | (1 << 16))],
+                pads: vec![],
+            },
+            sim::TapeStep {
+                events: vec![],
+                pads: vec![],
+            },
+        ];
+        let code = run(&mut h, &tape.encode());
+        assert_eq!(code, 0x0203 | (1 << 16));
+        let out = trace_out(&h);
+        assert_eq!((out.status, out.steps_run), (code, 1));
+
+        let mut h = two_seats(false, 3);
+        let mut left_first = sim::Tape::new(h.game.as_ref().unwrap());
+        left_first.steps = vec![sim::TapeStep {
+            events: vec![event(0, sim::JOIN, 0), event(1, sim::LEAVE, 0)],
+            pads: pad(1, 9),
+        }];
+        assert_eq!(run(&mut h, &left_first.encode()), 0x0505 | (1 << 16));
+        assert_eq!(detail(&h), [1, 0, 5]);
+        assert_eq!(h.game.as_ref().unwrap().current_step(), 0);
+
+        let mut h = two_seats(true, 3);
+        let mut won = sim::Tape::new(h.game.as_ref().unwrap());
+        won.steps = vec![sim::TapeStep {
+            events: joins,
+            pads,
+        }];
+        let first = [1, 1, 0, 0, 0, 0, 0, 0];
+        let draw = [3, 0, 0, 0, 0, 0, 0, 0];
+        assert_eq!(
+            run(&mut h, &ended(&won, None, &[first, draw])),
+            0x050A | (1 << 16)
+        );
+        assert_eq!(detail(&h)[0], 1);
+        let out = trace_out(&h);
+        assert_eq!(
+            (out.status, out.steps_run, out.flags),
+            (0x050A | (1 << 16), 1, 0)
+        );
+        let mut h = two_seats(true, 3);
+        assert_eq!(run(&mut h, &ended(&won, None, &[draw, first])), 0x050A);
+        assert_eq!(detail(&h)[0], 0);
+    }
+
+    // spec/abi-v1.md 11.6: fresh is step 0 with no seat event queued; a step call that runs no
+    // step keeps the queue.
+    #[test]
+    fn keeps_a_queued_event_across_a_step_that_runs_none() {
+        let tape = tape_of(&loaded("skeleton", 3), &[pad(1, 9), pad(2, 200)]).encode();
+        let mut idle = loaded("skeleton", 3);
+        assert_eq!(idle.step(0), 0);
+        assert_eq!(run(&mut idle, &tape), status::OK);
+        assert_eq!(trace_out(&idle).steps_run, 2);
+        let mut waiting = loaded("skeleton", 3);
+        assert_eq!(waiting.seat_event(0, sim::JOIN, 0), status::OK);
+        assert_eq!(waiting.step(0), 0);
+        assert_eq!(run(&mut waiting, &tape) & 0xFFFF, 0x0508);
+    }
+
+    // spec/abi-v1.md 5.4 and 11.6: the 1,025th rule firing in a step faults with FiringCap (2),
+    // and the TraceOut names the fault.
+    #[test]
+    fn reports_a_fault_in_the_trace_out() {
+        let json = include_str!("../../../harness/corpus/recipes/skeleton-win.json");
+        let rules = "\"rules\": [";
+        assert!(json.contains(rules));
+        let rule = r#"{ "id": "rN", "rank": "aN", "when": { "event": "stat-changed", "stat": "time" },
+            "do": [{ "id": "wN", "rank": "a0", "act": "win" }] },"#;
+        let mut many = rules.to_owned();
+        for n in 1000..2025 {
+            many.push_str(&rule.replace('N', &n.to_string()));
+        }
+        let mut h = host_of(&json.replace(rules, &many), 3);
+        let tape = tape_of(&h, &[vec![0; 16], vec![0; 16]]);
+        assert_eq!(run(&mut h, &tape.encode()), status::OK);
+        let out = trace_out(&h);
+        assert_eq!((out.steps_run, out.stop), (0, 3));
+        assert_eq!(out.fault[..2], 2u16.to_le_bytes());
+        assert_eq!(out.hashes, [] as [u64; 0]);
+    }
 }

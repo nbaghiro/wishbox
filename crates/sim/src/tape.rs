@@ -445,6 +445,28 @@ mod tests {
         Game::load(&binary, seed).unwrap()
     }
 
+    // The skeleton, or with `win` the skeleton that's won on its first step, with a second seat
+    // on the same solo side.
+    fn two_seats(win: bool, seed: u64) -> Game {
+        let json = if win {
+            include_str!("../../../harness/corpus/recipes/skeleton-win.json")
+        } else {
+            include_str!("../../../harness/corpus/recipes/skeleton.json")
+        };
+        let one = r#""seats": [{ "id": "p1", "hero": "box" }]"#;
+        assert!(json.contains(one));
+        let two = r#""seats": [{ "id": "p1", "hero": "box" }, { "id": "p2", "hero": "box" }]"#;
+        let json = json.replace(one, two);
+        let binary = schema::to_binary(&schema::Recipe::from_json(&json).unwrap()).unwrap();
+        let g = Game::load(&binary, seed).unwrap();
+        assert_eq!(g.seat_capacity(), 2);
+        g
+    }
+
+    fn seat_event(seat: u32, kind: u32, arg: u32) -> TapeEvent {
+        TapeEvent { seat, kind, arg }
+    }
+
     fn pad(buttons: u8, x: u8) -> Vec<u8> {
         let mut bytes = vec![0; 16];
         bytes[0] = 1;
@@ -665,5 +687,99 @@ mod tests {
         assert_eq!(out.steps_run, 3);
         assert_eq!(fresh.hash64(), hashes[2]);
         assert!(tape.replay(&mut game(6)).is_err());
+    }
+
+    #[test]
+    fn writes_one_stream_per_seat() {
+        let g = two_seats(false, 5);
+        let both = [pad(1, 9), pad(4, 30)].concat();
+        let mut tape = Tape::new(&g);
+        tape.steps = vec![
+            TapeStep {
+                events: vec![seat_event(0, JOIN, 0), seat_event(1, JOIN, 0)],
+                pads: both.clone(),
+            },
+            TapeStep {
+                events: vec![],
+                pads: both,
+            },
+            TapeStep {
+                events: vec![],
+                pads: [pad(1, 9), pad(8, 60)].concat(),
+            },
+        ];
+        let bytes = tape.encode();
+        assert_eq!(bytes[50], 2);
+        let seat_1 = 55 + 4 + 9 + 4 + 20;
+        assert_eq!(bytes.len(), seat_1 + 4 + 9 + 4 + 2 * 20 + 1);
+        assert_eq!(bytes[seat_1..seat_1 + 4], 1u32.to_le_bytes());
+        assert_eq!(bytes[seat_1 + 4..seat_1 + 13], [0, 0, 0, 0, 1, 0, 0, 0, 0]);
+        assert_eq!(bytes[seat_1 + 13..seat_1 + 17], 2u32.to_le_bytes());
+        assert_eq!(bytes[seat_1 + 17..seat_1 + 21], 0u32.to_le_bytes());
+        assert_eq!(bytes[seat_1 + 21..seat_1 + 37], pad(4, 30)[..]);
+        assert_eq!(bytes[seat_1 + 37..seat_1 + 41], 2u32.to_le_bytes());
+        assert_eq!(bytes[seat_1 + 41..seat_1 + 57], pad(8, 60)[..]);
+        let mut decoded = tape.clone();
+        decoded.steps[1].pads.clear();
+        assert_eq!(Tape::decode(&bytes), Ok(decoded));
+
+        let mut bad = bytes.clone();
+        bad[seat_1 + 8] = 2;
+        assert_eq!(rule(&bad), Some((1, 0, 5)));
+        let mut joins = bytes[..seat_1].to_vec();
+        joins.extend_from_slice(&2u32.to_le_bytes());
+        joins.extend_from_slice(&[0, 0, 0, 0, 1, 0, 0, 0, 0]);
+        joins.extend_from_slice(&[1, 0, 0, 0, 1, 0, 0, 0, 0]);
+        joins.extend_from_slice(&bytes[seat_1 + 13..]);
+        assert_eq!(rule(&joins), Some((1, 1, 5)));
+        let one = three_steps(&game(5)).encode();
+        let leaves = [(0, 1, 0), (1, 2, 0), (2, 2, 0)];
+        let pads = [(0, pad(1, 9)), (2, pad(2, 200))];
+        assert_eq!(rule(&raw(&one, &leaves, &pads)), Some((0, 2, 5)));
+
+        let mut joined = Tape::new(&g);
+        joined.steps = vec![TapeStep {
+            events: vec![seat_event(0, JOIN, 0), seat_event(1, JOIN, 1)],
+            pads: pad(1, 9),
+        }];
+        let bytes = joined.encode();
+        assert_eq!(bytes[50], 2);
+        joined.steps[0].pads.extend_from_slice(&[0; 16]);
+        assert_eq!(Tape::decode_for(&bytes, &g).map(|(t, _)| t), Ok(joined));
+    }
+
+    #[test]
+    fn records_each_seats_outcome_once_the_round_ends() {
+        let mut won = two_seats(true, 3);
+        won.seat_event(0, JOIN, 0).unwrap();
+        won.seat_event(1, JOIN, 0).unwrap();
+        assert_eq!(Tape::outcome_of(&won), None);
+        assert_eq!(won.step(1).stop, crate::step::Stop::Ended);
+        assert_eq!(
+            Tape::outcome_of(&won),
+            Some(vec![[1, 1, 0, 0, 0, 0, 0, 0], [1, 1, 0, 0, 0, 0, 0, 0]])
+        );
+
+        let mut lost = two_seats(false, 3);
+        lost.seat_event(0, JOIN, 0).unwrap();
+        lost.seat_event(1, JOIN, 0).unwrap();
+        lost.step(5);
+        lost.seat_event(1, LEAVE, 0).unwrap();
+        assert_eq!(lost.step(994).steps_run, 994);
+        assert_eq!(Tape::outcome_of(&lost), None);
+        assert_eq!(lost.step(1).stop, crate::step::Stop::Ended);
+        let records = Tape::outcome_of(&lost).unwrap();
+        let without_place = |r: &[u8; 8]| {
+            (
+                r[0],
+                r[2],
+                r[3],
+                u32::from_le_bytes([r[4], r[5], r[6], r[7]]),
+            )
+        };
+        assert_eq!(records.len(), 2);
+        assert_eq!(without_place(&records[0]), (2, 0, 0, 999));
+        assert_eq!(without_place(&records[1]), (4, 0, 0, 5));
+        assert_eq!(records[0][1], records[1][1]);
     }
 }

@@ -362,6 +362,45 @@ mod tests {
         assert_eq!(lost[56..], won[56..]);
     }
 
+    // spec/abi-v1.md 11.6: the TraceOut holds 56 + 8 × steps bytes, so a long tape needs more
+    // than the io region `load` left.
+    #[test]
+    fn makes_room_for_a_long_trace_natively() {
+        let bin = recipe_binary(SKELETON).unwrap();
+        let fresh = sim::Game::load(&bin, 7).unwrap();
+        let mut tape = sim::Tape::new(&fresh);
+        let mut straight = fresh.clone();
+        straight.seat_event(0, sim::JOIN, 0).unwrap();
+        let mut hashes = Vec::new();
+        for n in 0..900u32 {
+            let mut pad = vec![0; 16];
+            pad[0] = 1;
+            pad[4] = u8::try_from(n % 200).unwrap();
+            straight.pads_mut().copy_from_slice(&pad);
+            straight.step(1);
+            hashes.extend_from_slice(&straight.hash64().to_le_bytes());
+            tape.steps.push(sim::TapeStep {
+                events: if n == 0 {
+                    vec![sim::TapeEvent {
+                        seat: 0,
+                        kind: sim::JOIN,
+                        arg: 0,
+                    }]
+                } else {
+                    vec![]
+                },
+                pads: pad,
+            });
+        }
+        let bytes = tape.encode();
+        let mut g = Game::load(&bin, 7).unwrap();
+        let out = g.trace(&bytes).unwrap();
+        assert_eq!(out.len(), 56 + 8 * 900);
+        assert_eq!(out[..8], [0, 0, 0, 0, 0x84, 0x03, 0, 0]);
+        assert_eq!(out[24..56], straight.hash256());
+        assert_eq!(out[56..], hashes[..]);
+    }
+
     #[test]
     fn reviews_natively() {
         let bin = recipe_binary(WIN).unwrap();
