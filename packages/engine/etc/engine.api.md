@@ -4,6 +4,8 @@
 
 ```ts
 
+/// <reference lib="dom" />
+
 import type { Recipe } from '@wishbox/spec';
 
 // Warning: (ae-missing-release-tag) "Backend" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
@@ -86,6 +88,12 @@ export function loadSim(recipe: Recipe, seed: bigint): Promise<Game>;
 //
 // @public (undocumented)
 export type Paint = (pixels: Uint8Array, width: number, height: number) => void;
+
+// Warning: (ae-forgotten-export) The symbol "Build" needs to be exported by the entry point index.d.ts
+// Warning: (ae-missing-release-tag) "provideBuild" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
+export function provideBuild(build: Build, wasm: WebAssembly.Module | Uint8Array<ArrayBuffer>): void;
 
 // Warning: (ae-missing-release-tag) "RecipeHashes" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
 //

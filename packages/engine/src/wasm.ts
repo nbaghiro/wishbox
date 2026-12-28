@@ -1,4 +1,4 @@
-/// <reference lib="dom" />
+/// <reference lib="dom" preserve="true" />
 // Loads the four wasm builds and gives typed access to their exports and memory.
 
 export type Build = "sim" | "review" | "render" | "schema";
@@ -30,6 +30,18 @@ async function bytes(url: URL): Promise<Uint8Array<ArrayBuffer>> {
         throw new Error(`fetching ${url.href} gave ${String(response.status)}`);
     }
     return new Uint8Array(await response.arrayBuffer());
+}
+
+// Gives the loader a build's wasm, compiled or as bytes, in place of fetching it: workerd takes
+// wasm only as a module binding and refuses to compile bytes.
+export function provideBuild(
+    build: Build,
+    wasm: WebAssembly.Module | Uint8Array<ArrayBuffer>,
+): void {
+    modules.set(
+        build,
+        wasm instanceof WebAssembly.Module ? Promise.resolve(wasm) : WebAssembly.compile(wasm),
+    );
 }
 
 function compiled(build: Build): Promise<WebAssembly.Module> {

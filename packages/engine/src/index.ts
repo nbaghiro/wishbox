@@ -6,3 +6,4 @@ export { Schema, type RecipeHashes, type RecipeOp } from "./schema.ts";
 export { Game, LoadError, loadReview, loadSim, Reviewer } from "./sim.ts";
 export { Stage, type Paint } from "./stage.ts";
 export { TapeRecorder, type TapeEvent } from "./tape.ts";
+export { provideBuild } from "./wasm.ts";
