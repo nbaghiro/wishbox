@@ -195,7 +195,7 @@ test.describe("pnpm dev brings the local stack up on the O16 ports (OPS-1)", () 
     test.beforeAll(async () => {
         output = "";
         exited = undefined;
-        dev = spawn("pnpm", ["dev"], { cwd: root, detached: true, stdio: "pipe" });
+        dev = spawn("pnpm", ["run", "dev"], { cwd: root, detached: true, stdio: "pipe" });
         dev.stdout?.on("data", (data: Buffer) => {
             output += data.toString("utf8");
         });
