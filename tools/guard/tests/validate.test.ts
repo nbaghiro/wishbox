@@ -678,6 +678,56 @@ describe("pnpm validate --changed (HAR-10)", () => {
         expect(ran(dir)).toEqual(["rust", "everything"]);
     });
 
+    // With nothing to count a branch from, every quick suite runs: a skip is only for a suite
+    // whose paths the branch is known to have left alone.
+    it("runs every quick suite when the repo has no main to count from", () => {
+        const dir = repo(four, tree);
+        git(dir, ["branch", "-q", "-D", "main"]);
+        write(dir, { "docs/a.md": "b\n" });
+        commit(dir, "change a doc");
+        const { status, err } = changed(dir);
+        expect(status, err).toBe(0);
+        expect(ran(dir)).toEqual(["rust", "typescript", "everything"]);
+        expect(report(dir, "quick").results.map((r) => [r.suite, r.result])).toEqual([
+            ["rust", "pass"],
+            ["typescript", "pass"],
+            ["everything", "pass"],
+        ]);
+    });
+
+    it("counts from origin/main when there is no local main", () => {
+        const dir = repo(four, tree);
+        git(dir, ["update-ref", "refs/remotes/origin/main", "main"]);
+        git(dir, ["branch", "-q", "-D", "main"]);
+        write(dir, { "packages/a.ts": "export const a = 5;\n" });
+        commit(dir, "change a package");
+        const { status, err } = changed(dir);
+        expect(status, err).toBe(0);
+        expect(ran(dir)).toEqual(["typescript", "everything"]);
+    });
+
+    it("prefers the local main over origin/main", () => {
+        const dir = repo(four, tree);
+        git(dir, ["update-ref", "refs/remotes/origin/main", "main~1"]);
+        git(dir, ["checkout", "-q", "main"]);
+        write(dir, { "crates/a.rs": "fn on_main() {}\n" });
+        commit(dir, "change a crate on main");
+        git(dir, ["checkout", "-q", "-b", "unit/X-3"]);
+        write(dir, { "packages/a.ts": "export const a = 6;\n" });
+        commit(dir, "change a package");
+        const { status, err } = changed(dir);
+        expect(status, err).toBe(0);
+        expect(ran(dir)).toEqual(["typescript", "everything"]);
+    });
+
+    it("runs every quick suite on main when no merge has landed yet", () => {
+        const dir = repo(four, tree);
+        git(dir, ["checkout", "-q", "main"]);
+        const { status, err } = changed(dir);
+        expect(status, err).toBe(0);
+        expect(ran(dir)).toEqual(["rust", "typescript", "everything"]);
+    });
+
     it("still skips a touched suite while a path it needs is missing", () => {
         const dir = repo(
             [
