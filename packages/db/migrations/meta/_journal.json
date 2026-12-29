@@ -1,0 +1,34 @@
+{
+    "version": "7",
+    "dialect": "postgresql",
+    "entries": [
+        {
+            "idx": 0,
+            "version": "7",
+            "when": 1798575365616,
+            "tag": "0000_families",
+            "breakpoints": true
+        },
+        {
+            "idx": 1,
+            "version": "7",
+            "when": 1798575377138,
+            "tag": "0001_seated_sessions",
+            "breakpoints": true
+        },
+        {
+            "idx": 2,
+            "version": "7",
+            "when": 1798575392417,
+            "tag": "0002_live_play",
+            "breakpoints": true
+        },
+        {
+            "idx": 3,
+            "version": "7",
+            "when": 1798575399134,
+            "tag": "0003_family_role",
+            "breakpoints": true
+        }
+    ]
+}

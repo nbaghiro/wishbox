@@ -5,13 +5,19 @@
     "type": "module",
     "exports": "./src/index.ts",
     "scripts": {
+        "migrate": "drizzle-kit migrate",
+        "migrations:generate": "drizzle-kit generate",
         "migrations:check": "vitest run --test-timeout=30000",
         "test": "vitest run --test-timeout=30000"
+    },
+    "dependencies": {
+        "drizzle-orm": "0.45.4",
+        "pg": "8.23.1"
     },
     "devDependencies": {
         "@types/pg": "8.23.1",
         "@vitest/coverage-v8": "5.1.2",
-        "pg": "8.23.1",
+        "drizzle-kit": "0.31.11",
         "vitest": "5.1.2"
     }
 }

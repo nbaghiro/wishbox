@@ -1,0 +1,1379 @@
+{
+    "id": "567171ce-ee4f-4b22-876a-810953707ef3",
+    "prevId": "9fc0262e-ce0c-431c-9fdb-de2bc332d965",
+    "version": "7",
+    "dialect": "postgresql",
+    "tables": {
+        "public.children": {
+            "name": "children",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "family_id": {
+                    "name": "family_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "display_name_enc": {
+                    "name": "display_name_enc",
+                    "type": "bytea",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "band": {
+                    "name": "band",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "settings": {
+                    "name": "settings",
+                    "type": "jsonb",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'{}'::jsonb"
+                },
+                "daily_budget_usd": {
+                    "name": "daily_budget_usd",
+                    "type": "numeric",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'0'"
+                }
+            },
+            "indexes": {
+                "children_family": {
+                    "name": "children_family",
+                    "columns": [
+                        {
+                            "expression": "family_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "with": {},
+                    "method": "btree",
+                    "concurrently": false
+                }
+            },
+            "foreignKeys": {
+                "children_family_id_families_id_fk": {
+                    "name": "children_family_id_families_id_fk",
+                    "tableFrom": "children",
+                    "columnsFrom": ["family_id"],
+                    "tableTo": "families",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {
+                "children_family": {
+                    "name": "children_family",
+                    "as": "PERMISSIVE",
+                    "for": "ALL",
+                    "to": ["public"],
+                    "using": "family_id = nullif(current_setting('app.family', true), '')::uuid",
+                    "withCheck": "family_id = nullif(current_setting('app.family', true), '')::uuid"
+                }
+            },
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.deletion_requests": {
+            "name": "deletion_requests",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "family_id": {
+                    "name": "family_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "scope": {
+                    "name": "scope",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'family'"
+                },
+                "requested_at": {
+                    "name": "requested_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                },
+                "due_at": {
+                    "name": "due_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now() + interval '30 days'"
+                },
+                "state": {
+                    "name": "state",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'open'"
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {
+                "deletion_requests_family_id_families_id_fk": {
+                    "name": "deletion_requests_family_id_families_id_fk",
+                    "tableFrom": "deletion_requests",
+                    "columnsFrom": ["family_id"],
+                    "tableTo": "families",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {
+                "deletion_requests_family": {
+                    "name": "deletion_requests_family",
+                    "as": "PERMISSIVE",
+                    "for": "ALL",
+                    "to": ["public"],
+                    "using": "family_id = nullif(current_setting('app.family', true), '')::uuid",
+                    "withCheck": "family_id = nullif(current_setting('app.family', true), '')::uuid"
+                }
+            },
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.families": {
+            "name": "families",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true
+                },
+                "region": {
+                    "name": "region",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "plan": {
+                    "name": "plan",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "consent_method": {
+                    "name": "consent_method",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "consented_at": {
+                    "name": "consented_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "data_key_id": {
+                    "name": "data_key_id",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {},
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {
+                "families_own": {
+                    "name": "families_own",
+                    "as": "PERMISSIVE",
+                    "for": "ALL",
+                    "to": ["public"],
+                    "using": "id = nullif(current_setting('app.family', true), '')::uuid",
+                    "withCheck": "id = nullif(current_setting('app.family', true), '')::uuid"
+                }
+            },
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.games": {
+            "name": "games",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "family_id": {
+                    "name": "family_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "child_id": {
+                    "name": "child_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "title_enc": {
+                    "name": "title_enc",
+                    "type": "bytea",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "current_version": {
+                    "name": "current_version",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "ptr_seq": {
+                    "name": "ptr_seq",
+                    "type": "bigint",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": 0
+                },
+                "share_state": {
+                    "name": "share_state",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'private'"
+                },
+                "remix_of": {
+                    "name": "remix_of",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                }
+            },
+            "indexes": {
+                "games_family": {
+                    "name": "games_family",
+                    "columns": [
+                        {
+                            "expression": "family_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "with": {},
+                    "method": "btree",
+                    "concurrently": false
+                }
+            },
+            "foreignKeys": {
+                "games_family_id_families_id_fk": {
+                    "name": "games_family_id_families_id_fk",
+                    "tableFrom": "games",
+                    "columnsFrom": ["family_id"],
+                    "tableTo": "families",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                },
+                "games_child_id_children_id_fk": {
+                    "name": "games_child_id_children_id_fk",
+                    "tableFrom": "games",
+                    "columnsFrom": ["child_id"],
+                    "tableTo": "children",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                },
+                "games_current_version_versions_id_fk": {
+                    "name": "games_current_version_versions_id_fk",
+                    "tableFrom": "games",
+                    "columnsFrom": ["current_version"],
+                    "tableTo": "versions",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {
+                "games_family": {
+                    "name": "games_family",
+                    "as": "PERMISSIVE",
+                    "for": "ALL",
+                    "to": ["public"],
+                    "using": "family_id = nullif(current_setting('app.family', true), '')::uuid",
+                    "withCheck": "family_id = nullif(current_setting('app.family', true), '')::uuid"
+                }
+            },
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.jobs": {
+            "name": "jobs",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "kind": {
+                    "name": "kind",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "key": {
+                    "name": "key",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "run_at": {
+                    "name": "run_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                },
+                "attempts": {
+                    "name": "attempts",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": 0
+                },
+                "state": {
+                    "name": "state",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'queued'"
+                },
+                "payload": {
+                    "name": "payload",
+                    "type": "jsonb",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'{}'::jsonb"
+                },
+                "last_error": {
+                    "name": "last_error",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                }
+            },
+            "indexes": {
+                "jobs_state_run_at": {
+                    "name": "jobs_state_run_at",
+                    "columns": [
+                        {
+                            "expression": "state",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "run_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "with": {},
+                    "method": "btree",
+                    "concurrently": false
+                }
+            },
+            "foreignKeys": {},
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {
+                "jobs_kind_key_key": {
+                    "name": "jobs_kind_key_key",
+                    "columns": ["kind", "key"],
+                    "nullsNotDistinct": false
+                }
+            },
+            "policies": {},
+            "checkConstraints": {
+                "jobs_state_check": {
+                    "name": "jobs_state_check",
+                    "value": "\"jobs\".\"state\" in ('queued', 'claimed', 'done', 'failed')"
+                }
+            },
+            "isRLSEnabled": false
+        },
+        "public.look_reviews": {
+            "name": "look_reviews",
+            "schema": "",
+            "columns": {
+                "look_review_key": {
+                    "name": "look_review_key",
+                    "type": "text",
+                    "primaryKey": true,
+                    "notNull": true
+                },
+                "findings": {
+                    "name": "findings",
+                    "type": "jsonb",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'[]'::jsonb"
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {},
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.reports": {
+            "name": "reports",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "version_id": {
+                    "name": "version_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "reason": {
+                    "name": "reason",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "state": {
+                    "name": "state",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'open'"
+                },
+                "decision": {
+                    "name": "decision",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "moderator": {
+                    "name": "moderator",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "reports_state_created": {
+                    "name": "reports_state_created",
+                    "columns": [
+                        {
+                            "expression": "state",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "created_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "with": {},
+                    "method": "btree",
+                    "concurrently": false
+                }
+            },
+            "foreignKeys": {
+                "reports_version_id_versions_id_fk": {
+                    "name": "reports_version_id_versions_id_fk",
+                    "tableFrom": "reports",
+                    "columnsFrom": ["version_id"],
+                    "tableTo": "versions",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.reviews": {
+            "name": "reviews",
+            "schema": "",
+            "columns": {
+                "sim_review_key": {
+                    "name": "sim_review_key",
+                    "type": "text",
+                    "primaryKey": true,
+                    "notNull": true
+                },
+                "verdict": {
+                    "name": "verdict",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "findings": {
+                    "name": "findings",
+                    "type": "jsonb",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'[]'::jsonb"
+                },
+                "tape_keys": {
+                    "name": "tape_keys",
+                    "type": "text[]",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'{}'"
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {},
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {},
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.shares": {
+            "name": "shares",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "family_id": {
+                    "name": "family_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "version_id": {
+                    "name": "version_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "scope": {
+                    "name": "scope",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'family'"
+                },
+                "state": {
+                    "name": "state",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'pending'"
+                },
+                "approver": {
+                    "name": "approver",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "expires_at": {
+                    "name": "expires_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "bundle_key": {
+                    "name": "bundle_key",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "kid": {
+                    "name": "kid",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                }
+            },
+            "indexes": {
+                "shares_state_expires": {
+                    "name": "shares_state_expires",
+                    "columns": [
+                        {
+                            "expression": "state",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "expires_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "with": {},
+                    "method": "btree",
+                    "concurrently": false
+                }
+            },
+            "foreignKeys": {
+                "shares_family_id_families_id_fk": {
+                    "name": "shares_family_id_families_id_fk",
+                    "tableFrom": "shares",
+                    "columnsFrom": ["family_id"],
+                    "tableTo": "families",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                },
+                "shares_version_id_versions_id_fk": {
+                    "name": "shares_version_id_versions_id_fk",
+                    "tableFrom": "shares",
+                    "columnsFrom": ["version_id"],
+                    "tableTo": "versions",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {},
+            "policies": {
+                "shares_family": {
+                    "name": "shares_family",
+                    "as": "PERMISSIVE",
+                    "for": "ALL",
+                    "to": ["public"],
+                    "using": "family_id = nullif(current_setting('app.family', true), '')::uuid",
+                    "withCheck": "family_id = nullif(current_setting('app.family', true), '')::uuid"
+                }
+            },
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.turn_events": {
+            "name": "turn_events",
+            "schema": "",
+            "columns": {
+                "family_id": {
+                    "name": "family_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "turn_id": {
+                    "name": "turn_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "seq": {
+                    "name": "seq",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "kind": {
+                    "name": "kind",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "payload": {
+                    "name": "payload",
+                    "type": "jsonb",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'{}'::jsonb"
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {
+                "turn_events_family_id_families_id_fk": {
+                    "name": "turn_events_family_id_families_id_fk",
+                    "tableFrom": "turn_events",
+                    "columnsFrom": ["family_id"],
+                    "tableTo": "families",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                },
+                "turn_events_turn_id_turns_id_fk": {
+                    "name": "turn_events_turn_id_turns_id_fk",
+                    "tableFrom": "turn_events",
+                    "columnsFrom": ["turn_id"],
+                    "tableTo": "turns",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                }
+            },
+            "compositePrimaryKeys": {
+                "turn_events_turn_id_seq_pk": {
+                    "name": "turn_events_turn_id_seq_pk",
+                    "columns": ["turn_id", "seq"]
+                }
+            },
+            "uniqueConstraints": {},
+            "policies": {
+                "turn_events_family": {
+                    "name": "turn_events_family",
+                    "as": "PERMISSIVE",
+                    "for": "ALL",
+                    "to": ["public"],
+                    "using": "family_id = nullif(current_setting('app.family', true), '')::uuid",
+                    "withCheck": "family_id = nullif(current_setting('app.family', true), '')::uuid"
+                }
+            },
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.turns": {
+            "name": "turns",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "family_id": {
+                    "name": "family_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "child_id": {
+                    "name": "child_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "game_id": {
+                    "name": "game_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "request_id": {
+                    "name": "request_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "body_sha256": {
+                    "name": "body_sha256",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "state": {
+                    "name": "state",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'started'"
+                },
+                "base_version": {
+                    "name": "base_version",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "version_id": {
+                    "name": "version_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "class": {
+                    "name": "class",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "handler": {
+                    "name": "handler",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "models": {
+                    "name": "models",
+                    "type": "text[]",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'{}'"
+                },
+                "tokens": {
+                    "name": "tokens",
+                    "type": "jsonb",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'{}'::jsonb"
+                },
+                "cost_usd": {
+                    "name": "cost_usd",
+                    "type": "numeric",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'0'"
+                },
+                "latency": {
+                    "name": "latency",
+                    "type": "jsonb",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'{}'::jsonb"
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "turns_child_created": {
+                    "name": "turns_child_created",
+                    "columns": [
+                        {
+                            "expression": "child_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "created_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "with": {},
+                    "method": "btree",
+                    "concurrently": false
+                },
+                "turns_game_created": {
+                    "name": "turns_game_created",
+                    "columns": [
+                        {
+                            "expression": "game_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "created_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "with": {},
+                    "method": "btree",
+                    "concurrently": false
+                }
+            },
+            "foreignKeys": {
+                "turns_family_id_families_id_fk": {
+                    "name": "turns_family_id_families_id_fk",
+                    "tableFrom": "turns",
+                    "columnsFrom": ["family_id"],
+                    "tableTo": "families",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                },
+                "turns_child_id_children_id_fk": {
+                    "name": "turns_child_id_children_id_fk",
+                    "tableFrom": "turns",
+                    "columnsFrom": ["child_id"],
+                    "tableTo": "children",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                },
+                "turns_game_id_games_id_fk": {
+                    "name": "turns_game_id_games_id_fk",
+                    "tableFrom": "turns",
+                    "columnsFrom": ["game_id"],
+                    "tableTo": "games",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                },
+                "turns_base_version_versions_id_fk": {
+                    "name": "turns_base_version_versions_id_fk",
+                    "tableFrom": "turns",
+                    "columnsFrom": ["base_version"],
+                    "tableTo": "versions",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "no action"
+                },
+                "turns_version_id_versions_id_fk": {
+                    "name": "turns_version_id_versions_id_fk",
+                    "tableFrom": "turns",
+                    "columnsFrom": ["version_id"],
+                    "tableTo": "versions",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {
+                "turns_child_id_request_id_key": {
+                    "name": "turns_child_id_request_id_key",
+                    "columns": ["child_id", "request_id"],
+                    "nullsNotDistinct": false
+                }
+            },
+            "policies": {
+                "turns_family": {
+                    "name": "turns_family",
+                    "as": "PERMISSIVE",
+                    "for": "ALL",
+                    "to": ["public"],
+                    "using": "family_id = nullif(current_setting('app.family', true), '')::uuid",
+                    "withCheck": "family_id = nullif(current_setting('app.family', true), '')::uuid"
+                }
+            },
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.version_blobs": {
+            "name": "version_blobs",
+            "schema": "",
+            "columns": {
+                "family_id": {
+                    "name": "family_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "version_id": {
+                    "name": "version_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "blob_key": {
+                    "name": "blob_key",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                }
+            },
+            "indexes": {},
+            "foreignKeys": {
+                "version_blobs_family_id_families_id_fk": {
+                    "name": "version_blobs_family_id_families_id_fk",
+                    "tableFrom": "version_blobs",
+                    "columnsFrom": ["family_id"],
+                    "tableTo": "families",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                },
+                "version_blobs_version_id_versions_id_fk": {
+                    "name": "version_blobs_version_id_versions_id_fk",
+                    "tableFrom": "version_blobs",
+                    "columnsFrom": ["version_id"],
+                    "tableTo": "versions",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                }
+            },
+            "compositePrimaryKeys": {
+                "version_blobs_version_id_blob_key_pk": {
+                    "name": "version_blobs_version_id_blob_key_pk",
+                    "columns": ["version_id", "blob_key"]
+                }
+            },
+            "uniqueConstraints": {},
+            "policies": {
+                "version_blobs_family": {
+                    "name": "version_blobs_family",
+                    "as": "PERMISSIVE",
+                    "for": "ALL",
+                    "to": ["public"],
+                    "using": "family_id = nullif(current_setting('app.family', true), '')::uuid",
+                    "withCheck": "family_id = nullif(current_setting('app.family', true), '')::uuid"
+                }
+            },
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.version_traits": {
+            "name": "version_traits",
+            "schema": "",
+            "columns": {
+                "family_id": {
+                    "name": "family_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "version_id": {
+                    "name": "version_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "trait_source_hash": {
+                    "name": "trait_source_hash",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true
+                }
+            },
+            "indexes": {
+                "version_traits_source": {
+                    "name": "version_traits_source",
+                    "columns": [
+                        {
+                            "expression": "trait_source_hash",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "with": {},
+                    "method": "btree",
+                    "concurrently": false
+                }
+            },
+            "foreignKeys": {
+                "version_traits_family_id_families_id_fk": {
+                    "name": "version_traits_family_id_families_id_fk",
+                    "tableFrom": "version_traits",
+                    "columnsFrom": ["family_id"],
+                    "tableTo": "families",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                },
+                "version_traits_version_id_versions_id_fk": {
+                    "name": "version_traits_version_id_versions_id_fk",
+                    "tableFrom": "version_traits",
+                    "columnsFrom": ["version_id"],
+                    "tableTo": "versions",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                }
+            },
+            "compositePrimaryKeys": {
+                "version_traits_version_id_trait_source_hash_pk": {
+                    "name": "version_traits_version_id_trait_source_hash_pk",
+                    "columns": ["version_id", "trait_source_hash"]
+                }
+            },
+            "uniqueConstraints": {},
+            "policies": {
+                "version_traits_family": {
+                    "name": "version_traits_family",
+                    "as": "PERMISSIVE",
+                    "for": "ALL",
+                    "to": ["public"],
+                    "using": "family_id = nullif(current_setting('app.family', true), '')::uuid",
+                    "withCheck": "family_id = nullif(current_setting('app.family', true), '')::uuid"
+                }
+            },
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        },
+        "public.versions": {
+            "name": "versions",
+            "schema": "",
+            "columns": {
+                "id": {
+                    "name": "id",
+                    "type": "uuid",
+                    "primaryKey": true,
+                    "notNull": true,
+                    "default": "gen_random_uuid()"
+                },
+                "family_id": {
+                    "name": "family_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "game_id": {
+                    "name": "game_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "n": {
+                    "name": "n",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": true
+                },
+                "parent": {
+                    "name": "parent",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "sim_hash": {
+                    "name": "sim_hash",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "look_hash": {
+                    "name": "look_hash",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "version_hash": {
+                    "name": "version_hash",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "ops": {
+                    "name": "ops",
+                    "type": "jsonb",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'[]'::jsonb"
+                },
+                "author": {
+                    "name": "author",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "surface": {
+                    "name": "surface",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "turn_id": {
+                    "name": "turn_id",
+                    "type": "uuid",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "state": {
+                    "name": "state",
+                    "type": "text",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "'draft'"
+                },
+                "spec_version": {
+                    "name": "spec_version",
+                    "type": "integer",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "created_at": {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": true,
+                    "default": "now()"
+                }
+            },
+            "indexes": {
+                "versions_game_created": {
+                    "name": "versions_game_created",
+                    "columns": [
+                        {
+                            "expression": "game_id",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        },
+                        {
+                            "expression": "created_at",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "with": {},
+                    "method": "btree",
+                    "concurrently": false
+                },
+                "versions_sim_hash": {
+                    "name": "versions_sim_hash",
+                    "columns": [
+                        {
+                            "expression": "sim_hash",
+                            "isExpression": false,
+                            "asc": true,
+                            "nulls": "last"
+                        }
+                    ],
+                    "isUnique": false,
+                    "with": {},
+                    "method": "btree",
+                    "concurrently": false
+                }
+            },
+            "foreignKeys": {
+                "versions_family_id_families_id_fk": {
+                    "name": "versions_family_id_families_id_fk",
+                    "tableFrom": "versions",
+                    "columnsFrom": ["family_id"],
+                    "tableTo": "families",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                },
+                "versions_game_id_games_id_fk": {
+                    "name": "versions_game_id_games_id_fk",
+                    "tableFrom": "versions",
+                    "columnsFrom": ["game_id"],
+                    "tableTo": "games",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                },
+                "versions_parent_versions_id_fk": {
+                    "name": "versions_parent_versions_id_fk",
+                    "tableFrom": "versions",
+                    "columnsFrom": ["parent"],
+                    "tableTo": "versions",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "no action"
+                },
+                "versions_turn_id_turns_id_fk": {
+                    "name": "versions_turn_id_turns_id_fk",
+                    "tableFrom": "versions",
+                    "columnsFrom": ["turn_id"],
+                    "tableTo": "turns",
+                    "columnsTo": ["id"],
+                    "onUpdate": "no action",
+                    "onDelete": "no action"
+                }
+            },
+            "compositePrimaryKeys": {},
+            "uniqueConstraints": {
+                "versions_game_id_n_key": {
+                    "name": "versions_game_id_n_key",
+                    "columns": ["game_id", "n"],
+                    "nullsNotDistinct": false
+                }
+            },
+            "policies": {
+                "versions_family": {
+                    "name": "versions_family",
+                    "as": "PERMISSIVE",
+                    "for": "ALL",
+                    "to": ["public"],
+                    "using": "family_id = nullif(current_setting('app.family', true), '')::uuid",
+                    "withCheck": "family_id = nullif(current_setting('app.family', true), '')::uuid"
+                }
+            },
+            "checkConstraints": {},
+            "isRLSEnabled": false
+        }
+    },
+    "enums": {},
+    "schemas": {},
+    "views": {},
+    "sequences": {},
+    "roles": {},
+    "policies": {},
+    "_meta": {
+        "columns": {},
+        "schemas": {},
+        "tables": {}
+    }
+}

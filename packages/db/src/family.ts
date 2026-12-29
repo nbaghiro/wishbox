@@ -35,7 +35,16 @@ export async function withFamily<T>(
     let broken: Error | undefined;
     try {
         await client.query("begin");
-        await client.query("select set_config('app.family', $1, true)", [familyId]);
+        const set = await client.query<{ enforced: boolean }>(
+            `select set_config('app.family', $1, true),
+                    row_security_active('public.families') as enforced`,
+            [familyId],
+        );
+        // A superuser, a BYPASSRLS role or the tables' owner would skip the policies, so the
+        // transaction drops to the role the migrations make for this.
+        if (set.rows[0]?.enforced !== true) {
+            await client.query("set local role wishbox_family");
+        }
         const tx: FamilyTx = {
             async execute(text, params = []) {
                 const result = await client.query<Row>(text, [...params]);
