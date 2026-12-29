@@ -1,11 +1,11 @@
 // `pnpm validate --tier <tier>` (build-plan.md 6.10): runs each suite harness/suites.toml registers
-// for the tier, in file order, and writes harness/reports/<tier>-<sha>.json. HAR-10 replaces this
-// runner; until then `--changed` is accepted and runs the whole tier. A CI job that runs part of a
+// for the tier, in file order, and writes harness/reports/<tier>-<sha>.json. With `--changed`, the
+// quick tier skips each suite whose `paths` the branch didn't touch. A CI job that runs part of a
 // tier names its suites in WISHBOX_VALIDATE_ONLY or WISHBOX_VALIDATE_SKIP, separated by ";", and
 // a name the tier doesn't hold is an error, so a renamed suite can't drop out of CI unseen.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, matchesGlob } from "node:path";
 import { parse } from "smol-toml";
 
 const tiers = ["quick", "pre-commit", "commit", "nightly", "devices", "weekly", "release"];
@@ -15,6 +15,7 @@ interface Suite {
     tiers: string[];
     command: string | null;
     needs: string[];
+    paths: string[] | null;
     unit: string | null;
 }
 
@@ -58,6 +59,7 @@ function readSuites(text: string): Suite[] {
             tiers: strings(entry["tiers"], `${name}: tiers`),
             command: optional(entry["command"], `${name}: command`),
             needs: entry["needs"] === undefined ? [] : strings(entry["needs"], `${name}: needs`),
+            paths: entry["paths"] === undefined ? null : strings(entry["paths"], `${name}: paths`),
             unit: optional(entry["unit"], `${name}: unit`),
         };
         const unknown = suite.tiers.filter((t) => !tiers.includes(t));
@@ -70,10 +72,70 @@ function readSuites(text: string): Suite[] {
     });
 }
 
-function run(root: string, suite: Suite): Result {
+function git(root: string, args: string[]): string {
+    return execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+}
+
+function lines(text: string): string[] {
+    return text.split("\n").filter((line) => line.length > 0);
+}
+
+function revision(root: string, name: string): string | null {
+    const found = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${name}^{commit}`], {
+        cwd: root,
+        encoding: "utf8",
+    });
+    return found.status === 0 ? found.stdout.trim() : null;
+}
+
+// The commit what the branch touched is counted from: where it left main, or on main itself the
+// first parent of the last merge. Null when there is no main or no merge to count from.
+function base(root: string): string | null {
+    const main = revision(root, "main") ?? revision(root, "origin/main");
+    if (main === null) {
+        return null;
+    }
+    const head = git(root, ["rev-parse", "HEAD"]);
+    const fork = git(root, ["merge-base", main, head]);
+    if (fork !== head) {
+        return fork;
+    }
+    const merge = git(root, ["rev-list", "--merges", "-n", "1", head]);
+    return merge.length === 0 ? null : git(root, ["rev-parse", `${merge}^1`]);
+}
+
+// The files the branch touched, renames as both sides, or null when everything counts.
+function touched(root: string): string[] | null {
+    const from = base(root);
+    if (from === null) {
+        return null;
+    }
+    const diff = (args: string[]): string[] =>
+        lines(git(root, ["diff", "--name-only", "--no-renames", ...args]));
+    return [
+        ...diff([from, "HEAD"]),
+        ...diff(["--cached", "HEAD"]),
+        ...diff([]),
+        ...lines(git(root, ["ls-files", "--others", "--exclude-standard"])),
+    ];
+}
+
+function covers(suite: Suite, files: string[] | null): boolean {
+    const paths = suite.paths;
+    if (paths === null || files === null) {
+        return true;
+    }
+    return files.some((file) => paths.some((glob) => matchesGlob(file, glob)));
+}
+
+function run(root: string, suite: Suite, files: string[] | null): Result {
     if (suite.command === null) {
         const note = suite.unit === null ? "no unit builds it yet" : `${suite.unit} builds it`;
         return { suite: suite.name, result: "not built", seconds: 0, note };
+    }
+    if (!covers(suite, files)) {
+        const note = "the branch changed none of its paths";
+        return { suite: suite.name, result: "skipped", seconds: 0, note };
     }
     const missing = suite.needs.filter((path) => !existsSync(join(root, path)));
     if (missing.length > 0) {
@@ -133,16 +195,20 @@ function main(args: string[]): number {
         process.stderr.write(`usage: pnpm validate --tier <${tiers.join("|")}> [--changed]\n`);
         return 2;
     }
-    const git = (a: string[]): string => execFileSync("git", a, { encoding: "utf8" }).trim();
-    const root = git(["rev-parse", "--show-toplevel"]);
+    if (changed && tier !== "quick") {
+        process.stderr.write("validate: --changed goes only with --tier quick\n");
+        return 2;
+    }
+    const root = git(process.cwd(), ["rev-parse", "--show-toplevel"]);
     const suites = readSuites(readFileSync(join(root, "harness/suites.toml"), "utf8"));
     const picked = chosen(suites, tier);
     if (typeof picked === "string") {
         process.stderr.write(`validate: ${picked}\n`);
         return 2;
     }
-    const results = picked.map((s) => run(root, s));
-    const sha = git(["rev-parse", "--short=12", "HEAD"]);
+    const files = changed ? touched(root) : null;
+    const results = picked.map((s) => run(root, s, files));
+    const sha = git(root, ["rev-parse", "--short=12", "HEAD"]);
     const report = join(root, "harness/reports", `${tier}-${sha}.json`);
     mkdirSync(join(root, "harness/reports"), { recursive: true });
     writeFileSync(report, `${JSON.stringify({ tier, sha, results }, null, 4)}\n`);
