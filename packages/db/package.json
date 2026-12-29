@@ -5,6 +5,7 @@
     "type": "module",
     "exports": "./src/index.ts",
     "scripts": {
+        "migrations:check": "vitest run --test-timeout=30000",
         "test": "vitest run --test-timeout=30000"
     },
     "devDependencies": {

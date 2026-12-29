@@ -13,7 +13,10 @@ const familyTables = [
     "children",
     "games",
     "versions",
+    "version_blobs",
+    "version_traits",
     "turns",
+    "turn_events",
     "shares",
     "deletion_requests",
     "play_cards",
@@ -270,6 +273,9 @@ async function seedAll(): Promise<void> {
             game_id: game,
             request_id: randomUUID(),
         });
+        await seed("version_blobs", family, { family_id: families[family] });
+        await seed("version_traits", family, { family_id: families[family] });
+        await seed("turn_events", family, { family_id: families[family], seq: "0" });
         await seed("shares", family, { family_id: families[family], version_id: version });
         await seed("deletion_requests", family, { family_id: families[family] });
         await seed("play_cards", family, { family_id: families[family], child_id: child });
@@ -617,6 +623,33 @@ describe("with three families seeded", () => {
             }
         });
 
+        // live-play.md 3.2: every seat row of a family's sessions, with family_id hidden on seats
+        // that aren't its own.
+        it("session_seats hides family_id on seats that aren't the current family's", async () => {
+            const seats = [...(seeded.get("session_seats")?.values() ?? [])].flat();
+            for (const family of ["a", "b", "c"] as const) {
+                const id = families[family];
+                const rows = await asFamily(family, "select * from session_seats");
+                const theirs = rows.filter((row) =>
+                    seats.some(
+                        (s) =>
+                            s["session_id"] === row["session_id"] &&
+                            String(s["seat"]) === String(row["seat"]) &&
+                            s["family_id"] !== id,
+                    ),
+                );
+                expect(theirs.length, `other families' seats as ${family}`).toBeGreaterThan(0);
+                for (const row of theirs) {
+                    expect(row["family_id"] ?? null, `session_seats as ${family}`).toBeNull();
+                }
+                const own = rows.filter((row) => !theirs.includes(row));
+                expect(own.length, `own seats as ${family}`).toBeGreaterThan(0);
+                for (const row of own) {
+                    expect(row["family_id"], `session_seats as ${family}`).toBe(id);
+                }
+            }
+        });
+
         it("the subject of a report can't read it", async () => {
             const reports = await asFamily("b", "select subject_family from friend_reports");
             for (const row of reports) {
@@ -680,6 +713,22 @@ describe("with three families seeded", () => {
             ]);
             expect(after.rowCount).toBe(before.rowCount);
             expect(after.rowCount).toBe(1);
+        });
+
+        it("commits what the callback writes", async () => {
+            const written = await pkg.withFamily(families.a, (tx) =>
+                tx.execute("insert into deletion_requests (family_id) values ($1) returning id", [
+                    families.a,
+                ]),
+            );
+            const id = written.rows[0]?.["id"];
+            expect(id).toBeDefined();
+            const stored = await owner.query(
+                "select family_id from deletion_requests where id = $1",
+                [id],
+            );
+            await owner.query("delete from deletion_requests where id = $1", [id]);
+            expect(stored.rows).toEqual([{ family_id: families.a }]);
         });
 
         // build-plan.md 6.2: the harness drops the Postgres connection mid-session.
