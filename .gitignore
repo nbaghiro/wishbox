@@ -15,3 +15,4 @@ test-results/
 playwright-report/
 mutants.out/
 mutants.out.old/
+.scratchpad/

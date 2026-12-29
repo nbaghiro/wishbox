@@ -65,6 +65,7 @@ export default defineConfig(
     {
         ignores: [
             ".claude/**",
+            ".scratchpad/**",
             "**/node_modules/**",
             "**/dist/**",
             "**/.turbo/**",
