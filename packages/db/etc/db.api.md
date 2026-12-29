@@ -4,6 +4,14 @@
 
 ```ts
 
+// Warning: (ae-missing-release-tag) "FamilyTx" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
+export interface FamilyTx {
+    // (undocumented)
+    execute(text: string, params?: readonly unknown[]): Promise<QueryResult>;
+}
+
 // Warning: (ae-missing-release-tag) "JobState" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
 //
 // @public (undocumented)
@@ -28,6 +36,26 @@ export const migrations: readonly Migration[];
 //
 // @public (undocumented)
 export function nextJobState(state: JobState, ok: boolean): JobState;
+
+// Warning: (ae-missing-release-tag) "QueryResult" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
+export interface QueryResult {
+    // (undocumented)
+    readonly rowCount: number;
+    // (undocumented)
+    readonly rows: Row[];
+}
+
+// Warning: (ae-missing-release-tag) "Row" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
+export type Row = Record<string, unknown>;
+
+// Warning: (ae-missing-release-tag) "withFamily" is part of the package's API, but it is missing a release tag (@alpha, @beta, @public, or @internal)
+//
+// @public (undocumented)
+export function withFamily<T>(familyId: string, run: (tx: FamilyTx) => Promise<T>): Promise<T>;
 
 // (No @packageDocumentation comment for this package)
 
