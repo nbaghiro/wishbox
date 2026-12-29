@@ -1,0 +1,76 @@
+{
+    "format": "wishbox/1",
+    "pins": { "schema": 1, "engineAbi": 1, "api": 1, "compiler": "none" },
+    "meta": { "title": "heading", "band": "7-8" },
+    "players": {
+        "seats": [{ "id": "p1", "hero": "runner" }],
+        "outcome": { "sides": "solo" }
+    },
+    "spaces": [
+        {
+            "id": "meadow",
+            "kind": "free",
+            "resolved": { "anchors": [{ "id": "seat-starts", "at": [1, 0, 1] }] }
+        }
+    ],
+    "things": [
+        {
+            "id": "runner",
+            "rank": "h",
+            "count": "per-seat",
+            "start": { "anchor": "seat-starts" },
+            "tags": ["runner"],
+            "body": { "mode": "free2d", "r": 0.5, "speed": 4 },
+            "look": { "shape": "box" }
+        }
+    ],
+    "stats": [
+        {
+            "id": "clock",
+            "rank": "h",
+            "on": { "kind": "game" },
+            "start": 1,
+            "min": 0,
+            "perSecond": -12,
+            "label": "clock-label"
+        },
+        {
+            "id": "spare",
+            "rank": "m",
+            "on": { "kind": "game" },
+            "start": 3,
+            "min": 0
+        }
+    ],
+    "rules": [
+        {
+            "id": "out-of-time",
+            "rank": "h",
+            "when": { "event": "stat-zero", "stat": "clock" },
+            "do": [{ "id": "lose", "rank": "h", "act": "lose" }]
+        }
+    ],
+    "states": [],
+    "schedules": [],
+    "spawners": [],
+    "slots": [],
+    "graphs": [],
+    "controls": [{ "id": "steer", "rank": "h", "scheme": "character", "player": "each" }],
+    "view": {
+        "camera": {
+            "kind": "topDown",
+            "follow": { "sel": "hero", "of": { "sel": "viewer" } },
+            "angle": 0
+        },
+        "hud": [],
+        "overlays": [],
+        "panels": []
+    },
+    "events": [],
+    "modules": [],
+    "look": { "world": "world:plain" },
+    "text": [
+        { "id": "clock-label", "text": "Time" },
+        { "id": "heading", "text": "Rename base" }
+    ]
+}

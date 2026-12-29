@@ -1,0 +1,116 @@
+{
+    "format": "wishbox/1",
+    "pins": { "schema": 1, "engineAbi": 1, "api": 1, "compiler": "none" },
+    "meta": { "title": "title", "band": "7-8" },
+    "players": {
+        "seats": [{ "id": "p1", "hero": "hedgehog" }],
+        "outcome": { "sides": "solo" }
+    },
+    "spaces": [
+        {
+            "id": "hill",
+            "kind": "heightfield",
+            "layout": { "generator": "gen:open-field", "version": "0", "seed": 7, "params": {} },
+            "resolved": {
+                "anchors": [
+                    { "id": "open-ground", "at": [12, 1.5, 9] },
+                    { "id": "seat-starts", "at": [4, 0.5, 4] }
+                ]
+            }
+        }
+    ],
+    "things": [
+        {
+            "id": "hedgehog",
+            "rank": "h",
+            "count": "per-seat",
+            "start": { "anchor": "seat-starts" },
+            "tags": ["hedgehog"],
+            "body": { "mode": "char3d", "r": 0.4, "speed": 4.5 },
+            "look": { "character": "hedgehog" }
+        },
+        {
+            "id": "apple",
+            "rank": "m",
+            "tags": ["apple"],
+            "body": { "mode": "none", "r": 0.25, "sensor": true },
+            "look": { "part": "fruit.apple" }
+        }
+    ],
+    "stats": [
+        {
+            "id": "apples",
+            "rank": "h",
+            "on": { "kind": "player" },
+            "start": 0,
+            "min": 0,
+            "label": "apples-label"
+        }
+    ],
+    "rules": [
+        {
+            "id": "pick",
+            "rank": "h",
+            "when": {
+                "event": "touch",
+                "a": { "sel": "thing", "thing": "hedgehog" },
+                "b": { "sel": "tag", "tag": "apple" }
+            },
+            "do": [
+                {
+                    "id": "change-stat",
+                    "rank": "h",
+                    "act": "change-stat",
+                    "stat": "apples",
+                    "by": 1
+                },
+                { "id": "remove", "rank": "m", "act": "remove", "target": { "sel": "other" } }
+            ]
+        },
+        {
+            "id": "win",
+            "rank": "m",
+            "when": {
+                "becomes": { "cmp": ">=", "l": { "stat": "apples" }, "r": 5 },
+                "each": { "sel": "each-player" }
+            },
+            "do": [{ "id": "win", "rank": "h", "act": "win", "who": { "sel": "self" } }]
+        }
+    ],
+    "states": [],
+    "schedules": [],
+    "spawners": [
+        {
+            "id": "apples",
+            "rank": "h",
+            "make": "apple",
+            "at": "start",
+            "count": 3,
+            "where": { "anchor": "open-ground", "pick": "even" },
+            "placed": [
+                { "id": "apples-1", "at": [10, 1.25, 8] },
+                { "id": "apples-2", "at": [12, 1.5, 9] },
+                { "id": "apples-3", "at": [14, 1.75, 10] }
+            ]
+        }
+    ],
+    "slots": [],
+    "graphs": [],
+    "controls": [{ "id": "move", "rank": "h", "scheme": "character", "player": "each" }],
+    "view": {
+        "camera": {
+            "kind": "follow",
+            "target": { "sel": "hero", "of": { "sel": "viewer" } }
+        },
+        "hud": [],
+        "overlays": [],
+        "panels": []
+    },
+    "events": [],
+    "modules": [],
+    "look": { "world": "willow-bend" },
+    "text": [
+        { "id": "apples-label", "text": "Apples" },
+        { "id": "title", "text": "Hill apples" }
+    ]
+}

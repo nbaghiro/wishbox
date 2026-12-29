@@ -1,5 +1,61 @@
 //! The recipe document: a JSON tree read with its key order kept, and validation of the whole
 //! document after ops apply (build-plan.md 3.1).
+//!
+//! Every field has a domain, and a value outside it is an error at the field's path that carries
+//! the nearest legal value in canonical JSON (E2). A rule's `priority` is `Range(-10, 10, 1)`:
+//!
+//! ```
+//! use schema::{Recipe, Segment, ValidationCode, validate};
+//!
+//! let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/rename-base.json");
+//! let text = std::fs::read_to_string(path).unwrap();
+//! let rule = "\"id\": \"out-of-time\",";
+//! let with = |priority: &str| text.replace(rule, &format!("{rule} \"priority\": {priority},"));
+//! for legal in ["-10", "0", "10"] {
+//!     assert!(validate(&Recipe::from_json(&with(legal)).unwrap()).is_ok(), "{legal}");
+//! }
+//! for (past, nearest) in [("11", "10"), ("-11", "-10"), ("2.4", "2"), ("-3.6", "-4")] {
+//!     let errors = validate(&Recipe::from_json(&with(past)).unwrap()).unwrap_err();
+//!     let at = [
+//!         Segment::Field("rules".to_owned()),
+//!         Segment::Id("out-of-time".to_owned()),
+//!         Segment::Field("priority".to_owned()),
+//!     ];
+//!     let error = errors.iter().find(|e| e.path.0 == at).unwrap();
+//!     assert_eq!(error.code, ValidationCode::OutOfDomain, "{past}");
+//!     assert_eq!(error.nearest.as_deref(), Some(nearest), "{past}");
+//! }
+//! ```
+//!
+//! A Slots block's `capacity` is `Range(1, 16, 1)` and a graph edge's `after` is
+//! `Range(0, 600, 0.5)`:
+//!
+//! ```
+//! use schema::{Recipe, validate};
+//!
+//! let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/rename-base.json");
+//! let text = std::fs::read_to_string(path).unwrap();
+//! let with = |capacity: &str, after: &str| {
+//!     let slots = format!(
+//!         r#""slots": [{{ "id": "pouch", "rank": "h", "on": {{ "kind": "player" }}, "capacity": {capacity} }}]"#
+//!     );
+//!     let graphs = format!(
+//!         r#""graphs": [{{ "id": "beats", "rank": "h", "on": {{ "kind": "game" }}, "start": "one",
+//!             "nodes": [{{ "id": "one", "rank": "h" }}, {{ "id": "two", "rank": "m" }}],
+//!             "edges": [{{ "id": "one-to-two", "rank": "h", "from": "one", "to": "two", "after": {after} }}] }}]"#
+//!     );
+//!     let doc = text.replace("\"slots\": []", &slots).replace("\"graphs\": []", &graphs);
+//!     validate(&Recipe::from_json(&doc).unwrap())
+//! };
+//! assert!(with("16", "600").is_ok());
+//! let nearest = |capacity, after| {
+//!     with(capacity, after).unwrap_err().into_iter().filter_map(|e| e.nearest).collect::<Vec<_>>()
+//! };
+//! assert_eq!(nearest("17", "3"), ["16"]);
+//! assert_eq!(nearest("0", "3"), ["1"]);
+//! assert_eq!(nearest("4", "600.5"), ["600"]);
+//! assert_eq!(nearest("4", "1.2"), ["1"]);
+//! ```
 
 use crate::blocks::{behaviours, controls, graphs, rules, schedules, slots, spawners, states};
 use crate::blocks::{stats, things, view};

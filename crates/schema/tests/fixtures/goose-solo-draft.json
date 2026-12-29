@@ -1,0 +1,501 @@
+{
+    "format": "wishbox/1",
+    "pins": {
+        "schema": 1,
+        "engineAbi": 1,
+        "api": 1,
+        "compiler": "none"
+    },
+    "meta": {
+        "title": "title",
+        "band": "7-8"
+    },
+    "players": {
+        "seats": [
+            {
+                "id": "p1",
+                "hero": "hedgehog"
+            }
+        ],
+        "outcome": {
+            "sides": "solo"
+        }
+    },
+    "look": {
+        "world": "willow-bend",
+        "finish": "ink"
+    },
+    "spaces": [
+        {
+            "id": "garden",
+            "kind": "free",
+            "layout": {
+                "generator": "gen:garden-yard",
+                "version": "0",
+                "seed": 4,
+                "params": {
+                    "size": "medium",
+                    "scatter": ["bush", "flowerbed"]
+                }
+            },
+            "resolved": {
+                "anchors": [
+                    {
+                        "id": "garden-centre",
+                        "at": [10, 0, 6]
+                    },
+                    {
+                        "id": "nest-spot",
+                        "at": [17, 0, 9]
+                    },
+                    {
+                        "id": "open-ground",
+                        "at": [10, 0, 5]
+                    },
+                    {
+                        "id": "pond",
+                        "at": [3, 0, 9]
+                    },
+                    {
+                        "id": "seat-starts",
+                        "at": [5, 0, 2]
+                    }
+                ]
+            }
+        }
+    ],
+    "things": [
+        {
+            "id": "hedgehog",
+            "count": "per-seat",
+            "start": {
+                "anchor": "seat-starts"
+            },
+            "tags": ["hedgehog"],
+            "body": {
+                "mode": "free2d",
+                "r": 0.4,
+                "speed": 4.5
+            },
+            "look": {
+                "character": "hedgehog"
+            }
+        },
+        {
+            "id": "goose",
+            "count": "one",
+            "start": {
+                "anchor": "pond"
+            },
+            "tags": ["goose"],
+            "body": {
+                "mode": "free2d",
+                "r": 0.4,
+                "speed": 3.5
+            },
+            "look": {
+                "character": "goose"
+            }
+        },
+        {
+            "id": "apple",
+            "tags": ["apple"],
+            "body": {
+                "mode": "none",
+                "r": 0.25,
+                "sensor": true
+            },
+            "look": {
+                "part": "fruit.apple"
+            }
+        },
+        {
+            "id": "nest",
+            "count": "one",
+            "start": {
+                "anchor": "nest-spot"
+            },
+            "tags": ["nest"],
+            "body": {
+                "mode": "none",
+                "r": 0.6,
+                "sensor": true
+            },
+            "look": {
+                "prop": "nest"
+            }
+        }
+    ],
+    "stats": [
+        {
+            "id": "apples",
+            "on": {
+                "kind": "player"
+            },
+            "start": 0,
+            "min": 0,
+            "label": "Apples"
+        },
+        {
+            "id": "carrying",
+            "on": {
+                "kind": "thing",
+                "thing": "goose"
+            },
+            "start": 0,
+            "min": 0,
+            "max": 3,
+            "label": "Apples the goose has"
+        },
+        {
+            "id": "kept",
+            "on": {
+                "kind": "thing",
+                "thing": "nest"
+            },
+            "start": 0,
+            "min": 0
+        },
+        {
+            "id": "time",
+            "on": {
+                "kind": "game"
+            },
+            "start": 90,
+            "min": 0,
+            "perSecond": -1,
+            "label": "Time"
+        }
+    ],
+    "events": [
+        {
+            "id": "stole"
+        },
+        {
+            "id": "caught"
+        }
+    ],
+    "states": [
+        {
+            "id": "goose-mind",
+            "on": {
+                "kind": "thing",
+                "thing": "goose"
+            },
+            "start": "wander",
+            "states": [
+                {
+                    "id": "wander",
+                    "behaviours": [
+                        {
+                            "use": "wander",
+                            "speed": 0.6
+                        }
+                    ]
+                },
+                {
+                    "id": "sneak",
+                    "behaviours": [
+                        {
+                            "use": "seek",
+                            "target": "hero",
+                            "speed": 0.8
+                        }
+                    ]
+                },
+                {
+                    "id": "flee",
+                    "behaviours": [
+                        {
+                            "use": "flee",
+                            "from": "hero",
+                            "speed": 1,
+                            "prefer": "nest"
+                        }
+                    ]
+                },
+                {
+                    "id": "dazed",
+                    "behaviours": [],
+                    "leaveAfter": 2
+                }
+            ],
+            "transitions": [
+                {
+                    "from": "wander",
+                    "to": "sneak",
+                    "if": "apples of owner(hero) >= 2",
+                    "after": 4
+                },
+                {
+                    "from": "sneak",
+                    "to": "flee",
+                    "on": "stole"
+                },
+                {
+                    "from": "flee",
+                    "to": "dazed",
+                    "on": "caught"
+                },
+                {
+                    "from": "dazed",
+                    "to": "wander",
+                    "on": "state-timeout"
+                }
+            ]
+        }
+    ],
+    "spawners": [
+        {
+            "id": "apples",
+            "make": "apple",
+            "at": "start",
+            "count": 12,
+            "where": {
+                "anchor": "open-ground",
+                "pick": "even"
+            },
+            "placed": [
+                {
+                    "id": "apples-1",
+                    "at": [6, 0, 4]
+                },
+                {
+                    "id": "apples-2",
+                    "at": [8, 0, 4]
+                },
+                {
+                    "id": "apples-3",
+                    "at": [10, 0, 4]
+                },
+                {
+                    "id": "apples-4",
+                    "at": [12, 0, 4]
+                },
+                {
+                    "id": "apples-5",
+                    "at": [6, 0, 6]
+                },
+                {
+                    "id": "apples-6",
+                    "at": [8, 0, 6]
+                },
+                {
+                    "id": "apples-7",
+                    "at": [10, 0, 6]
+                },
+                {
+                    "id": "apples-8",
+                    "at": [12, 0, 6]
+                },
+                {
+                    "id": "apples-9",
+                    "at": [6, 0, 8]
+                },
+                {
+                    "id": "apples-10",
+                    "at": [8, 0, 8]
+                },
+                {
+                    "id": "apples-11",
+                    "at": [10, 0, 8]
+                },
+                {
+                    "id": "apples-12",
+                    "at": [12, 0, 8]
+                }
+            ]
+        }
+    ],
+    "rules": [
+        {
+            "id": "pick",
+            "when": {
+                "event": "touch",
+                "a": "hedgehog",
+                "b": "tag:apple"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "apples",
+                    "by": 1
+                },
+                {
+                    "act": "remove",
+                    "target": "other"
+                },
+                {
+                    "act": "play-effect",
+                    "fx": "sparkle"
+                }
+            ]
+        },
+        {
+            "id": "steal",
+            "when": {
+                "event": "touch",
+                "a": "goose",
+                "b": "hedgehog"
+            },
+            "if": "in-state(self, goose-mind, sneak) && apples of owner(other) > 0",
+            "do": [
+                {
+                    "act": "move-stat",
+                    "from": {
+                        "stat": "apples",
+                        "of": "owner(other)"
+                    },
+                    "to": {
+                        "stat": "carrying"
+                    },
+                    "by": 1
+                },
+                {
+                    "act": "emit",
+                    "event": "stole"
+                },
+                {
+                    "act": "say",
+                    "text": "honk"
+                }
+            ]
+        },
+        {
+            "id": "catch",
+            "when": {
+                "event": "touch",
+                "a": "hedgehog",
+                "b": "goose"
+            },
+            "if": "in-state(other, goose-mind, flee)",
+            "do": [
+                {
+                    "act": "move-stat",
+                    "from": {
+                        "stat": "carrying",
+                        "of": "other"
+                    },
+                    "to": {
+                        "stat": "apples"
+                    },
+                    "by": "all"
+                },
+                {
+                    "act": "emit",
+                    "event": "caught",
+                    "self": "other"
+                },
+                {
+                    "act": "play-effect",
+                    "fx": "feathers"
+                }
+            ]
+        },
+        {
+            "id": "stash",
+            "when": {
+                "event": "touch",
+                "a": "goose",
+                "b": "nest"
+            },
+            "if": "in-state(self, goose-mind, flee)",
+            "do": [
+                {
+                    "act": "move-stat",
+                    "from": {
+                        "stat": "carrying"
+                    },
+                    "to": {
+                        "stat": "kept",
+                        "of": "nest"
+                    },
+                    "by": "all"
+                },
+                {
+                    "act": "set-state",
+                    "machine": "goose-mind",
+                    "to": "wander"
+                }
+            ]
+        },
+        {
+            "id": "win",
+            "when": {
+                "becomes": "apples >= 10",
+                "each": "each-player"
+            },
+            "do": [
+                {
+                    "act": "win",
+                    "who": "self"
+                }
+            ]
+        },
+        {
+            "id": "lose",
+            "when": {
+                "event": "stat-zero",
+                "stat": "time"
+            },
+            "do": [
+                {
+                    "act": "lose"
+                }
+            ]
+        }
+    ],
+    "controls": [
+        {
+            "id": "move",
+            "scheme": "character",
+            "player": "each"
+        }
+    ],
+    "view": {
+        "camera": {
+            "kind": "topDown",
+            "follow": "hero(viewer)",
+            "angle": 0
+        },
+        "hud": [
+            {
+                "widget": "counter",
+                "stat": {
+                    "stat": "apples",
+                    "of": "viewer"
+                },
+                "outOf": 10
+            },
+            {
+                "widget": "timer",
+                "stat": {
+                    "stat": "time"
+                }
+            },
+            {
+                "widget": "counter",
+                "stat": {
+                    "stat": "carrying",
+                    "of": "goose"
+                },
+                "when": "carrying of goose > 0",
+                "icon": "goose"
+            }
+        ]
+    },
+    "text": [
+        {
+            "id": "title",
+            "text": "Apple Goose"
+        },
+        {
+            "id": "honk",
+            "text": "Honk."
+        }
+    ],
+    "schedules": [],
+    "slots": [],
+    "graphs": [],
+    "modules": []
+}

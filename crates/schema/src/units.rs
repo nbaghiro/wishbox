@@ -1,4 +1,71 @@
 //! World units and quantity tags (kernel-contracts.md 1).
+//!
+//! Every numeric stop carries a quantity tag (kernel-contracts.md 1.6 item 4):
+//!
+//! ```
+//! use schema::{QuantityTag, Stop};
+//!
+//! let walk = Stop::new(QuantityTag::Speed, 4.5);
+//! assert_eq!(walk.tag(), QuantityTag::Speed);
+//! assert!((walk.value() - 4.5).abs() < 1e-9);
+//! assert!(walk.tag().contains(walk.value()));
+//! ```
+//!
+//! and a numeric stop with no tag doesn't type-check:
+//!
+//! ```compile_fail
+//! let walk = schema::Stop::new(4.5);
+//! ```
+//!
+//! ```compile_fail
+//! let walk: schema::Stop = 4.5.into();
+//! ```
+//!
+//! ```compile_fail
+//! let walk: schema::Stop = schema::Stop::from(4.5_f64);
+//! ```
+//!
+//! The tags and their plausible ranges in units are kernel-contracts.md 1.6's table, and every
+//! range spans less than a factor of 48, so a length left in pixels lies outside its tag:
+//!
+//! ```
+//! use schema::QuantityTag;
+//!
+//! let table = [
+//!     ("size", Some((0.1, 4.0))),
+//!     ("reach", Some((0.5, 20.0))),
+//!     ("extent", Some((4.0, 180.0))),
+//!     ("speed", Some((0.5, 23.0))),
+//!     ("launch", Some((2.0, 60.0))),
+//!     ("accel", Some((2.0, 90.0))),
+//!     ("time", None),
+//!     ("count", None),
+//!     ("ratio", None),
+//!     ("angle", None),
+//! ];
+//! let mut names: Vec<&str> = QuantityTag::ALL.iter().map(|t| t.name()).collect();
+//! names.sort_unstable();
+//! let mut want: Vec<&str> = table.iter().map(|(n, _)| *n).collect();
+//! want.sort_unstable();
+//! assert_eq!(names, want);
+//! for (name, range) in table {
+//!     let tag = QuantityTag::from_name(name).unwrap();
+//!     assert_eq!(tag.range(), range, "{name}");
+//!     assert_eq!(QuantityTag::from_u8(tag as u8), Some(tag));
+//!     if let Some((low, high)) = range {
+//!         assert!(high < 48.0 * low, "{name}");
+//!         assert!(tag.contains(low) && tag.contains(high), "{name}");
+//!         assert!(!tag.contains(high * 1.01) && !tag.contains(low * 0.99), "{name}");
+//!     } else {
+//!         assert!(tag.contains(0.02) && tag.contains(5000.0), "{name}");
+//!     }
+//! }
+//! let tag = |name| QuantityTag::from_name(name).unwrap();
+//! assert!(tag("speed").contains(4.5) && !tag("speed").contains(220.0));
+//! assert!(tag("reach").contains(3.0) && !tag("reach").contains(150.0));
+//! assert!(tag("size").contains(0.4) && !tag("size").contains(18.0));
+//! assert!(tag("extent").contains(37.5) && !tag("extent").contains(1800.0));
+//! ```
 
 /// Simulation steps per second.
 pub const STEPS_PER_SECOND: u32 = 60;

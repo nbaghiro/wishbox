@@ -1,0 +1,1674 @@
+{
+    "format": "wishbox/1",
+    "pins": {
+        "schema": 1,
+        "engineAbi": 1,
+        "api": 1,
+        "compiler": "none"
+    },
+    "meta": {
+        "title": "title",
+        "band": "7-8"
+    },
+    "players": {
+        "seats": [
+            {
+                "id": "p1"
+            }
+        ],
+        "outcome": {
+            "sides": "solo"
+        }
+    },
+    "look": {
+        "world": "ember-hill",
+        "finish": "bold"
+    },
+    "spaces": [
+        {
+            "id": "slope",
+            "kind": "tiles",
+            "cell": 1.33,
+            "layout": {
+                "generator": "gen:open-field",
+                "version": "0",
+                "seed": 3,
+                "params": {
+                    "cols": 15,
+                    "rows": 7,
+                    "entry": "west",
+                    "exit": "east",
+                    "pillars": 5,
+                    "flyLanes": 5,
+                    "scenery": ["hut"]
+                }
+            },
+            "resolved": {
+                "anchors": [
+                    {
+                        "id": "build-cells",
+                        "at": [10, 0, 4.5]
+                    },
+                    {
+                        "id": "entry",
+                        "at": [0.5, 0, 4.5]
+                    },
+                    {
+                        "id": "exit",
+                        "at": [19.5, 0, 4.5]
+                    },
+                    {
+                        "id": "fly-lanes",
+                        "at": [0.5, 0, 1.5]
+                    }
+                ]
+            }
+        }
+    ],
+    "things": [
+        {
+            "id": "crater",
+            "count": "one",
+            "start": {
+                "anchor": "entry"
+            },
+            "tags": ["crater"],
+            "body": {
+                "mode": "none"
+            },
+            "look": {
+                "prop": "crater"
+            }
+        },
+        {
+            "id": "spring",
+            "count": "one",
+            "start": {
+                "anchor": "exit"
+            },
+            "tags": ["spring"],
+            "body": {
+                "mode": "none",
+                "r": 0.1,
+                "sensor": true
+            },
+            "look": {
+                "prop": "hot-spring"
+            }
+        },
+        {
+            "id": "ember",
+            "tags": ["beetle", "walker"],
+            "body": {
+                "mode": "grid",
+                "r": 0.15,
+                "speed": 1.67
+            },
+            "look": {
+                "character": "ember-beetle"
+            },
+            "stats": [
+                {
+                    "stat": "hp",
+                    "start": 5
+                },
+                {
+                    "stat": "bounty",
+                    "start": 1
+                },
+                {
+                    "stat": "bite",
+                    "start": 1
+                }
+            ]
+        },
+        {
+            "id": "spark",
+            "tags": ["beetle", "walker"],
+            "body": {
+                "mode": "grid",
+                "r": 0.15,
+                "speed": 3.07
+            },
+            "look": {
+                "character": "spark"
+            },
+            "stats": [
+                {
+                    "stat": "hp",
+                    "start": 3
+                },
+                {
+                    "stat": "bounty",
+                    "start": 1
+                },
+                {
+                    "stat": "bite",
+                    "start": 1
+                }
+            ]
+        },
+        {
+            "id": "shell",
+            "tags": ["beetle", "walker", "armour"],
+            "body": {
+                "mode": "grid",
+                "r": 0.15,
+                "speed": 1.27
+            },
+            "look": {
+                "character": "shell-beetle"
+            },
+            "stats": [
+                {
+                    "stat": "hp",
+                    "start": 12
+                },
+                {
+                    "stat": "bounty",
+                    "start": 3
+                },
+                {
+                    "stat": "bite",
+                    "start": 2
+                }
+            ]
+        },
+        {
+            "id": "moth",
+            "tags": ["beetle", "flyer"],
+            "body": {
+                "mode": "path",
+                "r": 0.15,
+                "speed": 2.8
+            },
+            "look": {
+                "character": "ember-moth"
+            },
+            "stats": [
+                {
+                    "stat": "hp",
+                    "start": 4
+                },
+                {
+                    "stat": "bounty",
+                    "start": 2
+                },
+                {
+                    "stat": "bite",
+                    "start": 1
+                }
+            ]
+        },
+        {
+            "id": "clump",
+            "tags": ["beetle", "walker"],
+            "body": {
+                "mode": "grid",
+                "r": 0.15,
+                "speed": 1.47
+            },
+            "look": {
+                "character": "cinder-clump"
+            },
+            "stats": [
+                {
+                    "stat": "hp",
+                    "start": 9
+                },
+                {
+                    "stat": "bounty",
+                    "start": 2
+                },
+                {
+                    "stat": "bite",
+                    "start": 2
+                }
+            ]
+        },
+        {
+            "id": "cinder",
+            "tags": ["beetle", "walker"],
+            "body": {
+                "mode": "grid",
+                "r": 0.15,
+                "speed": 2.4
+            },
+            "look": {
+                "character": "cinder"
+            },
+            "stats": [
+                {
+                    "stat": "hp",
+                    "start": 20
+                },
+                {
+                    "stat": "bounty",
+                    "start": 0
+                },
+                {
+                    "stat": "bite",
+                    "start": 1
+                }
+            ]
+        },
+        {
+            "id": "boss",
+            "tags": ["beetle", "walker", "armour"],
+            "body": {
+                "mode": "grid",
+                "r": 0.15,
+                "speed": 0.8
+            },
+            "look": {
+                "character": "old-cinder"
+            },
+            "stats": [
+                {
+                    "stat": "hp",
+                    "start": 460
+                },
+                {
+                    "stat": "bounty",
+                    "start": 25
+                },
+                {
+                    "stat": "bite",
+                    "start": 10
+                }
+            ]
+        },
+        {
+            "id": "hot-spark",
+            "tags": ["beetle", "walker"],
+            "body": {
+                "mode": "grid",
+                "r": 0.15,
+                "speed": 3.07
+            },
+            "look": {
+                "character": "spark"
+            },
+            "stats": [
+                {
+                    "stat": "hp",
+                    "start": 24
+                },
+                {
+                    "stat": "bounty",
+                    "start": 1
+                },
+                {
+                    "stat": "bite",
+                    "start": 1
+                }
+            ]
+        },
+        {
+            "id": "stone",
+            "tags": ["block"],
+            "body": {
+                "mode": "none",
+                "shape": "cell"
+            },
+            "look": {
+                "prop": "stone"
+            }
+        },
+        {
+            "id": "fern",
+            "tags": ["tower"],
+            "body": {
+                "mode": "none",
+                "shape": "cell"
+            },
+            "look": {
+                "prop": "mist-fern"
+            }
+        },
+        {
+            "id": "fern-2",
+            "tags": ["tower"],
+            "body": {
+                "mode": "none",
+                "shape": "cell"
+            },
+            "look": {
+                "prop": "mist-fern-2"
+            }
+        },
+        {
+            "id": "fern-3",
+            "tags": ["tower"],
+            "body": {
+                "mode": "none",
+                "shape": "cell"
+            },
+            "look": {
+                "prop": "mist-fern-3"
+            }
+        },
+        {
+            "id": "lily",
+            "tags": ["tower"],
+            "body": {
+                "mode": "none",
+                "shape": "cell"
+            },
+            "look": {
+                "prop": "snow-lily"
+            }
+        },
+        {
+            "id": "lily-2",
+            "tags": ["tower"],
+            "body": {
+                "mode": "none",
+                "shape": "cell"
+            },
+            "look": {
+                "prop": "snow-lily-2"
+            }
+        },
+        {
+            "id": "lily-3",
+            "tags": ["tower"],
+            "body": {
+                "mode": "none",
+                "shape": "cell"
+            },
+            "look": {
+                "prop": "snow-lily-3"
+            }
+        },
+        {
+            "id": "geyser",
+            "tags": ["tower"],
+            "body": {
+                "mode": "none",
+                "shape": "cell"
+            },
+            "look": {
+                "prop": "geyser"
+            }
+        },
+        {
+            "id": "geyser-2",
+            "tags": ["tower"],
+            "body": {
+                "mode": "none",
+                "shape": "cell"
+            },
+            "look": {
+                "prop": "geyser-2"
+            }
+        },
+        {
+            "id": "geyser-3",
+            "tags": ["tower"],
+            "body": {
+                "mode": "none",
+                "shape": "cell"
+            },
+            "look": {
+                "prop": "geyser-3"
+            }
+        }
+    ],
+    "stats": [
+        {
+            "id": "hearts",
+            "on": {
+                "kind": "game"
+            },
+            "start": 10,
+            "min": 0,
+            "max": 10,
+            "label": "hearts"
+        },
+        {
+            "id": "coins",
+            "on": {
+                "kind": "game"
+            },
+            "start": 24,
+            "min": 0,
+            "label": "coins"
+        },
+        {
+            "id": "wave",
+            "on": {
+                "kind": "game"
+            },
+            "start": 0,
+            "min": 0,
+            "max": 8,
+            "label": "wave-label"
+        },
+        {
+            "id": "countdown",
+            "on": {
+                "kind": "game"
+            },
+            "start": 10,
+            "min": 0,
+            "perSecond": -1
+        },
+        {
+            "id": "hp",
+            "on": {
+                "kind": "tag",
+                "tag": "beetle"
+            },
+            "start": 5,
+            "min": 0
+        },
+        {
+            "id": "bounty",
+            "on": {
+                "kind": "tag",
+                "tag": "beetle"
+            },
+            "start": 1,
+            "min": 0,
+            "max": 25
+        },
+        {
+            "id": "bite",
+            "on": {
+                "kind": "tag",
+                "tag": "beetle"
+            },
+            "start": 1,
+            "min": 1,
+            "max": 10
+        }
+    ],
+    "events": [
+        {
+            "id": "wave-start"
+        }
+    ],
+    "states": [
+        {
+            "id": "round",
+            "on": {
+                "kind": "game"
+            },
+            "start": "build",
+            "states": [
+                {
+                    "id": "build"
+                },
+                {
+                    "id": "wave"
+                },
+                {
+                    "id": "break"
+                }
+            ],
+            "transitions": [
+                {
+                    "from": "build",
+                    "to": "wave",
+                    "if": "countdown <= 0"
+                },
+                {
+                    "from": "break",
+                    "to": "wave",
+                    "if": "countdown <= 0"
+                },
+                {
+                    "from": "wave",
+                    "to": "break",
+                    "if": "schedule-idle(waves) && count(tag:beetle) == 0 && wave < 8"
+                }
+            ]
+        },
+        {
+            "id": "chill",
+            "on": {
+                "kind": "tag",
+                "tag": "walker"
+            },
+            "start": "warm",
+            "states": [
+                {
+                    "id": "warm",
+                    "behaviours": [
+                        {
+                            "use": "follow-flow",
+                            "to": "spring",
+                            "speed": 1
+                        }
+                    ]
+                },
+                {
+                    "id": "chilled",
+                    "behaviours": [
+                        {
+                            "use": "follow-flow",
+                            "to": "spring",
+                            "speed": 0.5
+                        }
+                    ]
+                }
+            ],
+            "transitions": [
+                {
+                    "from": "warm",
+                    "to": "chilled",
+                    "if": "count(in-radius(self, 2.2, lily)) + count(in-radius(self, 2.6, lily-2)) + count(in-radius(self, 3, lily-3)) > 0"
+                },
+                {
+                    "from": "chilled",
+                    "to": "warm",
+                    "if": "count(in-radius(self, 2.2, lily)) + count(in-radius(self, 2.6, lily-2)) + count(in-radius(self, 3, lily-3)) == 0"
+                }
+            ]
+        },
+        {
+            "id": "chill-air",
+            "on": {
+                "kind": "thing",
+                "thing": "moth"
+            },
+            "start": "warm",
+            "states": [
+                {
+                    "id": "warm",
+                    "behaviours": [
+                        {
+                            "use": "follow-path",
+                            "to": "spring",
+                            "speed": 1
+                        }
+                    ]
+                },
+                {
+                    "id": "chilled",
+                    "behaviours": [
+                        {
+                            "use": "follow-path",
+                            "to": "spring",
+                            "speed": 0.5
+                        }
+                    ]
+                }
+            ],
+            "transitions": [
+                {
+                    "from": "warm",
+                    "to": "chilled",
+                    "if": "count(in-radius(self, 2.2, lily)) + count(in-radius(self, 2.6, lily-2)) + count(in-radius(self, 3, lily-3)) > 0"
+                },
+                {
+                    "from": "chilled",
+                    "to": "warm",
+                    "if": "count(in-radius(self, 2.2, lily)) + count(in-radius(self, 2.6, lily-2)) + count(in-radius(self, 3, lily-3)) == 0"
+                }
+            ]
+        }
+    ],
+    "schedules": [
+        {
+            "id": "waves",
+            "clock": {
+                "kind": "turn",
+                "on": "wave-start"
+            },
+            "vary": "seed",
+            "rows": [
+                {
+                    "at": 1,
+                    "spawn": {
+                        "where": {
+                            "anchor": "entry",
+                            "pick": "random"
+                        },
+                        "bag": [
+                            {
+                                "make": "ember",
+                                "count": [7, 9],
+                                "gap": [1.1, 1.38],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 3.5
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "at": 2,
+                    "spawn": {
+                        "where": {
+                            "anchor": "entry",
+                            "pick": "random"
+                        },
+                        "bag": [
+                            {
+                                "make": "ember",
+                                "count": [6, 8],
+                                "gap": [1.01, 1.29],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 5.3
+                                    }
+                                ]
+                            },
+                            {
+                                "make": "spark",
+                                "count": [5, 7],
+                                "gap": [0.4, 0.6],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 3.2
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "at": 3,
+                    "spawn": {
+                        "where": {
+                            "anchor": "entry",
+                            "pick": "random"
+                        },
+                        "bag": [
+                            {
+                                "make": "ember",
+                                "count": [4, 6],
+                                "gap": [0.92, 1.2],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 8
+                                    }
+                                ]
+                            },
+                            {
+                                "make": "shell",
+                                "count": [2, 4],
+                                "gap": [0.92, 1.2],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 19.2
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "at": 4,
+                    "spawn": {
+                        "where": {
+                            "anchor": "entry",
+                            "pick": "random"
+                        },
+                        "bag": [
+                            {
+                                "make": "ember",
+                                "count": [4, 6],
+                                "gap": [0.83, 1.11],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 14
+                                    }
+                                ]
+                            },
+                            {
+                                "make": "spark",
+                                "count": [3, 5],
+                                "gap": [0.4, 0.6],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 8.4
+                                    }
+                                ]
+                            },
+                            {
+                                "make": "shell",
+                                "count": [2, 4],
+                                "gap": [0.83, 1.11],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 33.6
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "at": 5,
+                    "spawn": {
+                        "where": {
+                            "anchor": "entry",
+                            "pick": "random"
+                        },
+                        "bag": [
+                            {
+                                "make": "ember",
+                                "count": [4, 6],
+                                "gap": [0.74, 1.02],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 22.5
+                                    }
+                                ]
+                            },
+                            {
+                                "make": "moth",
+                                "count": [6, 8],
+                                "gap": [0.74, 1.02],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 18
+                                    }
+                                ],
+                                "where": {
+                                    "anchor": "fly-lanes",
+                                    "pick": "random"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "at": 6,
+                    "spawn": {
+                        "where": {
+                            "anchor": "entry",
+                            "pick": "random"
+                        },
+                        "bag": [
+                            {
+                                "make": "clump",
+                                "count": [3, 5],
+                                "gap": [0.65, 0.93],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 61.2
+                                    }
+                                ]
+                            },
+                            {
+                                "make": "spark",
+                                "count": [4, 6],
+                                "gap": [0.4, 0.6],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 20.4
+                                    }
+                                ]
+                            },
+                            {
+                                "make": "ember",
+                                "count": [2, 4],
+                                "gap": [0.65, 0.93],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 34
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "at": 7,
+                    "spawn": {
+                        "where": {
+                            "anchor": "entry",
+                            "pick": "random"
+                        },
+                        "bag": [
+                            {
+                                "make": "ember",
+                                "count": [4, 6],
+                                "gap": [0.56, 0.84],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 48
+                                    }
+                                ]
+                            },
+                            {
+                                "make": "shell",
+                                "count": [4, 6],
+                                "gap": [0.56, 0.84],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 115.2
+                                    }
+                                ]
+                            },
+                            {
+                                "make": "moth",
+                                "count": [5, 7],
+                                "gap": [0.56, 0.84],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 38.4
+                                    }
+                                ],
+                                "where": {
+                                    "anchor": "fly-lanes",
+                                    "pick": "random"
+                                }
+                            },
+                            {
+                                "make": "clump",
+                                "count": [3, 5],
+                                "gap": [0.56, 0.84],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 86.4
+                                    }
+                                ]
+                            },
+                            {
+                                "make": "spark",
+                                "count": [3, 5],
+                                "gap": [0.4, 0.6],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 28.8
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "at": 8,
+                    "spawn": {
+                        "where": {
+                            "anchor": "entry",
+                            "pick": "random"
+                        },
+                        "bag": [
+                            {
+                                "make": "boss",
+                                "count": 1,
+                                "gap": 2.4,
+                                "pin": 0.15
+                            },
+                            {
+                                "make": "spark",
+                                "count": [3, 5],
+                                "gap": [0.4, 0.6],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 24
+                                    }
+                                ]
+                            },
+                            {
+                                "make": "moth",
+                                "count": [3, 5],
+                                "gap": [0.47, 0.75],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 32
+                                    }
+                                ],
+                                "where": {
+                                    "anchor": "fly-lanes",
+                                    "pick": "random"
+                                }
+                            },
+                            {
+                                "make": "shell",
+                                "count": [1, 3],
+                                "gap": [0.47, 0.75],
+                                "stats": [
+                                    {
+                                        "stat": "hp",
+                                        "start": 96
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "rules": [
+        {
+            "id": "start-wave",
+            "when": {
+                "event": "state-entered",
+                "machine": "round",
+                "state": "wave"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "wave",
+                    "by": 1
+                },
+                {
+                    "act": "emit",
+                    "event": "wave-start"
+                }
+            ]
+        },
+        {
+            "id": "interest-30",
+            "priority": 3,
+            "if": "coins >= 30",
+            "when": {
+                "event": "state-entered",
+                "machine": "round",
+                "state": "break"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "coins",
+                    "by": 1
+                }
+            ]
+        },
+        {
+            "id": "interest-20",
+            "priority": 2,
+            "if": "coins >= 20",
+            "when": {
+                "event": "state-entered",
+                "machine": "round",
+                "state": "break"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "coins",
+                    "by": 1
+                }
+            ]
+        },
+        {
+            "id": "interest-10",
+            "priority": 1,
+            "if": "coins >= 10",
+            "when": {
+                "event": "state-entered",
+                "machine": "round",
+                "state": "break"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "coins",
+                    "by": 1
+                }
+            ]
+        },
+        {
+            "id": "cleared",
+            "when": {
+                "event": "state-entered",
+                "machine": "round",
+                "state": "break"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "coins",
+                    "by": 2
+                },
+                {
+                    "act": "set-stat",
+                    "stat": "countdown",
+                    "to": 3
+                }
+            ]
+        },
+        {
+            "id": "cleared-3",
+            "if": "wave >= 3",
+            "when": {
+                "event": "state-entered",
+                "machine": "round",
+                "state": "break"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "coins",
+                    "by": 1
+                }
+            ]
+        },
+        {
+            "id": "cleared-5",
+            "if": "wave >= 5",
+            "when": {
+                "event": "state-entered",
+                "machine": "round",
+                "state": "break"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "coins",
+                    "by": 1
+                }
+            ]
+        },
+        {
+            "id": "cleared-7",
+            "if": "wave >= 7",
+            "when": {
+                "event": "state-entered",
+                "machine": "round",
+                "state": "break"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "coins",
+                    "by": 1
+                }
+            ]
+        },
+        {
+            "id": "call-4",
+            "priority": 1,
+            "if": "countdown >= 4",
+            "when": {
+                "event": "choice",
+                "control": "call-wave"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "coins",
+                    "by": 1
+                }
+            ]
+        },
+        {
+            "id": "call-6",
+            "priority": 1,
+            "if": "countdown >= 6",
+            "when": {
+                "event": "choice",
+                "control": "call-wave"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "coins",
+                    "by": 1
+                }
+            ]
+        },
+        {
+            "id": "call-8",
+            "priority": 1,
+            "if": "countdown >= 8",
+            "when": {
+                "event": "choice",
+                "control": "call-wave"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "coins",
+                    "by": 1
+                }
+            ]
+        },
+        {
+            "id": "call",
+            "when": {
+                "event": "choice",
+                "control": "call-wave"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "coins",
+                    "by": 1
+                },
+                {
+                    "act": "set-stat",
+                    "stat": "countdown",
+                    "to": 0
+                }
+            ]
+        },
+        {
+            "id": "spray",
+            "when": {
+                "every": 0.72,
+                "on": "fern"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "hp",
+                    "by": -2,
+                    "of": "nearest(filter(line-of-sight(self, in-radius(self, 3, tag:beetle)), where: !(has-tag(self, armour) && in-state(self, chill, warm))), from: spring)"
+                }
+            ]
+        },
+        {
+            "id": "spray-2",
+            "when": {
+                "every": 0.52,
+                "on": "fern-2"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "hp",
+                    "by": -2.6,
+                    "of": "nearest(filter(line-of-sight(self, in-radius(self, 3.6, tag:beetle)), where: !(has-tag(self, armour) && in-state(self, chill, warm))), from: spring)"
+                }
+            ]
+        },
+        {
+            "id": "spray-3",
+            "when": {
+                "every": 0.38,
+                "on": "fern-3"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "hp",
+                    "by": -3.2,
+                    "of": "nearest(filter(line-of-sight(self, in-radius(self, 4.1, tag:beetle)), where: !(has-tag(self, armour) && in-state(self, chill, warm))), from: spring)"
+                }
+            ]
+        },
+        {
+            "id": "burst",
+            "when": {
+                "every": 1.9,
+                "on": "geyser"
+            },
+            "if": "count(in-radius(self, 2, tag:walker)) > 0",
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "hp",
+                    "by": -4,
+                    "of": "in-radius(self, 2, tag:walker)"
+                },
+                {
+                    "act": "play-effect",
+                    "fx": "steam"
+                }
+            ]
+        },
+        {
+            "id": "burst-2",
+            "when": {
+                "every": 1.55,
+                "on": "geyser-2"
+            },
+            "if": "count(in-radius(self, 2.3, tag:walker)) > 0",
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "hp",
+                    "by": -6,
+                    "of": "in-radius(self, 2.3, tag:walker)"
+                },
+                {
+                    "act": "play-effect",
+                    "fx": "steam"
+                }
+            ]
+        },
+        {
+            "id": "burst-3",
+            "when": {
+                "every": 1.25,
+                "on": "geyser-3"
+            },
+            "if": "count(in-radius(self, 2.7, tag:walker)) > 0",
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "hp",
+                    "by": -8,
+                    "of": "in-radius(self, 2.7, tag:walker)"
+                },
+                {
+                    "act": "play-effect",
+                    "fx": "steam"
+                }
+            ]
+        },
+        {
+            "id": "split",
+            "priority": 1,
+            "when": {
+                "event": "stat-zero",
+                "stat": "hp",
+                "of": "clump"
+            },
+            "do": [
+                {
+                    "act": "spawn",
+                    "make": "cinder",
+                    "count": 3,
+                    "at": "self"
+                }
+            ]
+        },
+        {
+            "id": "beetle-down",
+            "when": {
+                "event": "stat-zero",
+                "stat": "hp",
+                "of": "tag:beetle"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "coins",
+                    "by": "bounty"
+                },
+                {
+                    "act": "remove",
+                    "target": "self"
+                }
+            ]
+        },
+        {
+            "id": "boss-drop",
+            "when": {
+                "every": 6,
+                "on": "boss"
+            },
+            "do": [
+                {
+                    "act": "spawn",
+                    "make": "hot-spark",
+                    "count": 2,
+                    "at": "self",
+                    "limit": 12
+                }
+            ]
+        },
+        {
+            "id": "bite",
+            "when": {
+                "event": "touch",
+                "a": "tag:beetle",
+                "b": "spring"
+            },
+            "do": [
+                {
+                    "act": "change-stat",
+                    "stat": "hearts",
+                    "by": "-1 * bite"
+                },
+                {
+                    "act": "remove",
+                    "target": "self"
+                },
+                {
+                    "act": "play-effect",
+                    "fx": "splash"
+                }
+            ]
+        },
+        {
+            "id": "lose",
+            "when": {
+                "event": "stat-zero",
+                "stat": "hearts"
+            },
+            "do": [
+                {
+                    "act": "lose"
+                }
+            ]
+        },
+        {
+            "id": "win",
+            "when": {
+                "becomes": "schedule-done(waves) && count(tag:beetle) == 0"
+            },
+            "do": [
+                {
+                    "act": "win"
+                }
+            ]
+        }
+    ],
+    "controls": [
+        {
+            "id": "build",
+            "scheme": "place",
+            "player": "each",
+            "cells": "build-cells",
+            "spend": "coins",
+            "palette": [
+                {
+                    "id": "stone",
+                    "builds": [
+                        {
+                            "thing": "stone",
+                            "cost": 1
+                        }
+                    ]
+                },
+                {
+                    "id": "fern",
+                    "builds": [
+                        {
+                            "thing": "fern",
+                            "cost": 4
+                        },
+                        {
+                            "thing": "fern",
+                            "onto": "stone",
+                            "cost": 3
+                        },
+                        {
+                            "thing": "fern-2",
+                            "onto": "fern",
+                            "cost": 5
+                        },
+                        {
+                            "thing": "fern-3",
+                            "onto": "fern-2",
+                            "cost": 7
+                        }
+                    ]
+                },
+                {
+                    "id": "lily",
+                    "if": "wave >= 2 || (wave == 1 && in-state(game, round, break))",
+                    "builds": [
+                        {
+                            "thing": "lily",
+                            "cost": 5
+                        },
+                        {
+                            "thing": "lily",
+                            "onto": "stone",
+                            "cost": 4
+                        },
+                        {
+                            "thing": "lily-2",
+                            "onto": "lily",
+                            "cost": 5
+                        },
+                        {
+                            "thing": "lily-3",
+                            "onto": "lily-2",
+                            "cost": 7
+                        }
+                    ]
+                },
+                {
+                    "id": "geyser",
+                    "if": "wave >= 3 || (wave == 2 && in-state(game, round, break))",
+                    "builds": [
+                        {
+                            "thing": "geyser",
+                            "cost": 7
+                        },
+                        {
+                            "thing": "geyser",
+                            "onto": "stone",
+                            "cost": 6
+                        },
+                        {
+                            "thing": "geyser-2",
+                            "onto": "geyser",
+                            "cost": 7
+                        },
+                        {
+                            "thing": "geyser-3",
+                            "onto": "geyser-2",
+                            "cost": 9
+                        }
+                    ]
+                }
+            ],
+            "refuse": [
+                {
+                    "if": "count(in-radius(self, 0.67, tag:walker)) > 0",
+                    "say": "beetle-there"
+                },
+                {
+                    "if": "!path-open(crater, spring)",
+                    "say": "path-closed"
+                },
+                {
+                    "if": "!all(tag:walker, path-open(self, spring))",
+                    "say": "beetle-trapped"
+                }
+            ]
+        },
+        {
+            "id": "call-wave",
+            "scheme": "choose",
+            "player": "each",
+            "holds": false,
+            "open": "in-state(game, round, build) || in-state(game, round, break)",
+            "options": [
+                {
+                    "id": "call-now",
+                    "text": "call-now"
+                }
+            ]
+        }
+    ],
+    "view": {
+        "camera": {
+            "kind": "fixed"
+        },
+        "hud": [
+            {
+                "widget": "hearts",
+                "stat": {
+                    "stat": "hearts"
+                },
+                "outOf": 10
+            },
+            {
+                "widget": "counter",
+                "stat": {
+                    "stat": "coins"
+                },
+                "icon": "coin"
+            },
+            {
+                "widget": "label",
+                "stat": {
+                    "stat": "wave"
+                },
+                "outOf": 8,
+                "text": "wave-label"
+            }
+        ],
+        "overlays": [
+            {
+                "widget": "palette",
+                "control": "build"
+            },
+            {
+                "widget": "choices",
+                "control": "call-wave",
+                "near": "crater"
+            }
+        ],
+        "panels": [
+            {
+                "widget": "panel",
+                "text": "news-ember",
+                "when": "wave == 0"
+            },
+            {
+                "widget": "panel",
+                "text": "news-spark",
+                "when": "wave == 2 && in-state(game, round, wave)"
+            },
+            {
+                "widget": "panel",
+                "text": "news-lily",
+                "when": "wave == 1 && in-state(game, round, break)"
+            },
+            {
+                "widget": "panel",
+                "text": "news-shell",
+                "when": "wave == 3 && in-state(game, round, wave)"
+            },
+            {
+                "widget": "panel",
+                "text": "news-geyser",
+                "when": "wave == 2 && in-state(game, round, break)"
+            },
+            {
+                "widget": "panel",
+                "text": "news-moth",
+                "when": "wave == 5 && in-state(game, round, wave)"
+            },
+            {
+                "widget": "panel",
+                "text": "news-clump",
+                "when": "wave == 6 && in-state(game, round, wave)"
+            },
+            {
+                "widget": "panel",
+                "text": "news-boss",
+                "when": "wave == 8 && in-state(game, round, wave)"
+            }
+        ],
+        "end": {
+            "won": {
+                "text": "spring-safe",
+                "stars": [
+                    {
+                        "if": "hearts >= 10",
+                        "n": 3
+                    },
+                    {
+                        "if": "hearts >= 5",
+                        "n": 2
+                    },
+                    {
+                        "n": 1
+                    }
+                ]
+            },
+            "lost": {
+                "text": "embers-reached"
+            }
+        }
+    },
+    "text": [
+        {
+            "id": "title",
+            "text": "Ember Hill"
+        },
+        {
+            "id": "hearts",
+            "text": "Hearts"
+        },
+        {
+            "id": "coins",
+            "text": "Coins"
+        },
+        {
+            "id": "wave-label",
+            "text": "Wave"
+        },
+        {
+            "id": "call-now",
+            "text": "Call the wave now"
+        },
+        {
+            "id": "beetle-there",
+            "text": "A beetle is on that spot"
+        },
+        {
+            "id": "path-closed",
+            "text": "That would close the path"
+        },
+        {
+            "id": "beetle-trapped",
+            "text": "That would trap a beetle"
+        },
+        {
+            "id": "news-ember",
+            "text": "Ember beetles walk the shortest open path. Stones make it longer."
+        },
+        {
+            "id": "news-spark",
+            "text": "Sparks run fast. A snow lily slows them down."
+        },
+        {
+            "id": "news-lily",
+            "text": "New: snow lilies slow every beetle near them."
+        },
+        {
+            "id": "news-shell",
+            "text": "Water slides off a shell. Try a geyser, or a lily next to a fern."
+        },
+        {
+            "id": "news-geyser",
+            "text": "New: geysers burst over every walking beetle around them."
+        },
+        {
+            "id": "news-moth",
+            "text": "Moths fly over your walls. Only ferns can reach them."
+        },
+        {
+            "id": "news-clump",
+            "text": "Each clump breaks into three cinders."
+        },
+        {
+            "id": "news-boss",
+            "text": "Old Cinder is coming. Grow your geysers and lilies."
+        },
+        {
+            "id": "spring-safe",
+            "text": "The spring is safe"
+        },
+        {
+            "id": "embers-reached",
+            "text": "The embers reached the spring"
+        }
+    ],
+    "spawners": [],
+    "slots": [],
+    "graphs": [],
+    "modules": []
+}

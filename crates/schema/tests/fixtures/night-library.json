@@ -1,0 +1,321 @@
+{
+    "format": "wishbox/1",
+    "pins": { "schema": 1, "engineAbi": 1, "api": 1, "compiler": "none" },
+    "meta": { "title": "title", "band": "9-10" },
+    "players": {
+        "seats": [{ "id": "p1", "hero": "reader" }],
+        "outcome": { "sides": "solo" }
+    },
+    "spaces": [
+        {
+            "id": "cellar-space",
+            "kind": "rooms",
+            "layout": { "generator": "gen:rooms", "version": "0", "seed": 1, "params": {} },
+            "resolved": { "anchors": [{ "id": "entry", "at": [2, 0, 2] }] }
+        },
+        {
+            "id": "hall-space",
+            "kind": "rooms",
+            "layout": { "generator": "gen:rooms", "version": "0", "seed": 1, "params": {} },
+            "resolved": { "anchors": [{ "id": "entry", "at": [2, 0, 2] }] }
+        },
+        {
+            "id": "stacks-space",
+            "kind": "rooms",
+            "layout": { "generator": "gen:rooms", "version": "0", "seed": 1, "params": {} },
+            "resolved": { "anchors": [{ "id": "entry", "at": [2, 0, 2] }] }
+        }
+    ],
+    "things": [
+        {
+            "id": "reader",
+            "count": "per-seat",
+            "start": { "space": "hall-space", "anchor": "entry" },
+            "tags": ["reader"],
+            "body": { "mode": "free2d", "r": 0.4, "speed": 4 },
+            "look": { "character": "reader" }
+        },
+        {
+            "id": "pip",
+            "count": "one",
+            "start": { "space": "stacks-space", "anchor": "entry" },
+            "tags": ["mouse"],
+            "body": { "mode": "none", "r": 0.3, "sensor": true },
+            "look": { "character": "mouse" }
+        },
+        {
+            "id": "stacks-door",
+            "count": "one",
+            "start": { "space": "hall-space", "anchor": "entry" },
+            "tags": ["door"],
+            "body": { "mode": "none", "r": 0.5, "sensor": true },
+            "look": { "prop": "door" }
+        },
+        {
+            "id": "hall-door",
+            "count": "one",
+            "start": { "space": "stacks-space", "anchor": "entry" },
+            "tags": ["door"],
+            "body": { "mode": "none", "r": 0.5, "sensor": true },
+            "look": { "prop": "door" }
+        },
+        {
+            "id": "cellar-door",
+            "count": "one",
+            "start": { "space": "hall-space", "anchor": "entry" },
+            "tags": ["door"],
+            "body": { "mode": "none", "r": 0.5, "sensor": true },
+            "look": { "prop": "door" }
+        },
+        {
+            "id": "string",
+            "tags": ["loot"],
+            "body": { "mode": "none", "r": 0.2, "sensor": true },
+            "look": { "prop": "string" }
+        },
+        {
+            "id": "magnet",
+            "tags": ["loot", "metal"],
+            "body": { "mode": "none", "r": 0.2, "sensor": true },
+            "look": { "prop": "magnet" }
+        },
+        {
+            "id": "fishing-line",
+            "tags": ["line"],
+            "body": { "mode": "none", "r": 0.2, "sensor": true },
+            "look": { "prop": "fishing-line" }
+        },
+        {
+            "id": "cheese",
+            "tags": ["cheese", "loot"],
+            "body": { "mode": "none", "r": 0.2, "sensor": true },
+            "look": { "prop": "cheese" }
+        },
+        {
+            "id": "brass-key",
+            "tags": ["key", "loot"],
+            "body": { "mode": "none", "r": 0.2, "sensor": true },
+            "look": { "prop": "key" }
+        },
+        {
+            "id": "grate-piece",
+            "tags": ["map-piece"],
+            "body": { "mode": "none", "r": 0.2, "sensor": true },
+            "look": { "prop": "map-piece" }
+        },
+        {
+            "id": "trolley",
+            "count": "one",
+            "start": { "space": "stacks-space", "anchor": "entry" },
+            "tags": ["trolley"],
+            "body": { "mode": "none", "r": 0.6, "sensor": true },
+            "look": { "prop": "trolley" },
+            "slots": [{ "slots": "shelf", "capacity": 4 }]
+        }
+    ],
+    "stats": [
+        { "id": "candle", "on": { "kind": "game" }, "start": 180, "min": 0, "perSecond": -1 },
+        { "id": "noise", "on": { "kind": "game" }, "start": 0, "min": 0, "max": 5 }
+    ],
+    "slots": [
+        {
+            "id": "pouch",
+            "on": { "kind": "player" },
+            "capacity": 6,
+            "start": [{ "make": "cheese", "count": 1 }],
+            "combine": [{ "a": "string", "b": "magnet", "makes": "fishing-line" }]
+        },
+        {
+            "id": "shelf",
+            "on": { "kind": "thing", "thing": "trolley" },
+            "capacity": 2,
+            "accepts": ["map-piece"]
+        }
+    ],
+    "graphs": [
+        {
+            "id": "rooms",
+            "on": { "kind": "player" },
+            "start": "hall",
+            "nodes": [
+                {
+                    "id": "hall",
+                    "room": { "space": "hall-space", "at": "entry" },
+                    "text": "room-hall"
+                },
+                {
+                    "id": "stacks",
+                    "room": { "space": "stacks-space", "at": "entry" },
+                    "text": "room-stacks"
+                },
+                {
+                    "id": "cellar",
+                    "locked": true,
+                    "room": { "space": "cellar-space", "at": "entry" },
+                    "text": "room-cellar"
+                }
+            ],
+            "edges": [
+                {
+                    "from": "hall",
+                    "to": "stacks",
+                    "on": { "event": "touch", "a": "hero", "b": "stacks-door" }
+                },
+                {
+                    "from": "stacks",
+                    "to": "hall",
+                    "on": { "event": "touch", "a": "hero", "b": "hall-door" }
+                },
+                {
+                    "from": "hall",
+                    "to": "cellar",
+                    "on": { "event": "touch", "a": "hero", "b": "cellar-door" }
+                },
+                {
+                    "from": "cellar",
+                    "to": "hall",
+                    "on": { "event": "touch", "a": "hero", "b": "hall-door" }
+                }
+            ]
+        },
+        {
+            "id": "story",
+            "on": { "kind": "player" },
+            "start": "searching",
+            "nodes": [
+                { "id": "searching" },
+                { "id": "bright", "kind": "ending", "text": "end-bright" },
+                { "id": "dim", "kind": "ending", "text": "end-dim" },
+                { "id": "caught", "kind": "ending", "text": "end-caught" },
+                { "id": "dark", "kind": "ending", "text": "end-dark" }
+            ],
+            "edges": [
+                {
+                    "from": "searching",
+                    "to": "bright",
+                    "if": "count(contents(pouch, tag: map-piece)) >= 3 && at-node(rooms, hall) && candle >= 120"
+                },
+                {
+                    "from": "searching",
+                    "to": "dim",
+                    "if": "count(contents(pouch, tag: map-piece)) >= 3 && at-node(rooms, hall)"
+                },
+                { "from": "searching", "to": "caught", "if": "noise >= 3" },
+                { "from": "searching", "to": "dark", "if": "candle <= 0" }
+            ]
+        },
+        {
+            "id": "pip-talk",
+            "on": { "kind": "player" },
+            "start": "idle",
+            "nodes": [
+                { "id": "idle" },
+                { "id": "ask", "kind": "choice", "text": "pip-ask" },
+                { "id": "fetching", "text": "pip-fetching" },
+                { "id": "done", "text": "pip-done" }
+            ],
+            "edges": [
+                {
+                    "from": "idle",
+                    "to": "ask",
+                    "on": { "event": "touch", "a": "hero", "b": "pip" }
+                },
+                {
+                    "from": "ask",
+                    "to": "fetching",
+                    "text": "pip-yes",
+                    "if": "in-slot(pouch, tag: cheese)"
+                },
+                { "from": "ask", "to": "idle", "text": "pip-no" },
+                { "from": "fetching", "to": "done", "after": 3 }
+            ]
+        }
+    ],
+    "controls": [
+        { "id": "move", "scheme": "character", "player": "each" },
+        { "id": "satchel", "scheme": "bag", "player": "each", "slots": "pouch" },
+        { "id": "pip-choice", "scheme": "choose", "player": "each", "graph": "pip-talk" }
+    ],
+    "rules": [
+        {
+            "id": "pick-up",
+            "when": { "event": "touch", "a": "hero", "b": "tag:loot" },
+            "do": [{ "act": "put-in-slot", "slot": "pouch", "item": "other" }]
+        },
+        {
+            "id": "open-cellar",
+            "when": { "event": "choice", "control": "satchel", "verb": "use" },
+            "if": "has-tag(other, key) && at-node(rooms, hall)",
+            "do": [
+                { "act": "unlock-node", "graph": "rooms", "node": "cellar" },
+                { "act": "remove", "target": "other" }
+            ]
+        },
+        {
+            "id": "pay-pip",
+            "when": { "event": "enter-node", "graph": "pip-talk", "node": "fetching" },
+            "do": [{ "act": "remove", "target": "contents(pouch, tag: cheese, pick: oldest)" }]
+        },
+        {
+            "id": "pip-brings",
+            "when": { "event": "enter-node", "graph": "pip-talk", "node": "done" },
+            "do": [{ "act": "spawn", "make": "grate-piece", "into": { "slot": "pouch" } }]
+        },
+        {
+            "id": "won-bright",
+            "when": { "event": "enter-node", "graph": "story", "node": "bright" },
+            "do": [{ "act": "win" }]
+        },
+        {
+            "id": "won-dim",
+            "when": { "event": "enter-node", "graph": "story", "node": "dim" },
+            "do": [{ "act": "win" }]
+        },
+        {
+            "id": "lost",
+            "when": { "event": "graph-ended", "graph": "story" },
+            "if": "at-node(story, caught) || at-node(story, dark)",
+            "do": [{ "act": "lose" }]
+        }
+    ],
+    "states": [],
+    "schedules": [],
+    "spawners": [],
+    "view": {
+        "camera": { "kind": "topDown", "follow": "hero(viewer)", "angle": 0 },
+        "hud": [],
+        "overlays": [
+            { "widget": "bag", "control": "satchel" },
+            { "widget": "choices", "control": "pip-choice", "near": "pip" }
+        ],
+        "panels": [
+            { "widget": "panel", "graph": "rooms" },
+            { "widget": "panel", "graph": "pip-talk" },
+            { "widget": "panel", "graph": "story" }
+        ],
+        "end": {
+            "stars": [
+                { "if": "at-node(story, bright, of: viewer)", "stars": 3 },
+                { "if": "at-node(story, dim, of: viewer)", "stars": 2 }
+            ]
+        }
+    },
+    "events": [],
+    "modules": [],
+    "look": { "world": "night-library" },
+    "text": [
+        { "id": "title", "text": "The Night Library" },
+        { "id": "room-hall", "text": "The hall" },
+        { "id": "room-stacks", "text": "The stacks" },
+        { "id": "room-cellar", "text": "The cellar" },
+        { "id": "end-bright", "text": "The library is bright again" },
+        { "id": "end-dim", "text": "You found the map, just" },
+        { "id": "end-caught", "text": "The night guard heard you" },
+        { "id": "end-dark", "text": "The candle went out" },
+        { "id": "pip-ask", "text": "Pip asks for a bit of cheese" },
+        { "id": "pip-fetching", "text": "Pip runs off" },
+        { "id": "pip-done", "text": "Pip is back" },
+        { "id": "pip-yes", "text": "Give Pip the cheese" },
+        { "id": "pip-no", "text": "Not now" }
+    ]
+}

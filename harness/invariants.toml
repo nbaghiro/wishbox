@@ -1358,3 +1358,374 @@ statement = "pnpm dev brings the containers in infra/compose.yaml up itself, thr
 source = "build-plan.md 5.2 OPS-1, O16, P0-2"
 test = "harness/flows/tests/local-stack.spec.ts"
 name = "brings the compose stack up itself"
+
+[[invariant]]
+id = "SCH-1.corpus-round-trip"
+statement = "Every corpus recipe parses into the stored types and writes back to the same canonical bytes"
+source = "build-plan.md 5.2 SCH-1"
+test = "crates/schema/tests/recipe.rs"
+name = "corpus_recipes_round_trip"
+
+[[invariant]]
+id = "SCH-1.fixtures-round-trip"
+statement = "Ember Hill, goose-solo-draft, goose-solo and the Night Library parse into the stored types, validate and round-trip with stable hashes"
+source = "build-plan.md 5.2 SCH-1; design/engine-flexibility.md Appendix A; design/walkthrough-goose.md"
+test = "crates/schema/tests/recipe.rs"
+name = "fixtures_parse_into_the_stored_types_and_round_trip"
+
+[[invariant]]
+id = "SCH-1.same-bytes-every-thread"
+statement = "The same draft gets the same stored bytes and hashes on every thread"
+source = "build-plan.md 2 E1"
+test = "crates/schema/tests/recipe.rs"
+name = "the_same_draft_gets_the_same_bytes_on_every_thread"
+
+[[invariant]]
+id = "SCH-1.rejects-dims"
+statement = "A recipe with a dims field is rejected"
+source = "build-plan.md 2 E9, 5.2 SCH-1"
+test = "crates/schema/tests/recipe.rs"
+name = "rejects_a_dims_field"
+
+[[invariant]]
+id = "SCH-1.rejects-undeclared-keys"
+statement = "A key the schema doesn't declare is rejected wherever it appears"
+source = "build-plan.md 3.1; adr/002-recipe-v1.md"
+test = "crates/schema/tests/recipe.rs"
+name = "rejects_undeclared_keys"
+
+[[invariant]]
+id = "SCH-1.3d-round-trip"
+statement = "A heightfield and char3d recipe round-trips with stable hashes and no dims"
+source = "build-plan.md 2 E9"
+test = "crates/schema/tests/recipe.rs"
+name = "a_3d_recipe_round_trips_with_stable_hashes"
+
+[[invariant]]
+id = "SCH-1.draft-conditions"
+statement = "A condition written as text in a draft is stored as its tree"
+source = "spec/rules.md 2; spec/things-and-players.md 7"
+test = "crates/schema/tests/recipe.rs"
+name = "draft_conditions_are_stored_as_trees"
+
+[[invariant]]
+id = "SCH-1.draft-selectors"
+statement = "A selector written as text in a draft is stored as an object"
+source = "spec/things-and-players.md 7; adr/002-recipe-v1.md"
+test = "crates/schema/tests/recipe.rs"
+name = "draft_selectors_are_stored_as_objects"
+
+[[invariant]]
+id = "SCH-1.no-expression-strings"
+statement = "No stored string holds an expression or a path"
+source = "spec/things-and-players.md 7; adr/002-recipe-v1.md"
+test = "crates/schema/tests/recipe.rs"
+name = "no_stored_string_holds_an_expression_or_a_path"
+
+[[invariant]]
+id = "SCH-1.generated-ids"
+statement = "Nested ids the model leaves out are generated from the element kind"
+source = "spec/things-and-players.md 7.2"
+test = "crates/schema/tests/recipe.rs"
+name = "nested_ids_are_generated_from_the_element_kind"
+
+[[invariant]]
+id = "SCH-1.generated-ids-dedupe"
+statement = "Generated ids are deduplicated with -2, -3 and cut to the id grammar"
+source = "spec/things-and-players.md 7.2"
+test = "crates/schema/tests/recipe.rs"
+name = "generated_ids_are_deduplicated_and_cut_to_the_grammar"
+
+[[invariant]]
+id = "SCH-1.model-written-ids"
+statement = "Top-level blocks, states, graph nodes, teams, choose options and palette entries need a model-written id"
+source = "spec/things-and-players.md 7.2"
+test = "crates/schema/tests/recipe.rs"
+name = "model_written_ids_are_required"
+
+[[invariant]]
+id = "SCH-1.id-grammar"
+statement = "Ids follow ^[a-z][a-z0-9-]{0,31}$ or mod:, and reserved words are refused"
+source = "spec/things-and-players.md 7.2; adr/002-recipe-v1.md"
+test = "crates/schema/tests/recipe.rs"
+name = "ids_follow_the_grammar_and_the_reserved_words"
+
+[[invariant]]
+id = "SCH-1.ranks-written-order"
+statement = "Ranks are allocated in written order in a first draft and are unique"
+source = "spec/things-and-players.md 7.2"
+test = "crates/schema/tests/recipe.rs"
+name = "ranks_are_allocated_in_written_order_and_unique"
+
+[[invariant]]
+id = "SCH-1.equal-ranks"
+statement = "Two elements of one ranked collection with equal ranks are rejected"
+source = "spec/things-and-players.md 7.2"
+test = "crates/schema/tests/recipe.rs"
+name = "equal_ranks_are_rejected"
+
+[[invariant]]
+id = "SCH-1.written-order-irrelevant"
+statement = "Reordering a stored recipe's collections never changes its stored form"
+source = "spec/things-and-players.md 7.2; build-plan.md 2 E1"
+test = "crates/schema/tests/recipe.rs"
+name = "written_order_never_changes_the_stored_form"
+
+[[invariant]]
+id = "SCH-1.rank-room"
+statement = "Rank allocation always finds a rank between two neighbours"
+source = "adr/002-recipe-v1.md"
+test = "crates/schema/tests/recipe.rs"
+name = "rank_allocation_always_finds_room_between_two_neighbours"
+
+[[invariant]]
+id = "SCH-1.literal-text"
+statement = "Literal text in a draft moves into the text table as <owner>-<field>, reusing an equal string"
+source = "spec/things-and-players.md 7"
+test = "crates/schema/tests/recipe.rs"
+name = "literal_text_moves_into_the_text_table"
+
+[[invariant]]
+id = "SCH-1.range-scalar"
+statement = "A range accepts one number and stores it as a pair"
+source = "spec/things-and-players.md 7"
+test = "crates/schema/tests/recipe.rs"
+name = "a_range_accepts_one_number_and_stores_a_pair"
+
+[[invariant]]
+id = "SCH-1.value-sets"
+statement = "Value sets are stored sorted and unique"
+source = "adr/002-recipe-v1.md"
+test = "crates/schema/tests/recipe.rs"
+name = "value_sets_are_sorted_and_unique"
+
+[[invariant]]
+id = "SCH-1.layout-provenance"
+statement = "Layout provenance and start placements are stored as written"
+source = "build-plan.md 3.1; adr/002-recipe-v1.md"
+test = "crates/schema/tests/recipe.rs"
+name = "layout_provenance_and_start_placements_are_stored"
+
+[[invariant]]
+id = "SCH-1.cell-on-tiles"
+statement = "A cell placement is valid only on a tile space"
+source = "spec/things-and-players.md 7"
+test = "crates/schema/tests/recipe.rs"
+name = "cell_is_valid_only_on_a_tile_space"
+
+[[invariant]]
+id = "SCH-1.stat-owners"
+statement = "A stat's owner is one of the five owner objects"
+source = "adr/002-recipe-v1.md; spec/things-and-players.md 7"
+test = "crates/schema/tests/recipe.rs"
+name = "stat_owner_kinds_are_the_five_objects"
+
+[[invariant]]
+id = "SCH-1.template-count"
+statement = "A template thing declares a count"
+source = "spec/things-and-players.md 7"
+test = "crates/schema/tests/recipe.rs"
+name = "templates_declare_a_count"
+
+[[invariant]]
+id = "SCH-1.seats"
+statement = "Seats in a recipe are p1 to p4"
+source = "spec/things-and-players.md 7"
+test = "crates/schema/tests/recipe.rs"
+name = "seats_are_p1_to_p4_in_a_recipe"
+
+[[invariant]]
+id = "SCH-1.slots-graphs-shapes"
+statement = "Thing.slots is a list of overrides, choose controls and panels name a graph, as slots-and-graphs.md 11 adopts"
+source = "spec/slots-and-graphs.md 11"
+test = "crates/schema/tests/recipe.rs"
+name = "slots_and_graphs_have_the_adopted_shapes"
+
+[[invariant]]
+id = "SCH-1.world-pack"
+statement = "A pinned world pack round-trips and storing it again changes nothing"
+source = "adr/002-recipe-v1.md"
+test = "crates/schema/tests/recipe.rs"
+name = "a_pinned_world_pack_round_trips"
+
+[[invariant]]
+id = "SCH-1.viewer-in-view"
+statement = "The viewer selector is valid only in the view"
+source = "spec/things-and-players.md 7"
+test = "crates/schema/tests/recipe.rs"
+name = "viewer_is_valid_only_in_the_view"
+
+[[invariant]]
+id = "SCH-1.rules-md-examples"
+statement = "Every rules.md 2.2 example parses to the tree shown and prints back canonically"
+source = "spec/rules.md 2.2; build-plan.md 5.2 SCH-1"
+test = "crates/schema/tests/conditions.rs"
+name = "every_rules_md_example_parses_to_the_tree_shown"
+
+[[invariant]]
+id = "SCH-1.stored-tree-kept"
+statement = "A condition stored as a tree is kept as written"
+source = "spec/rules.md 2"
+test = "crates/schema/tests/conditions.rs"
+name = "a_stored_tree_is_kept_as_written"
+
+[[invariant]]
+id = "SCH-1.precedence"
+statement = "Operators bind as the rules.md grammar says"
+source = "spec/rules.md 2.1"
+test = "crates/schema/tests/conditions.rs"
+name = "operators_bind_as_the_grammar_says"
+
+[[invariant]]
+id = "SCH-1.hyphen-names"
+statement = "Names with hyphens and digits are one name"
+source = "spec/rules.md 2.1"
+test = "crates/schema/tests/conditions.rs"
+name = "names_with_hyphens_and_digits_are_one_name"
+
+[[invariant]]
+id = "SCH-1.named-arguments"
+statement = "Named arguments resolve like positional ones"
+source = "spec/rules.md 2.1"
+test = "crates/schema/tests/conditions.rs"
+name = "named_arguments_resolve_like_positional_ones"
+
+[[invariant]]
+id = "SCH-1.rejects-malformed"
+statement = "Malformed and mistyped condition text is rejected"
+source = "spec/rules.md 2.1"
+test = "crates/schema/tests/conditions.rs"
+name = "rejects_malformed_and_mistyped_text"
+
+[[invariant]]
+id = "SCH-1.text-round-trip"
+statement = "Condition trees round-trip through text"
+source = "build-plan.md 5.2 SCH-1; spec/rules.md 2"
+test = "crates/schema/tests/conditions.rs"
+name = "trees_round_trip_through_text"
+
+[[invariant]]
+id = "SCH-1.choose-option-match"
+statement = "A choose option is read through a match"
+source = "spec/rules.md 2; spec/slots-and-graphs.md 11"
+test = "crates/schema/tests/conditions.rs"
+name = "a_choose_option_is_read_through_a_match"
+
+[[invariant]]
+id = "SCH-1.code-option"
+statement = "A code option is compared with a code literal"
+source = "spec/rules.md 2"
+test = "crates/schema/tests/conditions.rs"
+name = "a_code_option_is_compared_with_a_code_literal"
+
+[[invariant]]
+id = "SCH-1.caps"
+statement = "Conditions are capped at twelve levels and 64 nodes"
+source = "spec/rules.md 2.1"
+test = "crates/schema/tests/conditions.rs"
+name = "conditions_are_capped_at_twelve_levels_and_64_nodes"
+
+[[invariant]]
+id = "SCH-1.stat-owner-resolves"
+statement = "A stat read resolves its owner at validation"
+source = "spec/rules.md 2"
+test = "crates/schema/tests/conditions.rs"
+name = "a_stat_read_resolves_its_owner_at_validation"
+
+[[invariant]]
+id = "SCH-1.priority-range"
+statement = "A rule priority at each boundary of Range(-10, 10, 1) validates and one past it is out of domain at its path"
+source = "build-plan.md 2 E2"
+test = "crates/schema/tests/domains.rs"
+name = "rule_priority_is_a_range"
+
+[[invariant]]
+id = "SCH-1.capacity-range"
+statement = "A Slots capacity at each boundary of Range(1, 16, 1) validates and one past it is out of domain at its path"
+source = "build-plan.md 2 E2; spec/slots-and-graphs.md 11"
+test = "crates/schema/tests/domains.rs"
+name = "slot_capacity_is_a_range"
+
+[[invariant]]
+id = "SCH-1.edge-after-range"
+statement = "A graph edge's after at each boundary of Range(0, 600, 0.5) validates and one past it is out of domain at its path"
+source = "build-plan.md 2 E2; spec/slots-and-graphs.md 11"
+test = "crates/schema/tests/domains.rs"
+name = "edge_after_is_a_range_in_half_seconds"
+
+[[invariant]]
+id = "SCH-1.enum-domain"
+statement = "An out-of-domain enum value is an error naming the field"
+source = "build-plan.md 2 E2"
+test = "crates/schema/tests/domains.rs"
+name = "an_out_of_domain_enum_names_the_field"
+
+[[invariant]]
+id = "SCH-1.spec-ids"
+statement = "Space kinds, modes and sides are the specs' ids"
+source = "spec/things-and-players.md 7; adr/002-recipe-v1.md"
+test = "crates/schema/tests/domains.rs"
+name = "space_kinds_modes_and_sides_are_the_spec_ids"
+
+[[invariant]]
+id = "SCH-1.unknown-mode"
+statement = "An unknown mode or space kind is refused"
+source = "adr/002-recipe-v1.md"
+test = "crates/schema/tests/domains.rs"
+name = "an_unknown_mode_or_space_kind_is_refused"
+
+[[invariant]]
+id = "SCH-1.never-cfg-gated"
+statement = "No schema type is cfg-gated"
+source = "build-plan.md 2 A7"
+test = "crates/schema/tests/domains.rs"
+name = "schema_types_are_never_cfg_gated"
+
+[[invariant]]
+id = "SCH-1.explicit-discriminants"
+statement = "Every fieldless stored enum has explicit discriminants"
+source = "build-plan.md 2 A7; adr/002-recipe-v1.md"
+test = "crates/schema/tests/domains.rs"
+name = "every_fieldless_enum_has_explicit_discriminants"
+
+[[invariant]]
+id = "SCH-1.discriminants-round-trip"
+statement = "Stored enums round-trip by name and by number"
+source = "build-plan.md 2 A7"
+test = "crates/schema/tests/domains.rs"
+name = "stored_discriminants_round_trip_by_name_and_number"
+
+[[invariant]]
+id = "SCH-1.rename-hashes"
+statement = "Renaming any id leaves every step's hash64 of a replayed tape unchanged and changes simHash"
+source = "build-plan.md 5.2 SCH-1"
+test = "crates/schema/tests/rename.rs"
+name = "a_rename_keeps_every_step_hash_and_changes_sim_hash"
+
+[[invariant]]
+id = "SCH-1.rename-ranks"
+statement = "A rename never changes a rank"
+source = "spec/things-and-players.md 7.2"
+test = "crates/schema/tests/rename.rs"
+name = "a_rename_never_changes_a_rank"
+
+[[invariant]]
+id = "SCH-1.s14"
+statement = "Renaming every Slots block and combine rule moves nothing"
+source = "spec/slots-and-graphs.md 12 S14"
+test = "crates/schema/tests/rename.rs"
+name = "renaming_every_slots_block_and_combine_rule_moves_nothing"
+
+[[invariant]]
+id = "SCH-1.r11"
+statement = "Renaming every graph node and edge moves nothing"
+source = "spec/slots-and-graphs.md 12 R11"
+test = "crates/schema/tests/rename.rs"
+name = "renaming_every_node_and_edge_moves_nothing"
+
+[[invariant]]
+id = "SCH-1.goose-renames"
+statement = "Renaming states, rules and stats in the goose game moves nothing"
+source = "build-plan.md 5.2 SCH-1; design/walkthrough-goose.md"
+test = "crates/schema/tests/rename.rs"
+name = "renaming_states_and_rules_in_the_goose_game_moves_nothing"
