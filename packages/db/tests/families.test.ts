@@ -1,0 +1,700 @@
+// DAT-1: the schema of eng 9.1 and live-play.md 3.2 under row-level security, read straight from
+// Postgres. The checks use their own SQL through `pg` and share nothing with the package's
+// queries; only `migrations` and `withFamily` come from the package under test.
+
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type * as Db from "../src/index.ts";
+
+const adminUrl = process.env["DATABASE_URL"] ?? "postgres://wishbox:wishbox@127.0.0.1:8473/wishbox";
+
+const familyTables = [
+    "children",
+    "games",
+    "versions",
+    "turns",
+    "shares",
+    "deletion_requests",
+    "play_cards",
+    "friend_invites",
+    "blocks",
+] as const;
+
+// live-play.md 3.2: link tables carry ids, states, times and fixed-list reasons only.
+const linkColumns: Readonly<Record<string, readonly string[]>> = {
+    friendships: [
+        "id",
+        "child_a",
+        "family_a",
+        "child_b",
+        "family_b",
+        "state",
+        "approved_a_by",
+        "approved_a_at",
+        "approved_b_by",
+        "approved_b_at",
+        "ended_at",
+        "ended_reason",
+        "created_at",
+    ],
+    friend_reports: [
+        "id",
+        "reporter_family",
+        "reporter_child",
+        "subject_family",
+        "subject_child",
+        "session_id",
+        "reason",
+        "guardian_note_enc",
+        "state",
+        "decision",
+        "moderator",
+        "created_at",
+        "closed_at",
+    ],
+    sessions: [
+        "id",
+        "room_id",
+        "game_version_id",
+        "engine_build",
+        "input_delay_steps",
+        "confirm_deadline_steps",
+        "started_at",
+        "ended_at",
+        "end_reason",
+    ],
+    session_seats: ["session_id", "seat", "family_id", "child_id", "friendship_id", "result"],
+};
+const linkTables = Object.keys(linkColumns);
+
+const singleFamily = /\bfamily_id\b[\s\S]*current_setting\('app\.family'/;
+const appFamily = /current_setting\('app\.family'/;
+
+interface Column {
+    name: string;
+    nullable: boolean;
+    hasDefault: boolean;
+    dataType: string;
+    udt: string;
+}
+
+interface Policy {
+    table: string;
+    name: string;
+    permissive: string;
+    cmd: string;
+    qual: string | null;
+    check: string | null;
+}
+
+type Row = Record<string, unknown>;
+
+const tag = randomUUID().replaceAll("-", "").slice(0, 12);
+const database = `wbx_dat1_${tag}`;
+const probe = `wbx_dat1_probe_${tag}`;
+const probePassword = randomUUID();
+
+let admin: pg.Client;
+let owner: pg.Client;
+let reader: pg.Client;
+let pkg: typeof Db;
+
+const families = { a: randomUUID(), b: randomUUID(), c: randomUUID() };
+type Family = keyof typeof families;
+const seeded = new Map<string, Map<Family, Row[]>>();
+
+function urlFor(user: string, password: string, name: string): string {
+    const url = new URL(adminUrl);
+    url.username = user;
+    url.password = password;
+    url.pathname = `/${name}`;
+    return url.toString();
+}
+
+async function columnsOf(table: string): Promise<Column[]> {
+    const result = await owner.query<{
+        column_name: string;
+        is_nullable: string;
+        column_default: string | null;
+        is_identity: string;
+        is_generated: string;
+        data_type: string;
+        udt_name: string;
+    }>(
+        `select column_name, is_nullable, column_default, is_identity, is_generated, data_type, udt_name
+           from information_schema.columns
+          where table_schema = 'public' and table_name = $1
+          order by ordinal_position`,
+        [table],
+    );
+    return result.rows.map((c) => ({
+        name: c.column_name,
+        nullable: c.is_nullable === "YES",
+        hasDefault:
+            c.column_default !== null || c.is_identity === "YES" || c.is_generated !== "NEVER",
+        dataType: c.data_type,
+        udt: c.udt_name,
+    }));
+}
+
+async function foreignKeys(table: string): Promise<Map<string, string>> {
+    const result = await owner.query<{ column: string; target: string }>(
+        `select a.attname as column, target.relname as target
+           from pg_constraint c
+           join pg_class source on source.oid = c.conrelid
+           join pg_class target on target.oid = c.confrelid
+           join lateral unnest(c.conkey) as k(attnum) on true
+           join pg_attribute a on a.attrelid = source.oid and a.attnum = k.attnum
+          where c.contype = 'f' and source.relname = $1
+            and source.relnamespace = 'public'::regnamespace`,
+        [table],
+    );
+    return new Map(result.rows.map((r) => [r.column, r.target]));
+}
+
+async function filler(column: Column): Promise<string> {
+    if (column.dataType === "USER-DEFINED") {
+        const labels = await owner.query<{ enumlabel: string }>(
+            `select e.enumlabel from pg_enum e join pg_type t on t.oid = e.enumtypid
+              where t.typname = $1 order by e.enumsortorder limit 1`,
+            [column.udt],
+        );
+        const label = labels.rows[0]?.enumlabel;
+        if (label !== undefined) {
+            return label;
+        }
+    }
+    switch (column.udt) {
+        case "uuid":
+            return randomUUID();
+        case "int2":
+        case "int4":
+        case "int8":
+        case "numeric":
+        case "float4":
+        case "float8":
+            return "0";
+        case "bool":
+            return "false";
+        case "json":
+        case "jsonb":
+            return "{}";
+        case "timestamptz":
+        case "timestamp":
+        case "date":
+            return new Date().toISOString();
+        case "bytea":
+            return "\\x00";
+        default:
+            return column.dataType === "ARRAY" ? "{}" : `seed-${randomUUID()}`;
+    }
+}
+
+// Inserts one row as the database owner, which RLS doesn't apply to. Columns the specs name are
+// given; any other required column is filled from its type, or from this family's seeded row of
+// the table it references.
+async function seed(table: string, family: Family, given: Row): Promise<Row> {
+    const columns = await columnsOf(table);
+    if (columns.length === 0) {
+        throw new Error(`table ${table} does not exist`);
+    }
+    const keys = await foreignKeys(table);
+    const values: Row = {};
+    for (const column of columns) {
+        if (column.name in given) {
+            values[column.name] = given[column.name];
+            continue;
+        }
+        if (column.nullable || column.hasDefault) {
+            continue;
+        }
+        const target = keys.get(column.name);
+        if (target !== undefined) {
+            const parent = seeded.get(target)?.get(family)?.[0];
+            if (parent === undefined) {
+                throw new Error(`${table}.${column.name} needs a seeded ${target} row`);
+            }
+            values[column.name] = target === "families" ? families[family] : parent["id"];
+            continue;
+        }
+        values[column.name] = await filler(column);
+    }
+    const names = Object.keys(values);
+    const result = await owner.query<Row>(
+        `insert into ${table} (${names.join(", ")})
+         values (${names.map((_, i) => `$${String(i + 1)}`).join(", ")}) returning *`,
+        names.map((n) => values[n]),
+    );
+    const row = result.rows[0];
+    if (row === undefined) {
+        throw new Error(`insert into ${table} returned nothing`);
+    }
+    const byFamily = seeded.get(table) ?? new Map<Family, Row[]>();
+    byFamily.set(family, [...(byFamily.get(family) ?? []), row]);
+    seeded.set(table, byFamily);
+    return row;
+}
+
+function only(table: string, family: Family): Row {
+    const row = seeded.get(table)?.get(family)?.[0];
+    if (row === undefined) {
+        throw new Error(`no seeded ${table} row for family ${family}`);
+    }
+    return row;
+}
+
+async function asFamily(family: Family, text: string, params: unknown[] = []): Promise<Row[]> {
+    await reader.query("begin");
+    try {
+        await reader.query("select set_config('app.family', $1, true)", [families[family]]);
+        const result = await reader.query<Row>(text, params);
+        return result.rows;
+    } finally {
+        await reader.query("rollback");
+    }
+}
+
+async function seedAll(): Promise<void> {
+    for (const family of ["a", "b", "c"] as const) {
+        await seed("families", family, { id: families[family] });
+        await seed("children", family, { family_id: families[family] });
+        const child = only("children", family)["id"];
+        await seed("games", family, { family_id: families[family], child_id: child });
+        const game = only("games", family)["id"];
+        await seed("versions", family, { family_id: families[family], game_id: game, n: "1" });
+        const version = only("versions", family)["id"];
+        await seed("turns", family, {
+            family_id: families[family],
+            child_id: child,
+            game_id: game,
+            request_id: randomUUID(),
+        });
+        await seed("shares", family, { family_id: families[family], version_id: version });
+        await seed("deletion_requests", family, { family_id: families[family] });
+        await seed("play_cards", family, { family_id: families[family], child_id: child });
+        await seed("friend_invites", family, {
+            family_id: families[family],
+            child_id: child,
+            code_hash: randomUUID(),
+        });
+    }
+    const child = (f: Family): unknown => only("children", f)["id"];
+    await seed("blocks", "a", {
+        family_id: families.a,
+        child_id: child("a"),
+        blocked_child_id: child("c"),
+    });
+    await seed("blocks", "b", {
+        family_id: families.b,
+        child_id: child("b"),
+        blocked_child_id: child("c"),
+    });
+    await seed("blocks", "c", {
+        family_id: families.c,
+        child_id: child("c"),
+        blocked_child_id: child("a"),
+    });
+
+    const friendship = async (x: Family, y: Family, state: string): Promise<Row> =>
+        seed("friendships", x, {
+            child_a: child(x),
+            family_a: families[x],
+            child_b: child(y),
+            family_b: families[y],
+            state,
+            ...(state === "ended"
+                ? { ended_at: new Date().toISOString(), ended_reason: "revoked" }
+                : {}),
+        });
+    const ab = await friendship("a", "b", "active");
+    const bc = await friendship("b", "c", "active");
+    await friendship("a", "c", "ended");
+
+    const room = async (x: Family, y: Family, link: Row): Promise<void> => {
+        const session = await seed("sessions", x, {
+            game_version_id: only("versions", x)["id"],
+            started_at: new Date().toISOString(),
+        });
+        await seed("session_seats", x, {
+            session_id: session["id"],
+            seat: "0",
+            family_id: families[x],
+            child_id: child(x),
+        });
+        await seed("session_seats", y, {
+            session_id: session["id"],
+            seat: "1",
+            family_id: families[y],
+            child_id: child(y),
+            friendship_id: link["id"],
+        });
+    };
+    await room("a", "b", ab);
+    await room("b", "c", bc);
+
+    await seed("friend_reports", "a", {
+        reporter_family: families.a,
+        reporter_child: child("a"),
+        subject_family: families.b,
+        subject_child: child("b"),
+    });
+    await seed("friend_reports", "b", {
+        reporter_family: families.b,
+        reporter_child: child("b"),
+        subject_family: families.c,
+        subject_child: child("c"),
+    });
+}
+
+beforeAll(async () => {
+    admin = new pg.Client({ connectionString: adminUrl });
+    await admin.connect();
+    await admin.query(`create database ${database}`);
+    await admin.query(
+        `create role ${probe} login nosuperuser nobypassrls password '${probePassword}'`,
+    );
+
+    const adminUser = new URL(adminUrl);
+    owner = new pg.Client({
+        connectionString: urlFor(
+            decodeURIComponent(adminUser.username),
+            decodeURIComponent(adminUser.password),
+            database,
+        ),
+    });
+    await owner.connect();
+
+    process.env["DATABASE_URL"] = urlFor(probe, probePassword, database);
+    pkg = await import("../src/index.ts");
+    for (const migration of pkg.migrations) {
+        await owner.query(migration.sql);
+    }
+    await owner.query(`grant usage on schema public to ${probe}`);
+    await owner.query(
+        `grant select, insert, update, delete on all tables in schema public to ${probe}`,
+    );
+
+    reader = new pg.Client({ connectionString: urlFor(probe, probePassword, database) });
+    await reader.connect();
+}, 60_000);
+
+afterAll(async () => {
+    await reader.end();
+    await owner.end();
+    await admin.query(`drop database if exists ${database} with (force)`);
+    await admin.query(`drop role if exists ${probe}`);
+    await admin.end();
+}, 60_000);
+
+describe("expand and contract migrations", () => {
+    it("lists the migrations once each, in order", () => {
+        const ids = pkg.migrations.map((m) => m.id);
+        expect(ids.length).toBeGreaterThan(0);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect([...ids].sort()).toEqual(ids);
+    });
+
+    it("never renames or retypes in place", () => {
+        for (const migration of pkg.migrations) {
+            const sql = migration.sql.replace(/--[^\n]*/g, "");
+            expect(sql, migration.id).not.toMatch(/\brename\b/i);
+            expect(sql, migration.id).not.toMatch(
+                /\balter\s+column\s+\S+\s+(set\s+data\s+)?type\b/i,
+            );
+        }
+    });
+
+    it("creates every table eng 9.1 and live-play.md 3.2 name", async () => {
+        const result = await owner.query<{ relname: string }>(
+            `select relname from pg_class
+              where relnamespace = 'public'::regnamespace and relkind in ('r', 'p')`,
+        );
+        const tables = result.rows.map((r) => r.relname);
+        for (const table of [
+            "families",
+            ...familyTables,
+            ...linkTables,
+            "reviews",
+            "look_reviews",
+            "jobs",
+        ]) {
+            expect(tables, table).toContain(table);
+        }
+    });
+});
+
+describe("introspection (live-play.md 3.2)", () => {
+    async function rlsTables(): Promise<Map<string, boolean>> {
+        const result = await owner.query<{ relname: string; relrowsecurity: boolean }>(
+            `select relname, relrowsecurity from pg_class
+              where relnamespace = 'public'::regnamespace and relkind in ('r', 'p')`,
+        );
+        return new Map(result.rows.map((r) => [r.relname, r.relrowsecurity]));
+    }
+
+    async function policies(): Promise<Policy[]> {
+        const result = await owner.query<{
+            tablename: string;
+            policyname: string;
+            permissive: string;
+            cmd: string;
+            qual: string | null;
+            with_check: string | null;
+        }>(
+            `select tablename, policyname, permissive, cmd, qual, with_check
+               from pg_policies where schemaname = 'public'`,
+        );
+        return result.rows.map((p) => ({
+            table: p.tablename,
+            name: p.policyname,
+            permissive: p.permissive,
+            cmd: p.cmd,
+            qual: p.qual,
+            check: p.with_check,
+        }));
+    }
+
+    async function tablesWithColumn(test: (name: string) => boolean): Promise<Set<string>> {
+        const result = await owner.query<{ table_name: string; column_name: string }>(
+            `select c.table_name, c.column_name from information_schema.columns c
+               join information_schema.tables t
+                 on t.table_schema = c.table_schema and t.table_name = c.table_name
+              where c.table_schema = 'public' and t.table_type = 'BASE TABLE'`,
+        );
+        return new Set(result.rows.filter((r) => test(r.column_name)).map((r) => r.table_name));
+    }
+
+    function isSingleFamily(policy: Policy): boolean {
+        const check = policy.check ?? policy.qual;
+        return (
+            policy.cmd === "ALL" &&
+            policy.permissive === "PERMISSIVE" &&
+            policy.qual !== null &&
+            singleFamily.test(policy.qual) &&
+            !/\bselect\b/i.test(policy.qual) &&
+            check !== null &&
+            singleFamily.test(check) &&
+            !/\bselect\b/i.test(check)
+        );
+    }
+
+    it("every family table has the single-family policy and play_cards alone has a friend-read policy", async () => {
+        const rls = await rlsTables();
+        const all = await policies();
+        const withFamilyId = await tablesWithColumn((c) => c === "family_id");
+        const tables = new Set(
+            [...familyTables, ...withFamilyId].filter((t) => !linkTables.includes(t)),
+        );
+        for (const table of tables) {
+            expect(rls.get(table), `${table} has RLS enabled`).toBe(true);
+            const own = all.filter((p) => p.table === table);
+            const single = own.filter(isSingleFamily);
+            expect(single, `${table} has one single-family policy`).toHaveLength(1);
+            const extra = own.filter((p) => !isSingleFamily(p));
+            if (table === "play_cards") {
+                expect(extra, "play_cards has one friend-read policy").toHaveLength(1);
+                const friendRead = extra[0];
+                expect(friendRead?.cmd).toBe("SELECT");
+                expect(friendRead?.qual ?? "").toMatch(/\bfriendships\b/);
+                expect(friendRead?.qual ?? "").toMatch(appFamily);
+            } else {
+                expect(extra, `${table} has no policy beyond the single-family one`).toEqual([]);
+            }
+        }
+    });
+
+    it("every table holding another family's id is a named link table with the two-family policy", async () => {
+        const rls = await rlsTables();
+        const all = await policies();
+        const crossFamily = await tablesWithColumn(
+            (c) => c !== "family_id" && /(^family_|_family$)/.test(c),
+        );
+        for (const table of crossFamily) {
+            expect(linkTables, `${table} is on the link list`).toContain(table);
+        }
+        for (const table of linkTables) {
+            expect(rls.get(table), `${table} has RLS enabled`).toBe(true);
+            const own = all.filter((p) => p.table === table);
+            expect(own.length, `${table} has a policy`).toBeGreaterThan(0);
+            for (const policy of own) {
+                expect(policy.qual ?? policy.check ?? "", `${table}.${policy.name}`).toMatch(
+                    appFamily,
+                );
+            }
+        }
+    });
+
+    it("link tables have no column outside their allowed list", async () => {
+        for (const table of linkTables) {
+            const columns = (await columnsOf(table)).map((c) => c.name);
+            expect(columns.length, `${table} exists`).toBeGreaterThan(0);
+            for (const column of columns) {
+                expect(linkColumns[table], `${table}.${column}`).toContain(column);
+            }
+        }
+    });
+});
+
+describe("with three families seeded", () => {
+    beforeAll(seedAll, 60_000);
+
+    describe("cross-family reads (eng 9.1, live-play.md 3.2)", () => {
+        it("a family reads only its own rows from every family table", async () => {
+            for (const family of ["a", "b", "c"] as const) {
+                const rows = await asFamily(family, "select id from families");
+                expect(
+                    rows.map((r) => r["id"]),
+                    `families as ${family}`,
+                ).toEqual([families[family]]);
+                for (const table of familyTables.filter((t) => t !== "play_cards")) {
+                    const read = await asFamily(family, `select family_id from ${table}`);
+                    const mine = seeded.get(table)?.get(family) ?? [];
+                    expect(read.length, `${table} as ${family}`).toBe(mine.length);
+                    for (const row of read) {
+                        expect(row["family_id"], `${table} as ${family}`).toBe(families[family]);
+                    }
+                }
+            }
+        });
+
+        it("play_cards returns a friend's card only under an active friendship", async () => {
+            const card = (f: Family): unknown => only("play_cards", f)["child_id"];
+            const read = async (f: Family): Promise<unknown[]> =>
+                (await asFamily(f, "select child_id from play_cards")).map((r) => r["child_id"]);
+            expect(new Set(await read("a"))).toEqual(new Set([card("a"), card("b")]));
+            expect(new Set(await read("b"))).toEqual(new Set([card("a"), card("b"), card("c")]));
+            expect(new Set(await read("c"))).toEqual(new Set([card("b"), card("c")]));
+        });
+
+        it("link tables return only rows naming the current family", async () => {
+            for (const family of ["a", "b", "c"] as const) {
+                const id = families[family];
+                const friendships = await asFamily(
+                    family,
+                    "select family_a, family_b from friendships",
+                );
+                const expected = [...(seeded.get("friendships")?.values() ?? [])]
+                    .flat()
+                    .filter((r) => r["family_a"] === id || r["family_b"] === id);
+                expect(friendships.length, `friendships as ${family}`).toBe(expected.length);
+                for (const row of friendships) {
+                    expect(
+                        [row["family_a"], row["family_b"]],
+                        `friendships as ${family}`,
+                    ).toContain(id);
+                }
+
+                const reports = await asFamily(
+                    family,
+                    "select reporter_family from friend_reports",
+                );
+                const filed = seeded.get("friend_reports")?.get(family) ?? [];
+                expect(reports.length, `friend_reports as ${family}`).toBe(filed.length);
+                for (const row of reports) {
+                    expect(row["reporter_family"], `friend_reports as ${family}`).toBe(id);
+                }
+
+                const seats = [...(seeded.get("session_seats")?.values() ?? [])].flat();
+                const mySessions = new Set(
+                    seats.filter((s) => s["family_id"] === id).map((s) => s["session_id"]),
+                );
+                const sessions = await asFamily(family, "select id from sessions");
+                expect(new Set(sessions.map((r) => r["id"])), `sessions as ${family}`).toEqual(
+                    mySessions,
+                );
+                const seatRows = await asFamily(
+                    family,
+                    "select session_id, seat from session_seats",
+                );
+                const expectedSeats = seats.filter((s) => mySessions.has(s["session_id"]));
+                expect(seatRows.length, `session_seats as ${family}`).toBe(expectedSeats.length);
+                for (const row of seatRows) {
+                    expect(mySessions.has(row["session_id"]), `session_seats as ${family}`).toBe(
+                        true,
+                    );
+                }
+            }
+        });
+
+        it("the subject of a report can't read it", async () => {
+            const reports = await asFamily("b", "select subject_family from friend_reports");
+            for (const row of reports) {
+                expect(row["subject_family"]).not.toBe(families.b);
+            }
+            expect(await asFamily("c", "select id from friend_reports")).toEqual([]);
+        });
+
+        it("a family can't write a row into another family or touch another family's rows", async () => {
+            const touched = await asFamily(
+                "a",
+                "update games set family_id = family_id where family_id = $1 returning id",
+                [families.b],
+            );
+            expect(touched).toEqual([]);
+            await expect(
+                asFamily("a", "update games set family_id = $1 where family_id = $2", [
+                    families.b,
+                    families.a,
+                ]),
+            ).rejects.toMatchObject({ code: "42501" });
+        });
+
+        it("reads nothing from a family table when no family is set", async () => {
+            await reader.query("begin");
+            const outcome: unknown = await reader.query<Row>("select id from games").then(
+                (result) => result.rows,
+                (error: unknown) => error,
+            );
+            await reader.query("rollback");
+            expect(
+                outcome instanceof Error || (Array.isArray(outcome) && outcome.length === 0),
+            ).toBe(true);
+        });
+    });
+
+    describe("withFamily", () => {
+        it("runs the callback in a transaction with app.family set to the family", async () => {
+            const result = await pkg.withFamily(families.b, (tx) =>
+                tx.execute("select current_setting('app.family') as family, family_id from games"),
+            );
+            expect(result.rows.length).toBe(1);
+            for (const row of result.rows) {
+                expect(row["family"]).toBe(families.b);
+                expect(row["family_id"]).toBe(families.b);
+            }
+        });
+
+        it("rolls back when the callback throws", async () => {
+            const before = await owner.query("select 1 from blocks where family_id = $1", [
+                families.a,
+            ]);
+            await expect(
+                pkg.withFamily(families.a, async (tx) => {
+                    await tx.execute("delete from blocks");
+                    throw new Error("stop");
+                }),
+            ).rejects.toThrow("stop");
+            const after = await owner.query("select 1 from blocks where family_id = $1", [
+                families.a,
+            ]);
+            expect(after.rowCount).toBe(before.rowCount);
+            expect(after.rowCount).toBe(1);
+        });
+
+        // build-plan.md 6.2: the harness drops the Postgres connection mid-session.
+        it("keeps serving after Postgres drops its connections", async () => {
+            const own = await reader.query<{ pid: number }>("select pg_backend_pid() as pid");
+            await admin.query(
+                `select pg_terminate_backend(pid) from pg_stat_activity
+                  where usename = $1 and pid <> $2`,
+                [probe, own.rows[0]?.pid],
+            );
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            const result = await pkg.withFamily(families.c, (tx) =>
+                tx.execute("select family_id from games"),
+            );
+            expect(result.rows.map((row) => row["family_id"])).toEqual([families.c]);
+        });
+    });
+});

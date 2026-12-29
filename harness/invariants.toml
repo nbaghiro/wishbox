@@ -1232,3 +1232,73 @@ statement = "The won corpus recipe is reviewed Proved through the server's engin
 source = "build-plan.md 5.2 HAR-10, 3.6"
 test = "harness/flows/tests/engine.spec.ts"
 name = "reviews the won recipe as Proved through the server's engine pool"
+
+[[invariant]]
+id = "DAT-1.single-family-policy"
+statement = "Every family table has row-level security with one single-family policy on family_id and app.family, and play_cards alone adds a friend-read policy"
+source = "build-plan.md 5.2 DAT-1, eng 9.1, spec/live-play.md 3.2"
+test = "packages/db/tests/families.test.ts"
+name = "every family table has the single-family policy and play_cards alone has a friend-read policy"
+
+[[invariant]]
+id = "DAT-1.link-tables-named"
+statement = "Every table holding another family's id is on the named list of link tables, each under row-level security with a policy on app.family"
+source = "build-plan.md 5.2 DAT-1, spec/live-play.md 3.2"
+test = "packages/db/tests/families.test.ts"
+name = "every table holding another family's id is a named link table with the two-family policy"
+
+[[invariant]]
+id = "DAT-1.link-columns"
+statement = "Link tables carry no column outside their allowed list of ids, states, times and fixed-list reasons"
+source = "spec/live-play.md 3.2, 3.7"
+test = "packages/db/tests/families.test.ts"
+name = "link tables have no column outside their allowed list"
+
+[[invariant]]
+id = "DAT-1.cross-family-reads"
+statement = "A family reads only its own rows from every family table"
+source = "build-plan.md 5.2 DAT-1, eng 9.1"
+test = "packages/db/tests/families.test.ts"
+name = "a family reads only its own rows from every family table"
+
+[[invariant]]
+id = "DAT-1.play-card-friend-read"
+statement = "A family reads another family's play card only while a friendship between the two children is active"
+source = "spec/live-play.md 3.2, 3.7, 9"
+test = "packages/db/tests/families.test.ts"
+name = "play_cards returns a friend's card only under an active friendship"
+
+[[invariant]]
+id = "DAT-1.link-rows-name-family"
+statement = "Link tables return only rows naming the current family: its friendships, the reports it filed, and the sessions it has a seat in with their seats"
+source = "build-plan.md 5.2 DAT-1, spec/live-play.md 3.2"
+test = "packages/db/tests/families.test.ts"
+name = "link tables return only rows naming the current family"
+
+[[invariant]]
+id = "DAT-1.report-subject-blind"
+statement = "The family a friend report is about never reads it"
+source = "spec/live-play.md 3.2, 9"
+test = "packages/db/tests/families.test.ts"
+name = "the subject of a report can't read it"
+
+[[invariant]]
+id = "DAT-1.cross-family-writes"
+statement = "A family can't move a row into another family or change another family's rows"
+source = "eng 9.1"
+test = "packages/db/tests/families.test.ts"
+name = "a family can't write a row into another family or touch another family's rows"
+
+[[invariant]]
+id = "DAT-1.expand-contract"
+statement = "Migrations are listed once each in order and never rename or retype in place"
+source = "build-plan.md 5.2 DAT-1, monorepo.md (expand and contract)"
+test = "packages/db/tests/families.test.ts"
+name = "never renames or retypes in place"
+
+[[invariant]]
+id = "DAT-1.with-family"
+statement = "withFamily runs its callback in one transaction with app.family set to the family, sees only that family's rows and rolls back when the callback throws"
+source = "build-plan.md 5.2 DAT-1, monorepo.md @wishbox/db"
+test = "packages/db/tests/families.test.ts"
+name = "runs the callback in a transaction with app.family set to the family"
