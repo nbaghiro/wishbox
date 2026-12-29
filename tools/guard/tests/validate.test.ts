@@ -485,3 +485,388 @@ describe("pnpm validate (build-plan.md 6.10)", () => {
         }
     });
 });
+
+// HAR-10 (build-plan.md 5.2, 6.10): `--changed` limits the quick tier to the suites of what a
+// branch touched. A suite names what it covers in `paths`, git-style globs from the repo root, and
+// runs under `--changed` only when a changed file matches one; a suite with no `paths` covers the
+// whole tree and always runs. What a branch touched is its commits since it left main, then what is
+// staged, unstaged or untracked; on main itself, after a merge, it is what the merge brought in.
+const author = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+
+function commit(dir: string, message: string): void {
+    git(dir, ["add", "-A"]);
+    git(dir, [...author, "commit", "-q", "--no-verify", "-m", message]);
+}
+
+function write(dir: string, files: Record<string, string>): void {
+    for (const [path, content] of Object.entries(files)) {
+        mkdirSync(dirname(join(dir, path)), { recursive: true });
+        writeFileSync(join(dir, path), content);
+    }
+}
+
+// The error a run stops on: its message line, not the source line Node prints above it.
+function stopLine(err: string): string {
+    return (
+        err
+            .split("\n")
+            .map((line) => line.trim())
+            .find((line) => line.startsWith("Error:")) ?? ""
+    );
+}
+
+describe("pnpm validate --changed (HAR-10)", () => {
+    // A repo whose main holds the suites and a starting tree, then a README-only commit, checked
+    // out on a unit branch that has one README-only commit of its own.
+    function repo(suites: string, files: Record<string, string> = {}): string {
+        const dir = realpathSync(mkdtempSync(join(tmpdir(), "wishbox-changed-")));
+        made.push(dir);
+        write(dir, {
+            "harness/suites.toml": suites,
+            ".gitignore": "ran.log\nharness/reports/\n",
+            "README.md": "one\n",
+            ...files,
+        });
+        git(dir, ["init", "-q", "-b", "main"]);
+        commit(dir, "start");
+        write(dir, { "README.md": "two\n" });
+        commit(dir, "readme on main");
+        git(dir, ["checkout", "-q", "-b", "unit/X-1"]);
+        write(dir, { "README.md": "three\n" });
+        commit(dir, "readme on the branch");
+        return dir;
+    }
+
+    const tree = {
+        "crates/a.rs": "fn a() {}\n",
+        "Cargo.toml": "[workspace]\n",
+        "packages/a.ts": "export const a = 1;\n",
+        "docs/a.md": "a\n",
+    };
+
+    const four = [
+        suite("rust", ["quick", "commit"], 'paths = ["crates/**", "Cargo.toml"]'),
+        suite("typescript", ["quick", "commit"], 'paths = ["packages/**"]'),
+        suite("everything", ["quick", "commit"]),
+        suite("commit only", ["commit"], 'paths = ["crates/**"]'),
+    ].join("\n");
+
+    function changed(dir: string): Run {
+        return validate(dir, ["--tier", "quick", "--changed"]);
+    }
+
+    it("runs a quick suite with paths only when the branch touched one of them", () => {
+        const dir = repo(four, tree);
+        write(dir, { "packages/a.ts": "export const a = 2;\n" });
+        commit(dir, "change a package");
+        const { status, err } = changed(dir);
+        expect(status, err).toBe(0);
+        expect(ran(dir)).toEqual(["typescript", "everything"]);
+        const results = report(dir, "quick").results;
+        expect(results.map((r) => [r.suite, r.result])).toEqual([
+            ["rust", "skipped"],
+            ["typescript", "pass"],
+            ["everything", "pass"],
+        ]);
+        expect(results[0]?.note ?? "").toMatch(/chang/i);
+        expect(results[0]?.seconds).toBe(0);
+    });
+
+    it("runs every suite of the tier without --changed, paths or not", () => {
+        const dir = repo(four, tree);
+        write(dir, { "packages/a.ts": "export const a = 2;\n" });
+        commit(dir, "change a package");
+        expect(validate(dir, ["--tier", "quick"]).status).toBe(0);
+        expect(ran(dir)).toEqual(["rust", "typescript", "everything"]);
+        rmSync(join(dir, "ran.log"));
+        expect(validate(dir, ["--tier", "commit"]).status).toBe(0);
+        expect(ran(dir)).toEqual(["rust", "typescript", "everything", "commit only"]);
+    });
+
+    it("runs only the suites with no paths when the branch touched nothing they cover", () => {
+        const dir = repo(four, tree);
+        write(dir, { "docs/a.md": "b\n" });
+        commit(dir, "change a doc");
+        const { status, err } = changed(dir);
+        expect(status, err).toBe(0);
+        expect(ran(dir)).toEqual(["everything"]);
+        expect(report(dir, "quick").results.map((r) => [r.suite, r.result])).toEqual([
+            ["rust", "skipped"],
+            ["typescript", "skipped"],
+            ["everything", "pass"],
+        ]);
+    });
+
+    it("counts every commit of the branch since it left main", () => {
+        const dir = repo(four, tree);
+        write(dir, { "crates/a.rs": "fn b() {}\n" });
+        commit(dir, "change a crate");
+        write(dir, { "docs/a.md": "b\n" });
+        commit(dir, "then a doc");
+        expect(changed(dir).status).toBe(0);
+        expect(ran(dir)).toEqual(["rust", "everything"]);
+    });
+
+    it("leaves out what main changed after the branch left it", () => {
+        const dir = repo(four, tree);
+        git(dir, ["checkout", "-q", "main"]);
+        write(dir, { "crates/a.rs": "fn main_only() {}\n" });
+        commit(dir, "change a crate on main");
+        git(dir, ["checkout", "-q", "unit/X-1"]);
+        write(dir, { "packages/a.ts": "export const a = 3;\n" });
+        commit(dir, "change a package");
+        expect(changed(dir).status).toBe(0);
+        expect(ran(dir)).toEqual(["typescript", "everything"]);
+    });
+
+    it("counts staged, unstaged and untracked changes as touched", () => {
+        const cases: [string, (dir: string) => void, string[]][] = [
+            [
+                "unstaged",
+                (dir) => {
+                    write(dir, { "crates/a.rs": "fn c() {}\n" });
+                },
+                ["rust", "everything"],
+            ],
+            [
+                "staged",
+                (dir) => {
+                    write(dir, { "Cargo.toml": "[workspace]\nmembers = []\n" });
+                    git(dir, ["add", "Cargo.toml"]);
+                },
+                ["rust", "everything"],
+            ],
+            [
+                "untracked",
+                (dir) => {
+                    write(dir, { "packages/new/b.ts": "export const b = 1;\n" });
+                },
+                ["typescript", "everything"],
+            ],
+        ];
+        for (const [kind, change, expected] of cases) {
+            const dir = repo(four, tree);
+            change(dir);
+            const { status, err } = changed(dir);
+            expect(status, `${kind}: ${err}`).toBe(0);
+            expect(ran(dir), kind).toEqual(expected);
+        }
+    });
+
+    it("counts a deleted file and both sides of a rename as touched", () => {
+        const deleted = repo(four, tree);
+        rmSync(join(deleted, "crates/a.rs"));
+        commit(deleted, "delete a crate file");
+        expect(changed(deleted).status).toBe(0);
+        expect(ran(deleted)).toEqual(["rust", "everything"]);
+
+        const renamed = repo(four, tree);
+        git(renamed, ["mv", "packages/a.ts", "docs/a.ts"]);
+        commit(renamed, "move a package file out");
+        expect(changed(renamed).status).toBe(0);
+        expect(ran(renamed)).toEqual(["typescript", "everything"]);
+    });
+
+    it("runs on main the suites of what the last merge brought in", () => {
+        const dir = repo(four, tree);
+        write(dir, { "crates/a.rs": "fn merged() {}\n" });
+        commit(dir, "change a crate");
+        git(dir, ["checkout", "-q", "main"]);
+        git(dir, [...author, "merge", "-q", "--no-ff", "--no-edit", "unit/X-1"]);
+        const { status, err } = changed(dir);
+        expect(status, err).toBe(0);
+        expect(ran(dir)).toEqual(["rust", "everything"]);
+    });
+
+    it("still skips a touched suite while a path it needs is missing", () => {
+        const dir = repo(
+            [
+                suite(
+                    "rust",
+                    ["quick"],
+                    'paths = ["crates/**"]\nneeds = ["crates/cli/Cargo.toml"]',
+                ),
+                suite("everything", ["quick"]),
+            ].join("\n"),
+            tree,
+        );
+        write(dir, { "crates/a.rs": "fn d() {}\n" });
+        commit(dir, "change a crate");
+        expect(changed(dir).status).toBe(0);
+        expect(ran(dir)).toEqual(["everything"]);
+        const note = report(dir, "quick").results[0]?.note ?? "";
+        expect(note).toContain("crates/cli/Cargo.toml");
+    });
+
+    it("fails the quick tier when a touched suite fails, and not for an untouched one", () => {
+        const dir = repo(
+            [
+                suite("rust", ["quick"], 'paths = ["crates/**"]', 1),
+                suite("typescript", ["quick"], 'paths = ["packages/**"]', 1),
+                suite("everything", ["quick"]),
+            ].join("\n"),
+            tree,
+        );
+        write(dir, { "packages/a.ts": "export const a = 4;\n" });
+        commit(dir, "change a package");
+        expect(changed(dir).status).toBe(1);
+        expect(report(dir, "quick").results.map((r) => [r.suite, r.result])).toEqual([
+            ["rust", "skipped"],
+            ["typescript", "fail"],
+            ["everything", "pass"],
+        ]);
+    });
+
+    it("refuses --changed outside the quick tier", () => {
+        const dir = repo(four, tree);
+        for (const t of tiers.filter((name) => name !== "quick")) {
+            const { status, err } = validate(dir, ["--tier", t, "--changed"]);
+            expect(status, t).toBe(2);
+            expect(err, t).toMatch(/usage|--changed/i);
+        }
+        expect(ran(dir)).toEqual([]);
+        expect(reports(dir)).toEqual([]);
+    });
+
+    it("refuses a paths field that isn't a list of strings, naming the suite", () => {
+        for (const value of ['"crates/**"', "[1]", "3"]) {
+            const entry = `[[suite]]\nname = "p1"\ntiers = ["quick"]\ncommand = "true"\npaths = ${value}\n`;
+            const dir = scratch(`${suite("good", ["quick"])}\n${entry}`);
+            const { status, err } = validate(dir, ["--tier", "quick"]);
+            expect(status, value).not.toBe(0);
+            expect(status, value).not.toBeNull();
+            const line = stopLine(err);
+            expect(line, `${value}\n${err}`).toContain("harness/suites.toml");
+            expect(line, value).toContain("p1");
+            expect(line, value).toContain("paths");
+            expect(ran(dir), value).toEqual([]);
+        }
+    });
+});
+
+interface OwnSuite {
+    name: string;
+    tiers: string[];
+    built: boolean;
+}
+
+function ownBlocks(): string[] {
+    return readFileSync(join(root, "harness/suites.toml"), "utf8").split(/^(?=\[\[suite\]\])/m);
+}
+
+function ownList(): OwnSuite[] {
+    return ownBlocks()
+        .map((block) => ({
+            name: /^name = "([^"]*)"$/m.exec(block)?.[1] ?? "",
+            tiers: [...(/^tiers = \[(.*)\]$/m.exec(block)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map(
+                (m) => m[1] ?? "",
+            ),
+            built: /^command = /m.test(block),
+        }))
+        .filter((s) => s.name.length > 0);
+}
+
+// A scratch repo on main holding the repo's own harness/suites.toml, with each command replaced by
+// one that records the suite's name and exits with the status `status` gives it, every path a
+// suite needs made, and `extra` appended as further entries.
+function ownRepo(status: (name: string) => number, extra = ""): string {
+    const needs = new Set<string>();
+    const text = ownBlocks()
+        .map((block) => {
+            const name = /^name = "([^"]*)"$/m.exec(block)?.[1];
+            if (name === undefined) {
+                return block;
+            }
+            const listed = /^needs = \[(.*)\]$/m.exec(block)?.[1] ?? "";
+            for (const m of listed.matchAll(/"([^"]+)"/g)) {
+                needs.add(m[1] ?? "");
+            }
+            const record = `command = "printf '%s\\\\n' '${name}' >> ran.log; exit ${String(status(name))}"`;
+            return block.replace(/^command = .*$/m, record);
+        })
+        .join("");
+    const files: Record<string, string> = {
+        ".gitignore": "ran.log\nharness/reports/\n",
+        "crates/sim/src/lib.rs": "\n",
+        "docs/notes.md": "a\n",
+    };
+    for (const path of needs) {
+        files[/\.\w+$/.test(path) ? path : `${path}/.keep`] = "";
+    }
+    const dir = scratch(`${text}\n${extra}`, files);
+    git(dir, ["branch", "-m", "main"]);
+    return dir;
+}
+
+describe("the repo's own suites under the HAR-10 runner (build-plan.md 5.2)", () => {
+    // HAR-10's acceptance: a planted failure in any registered suite fails its tier.
+    it("fails each tier on a planted failure in any one of its registered suites", () => {
+        const built = ownList().filter((s) => s.built);
+        expect(built.length).toBeGreaterThan(10);
+        for (const planted of built) {
+            for (const t of planted.tiers) {
+                const dir = ownRepo((name) => (name === planted.name ? 1 : 0));
+                const { status, err } = validate(dir, ["--tier", t]);
+                expect(status, `${planted.name} in ${t}: ${err}`).toBe(1);
+                const results = report(dir, t).results;
+                const failed = results.filter((r) => r.result === "fail").map((r) => r.suite);
+                expect(failed, `${planted.name} in ${t}`).toEqual([planted.name]);
+                expect(ran(dir), `${planted.name} in ${t}`).toContain(planted.name);
+            }
+        }
+    }, 600_000);
+
+    // HAR-10's acceptance: adding a suite is one entry in suites.toml.
+    it("runs a suite added as one entry, in every tier it names, after the rest", () => {
+        const added = suite("added by one entry", ["quick", "commit", "weekly"]);
+        const dir = ownRepo(() => 0, added);
+        for (const t of ["quick", "commit", "weekly"]) {
+            const { status, err } = validate(dir, ["--tier", t]);
+            expect(status, `${t}: ${err}`).toBe(0);
+            const names = report(dir, t).results.map((r) => r.suite);
+            expect(names.at(-1), t).toBe("added by one entry");
+            const own = ownList()
+                .filter((s) => s.tiers.includes(t))
+                .map((s) => s.name);
+            expect(names.slice(0, -1), t).toEqual(own);
+        }
+        expect(validate(dir, ["--tier", "nightly"]).status).toBe(0);
+        expect(report(dir, "nightly").results.map((r) => r.suite)).not.toContain(
+            "added by one entry",
+        );
+    }, 120_000);
+
+    // 6.10: a unit's agents and the integration step run `--tier quick --changed`, which leaves
+    // out the Rust suites when a branch touched no Rust and keeps the whole-tree checks.
+    it("leaves the Rust suites out of quick --changed on a docs-only branch and runs them on a crate change", () => {
+        const rustOnly = ["rust", "native host build"];
+        const quick = ownList()
+            .filter((s) => s.tiers.includes("quick") && s.built)
+            .map((s) => s.name);
+        for (const name of [...rustOnly, "check", "invariant registry"]) {
+            expect(quick, name).toContain(name);
+        }
+        const dir = ownRepo(() => 0);
+        git(dir, ["checkout", "-q", "-b", "unit/X-2"]);
+        write(dir, { "docs/notes.md": "b\n" });
+        commit(dir, "docs");
+
+        const docs = validate(dir, ["--tier", "quick", "--changed"]);
+        expect(docs.status, docs.err).toBe(0);
+        for (const name of rustOnly) {
+            expect(ran(dir), name).not.toContain(name);
+        }
+        for (const name of ["check", "invariant registry"]) {
+            expect(ran(dir), name).toContain(name);
+        }
+
+        rmSync(join(dir, "ran.log"));
+        write(dir, { "crates/sim/src/lib.rs": "pub fn changed() {}\n" });
+        commit(dir, "crate");
+        const crate = validate(dir, ["--tier", "quick", "--changed"]);
+        expect(crate.status, crate.err).toBe(0);
+        for (const name of [...rustOnly, "check", "invariant registry"]) {
+            expect(ran(dir), name).toContain(name);
+        }
+    }, 120_000);
+});

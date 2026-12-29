@@ -1,7 +1,9 @@
 # The suites `pnpm validate --tier <tier>` runs (build-plan.md 6.10), in the order of section 6.9.
 # A suite runs its command through sh from the repo root and is skipped while a path in `needs` is
 # missing. A suite with no command is a 6.9 job no unit has built yet, with `unit` naming the one
-# that builds it where the plan says. HAR-10 replaces the runner and keeps these entries.
+# that builds it where the plan says. A suite's `paths` are the globs it covers: under
+# `--tier quick --changed` it runs only when the branch touched one of them, and a suite with no
+# `paths` covers the whole tree and always runs (HAR-10).
 #
 # CI and .githooks/pre-commit call only `pnpm validate` (6.10), so this file is the one list of
 # what each tier runs. The pre-commit suites read the staged files; quick runs the same checks on
@@ -61,6 +63,7 @@ command = "node tools/guard/src/cli.ts --registry"
 [[suite]]
 name = "rust"
 tiers = ["quick", "commit"]
+paths = ["crates/**", "fuzz/**", "tools/guard/plants/**", "harness/corpus/**", "docs/spec/**", "packages/engine/**", "packages/mechanics/**", "packages/spec/**", "spikes/**", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "clippy.toml", "rustfmt.toml", ".cargo/**"]
 command = "cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features --locked -- -D warnings && cargo clippy --workspace --all-targets --all-features --release --locked -- -D warnings && cargo clippy -Zpanic-abort-tests --workspace --all-targets --all-features --target wasm32-unknown-unknown --release --locked -- -D warnings && cargo test --workspace --release --locked"
 
 [[suite]]
@@ -81,6 +84,7 @@ command = 'm=crates/engine/Cargo.toml; [ -f "$m" ] || m=tools/guard/plants/Cargo
 [[suite]]
 name = "native host build"
 tiers = ["quick", "commit"]
+paths = ["crates/**", "tools/guard/plants/**", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/**"]
 command = 'm=crates/engine/Cargo.toml; [ -f "$m" ] || m=tools/guard/plants/Cargo.toml; cargo build --release --locked --manifest-path "$m"'
 
 [[suite]]
@@ -96,6 +100,7 @@ command = 'for s in crates/*/public-api.txt; do [ -f "$s" ] || continue; cargo p
 [[suite]]
 name = "codegen drift"
 tiers = ["quick", "commit"]
+paths = ["crates/**", "packages/spec/**", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]
 needs = ["crates/cli/Cargo.toml", "packages/spec/package.json"]
 command = "node tools/guard/src/cli.ts --drift packages/spec -- cargo run --quiet --bin wbx -- codegen --out {out}"
 

@@ -1134,3 +1134,101 @@ statement = "store turns NaN, both infinities and values that round to infinity 
 source = "spec/abi-v1.md 2.5, 15 ABI-14"
 test = "crates/sim/src/math.rs"
 name = "store_turns_nan_infinities_and_overflow_into_positive_zero_and_flags_them"
+
+[[invariant]]
+id = "HAR-10.changed-limits-quick"
+statement = "pnpm validate --tier quick --changed runs a suite with paths only when the branch touched one of them, and every suite without paths"
+source = "build-plan.md 5.2 HAR-10, 6.10"
+test = "tools/guard/tests/validate.test.ts"
+name = "runs a quick suite with paths only when the branch touched one of them"
+
+[[invariant]]
+id = "HAR-10.changed-what-touched"
+statement = "What a branch touched is its commits since it left main plus staged, unstaged and untracked changes, deletions and both sides of a rename"
+source = "build-plan.md 5.2 HAR-10, 6.10"
+test = "tools/guard/tests/validate.test.ts"
+name = "counts staged, unstaged and untracked changes as touched"
+
+[[invariant]]
+id = "HAR-10.changed-after-merge"
+statement = "On main, quick --changed runs the suites of what the last merge brought in, as the integration step needs"
+source = "build-plan.md 6.10"
+test = "tools/guard/tests/validate.test.ts"
+name = "runs on main the suites of what the last merge brought in"
+
+[[invariant]]
+id = "HAR-10.changed-only-quick"
+statement = "--changed is accepted only with the quick tier"
+source = "build-plan.md 5.2 HAR-10"
+test = "tools/guard/tests/validate.test.ts"
+name = "refuses --changed outside the quick tier"
+
+[[invariant]]
+id = "HAR-10.repo-changed-rust"
+statement = "The repo's quick tier with --changed leaves the Rust suites out on a branch that touched no Rust and runs them on a crate change"
+source = "build-plan.md 6.10"
+test = "tools/guard/tests/validate.test.ts"
+name = "leaves the Rust suites out of quick --changed on a docs-only branch and runs them on a crate change"
+
+[[invariant]]
+id = "HAR-10.planted-failure"
+statement = "A planted failure in any registered suite fails every tier that suite belongs to"
+source = "build-plan.md 5.2 HAR-10"
+test = "tools/guard/tests/validate.test.ts"
+name = "fails each tier on a planted failure in any one of its registered suites"
+
+[[invariant]]
+id = "HAR-10.one-entry"
+statement = "Adding a suite is one entry in harness/suites.toml, run in every tier it names after the rest"
+source = "build-plan.md 5.2 HAR-10"
+test = "tools/guard/tests/validate.test.ts"
+name = "runs a suite added as one entry, in every tier it names, after the rest"
+
+[[invariant]]
+id = "HAR-10.flows-stack"
+statement = "The flows framework starts the stack from infra/compose.yaml and gives each service's published address"
+source = "build-plan.md 5.2 HAR-10, 6.3"
+test = "harness/flows/tests/framework.spec.ts"
+name = "starts the stack from infra/compose.yaml and gives each service's address"
+
+[[invariant]]
+id = "HAR-10.flows-seed"
+statement = "The flows framework seeds the corpus recipes by name exactly as the files hold them"
+source = "build-plan.md 5.2 HAR-10"
+test = "harness/flows/tests/framework.spec.ts"
+name = "seeds the corpus recipes by name, as the files hold them"
+
+[[invariant]]
+id = "HAR-10.no-route-interception"
+statement = "A flow can't intercept a route on its page or context"
+source = "build-plan.md 6.3"
+test = "harness/flows/tests/framework.spec.ts"
+name = "refuses to intercept a route on the page or its context"
+
+[[invariant]]
+id = "HAR-10.engine-flow-win"
+statement = "A corpus recipe played with a recorded tape replays to a win in a fresh sim.wasm with equal per-step hashes"
+source = "build-plan.md 5.2 HAR-10, 6.10"
+test = "harness/flows/tests/engine.spec.ts"
+name = "plays a corpus recipe to a win with a recorded tape in sim.wasm"
+
+[[invariant]]
+id = "HAR-10.engine-flow-corpus"
+statement = "Every corpus recipe plays to the end of its round and its recorded tape replays to the same hashes"
+source = "build-plan.md 6.10"
+test = "harness/flows/tests/engine.spec.ts"
+name = "plays every corpus recipe to the end of its round and replays it to the same hashes"
+
+[[invariant]]
+id = "HAR-10.engine-flow-native"
+statement = "The recorded tapes replay in the native host to the per-step hashes sim.wasm gives"
+source = "build-plan.md 5.2 HAR-10, D1, A1"
+test = "harness/flows/tests/engine.spec.ts"
+name = "replays the recorded tapes in the native host to the hashes sim.wasm gives"
+
+[[invariant]]
+id = "HAR-10.engine-flow-review"
+statement = "The won corpus recipe is reviewed Proved through the server's engine pool"
+source = "build-plan.md 5.2 HAR-10, 3.6"
+test = "harness/flows/tests/engine.spec.ts"
+name = "reviews the won recipe as Proved through the server's engine pool"
