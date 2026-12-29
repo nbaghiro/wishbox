@@ -209,6 +209,136 @@ pub fn cos(x: f64) -> f64 {
     if x.is_finite() { libm::cos(x) } else { 0.0 }
 }
 
+#[must_use]
+pub fn tan(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn asin(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn acos(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn atan(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn sinh(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn cosh(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn tanh(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn asinh(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn acosh(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn atanh(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn exp(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn exp2(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn exp_m1(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn ln(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn log2(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn log10(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn ln_1p(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn cbrt(_x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn atan2(_y: f64, _x: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn pow(_x: f64, _y: f64) -> f64 {
+    0.0
+}
+
+#[must_use]
+pub fn hypot(_x: f64, _y: f64) -> f64 {
+    0.0
+}
+
+/// The remainder of `x / y` truncated towards zero, with the sign of `x` (C's `fmod`).
+#[must_use]
+pub fn rem(_x: f64, _y: f64) -> f64 {
+    0.0
+}
+
+/// `x` truncated towards zero and saturated to `i32`, with 0 for NaN.
+#[must_use]
+pub fn to_i32_sat(_x: f64) -> i32 {
+    0
+}
+
+/// `x` truncated towards zero and saturated to `u32`, with 0 for NaN.
+#[must_use]
+pub fn to_u32_sat(_x: f64) -> u32 {
+    0
+}
+
+/// An oscillator's value at a step: one sine period every `period` steps, from the step
+/// modulo the period so it never drifts. 0 for a zero period.
+#[must_use]
+pub fn wave(_step: u32, _period: u32) -> f64 {
+    0.0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -263,5 +393,257 @@ mod tests {
         assert_eq!(sign(-2.0), -1.0);
         assert_eq!(sign(-0.0), 0.0);
         assert_eq!(sign(f64::NAN), 0.0);
+    }
+
+    // The A3 and ABI-13 tests. Every function in this file is checked against the golden table
+    // in harness/corpus/math, so the table is the same file on every target.
+    const GOLDEN: &str = include_str!("../../../harness/corpus/math/golden.txt");
+
+    fn unary(name: &str) -> Option<fn(f64) -> f64> {
+        Some(match name {
+            "sin" => sin,
+            "cos" => cos,
+            "tan" => tan,
+            "asin" => asin,
+            "acos" => acos,
+            "atan" => atan,
+            "sinh" => sinh,
+            "cosh" => cosh,
+            "tanh" => tanh,
+            "asinh" => asinh,
+            "acosh" => acosh,
+            "atanh" => atanh,
+            "exp" => exp,
+            "exp2" => exp2,
+            "exp_m1" => exp_m1,
+            "ln" => ln,
+            "log2" => log2,
+            "log10" => log10,
+            "ln_1p" => ln_1p,
+            "cbrt" => cbrt,
+            "sign" => sign,
+            _ => return None,
+        })
+    }
+
+    fn binary(name: &str) -> Option<fn(f64, f64) -> f64> {
+        Some(match name {
+            "atan2" => atan2,
+            "pow" => pow,
+            "hypot" => hypot,
+            "rem" => rem,
+            "min" => min,
+            "max" => max,
+            _ => return None,
+        })
+    }
+
+    fn bits(hex: &str) -> u64 {
+        u64::from_str_radix(hex, 16).unwrap()
+    }
+
+    fn arg(hex: &str) -> f64 {
+        f64::from_bits(bits(hex))
+    }
+
+    /// Checks one golden line, returning the function it names.
+    fn check(line: &str) -> String {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        let (name, args, expected) = (
+            fields[0],
+            &fields[1..fields.len() - 1],
+            fields[fields.len() - 1],
+        );
+        let got = match (args.len(), name) {
+            (1, "to_i32_sat") => u64::from(to_i32_sat(arg(args[0])).cast_unsigned()),
+            (1, "to_u32_sat") => u64::from(to_u32_sat(arg(args[0]))),
+            (1, _) => unary(name).unwrap()(arg(args[0])).to_bits(),
+            (2, _) => binary(name).unwrap()(arg(args[0]), arg(args[1])).to_bits(),
+            (3, "clamp") => clamp(arg(args[0]), arg(args[1]), arg(args[2])).to_bits(),
+            _ => panic!("unknown golden line {line}"),
+        };
+        assert_eq!(got, bits(expected), "{line}");
+        name.to_owned()
+    }
+
+    #[test]
+    fn every_function_matches_its_golden_bit_patterns() {
+        let mut seen = std::collections::BTreeSet::new();
+        let mut cases = 0;
+        for line in GOLDEN.lines() {
+            if line.starts_with('#') || line.trim().is_empty() {
+                continue;
+            }
+            seen.insert(check(line));
+            cases += 1;
+        }
+        assert!(cases > 1500, "{cases}");
+        let every = [
+            "sin",
+            "cos",
+            "tan",
+            "asin",
+            "acos",
+            "atan",
+            "atan2",
+            "sinh",
+            "cosh",
+            "tanh",
+            "asinh",
+            "acosh",
+            "atanh",
+            "exp",
+            "exp2",
+            "exp_m1",
+            "ln",
+            "log2",
+            "log10",
+            "ln_1p",
+            "pow",
+            "cbrt",
+            "hypot",
+            "rem",
+            "min",
+            "max",
+            "clamp",
+            "sign",
+            "to_i32_sat",
+            "to_u32_sat",
+        ];
+        for name in every {
+            assert!(seen.contains(name), "no golden rows for {name}");
+        }
+        assert_eq!(seen.len(), every.len());
+    }
+
+    #[test]
+    fn the_golden_table_covers_signed_zeros_subnormals_and_the_level_bound() {
+        for (name, input) in [
+            ("sin", "0000000000000000"),
+            ("sin", "8000000000000000"),
+            ("sin", "0000000000000001"),
+            ("sin", "40b0000000000000"),
+            ("cos", "c0b0000000000000"),
+            ("rem", "8000000000000000"),
+            ("min", "8000000000000000"),
+            ("sign", "8000000000000000"),
+            ("to_i32_sat", "0000000000000001"),
+        ] {
+            let prefix = format!("{name} {input}");
+            assert!(GOLDEN.lines().any(|l| l.starts_with(&prefix)), "{prefix}");
+        }
+    }
+
+    #[test]
+    fn saturating_casts_truncate_saturate_and_send_nan_to_zero() {
+        assert_eq!(to_i32_sat(2.9), 2);
+        assert_eq!(to_i32_sat(-2.9), -2);
+        assert_eq!(to_i32_sat(1e10), i32::MAX);
+        assert_eq!(to_i32_sat(f64::NEG_INFINITY), i32::MIN);
+        assert_eq!(to_i32_sat(f64::NAN), 0);
+        assert_eq!(to_u32_sat(-1.5), 0);
+        assert_eq!(to_u32_sat(4_294_967_295.5), u32::MAX);
+        assert_eq!(to_u32_sat(f64::INFINITY), u32::MAX);
+        assert_eq!(to_u32_sat(f64::NAN), 0);
+    }
+
+    #[test]
+    fn rem_is_fmod_with_the_sign_of_the_dividend() {
+        assert_eq!(rem(5.5, 2.0).to_bits(), 1.5f64.to_bits());
+        assert_eq!(rem(-5.5, 2.0).to_bits(), (-1.5f64).to_bits());
+        assert_eq!(rem(5.5, -2.0).to_bits(), 1.5f64.to_bits());
+        assert_eq!(rem(-0.0, 1.0).to_bits(), (-0.0f64).to_bits());
+        assert_eq!(
+            rem(4096.0, 0.1).to_bits(),
+            libm::fmod(4096.0, 0.1).to_bits()
+        );
+    }
+
+    #[test]
+    fn an_oscillator_holds_its_amplitude_over_100000_steps() {
+        for period in [4, 60, 97, 120, 1000] {
+            let mut peak_first = 0.0;
+            let mut peak_all = 0.0;
+            for step in 0..100_000u32 {
+                let v = wave(step, period);
+                assert_eq!(
+                    v.to_bits(),
+                    wave(step % period, period).to_bits(),
+                    "{step} {period}"
+                );
+                assert!(v.abs() <= 1.0);
+                let phase = std::f64::consts::TAU * f64::from(step % period) / f64::from(period);
+                assert!((v - libm::sin(phase)).abs() < 1e-12, "{step} {period}");
+                peak_all = max(peak_all, v.abs());
+                if step < period {
+                    peak_first = max(peak_first, v.abs());
+                }
+            }
+            assert_eq!(peak_all.to_bits(), peak_first.to_bits(), "{period}");
+            assert_eq!(wave(0, period).to_bits(), 0);
+        }
+        assert!((wave(15, 60) - 1.0).abs() < 1e-15);
+        assert!((wave(45, 60) + 1.0).abs() < 1e-15);
+        assert!((wave(99_975, 60) - 1.0).abs() < 1e-15);
+        assert_eq!(
+            wave(u32::MAX, 60).to_bits(),
+            wave(u32::MAX % 60, 60).to_bits()
+        );
+        assert_eq!(wave(7, 0).to_bits(), 0);
+    }
+
+    #[test]
+    fn store_rounds_at_binary32_ties_to_even_and_keeps_subnormals() {
+        let mut finite = Finite::default();
+        let mut stored = |x: f64| S32::store(x, SITE, &mut finite).bits();
+        let ulp = f64::from_bits(0x3E70_0000_0000_0000);
+        assert_eq!(ulp.to_bits(), (1.0f64 / 16_777_216.0).to_bits());
+        assert_eq!(stored(1.0 + ulp), 0x3F80_0000);
+        assert_eq!(stored(1.0 + 3.0 * ulp), 0x3F80_0002);
+        assert_eq!(
+            stored(f64::from_bits((1.0 + ulp).to_bits() + 1)),
+            0x3F80_0001
+        );
+        assert_eq!(stored(-(1.0 + ulp)), 0xBF80_0000);
+        let tiny = f64::from_bits(0x36A0_0000_0000_0000);
+        assert_eq!(stored(tiny), 0x0000_0001);
+        assert_eq!(stored(tiny / 2.0), 0);
+        assert_eq!(stored(-tiny / 2.0), 0);
+        assert_eq!(stored(tiny * 1.5), 0x0000_0002);
+        assert_eq!(
+            stored(f64::from_bits((tiny / 2.0).to_bits() + 1)),
+            0x0000_0001
+        );
+        assert_eq!(stored(-tiny), 0x8000_0001);
+        assert_eq!(stored(f64::from_bits(1)), 0);
+        assert_eq!(stored(-f64::from_bits(1)), 0);
+        assert_eq!(stored(f64::from_bits(0x47EF_FFFF_E000_0000)), 0x7F7F_FFFF);
+        assert_eq!(stored(f64::from_bits(0x47EF_FFFF_EFFF_FFFF)), 0x7F7F_FFFF);
+        assert_eq!(finite.first(), None);
+        assert_eq!(S32::from_bits(0x0000_0001).load().to_bits(), tiny.to_bits());
+    }
+
+    #[test]
+    fn store_turns_nan_infinities_and_overflow_into_positive_zero_and_flags_them() {
+        let cases = [
+            f64::NAN,
+            -f64::NAN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::from_bits(0x47EF_FFFF_F000_0000),
+            -f64::from_bits(0x47EF_FFFF_F000_0000),
+            f64::MAX,
+        ];
+        for (i, x) in cases.into_iter().enumerate() {
+            let mut finite = Finite::default();
+            let site = Site {
+                section: 2,
+                index: u32::try_from(i).unwrap(),
+            };
+            assert_eq!(S32::store(x, site, &mut finite).bits(), 0, "{x}");
+            assert_eq!(finite.first(), Some(site), "{x}");
+            assert_eq!(S32::store(1.0, SITE, &mut finite).bits(), 0x3F80_0000);
+            assert_eq!(finite.first(), Some(site));
+        }
     }
 }

@@ -43,12 +43,16 @@ mod blocks {
 
 pub use blocks::outcome::Status;
 pub use cost::{BLOCK_BUDGET, Budget, FIRING_CAP};
-pub use math::{Finite, S32, SVec3, Site, Vec3};
+pub use math::{
+    Finite, S32, SVec3, Site, Vec3, acos, acosh, asin, asinh, atan, atan2, atanh, cbrt, cosh, exp,
+    exp_m1, exp2, hypot, ln, ln_1p, log2, log10, pow, rem, sinh, tan, tanh, to_i32_sat, to_u32_sat,
+    wave,
+};
 pub use modes::collide::{Modes, Motion, PhysicsMode, overlaps};
 pub use modules::{ACTIONS, GAME_OWNER, Kick, Steer, Surface};
 pub use query::{COUNT, POINT, QueryError, query};
 pub use rig::{Rig, VIEW_HALF_HEIGHT, VIEW_HALF_WIDTH};
-pub use rng::Rng;
+pub use rng::{Owner, Rng, Source, draw_at, splitmix64, stream_key};
 pub use seats::{
     CHARACTER_LAYOUT, CHOICE, CHOICES_PER_STEP, JOIN, LEAVE, Pad, SeatError, SeatState,
 };

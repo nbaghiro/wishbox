@@ -1050,3 +1050,87 @@ statement = "The native host's Game::trace sets flag bit 1 on a matching outcome
 source = "spec/abi-v1.md 11.6"
 test = "crates/engine/src/native.rs"
 name = "traces_an_outcome_natively"
+
+[[invariant]]
+id = "A2.splitmix64-reference"
+statement = "splitmix64 gives the reference SplitMix64 outputs, and a draw is splitmix64(splitmix64(splitmix64(seed) ^ stream_key) ^ counter)"
+source = "build-plan.md 2.1 A2"
+test = "crates/sim/src/rng.rs"
+name = "a_draw_is_three_nested_splitmix64_calls_over_seed_key_and_counter"
+
+[[invariant]]
+id = "A2.keyed-streams"
+statement = "A stream table draws each stream's counters in order from its rank-derived key, stops when a counter is spent, and continues the same draws from restored counters"
+source = "build-plan.md 2.1 A2, spec/abi-v1.md 9.2 section 17"
+test = "crates/sim/src/rng.rs"
+name = "a_keyed_stream_draws_its_counters_in_order_and_stops_when_spent"
+
+[[invariant]]
+id = "A2.rank-keys-distinct"
+statement = "Stream keys come from a purpose tag and ranks only, and distinct purpose, rank, ordinal and module stream tuples never share a key"
+source = "build-plan.md 2.1 A2, rules.md 3.2, things-and-players.md 7.1"
+test = "crates/sim/src/rng.rs"
+name = "each_purpose_and_rank_tuple_has_its_own_key"
+
+[[invariant]]
+id = "A2.collision-check"
+statement = "No two of 10^7 seed, stream key and counter tuples draw the same value"
+source = "build-plan.md 2.1 A2"
+test = "crates/sim/src/rng.rs"
+name = "no_two_of_ten_million_seed_key_counter_tuples_draw_the_same_value"
+
+[[invariant]]
+id = "A2.seed-correlation"
+statement = "The first 64 draws of seeds 0 to 1,000 are uncorrelated between neighbouring seeds and neighbouring counters, and flip half their bits"
+source = "build-plan.md 2.1 A2"
+test = "crates/sim/src/rng.rs"
+name = "the_first_64_draws_of_seeds_0_to_1000_are_uncorrelated"
+
+[[invariant]]
+id = "A2.remix-stability"
+statement = "Adding or removing an unrelated spawner's stream leaves every other stream's draws unchanged"
+source = "build-plan.md 2.1 A2"
+test = "crates/sim/src/rng.rs"
+name = "adding_or_removing_an_unrelated_spawner_leaves_every_other_draw_unchanged"
+
+[[invariant]]
+id = "A2.spawn-timing"
+statement = "A spawn's draws depend on its spawner's or schedule's rank and spawn ordinal, not on when it happens"
+source = "build-plan.md 2.1 A2, things-and-players.md 8.4"
+test = "crates/sim/src/rng.rs"
+name = "a_spawn_draws_the_same_values_whenever_it_happens"
+
+[[invariant]]
+id = "ABI-13.math-golden-tables"
+statement = "Every function in sim/src/math.rs matches its golden bit patterns, at signed zeros, subnormals and the level bound"
+source = "build-plan.md 2.1 A3, spec/abi-v1.md 2.1, 2.4, 15 ABI-13"
+test = "crates/sim/src/math.rs"
+name = "every_function_matches_its_golden_bit_patterns"
+
+[[invariant]]
+id = "ABI-13.saturating-casts"
+statement = "to_i32_sat and to_u32_sat truncate towards zero, saturate and send NaN to 0"
+source = "spec/abi-v1.md 2.4, 15 ABI-13"
+test = "crates/sim/src/math.rs"
+name = "saturating_casts_truncate_saturate_and_send_nan_to_zero"
+
+[[invariant]]
+id = "A3.oscillator-amplitude"
+statement = "An oscillator runs from the integer step count modulo its period, so its value and amplitude over 100,000 steps equal its first period's"
+source = "build-plan.md 2.1 A3"
+test = "crates/sim/src/math.rs"
+name = "an_oscillator_holds_its_amplitude_over_100000_steps"
+
+[[invariant]]
+id = "ABI-14.store-rounding"
+statement = "store rounds f64 values at binary32 ties to even, keeps subnormals and turns -0.0 into +0.0 without flagging"
+source = "spec/abi-v1.md 2.5, 15 ABI-14"
+test = "crates/sim/src/math.rs"
+name = "store_rounds_at_binary32_ties_to_even_and_keeps_subnormals"
+
+[[invariant]]
+id = "ABI-14.store-non-finite"
+statement = "store turns NaN, both infinities and values that round to infinity into +0.0 and records the first such site"
+source = "spec/abi-v1.md 2.5, 15 ABI-14"
+test = "crates/sim/src/math.rs"
+name = "store_turns_nan_infinities_and_overflow_into_positive_zero_and_flags_them"
