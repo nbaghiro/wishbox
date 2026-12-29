@@ -210,133 +210,163 @@ pub fn cos(x: f64) -> f64 {
 }
 
 #[must_use]
-pub fn tan(_x: f64) -> f64 {
-    0.0
+pub fn tan(x: f64) -> f64 {
+    libm::tan(x)
 }
 
 #[must_use]
-pub fn asin(_x: f64) -> f64 {
-    0.0
+pub fn asin(x: f64) -> f64 {
+    libm::asin(x)
 }
 
 #[must_use]
-pub fn acos(_x: f64) -> f64 {
-    0.0
+pub fn acos(x: f64) -> f64 {
+    libm::acos(x)
 }
 
 #[must_use]
-pub fn atan(_x: f64) -> f64 {
-    0.0
+pub fn atan(x: f64) -> f64 {
+    libm::atan(x)
 }
 
 #[must_use]
-pub fn sinh(_x: f64) -> f64 {
-    0.0
+pub fn atan2(y: f64, x: f64) -> f64 {
+    libm::atan2(y, x)
 }
 
 #[must_use]
-pub fn cosh(_x: f64) -> f64 {
-    0.0
+pub fn sinh(x: f64) -> f64 {
+    libm::sinh(x)
 }
 
 #[must_use]
-pub fn tanh(_x: f64) -> f64 {
-    0.0
+pub fn cosh(x: f64) -> f64 {
+    libm::cosh(x)
 }
 
 #[must_use]
-pub fn asinh(_x: f64) -> f64 {
-    0.0
+pub fn tanh(x: f64) -> f64 {
+    libm::tanh(x)
 }
 
 #[must_use]
-pub fn acosh(_x: f64) -> f64 {
-    0.0
+pub fn asinh(x: f64) -> f64 {
+    libm::asinh(x)
 }
 
 #[must_use]
-pub fn atanh(_x: f64) -> f64 {
-    0.0
+pub fn acosh(x: f64) -> f64 {
+    libm::acosh(x)
 }
 
 #[must_use]
-pub fn exp(_x: f64) -> f64 {
-    0.0
+pub fn atanh(x: f64) -> f64 {
+    libm::atanh(x)
 }
 
 #[must_use]
-pub fn exp2(_x: f64) -> f64 {
-    0.0
+pub fn exp(x: f64) -> f64 {
+    libm::exp(x)
 }
 
 #[must_use]
-pub fn exp_m1(_x: f64) -> f64 {
-    0.0
+pub fn exp2(x: f64) -> f64 {
+    libm::exp2(x)
 }
 
 #[must_use]
-pub fn ln(_x: f64) -> f64 {
-    0.0
+pub fn exp_m1(x: f64) -> f64 {
+    libm::expm1(x)
 }
 
 #[must_use]
-pub fn log2(_x: f64) -> f64 {
-    0.0
+pub fn ln(x: f64) -> f64 {
+    libm::log(x)
 }
 
 #[must_use]
-pub fn log10(_x: f64) -> f64 {
-    0.0
+pub fn log2(x: f64) -> f64 {
+    libm::log2(x)
 }
 
 #[must_use]
-pub fn ln_1p(_x: f64) -> f64 {
-    0.0
+pub fn log10(x: f64) -> f64 {
+    libm::log10(x)
 }
 
 #[must_use]
-pub fn cbrt(_x: f64) -> f64 {
-    0.0
+pub fn ln_1p(x: f64) -> f64 {
+    libm::log1p(x)
 }
 
 #[must_use]
-pub fn atan2(_y: f64, _x: f64) -> f64 {
-    0.0
+pub fn pow(x: f64, y: f64) -> f64 {
+    libm::pow(x, y)
 }
 
 #[must_use]
-pub fn pow(_x: f64, _y: f64) -> f64 {
-    0.0
+pub fn cbrt(x: f64) -> f64 {
+    libm::cbrt(x)
 }
 
 #[must_use]
-pub fn hypot(_x: f64, _y: f64) -> f64 {
-    0.0
+pub fn hypot(x: f64, y: f64) -> f64 {
+    libm::hypot(x, y)
 }
 
 /// The remainder of `x / y` truncated towards zero, with the sign of `x` (C's `fmod`).
 #[must_use]
-pub fn rem(_x: f64, _y: f64) -> f64 {
-    0.0
+pub fn rem(x: f64, y: f64) -> f64 {
+    libm::fmod(x, y)
+}
+
+/// The integer part of `|x|` for `|x| < 2^32`, read from the bits, so no float cast rounds it.
+fn magnitude(x: f64) -> u32 {
+    let bits = x.to_bits();
+    let exponent = (bits >> 52) & 0x7FF;
+    if exponent < 1023 {
+        return 0;
+    }
+    let mantissa = (bits & ((1 << 52) - 1)) | (1 << 52);
+    u32::try_from(mantissa >> (52 - (exponent - 1023))).unwrap_or(u32::MAX)
 }
 
 /// `x` truncated towards zero and saturated to `i32`, with 0 for NaN.
 #[must_use]
-pub fn to_i32_sat(_x: f64) -> i32 {
-    0
+pub fn to_i32_sat(x: f64) -> i32 {
+    if x.is_nan() {
+        0
+    } else if x >= 2_147_483_647.0 {
+        i32::MAX
+    } else if x <= -2_147_483_648.0 {
+        i32::MIN
+    } else if x < 0.0 {
+        -i32::try_from(magnitude(x)).unwrap_or(i32::MAX)
+    } else {
+        i32::try_from(magnitude(x)).unwrap_or(i32::MAX)
+    }
 }
 
 /// `x` truncated towards zero and saturated to `u32`, with 0 for NaN.
 #[must_use]
-pub fn to_u32_sat(_x: f64) -> u32 {
-    0
+pub fn to_u32_sat(x: f64) -> u32 {
+    if x.is_nan() || x <= 0.0 {
+        0
+    } else if x >= 4_294_967_295.0 {
+        u32::MAX
+    } else {
+        magnitude(x)
+    }
 }
 
-/// An oscillator's value at a step: one sine period every `period` steps, from the step
-/// modulo the period so it never drifts. 0 for a zero period.
+/// An oscillator's value at a step: one sine period every `period` steps, computed from the
+/// step modulo the period so it never drifts. 0 for a zero period.
 #[must_use]
-pub fn wave(_step: u32, _period: u32) -> f64 {
-    0.0
+pub fn wave(step: u32, period: u32) -> f64 {
+    if period == 0 {
+        return 0.0;
+    }
+    sin(std::f64::consts::TAU * f64::from(step % period) / f64::from(period))
 }
 
 #[cfg(test)]

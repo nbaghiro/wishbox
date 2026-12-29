@@ -1,10 +1,16 @@
-//! Counter-based random streams (A2): each draw is a pure function of the seed, the stream and
-//! its counter, so a snapshot only needs the counters.
+//! Counter-based random streams (A2): each draw is a pure function of the seed, the stream's
+//! key and its counter, so a snapshot only needs the counters. Keys come from ranks, never ids,
+//! so a remix or a spawn at another time leaves every unrelated stream unchanged.
 
-/// The random streams: one fixed stream per purpose tag, compiled at load.
+use crate::state_hash::xxh3_64;
+
+const GAMMA: u64 = 0x9E37_79B9_7F4A_7C15;
+
+/// The random streams: one fixed stream per key, in stream-table order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rng {
     seed: u64,
+    keys: Vec<u64>,
     counters: Vec<u32>,
 }
 
@@ -16,14 +22,14 @@ pub(crate) fn mix(mut z: u64) -> u64 {
 
 /// The reference `SplitMix64` output for state `x`.
 #[must_use]
-pub fn splitmix64(_x: u64) -> u64 {
-    0
+pub fn splitmix64(x: u64) -> u64 {
+    mix(x.wrapping_add(GAMMA))
 }
 
 /// A2's draw: `splitmix64(splitmix64(splitmix64(seed) ^ stream_key) ^ counter)`.
 #[must_use]
-pub fn draw_at(_seed: u64, _stream_key: u64, _counter: u32) -> u64 {
-    0
+pub fn draw_at(seed: u64, stream_key: u64, counter: u32) -> u64 {
+    splitmix64(splitmix64(splitmix64(seed) ^ stream_key) ^ u64::from(counter))
 }
 
 /// What spawned an instance whose streams are keyed by its spawn.
@@ -61,19 +67,58 @@ pub enum Owner<'a> {
     },
 }
 
-/// The stream key of an owner.
+/// The stream key of an owner. The tag comes first and every rank is length-prefixed, so two
+/// different tuples never hash the same bytes.
 #[must_use]
-pub fn stream_key(_owner: Owner) -> u64 {
-    0
+pub fn stream_key(owner: Owner) -> u64 {
+    fn text(bytes: &mut Vec<u8>, s: &str) {
+        bytes.extend_from_slice(&u32::try_from(s.len()).unwrap_or(u32::MAX).to_le_bytes());
+        bytes.extend_from_slice(s.as_bytes());
+    }
+    let mut bytes = Vec::new();
+    match owner {
+        Owner::Rule { rank } => {
+            bytes.push(1);
+            text(&mut bytes, rank);
+        }
+        Owner::Schedule { rank } => {
+            bytes.push(2);
+            text(&mut bytes, rank);
+        }
+        Owner::Spawn {
+            source,
+            rank,
+            ordinal,
+        } => {
+            bytes.push(match source {
+                Source::Spawner => 3,
+                Source::Schedule => 4,
+            });
+            text(&mut bytes, rank);
+            bytes.extend_from_slice(&ordinal.to_le_bytes());
+        }
+        Owner::Transition { block, transition } => {
+            bytes.push(5);
+            text(&mut bytes, block);
+            text(&mut bytes, transition);
+        }
+        Owner::Module { entry, stream } => {
+            bytes.push(6);
+            text(&mut bytes, entry);
+            text(&mut bytes, stream);
+        }
+    }
+    xxh3_64(&bytes)
 }
 
 impl Rng {
+    /// `streams` fixed streams keyed by their index.
     #[must_use]
     pub fn new(seed: u64, streams: usize) -> Rng {
-        Rng {
-            seed,
-            counters: vec![0; streams],
-        }
+        let keys = (0..streams)
+            .map(|s| u64::try_from(s).unwrap_or(u64::MAX))
+            .collect();
+        Rng::keyed(seed, keys)
     }
 
     /// A stream table with one fixed stream per key, in stream-table order.
@@ -81,17 +126,18 @@ impl Rng {
     pub fn keyed(seed: u64, keys: Vec<u64>) -> Rng {
         Rng {
             seed,
-            counters: keys.into_iter().map(|_| 0).collect(),
+            counters: vec![0; keys.len()],
+            keys,
         }
     }
 
     /// The next draw of a stream, or `None` for a stream that doesn't exist or is spent.
     pub fn draw(&mut self, stream: usize) -> Option<u64> {
+        let key = *self.keys.get(stream)?;
         let counter = self.counters.get_mut(stream)?;
         let n = *counter;
         *counter = n.checked_add(1)?;
-        let key = mix(self.seed ^ mix(u64::try_from(stream).ok()?.wrapping_add(1)));
-        Some(mix(key.wrapping_add(u64::from(n))))
+        Some(draw_at(self.seed, key, n))
     }
 
     #[must_use]
