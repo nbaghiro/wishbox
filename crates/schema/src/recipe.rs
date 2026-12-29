@@ -464,6 +464,8 @@ pub enum ValidationCode {
 pub struct ValidationError {
     pub path: Path,
     pub code: ValidationCode,
+    /// The nearest legal value in canonical JSON, for a value outside its domain.
+    pub nearest: Option<String>,
 }
 
 /// Collects validation errors with the path they were found at.
@@ -477,6 +479,7 @@ impl Findings {
         self.errors.push(ValidationError {
             path: Path(path.to_vec()),
             code,
+            nearest: None,
         });
     }
 

@@ -65,4 +65,4 @@ pub use recipe::{
 pub use refs::{RefKind, selector_type};
 pub use registry::{Entry, Registry, RegistryKind, registry};
 pub use text::{VisibleText, visible_text};
-pub use units::{STEPS_PER_SECOND, f32_bits, f32_value, per_step};
+pub use units::{QuantityTag, STEPS_PER_SECOND, Stop, f32_bits, f32_value, per_step};

@@ -801,6 +801,70 @@ impl<T> core::clone::CloneToUninit for schema::PackError where T: core::clone::C
 pub unsafe fn schema::PackError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for schema::PackError
 pub fn schema::PackError::from(T) -> T
+#[repr(u8)] pub enum schema::QuantityTag
+pub schema::QuantityTag::Accel = 5
+pub schema::QuantityTag::Angle = 9
+pub schema::QuantityTag::Count = 7
+pub schema::QuantityTag::Extent = 2
+pub schema::QuantityTag::Launch = 4
+pub schema::QuantityTag::Ratio = 8
+pub schema::QuantityTag::Reach = 1
+pub schema::QuantityTag::Size = 0
+pub schema::QuantityTag::Speed = 3
+pub schema::QuantityTag::Time = 6
+impl schema::QuantityTag
+pub const schema::QuantityTag::ALL: [schema::QuantityTag; 10]
+pub fn schema::QuantityTag::contains(self, f64) -> bool
+pub fn schema::QuantityTag::from_name(&str) -> core::option::Option<schema::QuantityTag>
+pub fn schema::QuantityTag::from_u8(u8) -> core::option::Option<schema::QuantityTag>
+pub fn schema::QuantityTag::name(self) -> &'static str
+pub fn schema::QuantityTag::range(self) -> core::option::Option<(f64, f64)>
+impl core::clone::Clone for schema::QuantityTag
+pub fn schema::QuantityTag::clone(&self) -> Self
+impl core::cmp::Eq for schema::QuantityTag
+impl core::cmp::Ord for schema::QuantityTag
+pub fn schema::QuantityTag::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for schema::QuantityTag
+pub fn schema::QuantityTag::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for schema::QuantityTag
+pub fn schema::QuantityTag::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for schema::QuantityTag
+pub fn schema::QuantityTag::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for schema::QuantityTag
+pub fn schema::QuantityTag::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for schema::QuantityTag
+impl core::marker::StructuralPartialEq for schema::QuantityTag
+impl core::marker::Forget for schema::QuantityTag
+impl core::marker::Freeze for schema::QuantityTag
+impl core::marker::Move for schema::QuantityTag
+impl core::marker::Send for schema::QuantityTag
+impl core::marker::Sync for schema::QuantityTag
+impl core::marker::Unpin for schema::QuantityTag
+impl core::marker::UnsafeUnpin for schema::QuantityTag
+impl core::panic::unwind_safe::RefUnwindSafe for schema::QuantityTag
+impl core::panic::unwind_safe::UnwindSafe for schema::QuantityTag
+impl<T, U> core::convert::Into<U> for schema::QuantityTag where U: core::convert::From<T>
+pub fn schema::QuantityTag::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for schema::QuantityTag where U: core::convert::Into<T>
+pub type schema::QuantityTag::Error = never
+pub fn schema::QuantityTag::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for schema::QuantityTag where U: core::convert::TryFrom<T>
+pub type schema::QuantityTag::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn schema::QuantityTag::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for schema::QuantityTag where T: core::clone::Clone
+pub type schema::QuantityTag::Owned = T
+pub fn schema::QuantityTag::clone_into(&self, &mut T)
+pub fn schema::QuantityTag::to_owned(&self) -> T
+impl<T> core::any::Any for schema::QuantityTag where T: 'static + ?core::marker::Sized
+pub fn schema::QuantityTag::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for schema::QuantityTag where T: ?core::marker::Sized
+pub fn schema::QuantityTag::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for schema::QuantityTag where T: ?core::marker::Sized
+pub fn schema::QuantityTag::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for schema::QuantityTag where T: core::clone::Clone
+pub unsafe fn schema::QuantityTag::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for schema::QuantityTag
+pub fn schema::QuantityTag::from(T) -> T
 pub enum schema::RecordKind
 pub schema::RecordKind::Body = 1
 pub schema::RecordKind::Control = 6
@@ -2280,8 +2344,53 @@ impl<T> core::borrow::BorrowMut<T> for schema::Registry where T: ?core::marker::
 pub fn schema::Registry::borrow_mut(&mut self) -> &mut T
 impl<T> core::convert::From<T> for schema::Registry
 pub fn schema::Registry::from(T) -> T
+pub struct schema::Stop
+impl schema::Stop
+pub fn schema::Stop::new(schema::QuantityTag, f64) -> schema::Stop
+pub fn schema::Stop::tag(self) -> schema::QuantityTag
+pub fn schema::Stop::value(self) -> f64
+impl core::clone::Clone for schema::Stop
+pub fn schema::Stop::clone(&self) -> Self
+impl core::cmp::PartialEq for schema::Stop
+pub fn schema::Stop::eq(&self, &Self) -> bool
+impl core::fmt::Debug for schema::Stop
+pub fn schema::Stop::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for schema::Stop
+impl core::marker::StructuralPartialEq for schema::Stop
+impl core::marker::Forget for schema::Stop
+impl core::marker::Freeze for schema::Stop
+impl core::marker::Move for schema::Stop
+impl core::marker::Send for schema::Stop
+impl core::marker::Sync for schema::Stop
+impl core::marker::Unpin for schema::Stop
+impl core::marker::UnsafeUnpin for schema::Stop
+impl core::panic::unwind_safe::RefUnwindSafe for schema::Stop
+impl core::panic::unwind_safe::UnwindSafe for schema::Stop
+impl<T, U> core::convert::Into<U> for schema::Stop where U: core::convert::From<T>
+pub fn schema::Stop::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for schema::Stop where U: core::convert::Into<T>
+pub type schema::Stop::Error = never
+pub fn schema::Stop::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for schema::Stop where U: core::convert::TryFrom<T>
+pub type schema::Stop::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn schema::Stop::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for schema::Stop where T: core::clone::Clone
+pub type schema::Stop::Owned = T
+pub fn schema::Stop::clone_into(&self, &mut T)
+pub fn schema::Stop::to_owned(&self) -> T
+impl<T> core::any::Any for schema::Stop where T: 'static + ?core::marker::Sized
+pub fn schema::Stop::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for schema::Stop where T: ?core::marker::Sized
+pub fn schema::Stop::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for schema::Stop where T: ?core::marker::Sized
+pub fn schema::Stop::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for schema::Stop where T: core::clone::Clone
+pub unsafe fn schema::Stop::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for schema::Stop
+pub fn schema::Stop::from(T) -> T
 pub struct schema::ValidationError
 pub schema::ValidationError::code: schema::ValidationCode
+pub schema::ValidationError::nearest: core::option::Option<alloc::string::String>
 pub schema::ValidationError::path: schema::Path
 impl core::clone::Clone for schema::ValidationError
 pub fn schema::ValidationError::clone(&self) -> Self

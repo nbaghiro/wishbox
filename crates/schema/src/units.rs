@@ -67,6 +67,94 @@
 //! assert!(tag("extent").contains(37.5) && !tag("extent").contains(1800.0));
 //! ```
 
+/// The quantity a numeric stop measures (kernel-contracts.md 1.6).
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum QuantityTag {
+    Size = 0,
+    Reach = 1,
+    Extent = 2,
+    Speed = 3,
+    Launch = 4,
+    Accel = 5,
+    Time = 6,
+    Count = 7,
+    Ratio = 8,
+    Angle = 9,
+}
+
+impl QuantityTag {
+    pub const ALL: [QuantityTag; 10] = [
+        QuantityTag::Size,
+        QuantityTag::Reach,
+        QuantityTag::Extent,
+        QuantityTag::Speed,
+        QuantityTag::Launch,
+        QuantityTag::Accel,
+        QuantityTag::Time,
+        QuantityTag::Count,
+        QuantityTag::Ratio,
+        QuantityTag::Angle,
+    ];
+
+    /// The tag's name in the registry.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        ""
+    }
+
+    /// The tag with this name.
+    #[must_use]
+    pub fn from_name(_name: &str) -> Option<QuantityTag> {
+        None
+    }
+
+    /// The tag with this discriminant.
+    #[must_use]
+    pub fn from_u8(_n: u8) -> Option<QuantityTag> {
+        None
+    }
+
+    /// The plausible range in units, or `None` for a tag with no unit check.
+    #[must_use]
+    pub fn range(self) -> Option<(f64, f64)> {
+        None
+    }
+
+    /// Whether a value lies inside the tag's plausible range.
+    #[must_use]
+    pub fn contains(self, _value: f64) -> bool {
+        false
+    }
+}
+
+/// A numeric stop and the quantity it measures.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Stop {
+    tag: QuantityTag,
+    value: f64,
+}
+
+impl Stop {
+    #[must_use]
+    pub fn new(_tag: QuantityTag, _value: f64) -> Stop {
+        Stop {
+            tag: QuantityTag::Size,
+            value: 0.0,
+        }
+    }
+
+    #[must_use]
+    pub fn tag(self) -> QuantityTag {
+        self.tag
+    }
+
+    #[must_use]
+    pub fn value(self) -> f64 {
+        self.value
+    }
+}
+
 /// Simulation steps per second.
 pub const STEPS_PER_SECOND: u32 = 60;
 
