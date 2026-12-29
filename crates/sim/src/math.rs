@@ -327,7 +327,7 @@ fn magnitude(x: f64) -> u32 {
     if exponent < 1023 {
         return 0;
     }
-    let mantissa = (bits & ((1 << 52) - 1)) | (1 << 52);
+    let mantissa = (bits & ((1 << 52) - 1)) + (1 << 52);
     u32::try_from(mantissa >> (52 - (exponent - 1023))).unwrap_or(u32::MAX)
 }
 
@@ -340,10 +340,13 @@ pub fn to_i32_sat(x: f64) -> i32 {
         i32::MAX
     } else if x <= -2_147_483_648.0 {
         i32::MIN
-    } else if x < 0.0 {
-        -i32::try_from(magnitude(x)).unwrap_or(i32::MAX)
     } else {
-        i32::try_from(magnitude(x)).unwrap_or(i32::MAX)
+        let truncated = i32::try_from(magnitude(x)).unwrap_or(i32::MAX);
+        if x.is_sign_negative() {
+            -truncated
+        } else {
+            truncated
+        }
     }
 }
 
