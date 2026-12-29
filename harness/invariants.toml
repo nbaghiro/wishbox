@@ -1302,3 +1302,45 @@ statement = "withFamily runs its callback in one transaction with app.family set
 source = "build-plan.md 5.2 DAT-1, monorepo.md @wishbox/db"
 test = "packages/db/tests/families.test.ts"
 name = "runs the callback in a transaction with app.family set to the family"
+
+[[invariant]]
+id = "OPS-1.postgres"
+statement = "pnpm dev brings up Postgres 18 on 8473"
+source = "build-plan.md 5.2 OPS-1, O16"
+test = "harness/flows/tests/local-stack.spec.ts"
+name = "serves Postgres 18 on 8473"
+
+[[invariant]]
+id = "OPS-1.object-storage"
+statement = "pnpm dev brings up S3 object storage on 8474, where a signed bucket and object round trip succeeds, and its second port on 8475"
+source = "build-plan.md 5.2 OPS-1, O16"
+test = "harness/flows/tests/local-stack.spec.ts"
+name = "serves S3 object storage on 8474 and its second port on 8475"
+
+[[invariant]]
+id = "OPS-1.mailpit"
+statement = "pnpm dev brings up Mailpit, which accepts mail over SMTP on 8476 and lists it through its API on 8477"
+source = "build-plan.md 5.2 OPS-1, O16, 6.1 principle 1"
+test = "harness/flows/tests/local-stack.spec.ts"
+name = "catches mail on 8476 and shows it through Mailpit on 8477"
+
+[[invariant]]
+id = "OPS-1.fault-proxy"
+statement = "pnpm dev brings up the fault proxy's API on 8478"
+source = "build-plan.md 5.2 OPS-1, O16"
+test = "harness/flows/tests/local-stack.spec.ts"
+name = "runs the fault proxy's API on 8478"
+
+[[invariant]]
+id = "OPS-1.web-and-server"
+statement = "pnpm dev serves the web app on 8470 and the server on 8472, and the page's review request is answered"
+source = "build-plan.md 5.2 OPS-1, O16"
+test = "harness/flows/tests/local-stack.spec.ts"
+name = "serves the web app on 8470 and the server on 8472"
+
+[[invariant]]
+id = "OPS-1.live-under-wrangler"
+statement = "pnpm dev runs apps/live under wrangler dev, in workerd"
+source = "build-plan.md 5.2 OPS-1, 6.1 principle 1, monorepo.md"
+test = "harness/flows/tests/local-stack.spec.ts"
+name = "runs apps/live under wrangler dev from pnpm dev"
