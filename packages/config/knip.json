@@ -6,6 +6,9 @@
             "entry": ["spikes/*/src/main.ts"],
             "project": ["spikes/**/*.ts"]
         },
+        "harness/flows": {
+            "ignoreBinaries": ["dev"]
+        },
         "packages/config": {
             "entry": ["mutation.ts"]
         }

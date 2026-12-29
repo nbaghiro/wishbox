@@ -123,16 +123,9 @@ execFileSync("docker", ["compose", "-f", "infra/compose.yaml", "up", "-d", "--wa
     stdio: "inherit",
 });
 execFileSync("pnpm", ["--dir", "packages/engine", "run", "build"], { cwd: root, stdio: "inherit" });
-execFileSync("pnpm", ["--dir", "apps/web", "exec", "vite", "build"], {
-    cwd: root,
-    stdio: "inherit",
-});
+execFileSync("pnpm", ["--dir", "apps/web", "run", "build"], { cwd: root, stdio: "inherit" });
 
-start(
-    "pnpm",
-    ["exec", "vite", "build", "--watch", "--emptyOutDir", "false"],
-    join(root, "apps/web"),
-);
+start("pnpm", ["run", "build", "--watch", "--emptyOutDir", "false"], join(root, "apps/web"));
 start("node", ["apps/server/src/main.ts"], root, { PORT: String(SERVER_PORT) });
 if (existsSync(join(live, "package.json"))) {
     start("pnpm", ["exec", "wrangler", "dev", "--ip", host], live);
