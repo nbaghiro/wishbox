@@ -30,6 +30,7 @@
         "../../evals/**/*.mts",
         "../../evals/**/*.cts",
         "../../fuzz/**/*.ts",
+        "../../infra/**/*.ts",
         "../../fuzz/**/*.mts",
         "../../fuzz/**/*.cts",
         "../../packages/**/*.js",

@@ -10,6 +10,7 @@
     "scripts": {
         "prepare": "git config core.hooksPath .githooks",
         "check": "turbo run check",
+        "dev": "node infra/dev.ts",
         "lint": "eslint --max-warnings 0 .",
         "typecheck": "tsc -p packages/config/tsconfig.json",
         "format": "prettier --check --ignore-path packages/config/prettierignore .",
