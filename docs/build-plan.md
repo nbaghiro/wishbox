@@ -929,7 +929,7 @@ alongside P0-4.
 | P0-8 | P0-2 | CON | spike, under `spikes/P0-8/` |
 | P0-9 | P0-3 | LUM | spike, under `spikes/P0-9/` |
 
-A spike's `spikes/<unit>/` folder belongs to that unit's lane. G0 needs eight of the nine units. P0-7 can finish late: G0's report then names its actions still open, and every measurement in it comes from a resource profile (section 6.10).
+A spike's `spikes/<unit>/` folder belongs to that unit's lane. G0 needs eight of the nine units. P0-7 can finish late: G0's report then names its actions still open, and every measurement in it comes from a resource profile (section 6.10). A unit whose dependency reads P0 waits on every Phase 0 unit but P0-7, so M1 starts while P0-7's actions are still open (decided 2026-12-29).
 
 ### 4.2 The Phase 0 ADRs
 

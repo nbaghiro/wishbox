@@ -45,7 +45,9 @@ const GATES = [
 // kind "founder": Naib's own actions, recorded in docs/plan-status.json.
 // Later-wave units (suffix L) are done wave by wave in the order of build-plan.md 5.3.3,
 // and count as done only when every wave from 2 to 5 has passed.
-const P0 = ["P0-1", "P0-2", "P0-3", "P0-4", "P0-5", "P0-6", "P0-7", "P0-8", "P0-9"];
+// The units that start M1 (and APP-1) wait on Phase 0 without the late founder actions, so M1 can
+// start while P0-7 is still open (decided by Naib, 2026-12-29).
+const P0 = ["P0-1", "P0-2", "P0-3", "P0-4", "P0-5", "P0-6", "P0-7", "P0-8", "P0-9"].filter((id) => !LATE.has(id));
 
 // The start gate is split (build-plan.md 7.6, decided by Naib on 2026-12-25). Naib records each
 // merged ADR in docs/plan-status.json as "ADR-NNN". The engine ADRs start Phase 0 and the engine
