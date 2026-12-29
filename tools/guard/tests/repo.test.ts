@@ -17,9 +17,12 @@ import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import prettier from "prettier";
 import { parse as parseToml } from "smol-toml";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { parseExceptions } from "../src/index.ts";
+
+// The 30 s the package's test script gives, also when Stryker runs these tests itself.
+vi.setConfig({ testTimeout: 30_000 });
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
@@ -1009,6 +1012,152 @@ describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
         }
     });
 
+    // A job that runs part of a tier names its suites in WISHBOX_VALIDATE_ONLY or
+    // WISHBOX_VALIDATE_SKIP, and a sharded suite runs as WISHBOX_SHARD k/n over a matrix (decided
+    // 2026-12-28). Across a workflow's jobs every suite of each tier still runs, and a sharded one
+    // runs on every shard from 1 to n, so no mutant drops out.
+    it("runs every suite of each tier across a workflow's jobs, and every shard of a sharded one", () => {
+        const problems: string[] = [];
+        const list = (value: unknown): string[] =>
+            typeof value === "string" && value.trim() !== ""
+                ? value
+                      .split(";")
+                      .map((n) => n.trim())
+                      .filter(Boolean)
+                : [];
+        for (const { file, parsed } of workflows()) {
+            const runs = new Map<string, Set<string>>();
+            for (const [id, job] of Object.entries(parsed.jobs ?? {})) {
+                const matrix = table(table(job.strategy ?? {})["matrix"] ?? {});
+                const axes = Object.entries(matrix).filter(
+                    ([key, v]) => key !== "include" && Array.isArray(v),
+                );
+                let combos: Table[] = [{}];
+                for (const [key, values] of axes) {
+                    combos = combos.flatMap((c) =>
+                        (values as unknown[]).map((v) => ({ ...c, [key]: v })),
+                    );
+                }
+                for (const combo of combos) {
+                    const env = Object.fromEntries(
+                        Object.entries(job.env ?? {}).map(([k, v]) => [
+                            k,
+                            String(v).replace(/\$\{\{\s*matrix\.(\w+)\s*\}\}/g, (_, m: string) =>
+                                String(combo[m]),
+                            ),
+                        ]),
+                    );
+                    const only = list(env["WISHBOX_VALIDATE_ONLY"]);
+                    const skip = list(env["WISHBOX_VALIDATE_SKIP"]);
+                    const shard = env["WISHBOX_SHARD"] ?? "";
+                    for (const tier of tiersRun(job)) {
+                        const names = inTier(tier).map((t) => t.name);
+                        for (const n of [...only, ...skip]) {
+                            if (!names.includes(n)) {
+                                problems.push(
+                                    `${file} ${id}: the ${tier} tier has no suite "${n}"`,
+                                );
+                            }
+                        }
+                        const chosen =
+                            only.length > 0 ? only : names.filter((n) => !skip.includes(n));
+                        for (const name of chosen) {
+                            const key = `${tier}\u0000${name}`;
+                            runs.set(key, (runs.get(key) ?? new Set()).add(shard));
+                        }
+                        if (shard !== "" && only.length === 0) {
+                            problems.push(`${file} ${id}: shards the whole ${tier} tier`);
+                        }
+                    }
+                }
+            }
+            const tiers = new Set([...runs.keys()].map((k) => k.split("\u0000")[0] ?? ""));
+            for (const tier of tiers) {
+                for (const { name } of inTier(tier)) {
+                    const shards = runs.get(`${tier}\u0000${name}`);
+                    if (shards === undefined) {
+                        problems.push(`${file}: no job runs "${name}" of the ${tier} tier`);
+                        continue;
+                    }
+                    const sharded = [...shards].filter((s) => s !== "");
+                    if (sharded.length === 0) {
+                        continue;
+                    }
+                    const n = Number(sharded[0]?.split("/")[1]);
+                    const want = Array.from(
+                        { length: n },
+                        (_, k) => `${String(k + 1)}/${String(n)}`,
+                    );
+                    if (shards.has("") || [...want].sort().join() !== [...sharded].sort().join()) {
+                        problems.push(
+                            `${file}: "${name}" runs on shards ${[...shards].join(", ")}`,
+                        );
+                    }
+                }
+            }
+        }
+        expect(problems).toEqual([]);
+    });
+
+    it("cuts the TypeScript mutation run into chunks that cover every source line once", async () => {
+        type Chunk = { id: string; mutate: string[]; pkg: { dir: string } };
+        const plan = (await import(join(root, "packages/config/mutation-chunks.ts"))) as {
+            chunks: (root: string) => Chunk[];
+            shardChunks: (root: string, k: number, n: number) => Chunk[];
+        };
+        const all = plan.chunks(root);
+        const mutates = (dir: string): boolean => {
+            const scripts: unknown = json(`${dir}/package.json`)["scripts"];
+            const mutate =
+                typeof scripts === "object" && scripts !== null
+                    ? (scripts as Table)["mutate"]
+                    : null;
+            return typeof mutate === "string" && /stryker/.test(mutate);
+        };
+        const mutated = ["tools", "packages", "harness", "apps"]
+            .filter((top) => existsSync(join(root, top)))
+            .flatMap((top) => readdirSync(join(root, top)).map((name) => `${top}/${name}`))
+            .filter((dir) => existsSync(join(root, dir, "package.json")))
+            .filter(mutates);
+        expect([...new Set(all.map((c) => c.pkg.dir))].sort()).toEqual(mutated.sort());
+        for (const dir of mutated) {
+            const files = readdirSync(join(root, dir, "src"), { recursive: true, encoding: "utf8" })
+                .filter((f) => f.endsWith(".ts"))
+                .map((f) => `src/${f}`);
+            const lines = new Map(
+                files.map((f) => [f, readFileSync(join(root, dir, f), "utf8").split("\n").length]),
+            );
+            const seen = new Map<string, number[]>();
+            for (const c of all.filter((chunk) => chunk.pkg.dir === dir)) {
+                for (const m of c.mutate) {
+                    const [file = "", range] = m.split(":");
+                    const count = lines.get(file) ?? 0;
+                    const [from, to] =
+                        range === undefined ? [1, count] : range.split("-").map(Number);
+                    const marks = seen.get(file) ?? Array.from({ length: count }, () => 0);
+                    for (let line = from ?? 1; line <= Math.min(to ?? count, count); line += 1) {
+                        marks[line - 1] = (marks[line - 1] ?? 0) + 1;
+                    }
+                    seen.set(file, marks);
+                }
+            }
+            for (const file of files) {
+                const marks = seen.get(file) ?? [0];
+                expect(
+                    marks.every((m) => m === 1),
+                    `${dir}/${file} lines mutated once`,
+                ).toBe(true);
+            }
+        }
+        for (const n of [1, 3, 8]) {
+            const ids = Array.from({ length: n }, (_, k) => plan.shardChunks(root, k + 1, n))
+                .flat()
+                .map((c) => c.id)
+                .sort();
+            expect(ids, `${String(n)} shards`).toEqual(all.map((c) => c.id).sort());
+        }
+    });
+
     it("registers fuzzing nightly and weekly and the reproducible wasm check nightly", () => {
         expect(tierText("nightly")).toMatch(/cargo fuzz/);
         expect(tierText("weekly")).toMatch(/cargo fuzz/);
@@ -1543,7 +1692,11 @@ describe("the root configs keep every check switched on (A8, D8, section 7.2)", 
         for (const path of [
             "packages/config/stryker.config.js",
             "packages/config/stryker-cli.config.js",
+            "packages/config/stryker-shard.config.js",
         ]) {
+            if (path.endsWith("stryker-shard.config.js")) {
+                process.env["WISHBOX_MUTATION_CHUNK"] = "mechanics";
+            }
             const config = (await import(join(root, path))) as { default: Table };
             const thresholds = table(config.default["thresholds"]);
             expect(thresholds["break"], path).toBe(Math.round(floor * 100));

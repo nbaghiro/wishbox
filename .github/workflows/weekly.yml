@@ -1,5 +1,5 @@
 # The weekly schedule (build-plan.md 6.9, 6.10): the weekly tier of harness/suites.toml, with
-# fuzzing and full mutation testing among its suites.
+# fuzzing among its suites. Full mutation testing runs in its own sharded job.
 name: weekly
 
 on:
@@ -18,6 +18,8 @@ jobs:
     weekly:
         runs-on: ubuntu-24.04
         timeout-minutes: 720
+        env:
+            WISHBOX_VALIDATE_SKIP: mutation testing, all TypeScript; mutation testing, all Rust
         steps:
             - uses: actions/checkout@v5
             - uses: pnpm/action-setup@v4
@@ -36,5 +38,37 @@ jobs:
               uses: actions/upload-artifact@v4
               with:
                   name: validate-weekly
+                  path: harness/reports/
+                  if-no-files-found: ignore
+
+    # Full mutation testing, TypeScript and Rust, each as eight parallel shards.
+    mutation:
+        strategy:
+            fail-fast: false
+            matrix:
+                suite: ["mutation testing, all TypeScript", "mutation testing, all Rust"]
+                shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        runs-on: ubuntu-24.04
+        timeout-minutes: 360
+        env:
+            WISHBOX_VALIDATE_ONLY: ${{ matrix.suite }}
+            WISHBOX_SHARD: ${{ matrix.shard }}/8
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - uses: taiki-e/install-action@v2
+              with:
+                  tool: cargo-mutants
+            - run: rustup toolchain install
+            - run: pnpm validate --tier weekly
+            - if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: validate-weekly-${{ strategy.job-index }}
                   path: harness/reports/
                   if-no-files-found: ignore

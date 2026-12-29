@@ -3,7 +3,8 @@
 # on all four, then the nightly tier. Both install the browsers the matrix runs on. The stack from
 # infra/compose.yaml starts on Linux, where the runners have Docker. The two phone jobs run the
 # devices tier, the WebView determinism suite: iOS on macos-15 with a throwaway simulator named
-# like the founder's shared one, and Android on ubuntu-24.04 with KVM and the emulator.
+# like the founder's shared one, and Android on ubuntu-24.04 with KVM and the emulator. The
+# changed-TypeScript mutation suite runs in its own sharded job.
 name: nightly
 
 on:
@@ -61,6 +62,8 @@ jobs:
     nightly:
         runs-on: ubuntu-24.04
         timeout-minutes: 180
+        env:
+            WISHBOX_VALIDATE_SKIP: mutation testing, changed TypeScript
         steps:
             - uses: actions/checkout@v5
               with:
@@ -77,17 +80,53 @@ jobs:
                   tool: cargo-fuzz,cargo-mutants
             - run: rustup toolchain install
             - run: docker compose -f infra/compose.yaml up -d --wait
-            - name: Restore Stryker's record of the last run, so only changed code is mutated
-              uses: actions/cache@v4
-              with:
-                  path: "**/reports/mutation/incremental.json"
-                  key: stryker-${{ github.run_id }}
-                  restore-keys: stryker-
             - run: pnpm validate --tier nightly
             - if: always()
               uses: actions/upload-artifact@v4
               with:
                   name: validate-nightly
+                  path: harness/reports/
+                  if-no-files-found: ignore
+
+    # The changed-TypeScript mutation suite, as eight parallel shards of the chunks in
+    # packages/config/mutation-chunks.ts. Each shard keeps its own Stryker record, saved even when
+    # the job fails, so the next night tests only what changed.
+    mutation:
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        runs-on: ubuntu-24.04
+        timeout-minutes: 180
+        env:
+            WISHBOX_VALIDATE_ONLY: mutation testing, changed TypeScript
+            WISHBOX_SHARD: ${{ matrix.shard }}/8
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - run: rustup toolchain install
+            - name: Restore this shard's Stryker record of the last run
+              uses: actions/cache/restore@v4
+              with:
+                  path: "**/reports/mutation/*.incremental.json"
+                  key: stryker-shard-${{ matrix.shard }}-of-8-${{ github.run_id }}
+                  restore-keys: stryker-shard-${{ matrix.shard }}-of-8-
+            - run: pnpm validate --tier nightly
+            - if: always()
+              name: Save this shard's Stryker record, also after a failure
+              uses: actions/cache/save@v4
+              with:
+                  path: "**/reports/mutation/*.incremental.json"
+                  key: stryker-shard-${{ matrix.shard }}-of-8-${{ github.run_id }}
+            - if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: validate-mutation-${{ matrix.shard }}
                   path: harness/reports/
                   if-no-files-found: ignore
 

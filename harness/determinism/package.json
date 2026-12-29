@@ -4,7 +4,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "test": "WISHBOX_DETERMINISM_TARGETS=node vitest run",
+        "test": "WISHBOX_DETERMINISM_TARGETS=node vitest run --test-timeout=30000",
         "determinism:commit": "vitest run",
         "determinism:nightly": "WISHBOX_DETERMINISM_TIER=nightly vitest run",
         "determinism:devices": "WISHBOX_DETERMINISM_TIER=devices vitest run"

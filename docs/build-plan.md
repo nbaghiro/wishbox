@@ -1778,6 +1778,8 @@ approval through CODEOWNERS.
 | Weekly | Under 12 h | Harness 50,000 sessions with an eight-hour soak and chaos schedule; fuzz eight hours; full mutation runs; full evals live, with the open-ended eval; one background build from a fixed brief once WPK-5 exists; the full device-lab run (PIL-4) once devices arrive; dependency updates as one PR |
 | Release and milestone gate | Scripted plus manual | Everything above; device determinism and thermal runs; the written gate report |
 
+The mutation suites run in parallel on CI (decided 2026-12-28). A job runs part of a tier by naming its suites in `WISHBOX_VALIDATE_ONLY` or `WISHBOX_VALIDATE_SKIP`, and a sharded suite runs over a matrix with `WISHBOX_SHARD=k/n`: Stryker as the chunks of `packages/config/mutation-chunks.ts`, which together cover every source line once, and `cargo mutants` with `--shard`. Each nightly shard keeps its own Stryker record, saved even when the job fails. The guard's tests run per-test under Stryker, except for the files they reach through a child process, and the whole-repo scan is left out of mutation runs.
+
 ### 6.10 The validation loop
 
 One command validates the build at every stage, and everything calls it: the pre-commit hook,

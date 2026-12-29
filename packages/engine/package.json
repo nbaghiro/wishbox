@@ -6,7 +6,7 @@
     "exports": "./src/index.ts",
     "scripts": {
         "build": "node build.ts",
-        "test": "node build.ts && vitest run",
+        "test": "node build.ts && vitest run --test-timeout=30000",
         "compare": "node compare.ts",
         "mutate": "node build.ts && stryker run ../../packages/config/stryker-cli.config.js"
     },

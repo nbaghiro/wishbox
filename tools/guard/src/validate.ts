@@ -1,6 +1,8 @@
 // `pnpm validate --tier <tier>` (build-plan.md 6.10): runs each suite harness/suites.toml registers
 // for the tier, in file order, and writes harness/reports/<tier>-<sha>.json. HAR-10 replaces this
-// runner; until then `--changed` is accepted and runs the whole tier.
+// runner; until then `--changed` is accepted and runs the whole tier. A CI job that runs part of a
+// tier names its suites in WISHBOX_VALIDATE_ONLY or WISHBOX_VALIDATE_SKIP, separated by ";", and
+// a name the tier doesn't hold is an error, so a renamed suite can't drop out of CI unseen.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -89,6 +91,36 @@ function run(root: string, suite: Suite): Result {
     return { suite: suite.name, result: status === 0 ? "pass" : "fail", seconds };
 }
 
+function names(variable: string): string[] | null {
+    const value = process.env[variable];
+    if (value === undefined || value.trim() === "") {
+        return null;
+    }
+    return value
+        .split(";")
+        .map((name) => name.trim())
+        .filter((name) => name.length > 0);
+}
+
+// The tier's suites this job runs, or a message naming the suites the tier doesn't hold.
+function chosen(suites: Suite[], tier: string): Suite[] | string {
+    const only = names("WISHBOX_VALIDATE_ONLY");
+    const skip = names("WISHBOX_VALIDATE_SKIP");
+    if (only !== null && skip !== null) {
+        return "set WISHBOX_VALIDATE_ONLY or WISHBOX_VALIDATE_SKIP, not both";
+    }
+    const inTier = suites.filter((s) => s.tiers.includes(tier));
+    const named = only ?? skip ?? [];
+    const unknown = named.filter((name) => !inTier.some((s) => s.name === name));
+    if (unknown.length > 0) {
+        return `the ${tier} tier has no suite ${unknown.map((n) => `"${n}"`).join(", ")}`;
+    }
+    if (only !== null) {
+        return inTier.filter((s) => only.includes(s.name));
+    }
+    return inTier.filter((s) => !named.includes(s.name));
+}
+
 function main(args: string[]): number {
     const [flag, tier, ...rest] = args;
     const changed = rest.length === 1 && rest[0] === "--changed";
@@ -104,7 +136,12 @@ function main(args: string[]): number {
     const git = (a: string[]): string => execFileSync("git", a, { encoding: "utf8" }).trim();
     const root = git(["rev-parse", "--show-toplevel"]);
     const suites = readSuites(readFileSync(join(root, "harness/suites.toml"), "utf8"));
-    const results = suites.filter((s) => s.tiers.includes(tier)).map((s) => run(root, s));
+    const picked = chosen(suites, tier);
+    if (typeof picked === "string") {
+        process.stderr.write(`validate: ${picked}\n`);
+        return 2;
+    }
+    const results = picked.map((s) => run(root, s));
     const sha = git(["rev-parse", "--short=12", "HEAD"]);
     const report = join(root, "harness/reports", `${tier}-${sha}.json`);
     mkdirSync(join(root, "harness/reports"), { recursive: true });
