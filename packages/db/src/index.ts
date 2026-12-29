@@ -1,26 +1,15 @@
 // Data access: the migrations in order, withFamily, and the job queue's states.
 
+import { schemaMigrations } from "./migrations.ts";
+
+export { withFamily, type FamilyTx, type QueryResult, type Row } from "./family.ts";
+
 export interface Migration {
     readonly id: string;
     readonly sql: string;
 }
 
-export const migrations: readonly Migration[] = [];
-
-export type Row = Record<string, unknown>;
-
-export interface QueryResult {
-    readonly rows: Row[];
-    readonly rowCount: number;
-}
-
-export interface FamilyTx {
-    execute(text: string, params?: readonly unknown[]): Promise<QueryResult>;
-}
-
-export function withFamily<T>(familyId: string, run: (tx: FamilyTx) => Promise<T>): Promise<T> {
-    return Promise.reject(new Error(`withFamily(${familyId}, ${run.name}) is not built yet`));
-}
+export const migrations: readonly Migration[] = schemaMigrations;
 
 export type JobState = "queued" | "claimed" | "done" | "failed";
 
