@@ -1925,7 +1925,10 @@ W3C trace ids that OPS-3 later exports to Tempo (O2).
 
 1. **Interfaces first.** Every crate and package's entry file and public types are frozen at
    P0-3. A unit that needs an interface change opens a small interface PR first; the founder
-   approves it; `cargo public-api` and `api-extractor` snapshots move with it.
+   approves it; `cargo public-api` and `api-extractor` snapshots move with it. Adding the items
+   a unit's own row names is approved in advance (decided 2026-12-29): the tests agent adds the
+   exports, the API snapshot lines and placeholder bodies in the tests commit, and the reviewer
+   checks the change only adds. Removing or changing an existing export still needs the PR.
 2. **Tests first, by a different agent.** A test agent reads this plan, the ADRs and the
    frozen interfaces, and writes the unit's tests and any new harness oracles on the unit's
    branch. They must fail for the right reason (an assertion, not a compile error outside the
@@ -2049,8 +2052,8 @@ only one pushed (decided by Naib, 2026-12-25). A unit's agents hand work to each
 temporary local branch, `unit/<id>`, in their own worktrees; the integration step merges it into
 `main`, deletes it and pushes `main`. Docs and plan edits are committed to `main` directly.
 
-Each invocation then starts every unit as soon as its dependencies are merged, up to five at once
-(decided 2026-12-25; `args.parallel` raises it on a bigger machine), ready units on the chain to the family playtest (TRN-11c and every unit it depends on, directly or not) first, so the playtest comes as early in M1 as its dependencies allow (decided 2026-12-28), checks that the slice can be played as soon as TRN-11b merges (on the laptop) and again when TRN-11c merges (on the family devices), and reports how to start it so Naib can play it straight away (decided 2026-12-28), merges each one as it passes, and
+Each invocation then starts every unit as soon as its dependencies are merged, up to three at once
+(decided 2026-12-25, cut from five on 2026-12-29; `args.parallel` raises it on a bigger machine), ready units on the chain to the family playtest (TRN-11c and every unit it depends on, directly or not) first, so the playtest comes as early in M1 as its dependencies allow (decided 2026-12-28), checks that the slice can be played as soon as TRN-11b merges (on the laptop) and again when TRN-11c merges (on the family devices), and reports how to start it so Naib can play it straight away (decided 2026-12-28), merges each one as it passes, and
 stops at the next founder gate, at a founder action not yet recorded (P0-7 may finish after G0), or at a unit that
 still fails verification after two repair rounds (added 2026-12-25). In a repair round the tests
 agent fixes the test side first, then the build agent fixes the code, then a fresh reviewer checks

@@ -19,13 +19,14 @@ const REPO = (args && args.repo) || ".";
 const RUST_HOME = (args && args.rustHome) || "";
 const MAX_BATCHES = (args && args.maxBatches) || 40;
 // Units running at once. Each unit builds Rust in its own worktree, so memory, not CPU, sets the
-// limit on one machine; raise it with args.parallel on a bigger one.
+// limit on one machine; three, since five mutation runs at once overloaded the founder's Mac
+// (decided 2026-12-29). Raise it with args.parallel on a bigger one.
 // Units the founder is holding back, for example until they approve a spend.
 const HELD = new Set((args && args.hold) || []);
 // Founder actions a gate may pass without. build-plan.md 4.1 lets P0-7 finish late (decided
 // 2026-12-27): no devices are bought, and G0's report names its actions still open.
 const LATE = new Set(["P0-7"]);
-const PER_BATCH = (args && args.parallel) || 5;
+const PER_BATCH = (args && args.parallel) || 3;
 
 // Gates in order. "R0" is the R0 checks on Naib's devices after G3 (releases-and-turns.md 1.3);
 // "LIVE" is live play at home (L1) and with friends (L3), built after G4 inside R1 (build-plan.md O27).
@@ -416,8 +417,16 @@ Use real collaborators only; the allowed stand-ins are listed in the plan's sect
 If the unit adds or changes something a kid, a grown-up or the app can do, also write its
 end-to-end coverage (a flow in harness/flows, a session action or oracle in harness/sessions,
 or an engine-level flow) and register it in harness/suites.toml, as build-plan.md section 7.3
-requires. Run the tests and confirm they fail for the right reason (an assertion or a missing function
-inside this unit's files), not because something unrelated is broken. Before you finish, run
+requires. If the tests call something the unit's row names that the frozen entry file doesn't export yet,
+add that interface in the same commit as the tests (decided by Naib, 2026-12-29): the new
+exports in the crate's src/lib.rs or the package's src/index.ts, the matching lines in its
+public-api.txt or etc/*.api.md, and a placeholder body for each new item that compiles and
+passes lint without todo!, unimplemented!, panic or a throw (return a default value), so the
+tests compile and fail on their assertions. Only add: never remove or change an existing export
+or signature. Inline Rust tests in a src/ file go in this way too, beside the placeholders, so
+the build agent replaces only the bodies. Name the interface additions in your notes. Run the
+tests and confirm they fail for the right reason (an assertion inside this unit's files), not
+because something unrelated is broken. Before you finish, run
 git checkout --detach so the branch is free for the next agent. Return the branch, the files
 you wrote, whether they fail for the right reason, and the full SHA of your last commit as
 testsCommit. ${COMMITS}`;
@@ -477,7 +486,10 @@ A reviewer rejected this unit. Its problems: ${JSON.stringify(problems)}
 You are the tests agent. Check out unit/${u.id}. Fix only the problems that belong to the tests,
 harness oracles or invariants: test files that fail lint (fix the test file, never loosen a
 config), missing tests that would kill the surviving mutants the reviewer named, tests that echo
-the implementation instead of the plan, and missing oracles. Derive every expectation from the
+the implementation instead of the plan, and missing oracles. If a problem is that the tests call
+something the unit's row names but the frozen entry file doesn't export, add that interface the
+way a first tests agent would (decided by Naib, 2026-12-29): the exports, the API snapshot lines
+and placeholder bodies that compile and pass lint, adding only. Derive every expectation from the
 plan and the ADRs. Leave implementation code alone. Commit with single-line messages, then run
 git checkout --detach. Return whether you changed anything, what, and the full SHA of the
 branch's last commit after yours as testsCommit.`;
@@ -507,7 +519,8 @@ You are the reviewer for this unit. You didn't write its tests or its code, and 
 find where it falls short. Check out unit/${u.id} detached. Check every acceptance criterion in
 the plan's row for this unit, every resolution it cites, and the standard done criteria in
 section 7.3: tiers green (run them yourself), public API diff empty or matching an approved
-interface PR, budgets met, coverage and mutation floors on changed code, no suppressions, no
+interface PR (an addition the tests commit made counts as approved when it adds only items the
+unit's row names and removes or changes no existing export or signature; check that), budgets met, coverage and mutation floors on changed code, no suppressions, no
 mocks, no edits outside allowed paths, tests that check the plan's intent rather than echo the
 implementation. Also run the protected-files check: \`git diff --name-only ${testsCommit}..unit/${u.id}\` must
 list no test file, harness oracle, budgets.toml, corpus expectation, cassette,
