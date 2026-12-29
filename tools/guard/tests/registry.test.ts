@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     checkInvariants,
     checkKnownFailures,
@@ -18,6 +18,9 @@ import {
     parseInvariants,
     parseKnownFailures,
 } from "../src/index.ts";
+
+// The 30 s the package's test script gives, also when Stryker runs these tests itself.
+vi.setConfig({ testTimeout: 30_000 });
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");

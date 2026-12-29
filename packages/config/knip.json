@@ -5,6 +5,9 @@
         ".": {
             "entry": ["spikes/*/src/main.ts"],
             "project": ["spikes/**/*.ts"]
+        },
+        "packages/config": {
+            "entry": ["mutation.ts"]
         }
     }
 }

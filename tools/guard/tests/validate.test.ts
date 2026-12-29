@@ -12,7 +12,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, matchesGlob, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+// The 30 s the package's test script gives, also when Stryker runs these tests itself.
+vi.setConfig({ testTimeout: 30_000 });
 
 // `pnpm validate --tier <tier>` (build-plan.md 6.10), run as its own process against scratch
 // repos with their own harness/suites.toml.
@@ -77,8 +80,12 @@ interface Run {
     err: string;
 }
 
-function validate(cwd: string, args: string[]): Run {
-    const r = spawnSync(process.execPath, [runnerPath(), ...args], { cwd, encoding: "utf8" });
+function validate(cwd: string, args: string[], env: Record<string, string> = {}): Run {
+    const r = spawnSync(process.execPath, [runnerPath(), ...args], {
+        cwd,
+        encoding: "utf8",
+        env: { ...process.env, WISHBOX_VALIDATE_ONLY: "", WISHBOX_VALIDATE_SKIP: "", ...env },
+    });
     return { status: r.status, err: `${r.stdout}${r.stderr}` };
 }
 
@@ -440,6 +447,41 @@ describe("pnpm validate (build-plan.md 6.10)", () => {
         for (const t of tiers) {
             const { status, err } = validate(dir, ["--tier", t]);
             expect(status, `${t}: ${err}`).toBe(0);
+        }
+    });
+
+    // A CI job that runs part of a tier, such as one shard of the mutation suites (decided
+    // 2026-12-28), names its suites; a name the tier doesn't hold fails the run.
+    it("runs only the named suites, or all but the named ones, and refuses unknown names", () => {
+        const suites = [
+            suite("a, first", ["nightly"]),
+            suite("b", ["nightly"]),
+            suite("c", ["nightly"]),
+            suite("d", ["weekly"]),
+        ].join("\n");
+        const only = scratch(suites);
+        expect(
+            validate(only, ["--tier", "nightly"], { WISHBOX_VALIDATE_ONLY: "a, first; c" }).status,
+        ).toBe(0);
+        expect(ran(only)).toEqual(["a, first", "c"]);
+        expect(report(only, "nightly").results.map((r) => r.suite)).toEqual(["a, first", "c"]);
+
+        const skip = scratch(suites);
+        expect(validate(skip, ["--tier", "nightly"], { WISHBOX_VALIDATE_SKIP: "b" }).status).toBe(
+            0,
+        );
+        expect(ran(skip)).toEqual(["a, first", "c"]);
+
+        for (const env of [
+            { WISHBOX_VALIDATE_ONLY: "d" },
+            { WISHBOX_VALIDATE_SKIP: "b;e" },
+            { WISHBOX_VALIDATE_ONLY: "b", WISHBOX_VALIDATE_SKIP: "c" },
+        ]) {
+            const dir = scratch(suites);
+            const r = validate(dir, ["--tier", "nightly"], env);
+            expect(r.status, JSON.stringify(env)).toBe(2);
+            expect(ran(dir), JSON.stringify(env)).toEqual([]);
+            expect(reports(dir), JSON.stringify(env)).toEqual([]);
         }
     });
 });

@@ -1276,8 +1276,13 @@ const cargoTargets = flag(
 const cargoMembers = flag("-p|--package");
 const cargoWhole = flag("--workspace|--all|--manifest-path");
 const mutantsNarrowing = flag(
-    "--check|--list|--list-files|--exclude|--exclude-re|--re|--file|-e|-E|-F|-f|--shard",
+    "--check|--list|--list-files|--exclude|--exclude-re|--re|--file|-e|-E|-F|-f",
 );
+// A CI shard of the full run takes its slice from WISHBOX_SHARD, and the CI tests check that
+// every shard from 1 to n runs; any other --shard drops mutants (decided 2026-12-28).
+const mutantsShard = flag("--shard");
+const mutantsShardFromEnv =
+    /(?<!\S)--shard(\s+|=)"?\$\(\(\s*\$\{WISHBOX_SHARD%\/\*\}\s*-\s*1\s*\)\)\/\$\{WISHBOX_SHARD#\*\/\}"?(?=\s|\}|$)/g;
 const denyNarrowing = flag("--exclude|--exclude-dev|--exclude-unpublished");
 const knipNarrowing = flag(
     "--no-exit-code|--max-issues|--include|--exclude|--production|--tags|--workspace|-W|--directory",
@@ -1289,7 +1294,9 @@ const nodePreload = flag(
 const strykerNarrowing = flag(
     "--dryRunOnly|--mutate|-m|--ignorePatterns|--thresholds\\.\\w+|--ignoreStatic",
 );
-const strykerConfig = /(^|\/)packages\/config\/stryker(-cli)?\.config\.js$/;
+// stryker-shard.config.js runs one chunk of packages/config/mutation-chunks.ts, whose chunks the
+// CI tests check cover every source line once.
+const strykerConfig = /(^|\/)packages\/config\/stryker(-cli|-shard)?\.config\.js$/;
 const tool =
     /(?:^|[\s"'(={])(vitest|eslint|tsc|prettier|turbo|stryker|cargo|knip|api-extractor|node)(?=\s|$)/g;
 
@@ -1433,7 +1440,12 @@ function cargoWeakened(args: string): string | null {
             return "clippy runs on the whole workspace, or the plants crate alone in plant.sh";
         }
     }
-    if (sub === "mutants" && (mutantsNarrowing.test(args) || cargoMembers.test(args))) {
+    if (
+        sub === "mutants" &&
+        (mutantsNarrowing.test(args) ||
+            cargoMembers.test(args) ||
+            mutantsShard.test(args.replace(mutantsShardFromEnv, "")))
+    ) {
         return "cargo mutants tests every mutant";
     }
     if (sub === "deny") {

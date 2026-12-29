@@ -8,7 +8,8 @@
         "./eslint": "./eslint.config.js",
         "./prettier": "./prettier.config.js",
         "./stryker": "./stryker.config.js",
-        "./stryker-cli": "./stryker-cli.config.js"
+        "./stryker-cli": "./stryker-cli.config.js",
+        "./stryker-shard": "./stryker-shard.config.js"
     },
     "dependencies": {
         "@eslint/js": "10.0.1",

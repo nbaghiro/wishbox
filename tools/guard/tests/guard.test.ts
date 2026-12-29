@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     checkCoverage,
     inlineTests,
@@ -17,6 +17,9 @@ import {
     scanStaged,
 } from "../src/index.ts";
 import type { Exception, Violation } from "../src/index.ts";
+
+// The 30 s the package's test script gives, also when Stryker runs these tests itself.
+vi.setConfig({ testTimeout: 30_000 });
 
 // Planted violations are assembled from parts so the guard never finds them in this file.
 const j = (...parts: string[]): string => parts.join("");
@@ -2214,7 +2217,11 @@ describe("inline Rust tests are protected like tests folders (section 7.1 step 3
 });
 
 describe("the repo as committed", () => {
-    it("passes the guard", async () => {
+    // A mutation run skips this whole-repo scan: it covers nearly every mutant and takes over 30 s
+    // once instrumented, so per-test runs would rerun it for each one. The focused tests above
+    // are what kill mutants then (decided 2026-12-28).
+    it("passes the guard", async (context) => {
+        context.skip(process.env["WISHBOX_MUTATION"] === "1");
         expect(await scanRepo(root)).toEqual([]);
     });
 });
@@ -3747,6 +3754,31 @@ describe("commands neutered or narrowed where they are written down (6.9, 6.10, 
             "node --import ./preload.mjs tools/guard/src/validate.ts --tier quick",
             "node --require ./preload.cjs tools/guard/src/validate.ts --tier quick",
             "stryker run ../../packages/config/stryker.config.js --ignoreStatic",
+        ]) {
+            for (const [path, src] of everywhere(command)) {
+                expect(rules(path, src), `${path}: ${command}`).toContain("suppression");
+            }
+        }
+    });
+
+    // A CI shard of the full mutation run takes its slice from WISHBOX_SHARD, and Stryker a chunk
+    // from the shard config, whose coverage repo.test.ts checks (decided 2026-12-28).
+    it("lets a mutation shard come only from WISHBOX_SHARD or the shard config", () => {
+        const shard = '"$(( ${WISHBOX_SHARD%/*} - 1 ))/${WISHBOX_SHARD#*/}"';
+        for (const command of [
+            `cargo mutants --workspace \${WISHBOX_SHARD:+--sharding round-robin --shard ${shard}}`,
+            `cargo mutants --workspace --shard ${shard}`,
+            "stryker run ../../packages/config/stryker-shard.config.js --incremental",
+        ]) {
+            for (const [path, src] of everywhere(command)) {
+                expect(rules(path, src), `${path}: ${command}`).not.toContain("suppression");
+            }
+        }
+        for (const command of [
+            `cargo mutants --workspace --shard ${shard} --shard 0/8`,
+            'cargo mutants --workspace --shard "$(( ${N%/*} - 1 ))/8"',
+            "stryker run ../../packages/config/stryker-shard.config.js --mutate src/a.ts",
+            "stryker run ../../packages/config/stryker-other.config.js",
         ]) {
             for (const [path, src] of everywhere(command)) {
                 expect(rules(path, src), `${path}: ${command}`).toContain("suppression");
