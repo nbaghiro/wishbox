@@ -3,7 +3,7 @@
 use crate::atoms::{ActKind, EventKind};
 use crate::expr::parse_condition;
 use crate::index::RecipeIndex;
-use crate::recipe::{Findings, Recipe, ValidationCode, Value, field, keyed};
+use crate::recipe::{Findings, Range, Recipe, ValidationCode, Value, field, keyed};
 use crate::refs::RefKind;
 
 /// The event a rule's `when` names.
@@ -30,6 +30,16 @@ pub fn actions(rule: &Value) -> Vec<Option<ActKind>> {
         .collect()
 }
 
+/// A rule's `priority` (rules.md 4.3).
+const PRIORITY: Range = Range {
+    min: -10.0,
+    max: 10.0,
+    step: 1.0,
+};
+
+/// The cascade phases a rule may run in (rules.md 4.3).
+const PHASES: [&str; 3] = ["first", "main", "last"];
+
 pub(crate) fn validate(recipe: &Recipe, index: &RecipeIndex, found: &mut Findings) {
     for rule in recipe.section("rules") {
         let at = [field("rules"), keyed(rule.id().unwrap_or(""))];
@@ -54,6 +64,12 @@ pub(crate) fn validate(recipe: &Recipe, index: &RecipeIndex, found: &mut Finding
                 .is_none_or(|c| c.is_err())
         {
             found.add(&path("if"), ValidationCode::OutOfDomain);
+        }
+        PRIORITY.check(rule.get("priority"), &path("priority"), false, found);
+        if let Some(phase) = rule.get("phase")
+            && !phase.as_str().is_some_and(|p| PHASES.contains(&p))
+        {
+            found.add(&path("phase"), ValidationCode::OutOfDomain);
         }
         match rule.get("do").and_then(Value::as_array) {
             None | Some([]) => found.add(&path("do"), ValidationCode::MissingField),

@@ -1,6 +1,13 @@
 //! Graphs: nodes and edges per owner (slots-and-graphs.md 4 and 5).
 
-use crate::recipe::{Findings, Recipe, ValidationCode, Value, field, keyed};
+use crate::recipe::{Findings, Range, Recipe, ValidationCode, Value, field, keyed};
+
+/// A condition edge's `after`, in seconds (slots-and-graphs.md 5).
+const AFTER: Range = Range {
+    min: 0.0,
+    max: 600.0,
+    step: 0.5,
+};
 
 pub(crate) fn validate(recipe: &Recipe, found: &mut Findings) {
     for graph in recipe.section("graphs") {
@@ -18,6 +25,14 @@ pub(crate) fn validate(recipe: &Recipe, found: &mut Findings) {
             if !known(from) || !known(to) {
                 found.add(&at, ValidationCode::DanglingRef);
             }
+            let path = [
+                at[0].clone(),
+                at[1].clone(),
+                field("edges"),
+                keyed(edge.id().unwrap_or("")),
+                field("after"),
+            ];
+            AFTER.check(edge.get("after"), &path, false, found);
         }
     }
 }

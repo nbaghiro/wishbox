@@ -100,31 +100,55 @@ impl QuantityTag {
     /// The tag's name in the registry.
     #[must_use]
     pub fn name(self) -> &'static str {
-        ""
+        match self {
+            QuantityTag::Size => "size",
+            QuantityTag::Reach => "reach",
+            QuantityTag::Extent => "extent",
+            QuantityTag::Speed => "speed",
+            QuantityTag::Launch => "launch",
+            QuantityTag::Accel => "accel",
+            QuantityTag::Time => "time",
+            QuantityTag::Count => "count",
+            QuantityTag::Ratio => "ratio",
+            QuantityTag::Angle => "angle",
+        }
     }
 
     /// The tag with this name.
     #[must_use]
-    pub fn from_name(_name: &str) -> Option<QuantityTag> {
-        None
+    pub fn from_name(name: &str) -> Option<QuantityTag> {
+        QuantityTag::ALL.into_iter().find(|t| t.name() == name)
     }
 
     /// The tag with this discriminant.
     #[must_use]
-    pub fn from_u8(_n: u8) -> Option<QuantityTag> {
-        None
+    pub fn from_u8(n: u8) -> Option<QuantityTag> {
+        QuantityTag::ALL.into_iter().find(|t| *t as u8 == n)
     }
 
     /// The plausible range in units, or `None` for a tag with no unit check.
     #[must_use]
     pub fn range(self) -> Option<(f64, f64)> {
-        None
+        match self {
+            QuantityTag::Size => Some((0.1, 4.0)),
+            QuantityTag::Reach => Some((0.5, 20.0)),
+            QuantityTag::Extent => Some((4.0, 180.0)),
+            QuantityTag::Speed => Some((0.5, 23.0)),
+            QuantityTag::Launch => Some((2.0, 60.0)),
+            QuantityTag::Accel => Some((2.0, 90.0)),
+            QuantityTag::Time | QuantityTag::Count | QuantityTag::Ratio | QuantityTag::Angle => {
+                None
+            }
+        }
     }
 
     /// Whether a value lies inside the tag's plausible range.
     #[must_use]
-    pub fn contains(self, _value: f64) -> bool {
-        false
+    pub fn contains(self, value: f64) -> bool {
+        match self.range() {
+            Some((low, high)) => (low..=high).contains(&value),
+            None => value.is_finite(),
+        }
     }
 }
 
@@ -137,11 +161,8 @@ pub struct Stop {
 
 impl Stop {
     #[must_use]
-    pub fn new(_tag: QuantityTag, _value: f64) -> Stop {
-        Stop {
-            tag: QuantityTag::Size,
-            value: 0.0,
-        }
+    pub fn new(tag: QuantityTag, value: f64) -> Stop {
+        Stop { tag, value }
     }
 
     #[must_use]

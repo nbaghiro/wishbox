@@ -1,20 +1,19 @@
 //! Slots blocks: containers with a capacity per owner (slots-and-graphs.md 2).
 
-use crate::recipe::{Findings, Recipe, ValidationCode, Value, field, keyed};
+use crate::recipe::{Findings, Range, Recipe, field, keyed};
 
-/// The largest capacity one container may have.
-pub const CAPACITY_MAX: u16 = 64;
+/// A container's `capacity` (slots-and-graphs.md 2).
+const CAPACITY: Range = Range {
+    min: 1.0,
+    max: 16.0,
+    step: 1.0,
+};
 
 pub(crate) fn validate(recipe: &Recipe, found: &mut Findings) {
     for block in recipe.section("slots") {
         let at = [field("slots"), keyed(block.id().unwrap_or(""))];
-        let capacity = block
-            .get("capacity")
-            .and_then(Value::as_f64)
-            .and_then(crate::units::whole);
-        if !capacity.is_some_and(|c| (1..=CAPACITY_MAX).contains(&c)) {
-            found.add(&at, ValidationCode::OutOfDomain);
-        }
+        let path = [at[0].clone(), at[1].clone(), field("capacity")];
+        CAPACITY.check(block.get("capacity"), &path, true, found);
     }
 }
 

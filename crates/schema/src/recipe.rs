@@ -483,6 +483,14 @@ impl Findings {
         });
     }
 
+    pub fn add_nearest(&mut self, path: &[Segment], nearest: String) {
+        self.errors.push(ValidationError {
+            path: Path(path.to_vec()),
+            code: ValidationCode::OutOfDomain,
+            nearest: Some(nearest),
+        });
+    }
+
     #[must_use]
     pub fn into_errors(self) -> Vec<ValidationError> {
         self.errors
@@ -545,6 +553,53 @@ pub fn validate(recipe: &Recipe) -> Result<(), Vec<ValidationError>> {
         Ok(())
     } else {
         Err(errors)
+    }
+}
+
+/// A `Range(min, max, step)` domain: the value lies in `[min, max]` on a whole number of steps
+/// from `min`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Range {
+    pub min: f64,
+    pub max: f64,
+    pub step: f64,
+}
+
+impl Range {
+    /// The legal value nearest to `value`.
+    fn nearest(self, value: f64) -> f64 {
+        let within = |v: f64| {
+            if v < self.min {
+                self.min
+            } else if v > self.max {
+                self.max
+            } else {
+                v
+            }
+        };
+        let steps = ((within(value) - self.min) / self.step).round();
+        within(self.min + steps * self.step)
+    }
+
+    /// Checks the field at `path`, which may be left out unless `required`.
+    pub fn check(
+        self,
+        value: Option<&Value>,
+        path: &[Segment],
+        required: bool,
+        found: &mut Findings,
+    ) {
+        match value {
+            None if required => found.add(path, ValidationCode::MissingField),
+            None => {}
+            Some(Value::Number(n)) => {
+                let nearest = self.nearest(*n);
+                if nearest.to_bits() != n.to_bits() {
+                    found.add_nearest(path, crate::hash::format_number(nearest));
+                }
+            }
+            Some(_) => found.add(path, ValidationCode::OutOfDomain),
+        }
     }
 }
 
