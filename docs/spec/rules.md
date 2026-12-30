@@ -92,11 +92,11 @@ A condition is a typed expression tree in JSON. It is what the recipe stores and
 | Event match | `{ "match": "<payload field>", "is": <id or enum value> }`, for a field whose registry type is a `Ref<K>` or an enum, for example `{ "match": "option", "is": "b" }` on `choice` | `Bool` |
 | Numeric query | `{ "query": Ref<"query-atom">, ...params }` where the query returns a number (`distance`, `path-length`) | `Num` |
 | Condition atom | `{ "atom": Ref<"condition-atom">, ...params }`: `has-tag`, `in-slot`, `slot-is-full`, `in-range`, `can-see`, `in-state`, `at-node`, `at-ending`, `node-unlocked`, `schedule-done`, `schedule-idle`, `path-open`, `chance` (`schedule-idle` and `path-open` Proposed (pending Naib), engine-flexibility.md section 5.4; `slot-is-full`, `at-ending` and `node-unlocked` decided (Naib, 2026-12-25), slots-and-graphs.md sections 3.3 and 5.5) | `Bool` |
-| Arithmetic | `{ "math": "+" \| "-" \| "*" \| "min" \| "max", "args": [Num, Num, ...] }`, at least two arguments | `Num` |
-| Comparison | `{ "cmp": "<" \| "<=" \| "==" \| "!=" \| ">=" \| ">", "l": Num, "r": Num }` | `Bool` |
+| Arithmetic | `{ "math": "add" \| "sub" \| "mul" \| "min" \| "max", "args": [Num, Num, ...] }`, at least two arguments | `Num` |
+| Comparison | `{ "cmp": "lt" \| "le" \| "eq" \| "ne" \| "ge" \| "gt", "l": Num, "r": Num }` | `Bool` |
 | Boolean | `{ "and": [Bool, ...] }`, `{ "or": [Bool, ...] }`, `{ "not": Bool }` | `Bool` |
 
-These are the aggregates things-and-players.md section 3.2 names (`sum`, `min`, `max`, `any`, `all`, `count`). The boolean connectives are spelled `and` and `or` so they can't be confused with the quantifiers `any` and `all`.
+These are the aggregates things-and-players.md section 3.2 names (`sum`, `min`, `max`, `any`, `all`, `count`). The boolean connectives are spelled `and` and `or` so they can't be confused with the quantifiers `any` and `all`. Operators are stored by name (`lt`, `le`, `eq`, `ne`, `ge`, `gt`; `add`, `sub`, `mul`), so no stored string holds an operator symbol; the text form in 2.2 keeps the symbols, and parsing and printing map one to the other (decided by Naib, 2026-12-30).
 
 Rules for the tree:
 
@@ -113,7 +113,7 @@ Rules for the tree:
 - Conditions read state as it is at that moment in the cascade (section 4.3). They never write.
 - Depth of the tree is capped (Proposed (pending Naib): 12 levels and 64 nodes per condition), so the cost of evaluating it is bounded before any selector fan-out.
 
-**Numeric action parameters.** The same `Num` tree is the domain of an action's numeric parameters wherever the action's registry entry allows an expression: `by` on `change-stat` and `move-stat`, `to` on `set-stat`, and `count` on `spawn`. Proposed (pending Naib). The text form is parsed by the grammar in 2.2 in a `Num` position, so `by: "-1 * bite"` is stored as `{ "math": "*", "args": [-1, { "stat": "bite" }] }`, with `bite`'s `of` defaulting by section 1.2, and `by: "bounty"` as `{ "stat": "bounty" }`. The expression is evaluated when the action runs, with the action's `self`, `other` and event fields bound as for the rule's condition, and it reads state as it is at that point in the cascade. A parameter whose registry entry doesn't allow an expression takes only a literal or a stop from its domain. `move-stat`'s `by` also accepts `"all"`, and an expression that evaluates below 0 moves nothing. How Lumen bounds an expression in `by` is lumen-composed.md section 3.3's rule: one that reads another stat or an event field is sign `any` and unbounded, unless engine-flexibility.md section 13 item 7 (stats that nothing writes are constants per template) is adopted.
+**Numeric action parameters.** The same `Num` tree is the domain of an action's numeric parameters wherever the action's registry entry allows an expression: `by` on `change-stat` and `move-stat`, `to` on `set-stat`, and `count` on `spawn`. Proposed (pending Naib). The text form is parsed by the grammar in 2.2 in a `Num` position, so `by: "-1 * bite"` is stored as `{ "math": "mul", "args": [-1, { "stat": "bite" }] }`, with `bite`'s `of` defaulting by section 1.2, and `by: "bounty"` as `{ "stat": "bounty" }`. The expression is evaluated when the action runs, with the action's `self`, `other` and event fields bound as for the rule's condition, and it reads state as it is at that point in the cascade. A parameter whose registry entry doesn't allow an expression takes only a literal or a stop from its domain. `move-stat`'s `by` also accepts `"all"`, and an expression that evaluates below 0 moves nothing. How Lumen bounds an expression in `by` is lumen-composed.md section 3.3's rule: one that reads another stat or an event field is sign `any` and unbounded, unless engine-flexibility.md section 13 item 7 (stats that nothing writes are constants per template) is adopted.
 
 ### 2.2 The text form
 
@@ -162,13 +162,13 @@ Each tree node has exactly one canonical spelling. Some examples, all used in th
 
 | Text | Tree |
 |---|---|
-| `apples of owner(other) > 0` | `{ "cmp": ">", "l": { "stat": "apples", "of": { "sel": "owner", "of": { "sel": "other" } } }, "r": 0 }` |
+| `apples of owner(other) > 0` | `{ "cmp": "gt", "l": { "stat": "apples", "of": { "sel": "owner", "of": { "sel": "other" } } }, "r": 0 }` |
 | `in-state(self, goose-mind, sneak)` | `{ "atom": "in-state", "of": { "sel": "self" }, "machine": "goose-mind", "state": "sneak" }` |
-| `count(tag:beetle) == 0` | `{ "cmp": "==", "l": { "agg": "count", "of": { "sel": "tag", "tag": "beetle" } }, "r": 0 }` |
-| `max(apples of each-player) >= 2` | `{ "cmp": ">=", "l": { "agg": "max", "over": { "stat": "apples", "of": { "sel": "each-player" } } }, "r": 2 }` |
-| `any(each-player, apples >= 2)` | `{ "agg": "any", "of": { "sel": "each-player" }, "where": { "cmp": ">=", "l": { "stat": "apples" }, "r": 2 } }` |
+| `count(tag:beetle) == 0` | `{ "cmp": "eq", "l": { "agg": "count", "of": { "sel": "tag", "tag": "beetle" } }, "r": 0 }` |
+| `max(apples of each-player) >= 2` | `{ "cmp": "ge", "l": { "agg": "max", "over": { "stat": "apples", "of": { "sel": "each-player" } } }, "r": 2 }` |
+| `any(each-player, apples >= 2)` | `{ "agg": "any", "of": { "sel": "each-player" }, "where": { "cmp": "ge", "l": { "stat": "apples" }, "r": 2 } }` |
 | `event(option) == b` | `{ "match": "option", "is": "b" }` |
-| `event(option) == code(1, 2, 3, 4)`, on a rule filtered to a `code` Control | `{ "cmp": "==", "l": { "event": "option" }, "r": { "code": [1, 2, 3, 4] } }` |
+| `event(option) == code(1, 2, 3, 4)`, on a rule filtered to a `code` Control | `{ "cmp": "eq", "l": { "event": "option" }, "r": { "code": [1, 2, 3, 4] } }` |
 | `nearest(hero, from: self)` (a selector) | `{ "sel": "query", "query": "nearest", "among": { "sel": "hero" }, "from": { "sel": "self" } }` |
 
 A partial condition such as a HUD entry's `when: "> 0"` isn't a condition in this grammar; it's written in full, `carrying of goose > 0`.
@@ -480,7 +480,7 @@ The goose's steal and catch, and Ember Hill's bite, in the draft form the model 
                 "b": { "sel": "thing", "thing": "hedgehog" } },
       "if": { "and": [
           { "atom": "in-state", "of": { "sel": "self" }, "machine": "goose-mind", "state": "sneak" },
-          { "cmp": ">", "l": { "stat": "apples", "of": { "sel": "owner", "of": { "sel": "other" } } },
+          { "cmp": "gt", "l": { "stat": "apples", "of": { "sel": "owner", "of": { "sel": "other" } } },
             "r": 0 } ] },
       "do": [
           { "act": "move-stat",
@@ -500,7 +500,7 @@ The goose's steal and catch, and Ember Hill's bite, in the draft form the model 
           { "act": "play-effect", "fx": "feathers" } ] },
 
     { "id": "win",
-      "when": { "becomes": { "cmp": ">=", "l": { "stat": "apples" }, "r": 10 },
+      "when": { "becomes": { "cmp": "ge", "l": { "stat": "apples" }, "r": 10 },
                 "each": { "sel": "each-player" } },
       "do": [ { "act": "win", "who": { "sel": "self" } } ] }
   ]
@@ -539,7 +539,7 @@ This version still has the trap H5 describes: once the goose has stashed 3 apple
 { "id": "win",
   "when": { "becomes": { "and": [
       { "atom": "schedule-done", "schedule": "waves" },
-      { "cmp": "==", "l": { "agg": "count", "of": { "sel": "tag", "tag": "beetle" } }, "r": 0 } ] } },
+      { "cmp": "eq", "l": { "agg": "count", "of": { "sel": "tag", "tag": "beetle" } }, "r": 0 } ] } },
   "do": [ { "act": "win" } ] }
 ```
 
