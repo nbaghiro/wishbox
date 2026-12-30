@@ -1,7 +1,8 @@
 # The nightly schedule (build-plan.md 6.9, 6.10): the commit tier of harness/suites.toml on
 # x86-64 and aarch64, Linux and macOS, so the native host builds and runs the determinism matrix
-# on all four, then the nightly tier. Both install the browsers the matrix runs on. The stack from
-# infra/compose.yaml starts on Linux, where the runners have Docker. The two phone jobs run the
+# on all four, then the nightly tier. Both install the browsers the matrix runs on. pnpm validate
+# starts the stack from infra/compose.yaml on Linux; the macOS runners have no Docker, so there it
+# skips the stack and the suites that need it, by name. The two phone jobs run the
 # devices tier, the WebView determinism suite: iOS on macos-15 with a throwaway simulator named
 # like the founder's shared one, and Android on ubuntu-24.04 with KVM and the emulator. The
 # changed-TypeScript mutation suite runs in its own sharded job.
@@ -28,12 +29,16 @@ jobs:
                 include:
                     - runner: "ubuntu-24.04"
                       stack: true
+                      skip: ""
                     - runner: "ubuntu-24.04-arm"
                       stack: true
+                      skip: ""
                     - runner: "macos-15-intel"
                       stack: false
+                      skip: "e2e flows on cassettes; harness lockstep; migrations"
                     - runner: "macos-15"
                       stack: false
+                      skip: "e2e flows on cassettes; harness lockstep; migrations"
         runs-on: ${{ matrix.runner }}
         timeout-minutes: 60
         steps:
@@ -49,9 +54,10 @@ jobs:
               with:
                   tool: cargo-deny,cargo-vet,cargo-machete,cargo-llvm-cov,cargo-public-api
             - run: rustup toolchain install
-            - if: matrix.stack
-              run: docker compose -f infra/compose.yaml up -d --wait
             - run: pnpm validate --tier commit
+              env:
+                  WISHBOX_VALIDATE_STACK: ${{ matrix.stack }}
+                  WISHBOX_VALIDATE_SKIP: ${{ matrix.skip }}
             - if: always()
               uses: actions/upload-artifact@v4
               with:
@@ -79,7 +85,6 @@ jobs:
               with:
                   tool: cargo-fuzz,cargo-mutants
             - run: rustup toolchain install
-            - run: docker compose -f infra/compose.yaml up -d --wait
             - run: pnpm validate --tier nightly
             - if: always()
               uses: actions/upload-artifact@v4

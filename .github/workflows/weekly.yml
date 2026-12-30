@@ -32,7 +32,6 @@ jobs:
               with:
                   tool: cargo-fuzz,cargo-mutants
             - run: rustup toolchain install
-            - run: docker compose -f infra/compose.yaml up -d --wait
             - run: pnpm validate --tier weekly
             - if: always()
               uses: actions/upload-artifact@v4

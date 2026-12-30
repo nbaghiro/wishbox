@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { connect } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { test as base, type BrowserContext, type Page } from "@playwright/test";
+import { test as base, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import type { Recipe } from "@wishbox/spec";
 
 export { expect } from "@playwright/test";
@@ -105,11 +105,46 @@ function readCorpus(folder: string): Corpus {
     };
 }
 
-// 6.3: every flow talks to the real server, so route interception is refused.
+// 6.3: every flow talks to the real server, so route interception is refused on every page and
+// context, including those a flow opens itself.
 function refuseRoutes(target: Page | BrowserContext): void {
     const refused = (): Promise<never> =>
         Promise.reject(new Error("flows can't intercept routes: they run on the real stack"));
     Object.assign(target, { route: refused, routeFromHAR: refused, routeWebSocket: refused });
+}
+
+function refuseInContext(context: BrowserContext): BrowserContext {
+    refuseRoutes(context);
+    for (const page of context.pages()) {
+        refuseRoutes(page);
+    }
+    context.on("page", refuseRoutes);
+    const newPage = context.newPage.bind(context);
+    Object.assign(context, {
+        newPage: async (): Promise<Page> => {
+            const page = await newPage();
+            refuseRoutes(page);
+            return page;
+        },
+    });
+    return context;
+}
+
+function refuseInBrowser(browser: Browser): Browser {
+    const newContext = browser.newContext.bind(browser);
+    const newPage = browser.newPage.bind(browser);
+    Object.assign(browser, {
+        newContext: async (
+            ...options: Parameters<Browser["newContext"]>
+        ): Promise<BrowserContext> => refuseInContext(await newContext(...options)),
+        newPage: async (...options: Parameters<Browser["newPage"]>): Promise<Page> => {
+            const page = await newPage(...options);
+            refuseInContext(page.context());
+            refuseRoutes(page);
+            return page;
+        },
+    });
+    return browser;
 }
 
 interface Options {
@@ -129,9 +164,14 @@ export const test = base.extend<{ corpus: Corpus }, Options & { stack: Stack }>(
     corpus: async ({ corpusFolder }, use) => {
         await use(readCorpus(corpusFolder));
     },
+    browser: [
+        async ({ browser }, use) => {
+            await use(refuseInBrowser(browser));
+        },
+        { scope: "worker" },
+    ],
     context: async ({ context }, use) => {
-        refuseRoutes(context);
-        await use(context);
+        await use(refuseInContext(context));
     },
     page: async ({ page }, use) => {
         refuseRoutes(page);
