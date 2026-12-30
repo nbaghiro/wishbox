@@ -1933,7 +1933,13 @@ W3C trace ids that OPS-3 later exports to Tempo (O2).
 2. **Tests first, by a different agent.** A test agent reads this plan, the ADRs and the
    frozen interfaces, and writes the unit's tests and any new harness oracles on the unit's
    branch. They must fail for the right reason (an assertion, not a compile error outside the
-   unit's files) before implementation starts.
+   unit's files) before implementation starts. A tests commit may therefore hold tests that fail
+   on purpose (decided 2026-12-30): the pre-commit hook passes a commit whose message starts
+   with the unit id and `Test` when every failing test is in a test file that commit adds or
+   changes, and still fails it on any other failure. Until the hook does this, a tests agent
+   whose red test the hook rejects commits it together with the smallest build change that makes
+   it pass, names that change in its notes and reports that commit as the tests commit; the
+   reviewer checks the build lines in it.
 3. **Implement.** A build agent in its own worktree implements until the unit's tests and every
    applicable CI tier pass. It may not edit the tests, `budgets.toml`, the corpus's expected
    verdicts, cassettes, `known-failures.toml` or `exceptions.toml`. The tests agent reports the
@@ -1951,6 +1957,12 @@ W3C trace ids that OPS-3 later exports to Tempo (O2).
 - Phase 0 ADRs and every later ADR.
 - Interface changes, `budgets.toml`, corpus expectations, cassette additions, `exceptions.toml`,
   new dependencies (CODEOWNERS).
+  A unit registering its own new package is approved in advance (decided 2026-12-30): its
+  entry in `pnpm-workspace.yaml`, the lockfile change that follows from that or from an approved
+  dependency, an `allowBuilds` entry for an approved dependency, its chunks in
+  `packages/config/mutation-chunks.ts` and a root `package.json` script that its row or tests
+  name. The reviewer checks these only add and switch no check off; `guard --protected`
+  listing them is expected. Any other change to those files still needs approval.
 - The five milestone gates: G0 (Phase 0), G1 (the engine runs the two slice bases, the goose's
   top-down collect game and Lantern Peaks, a typed sentence becomes a playable game, and the first family playtest has run on it, PIL-7), G2 (Lumen and mechanics on real games), G3 (a kid can make, change
   and play a game in the wave 1 families), G4 (ready for families, one of the eight R1 gates in releases-and-turns.md section 1.4). The R0 checks

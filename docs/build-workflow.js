@@ -426,7 +426,10 @@ tests compile and fail on their assertions. Only add: never remove or change an 
 or signature. Inline Rust tests in a src/ file go in this way too, beside the placeholders, so
 the build agent replaces only the bodies. Name the interface additions in your notes. Run the
 tests and confirm they fail for the right reason (an assertion inside this unit's files), not
-because something unrelated is broken. Before you finish, run
+because something unrelated is broken. If the pre-commit hook rejects your commit only because
+a test you added or changed fails on purpose, don't use --no-verify: commit that test together
+with the smallest build change that makes it pass, name the change in your notes and report that
+commit as testsCommit (build-plan.md 7.1, item 2, decided by Naib, 2026-12-30). Before you finish, run
 git checkout --detach so the branch is free for the next agent. Return the branch, the files
 you wrote, whether they fail for the right reason, and the full SHA of your last commit as
 testsCommit. ${COMMITS}`;
@@ -490,7 +493,10 @@ the implementation instead of the plan, and missing oracles. If a problem is tha
 something the unit's row names but the frozen entry file doesn't export, add that interface the
 way a first tests agent would (decided by Naib, 2026-12-29): the exports, the API snapshot lines
 and placeholder bodies that compile and pass lint, adding only. Derive every expectation from the
-plan and the ADRs. Leave implementation code alone. Commit with single-line messages, then run
+plan and the ADRs. Leave implementation code alone, except as build-plan.md 7.1 item 2 allows
+when the hook rejects a test that fails on purpose (decided by Naib, 2026-12-30): then commit
+that test with the smallest build change that makes it pass and name the change in your notes.
+Commit with single-line messages, then run
 git checkout --detach. Return whether you changed anything, what, and the full SHA of the
 branch's last commit after yours as testsCommit.`;
 }
@@ -520,7 +526,11 @@ find where it falls short. Check out unit/${u.id} detached. Check every acceptan
 the plan's row for this unit, every resolution it cites, and the standard done criteria in
 section 7.3: tiers green (run them yourself), public API diff empty or matching an approved
 interface PR (an addition the tests commit made counts as approved when it adds only items the
-unit's row names and removes or changes no existing export or signature; check that), budgets met, coverage and mutation floors on changed code, no suppressions, no
+unit's row names and removes or changes no existing export or signature; check that; so does a
+unit registering its own new package as build-plan.md 7.2 allows: its pnpm-workspace.yaml entry,
+the lockfile change, an allowBuilds entry for an approved dependency, its mutation-chunks.ts
+chunks and a root package.json script its row or tests name, when they only add and switch no
+check off), budgets met, coverage and mutation floors on changed code, no suppressions, no
 mocks, no edits outside allowed paths, tests that check the plan's intent rather than echo the
 implementation. Also run the protected-files check: \`git diff --name-only ${testsCommit}..unit/${u.id}\` must
 list no test file, harness oracle, budgets.toml, corpus expectation, cassette,
