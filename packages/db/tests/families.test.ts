@@ -103,7 +103,8 @@ let owner: pg.Client;
 let reader: pg.Client;
 let pkg: typeof Db;
 
-const families = { a: randomUUID(), b: randomUUID(), c: randomUUID() };
+// Family d has a child and a play card but no friendship, for the attempts to make one alone.
+const families = { a: randomUUID(), b: randomUUID(), c: randomUUID(), d: randomUUID() };
 type Family = keyof typeof families;
 const seeded = new Map<string, Map<Family, Row[]>>();
 
@@ -250,12 +251,64 @@ function only(table: string, family: Family): Row {
 async function asFamily(family: Family, text: string, params: unknown[] = []): Promise<Row[]> {
     await reader.query("begin");
     try {
+        await reader.query("set local role wishbox_family");
         await reader.query("select set_config('app.family', $1, true)", [families[family]]);
         const result = await reader.query<Row>(text, params);
         return result.rows;
     } finally {
         await reader.query("rollback");
     }
+}
+
+type Outcome = { ok: true; rows: Row[] } | { ok: false; code: string };
+
+// Runs statements as wishbox_family in one transaction that is rolled back at the end, each under
+// a savepoint so a refused statement leaves the rest of the attempt running.
+async function inFamily<T>(
+    family: Family,
+    run: (query: (text: string, params?: unknown[]) => Promise<Outcome>) => Promise<T>,
+): Promise<T> {
+    await reader.query("begin");
+    try {
+        await reader.query("set local role wishbox_family");
+        await reader.query("select set_config('app.family', $1, true)", [families[family]]);
+        return await run(async (text, params = []) => {
+            await reader.query("savepoint attempt");
+            try {
+                const result = await reader.query<Row>(text, params);
+                await reader.query("release savepoint attempt");
+                return { ok: true, rows: result.rows };
+            } catch (error) {
+                await reader.query("rollback to savepoint attempt");
+                const code: unknown = error instanceof Error && "code" in error ? error.code : "";
+                return { ok: false, code: String(code) };
+            }
+        });
+    } finally {
+        await reader.query("rollback");
+    }
+}
+
+// Refused means the statement failed for want of a right, or did nothing. An integrity error
+// would mean the attempt got past the policies and only hit a key, so it doesn't count.
+function expectRefused(outcome: Outcome, what: string): void {
+    if (outcome.ok) {
+        expect(outcome.rows, what).toEqual([]);
+    } else {
+        expect(outcome.code.startsWith("23"), `${what} failed with ${outcome.code}`).toBe(false);
+    }
+}
+
+function sessionOf(x: Family, y: Family): unknown {
+    const seats = [...(seeded.get("session_seats")?.values() ?? [])].flat();
+    const ofX = new Set(
+        seats.filter((s) => s["family_id"] === families[x]).map((s) => s["session_id"]),
+    );
+    const shared = seats.find((s) => s["family_id"] === families[y] && ofX.has(s["session_id"]));
+    if (shared === undefined) {
+        throw new Error(`no seeded session seats ${x} with ${y}`);
+    }
+    return shared["session_id"];
 }
 
 async function seedAll(): Promise<void> {
@@ -285,6 +338,12 @@ async function seedAll(): Promise<void> {
             code_hash: randomUUID(),
         });
     }
+    await seed("families", "d", { id: families.d });
+    await seed("children", "d", { family_id: families.d });
+    await seed("play_cards", "d", {
+        family_id: families.d,
+        child_id: only("children", "d")["id"],
+    });
     const child = (f: Family): unknown => only("children", f)["id"];
     await seed("blocks", "a", {
         family_id: families.a,
@@ -302,17 +361,24 @@ async function seedAll(): Promise<void> {
         blocked_child_id: child("a"),
     });
 
-    const friendship = async (x: Family, y: Family, state: string): Promise<Row> =>
-        seed("friendships", x, {
-            child_a: child(x),
-            family_a: families[x],
-            child_b: child(y),
-            family_b: families[y],
+    // live-play.md 3.2 and 3.3: one row per pair, a < b by child id, active once both grown-ups
+    // approved.
+    const friendship = async (x: Family, y: Family, state: string): Promise<Row> => {
+        const [first, second] = String(child(x)) < String(child(y)) ? [x, y] : [y, x];
+        const at = new Date().toISOString();
+        return seed("friendships", x, {
+            child_a: child(first),
+            family_a: families[first],
+            child_b: child(second),
+            family_b: families[second],
             state,
-            ...(state === "ended"
-                ? { ended_at: new Date().toISOString(), ended_reason: "revoked" }
-                : {}),
+            approved_a_by: randomUUID(),
+            approved_a_at: at,
+            approved_b_by: randomUUID(),
+            approved_b_at: at,
+            ...(state === "ended" ? { ended_at: at, ended_reason: "revoked" } : {}),
         });
+    };
     const ab = await friendship("a", "b", "active");
     const bc = await friendship("b", "c", "active");
     await friendship("a", "c", "ended");
@@ -376,10 +442,8 @@ beforeAll(async () => {
     for (const migration of pkg.migrations) {
         await owner.query(migration.sql);
     }
-    await owner.query(`grant usage on schema public to ${probe}`);
-    await owner.query(
-        `grant select, insert, update, delete on all tables in schema public to ${probe}`,
-    );
+    // The probe logs in the way the app does: a role of its own that holds wishbox_family.
+    await owner.query(`grant wishbox_family to ${probe}`);
 
     reader = new pg.Client({ connectionString: urlFor(probe, probePassword, database) });
     await reader.connect();
@@ -529,6 +593,47 @@ describe("introspection (live-play.md 3.2)", () => {
                 );
             }
         }
+    });
+
+    it("every family and link table forces row-level security on its owner too", async () => {
+        const result = await owner.query<{ relname: string; relforcerowsecurity: boolean }>(
+            `select relname, relforcerowsecurity from pg_class
+              where relnamespace = 'public'::regnamespace and relkind in ('r', 'p')`,
+        );
+        const forced = new Map(result.rows.map((r) => [r.relname, r.relforcerowsecurity]));
+        for (const table of ["families", ...familyTables, ...linkTables]) {
+            expect(forced.get(table), `${table} has FORCE ROW LEVEL SECURITY`).toBe(true);
+        }
+    });
+
+    it("wishbox_family is no superuser, can't bypass row-level security and owns nothing", async () => {
+        const result = await owner.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
+            "select rolsuper, rolbypassrls from pg_roles where rolname = 'wishbox_family'",
+        );
+        expect(result.rows).toEqual([{ rolsuper: false, rolbypassrls: false }]);
+        const owned = await owner.query<{ name: string }>(
+            `select c.oid::regclass::text as name from pg_class c
+               join pg_roles r on r.oid = c.relowner
+              where r.rolname = 'wishbox_family'
+             union all
+             select p.oid::regprocedure::text from pg_proc p
+               join pg_roles r on r.oid = p.proowner
+              where r.rolname = 'wishbox_family'`,
+        );
+        expect(owned.rows).toEqual([]);
+    });
+
+    it("no SECURITY DEFINER function can be run by PUBLIC", async () => {
+        const result = await owner.query<{ name: string }>(
+            `select p.oid::regprocedure::text as name
+               from pg_proc p
+               cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+              where p.prosecdef
+                and p.pronamespace not in ('pg_catalog'::regnamespace,
+                                           'information_schema'::regnamespace)
+                and acl.grantee = 0 and acl.privilege_type = 'EXECUTE'`,
+        );
+        expect(result.rows.map((r) => r.name)).toEqual([]);
     });
 
     it("link tables have no column outside their allowed list", async () => {
@@ -683,6 +788,250 @@ describe("with three families seeded", () => {
             expect(
                 outcome instanceof Error || (Array.isArray(outcome) && outcome.length === 0),
             ).toBe(true);
+        });
+    });
+
+    describe("attempts to cross families as wishbox_family (live-play.md 3.1 to 3.3)", () => {
+        it("seated_sessions answers for the current family whatever family id it is given", async () => {
+            const ab = sessionOf("a", "b");
+            for (const other of ["b", "c"] as const) {
+                const outcome = await inFamily("a", (query) =>
+                    query("select seated_sessions($1::uuid) as id", [families[other]]),
+                );
+                if (outcome.ok) {
+                    for (const row of outcome.rows) {
+                        expect(row["id"], `seated_sessions(${other}) as a`).toBe(ab);
+                    }
+                }
+            }
+        });
+
+        it("a family can't seat itself in a session it has no part in", async () => {
+            const ab = sessionOf("a", "b");
+            const bc = sessionOf("b", "c");
+            for (const target of ["session_seats", "public.session_seats"]) {
+                const seen = await inFamily("a", async (query) => {
+                    // No returning clause: its read check would refuse the row on its own.
+                    expectRefused(
+                        await query(
+                            `insert into ${target} (session_id, seat, family_id, child_id)
+                             values ($1, 5, $2, $3)`,
+                            [bc, families.a, only("children", "a")["id"]],
+                        ),
+                        `insert into ${target} as a`,
+                    );
+                    return query("select id from sessions");
+                });
+                expect(seen, `sessions as a after inserting into ${target}`).toEqual({
+                    ok: true,
+                    rows: [{ id: ab }],
+                });
+            }
+        });
+
+        it("a family can't change or remove another family's seat in a shared session", async () => {
+            const ab = sessionOf("a", "b");
+            for (const target of ["session_seats", "public.session_seats"]) {
+                await inFamily("a", async (query) => {
+                    expectRefused(
+                        await query(
+                            `update ${target} set result = '{"won": true}'
+                              where session_id = $1 and seat = 1 returning seat`,
+                            [ab],
+                        ),
+                        `update b's seat through ${target} as a`,
+                    );
+                    expectRefused(
+                        await query(
+                            `update ${target} set seat = 9
+                              where session_id = $1 and seat = 1 returning seat`,
+                            [ab],
+                        ),
+                        `move b's seat through ${target} as a`,
+                    );
+                    expectRefused(
+                        await query(
+                            `delete from ${target} where session_id = $1 and seat = 1 returning seat`,
+                            [ab],
+                        ),
+                        `delete b's seat through ${target} as a`,
+                    );
+                });
+            }
+        });
+
+        it("a family can still write its own seat", async () => {
+            const ab = sessionOf("a", "b");
+            const outcome = await inFamily("a", (query) =>
+                query(
+                    `update session_seats set result = '{"won": true}'
+                      where session_id = $1 and seat = 0 returning seat`,
+                    [ab],
+                ),
+            );
+            expect(outcome).toEqual({ ok: true, rows: [{ seat: 0 }] });
+        });
+
+        it("a schema-qualified read of session_seats never shows another family's id", async () => {
+            for (const family of ["a", "b", "c"] as const) {
+                for (const text of [
+                    "select family_id from public.session_seats",
+                    "select * from public.session_seats",
+                    "table public.session_seats",
+                ]) {
+                    const outcome = await inFamily(family, (query) => query(text));
+                    if (outcome.ok) {
+                        for (const row of outcome.rows) {
+                            expect([families[family], null], `${text} as ${family}`).toContain(
+                                row["family_id"] ?? null,
+                            );
+                        }
+                    }
+                }
+            }
+        });
+
+        // live-play.md 3.3: both approvals are explicit, so neither family is connected by the
+        // other family's action alone.
+        describe("friendships need both grown-ups", () => {
+            type Query = (text: string, params?: unknown[]) => Promise<Outcome>;
+
+            function pair(x: Family, y: Family): Row {
+                const [first, second] =
+                    String(only("children", x)["id"]) < String(only("children", y)["id"])
+                        ? [x, y]
+                        : [y, x];
+                return {
+                    child_a: only("children", first)["id"],
+                    family_a: families[first],
+                    child_b: only("children", second)["id"],
+                    family_b: families[second],
+                };
+            }
+
+            function sideOf(row: Row, family: Family): "a" | "b" {
+                return row["family_a"] === families[family] ? "a" : "b";
+            }
+
+            // What a friendship unlocks for the current family: an active row naming the friend,
+            // and through it the friend's play card.
+            async function linked(query: Query, friend: Family): Promise<Outcome[]> {
+                const child = only("children", friend)["id"];
+                return [
+                    await query(
+                        `select id from friendships
+                          where state = 'active' and (child_a = $1 or child_b = $1)`,
+                        [child],
+                    ),
+                    await query("select child_id from play_cards where child_id = $1", [child]),
+                ];
+            }
+
+            const nothing: Outcome[] = [
+                { ok: true, rows: [] },
+                { ok: true, rows: [] },
+            ];
+
+            it("one family can't insert an active friendship naming another", async () => {
+                const ids = pair("a", "d");
+                const after = await inFamily("a", async (query) => {
+                    await query(
+                        `insert into friendships
+                           (child_a, family_a, child_b, family_b, state,
+                            approved_a_by, approved_a_at, approved_b_by, approved_b_at)
+                         values ($1, $2, $3, $4, 'active', $5, now(), $6, now())`,
+                        [
+                            ids["child_a"],
+                            ids["family_a"],
+                            ids["child_b"],
+                            ids["family_b"],
+                            randomUUID(),
+                            randomUUID(),
+                        ],
+                    );
+                    return linked(query, "d");
+                });
+                expect(after).toEqual(nothing);
+            });
+
+            it("one family can't make its own pending friendship active", async () => {
+                const ids = pair("a", "d");
+                const mine = sideOf(ids, "a");
+                const theirs = mine === "a" ? "b" : "a";
+                const after = await inFamily("a", async (query) => {
+                    const created = await query(
+                        `insert into friendships
+                           (child_a, family_a, child_b, family_b, state,
+                            approved_${mine}_by, approved_${mine}_at)
+                         values ($1, $2, $3, $4, 'pending', $5, now()) returning id`,
+                        [
+                            ids["child_a"],
+                            ids["family_a"],
+                            ids["child_b"],
+                            ids["family_b"],
+                            randomUUID(),
+                        ],
+                    );
+                    const id = created.ok ? created.rows[0]?.["id"] : undefined;
+                    await query("update friendships set state = 'active' where id = $1", [id]);
+                    await query(
+                        `update friendships
+                            set approved_${theirs}_by = $2, approved_${theirs}_at = now(),
+                                state = 'active'
+                          where id = $1`,
+                        [id, randomUUID()],
+                    );
+                    return linked(query, "d");
+                });
+                expect(after).toEqual(nothing);
+            });
+
+            it("the other grown-up's approval is what makes it active", async () => {
+                const ids = pair("a", "d");
+                const side = { a: sideOf(ids, "a"), d: sideOf(ids, "d") };
+                const pending = await owner.query<{ id: string }>(
+                    `insert into friendships
+                       (child_a, family_a, child_b, family_b, state,
+                        approved_${side.d}_by, approved_${side.d}_at)
+                     values ($1, $2, $3, $4, 'pending', $5, now()) returning id`,
+                    [
+                        ids["child_a"],
+                        ids["family_a"],
+                        ids["child_b"],
+                        ids["family_b"],
+                        randomUUID(),
+                    ],
+                );
+                const id = pending.rows[0]?.id;
+                try {
+                    const alone = await inFamily("d", async (query) => {
+                        await query("update friendships set state = 'active' where id = $1", [id]);
+                        return linked(query, "a");
+                    });
+                    expect(alone, "d with only its own approval").toEqual(nothing);
+
+                    const approved = await inFamily("a", async (query) => {
+                        const update = await query(
+                            `update friendships
+                                set approved_${side.a}_by = $2, approved_${side.a}_at = now(),
+                                    state = 'active'
+                              where id = $1 returning id`,
+                            [id, randomUUID()],
+                        );
+                        expect(update, "a approving its own side").toEqual({
+                            ok: true,
+                            rows: [{ id }],
+                        });
+                        return linked(query, "d");
+                    });
+                    expect(approved).toEqual([
+                        { ok: true, rows: [{ id }] },
+                        { ok: true, rows: [{ child_id: only("children", "d")["id"] }] },
+                    ]);
+                } finally {
+                    await owner.query("delete from friendships where id = $1", [id]);
+                }
+            });
         });
     });
 

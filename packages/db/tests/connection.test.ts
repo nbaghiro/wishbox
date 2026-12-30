@@ -66,6 +66,18 @@ describe("withFamily over the configured connection", () => {
         }
     });
 
+    it("runs as a role that is no superuser, can't bypass row-level security and owns no table", async () => {
+        const role = await pkg.withFamily(families[0], (tx) =>
+            tx.execute(
+                `select r.rolsuper, r.rolbypassrls,
+                        exists (select 1 from pg_class c where c.relowner = r.oid
+                                   and c.relnamespace = 'public'::regnamespace) as owns
+                   from pg_roles r where r.rolname = current_user`,
+            ),
+        );
+        expect(role.rows).toEqual([{ rolsuper: false, rolbypassrls: false, owns: false }]);
+    });
+
     it("can't write a row into another family", async () => {
         const [a, b] = families;
         await expect(
