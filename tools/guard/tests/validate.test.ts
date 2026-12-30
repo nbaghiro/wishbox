@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+    chmodSync,
     existsSync,
     mkdirSync,
     mkdtempSync,
@@ -7,6 +8,7 @@ import {
     readdirSync,
     realpathSync,
     rmSync,
+    symlinkSync,
     writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -778,6 +780,85 @@ describe("pnpm validate --changed (HAR-10)", () => {
         expect(reports(dir)).toEqual([]);
     });
 
+    // A suite's paths are git-style globs over repo paths: `*` and `?` stay inside one folder,
+    // `**` crosses folders, and both match names that start with a dot, so a change under
+    // `.github/` or to a dotfile still runs the suites that cover it.
+    it("matches dotted names, folders and single characters as git-style globs do", () => {
+        const globs = [
+            suite("ci", ["quick"], 'paths = [".github/**"]'),
+            suite("typescript", ["quick"], 'paths = ["packages/**"]'),
+            suite("top crates", ["quick"], 'paths = ["crates/*.rs"]'),
+            suite("tests", ["quick"], 'paths = ["harness/**/x.ts"]'),
+            suite("one char", ["quick"], 'paths = ["docs/?.md"]'),
+            suite("manifest", ["quick"], 'paths = ["Cargo.toml"]'),
+        ].join("\n");
+        const cases: [string, string, string[]][] = [
+            [".github/workflows/ci.yml", "a\n", ["ci"]],
+            ["packages/a/.eslintrc.json", "{}\n", ["typescript"]],
+            ["packages/.hidden/a.ts", "export {};\n", ["typescript"]],
+            ["crates/.a.rs", "\n", ["top crates"]],
+            ["crates/sub/a.rs", "\n", []],
+            ["harness/x.ts", "\n", ["tests"]],
+            ["harness/a/.b/x.ts", "\n", ["tests"]],
+            ["harness/ax.ts", "\n", []],
+            ["docs/b.md", "\n", ["one char"]],
+            ["docs/bc.md", "\n", []],
+            ["docs/b/c.md", "\n", []],
+            ["Cargoxtoml", "\n", []],
+            ["crates/Cargo.toml", "\n", []],
+            ["xpackages/a.ts", "\n", []],
+            [".github", "\n", []],
+        ];
+        for (const [path, content, expected] of cases) {
+            const dir = repo(globs);
+            write(dir, { [path]: content });
+            commit(dir, `touch ${path}`);
+            const { status, err } = changed(dir);
+            expect(status, `${path}: ${err}`).toBe(0);
+            expect(ran(dir), path).toEqual(expected);
+        }
+    }, 120_000);
+
+    // The report of a --changed run says so and names the commit it counted from, so a quick
+    // report shows which suites ran and against what.
+    it("records in the report that it counted changes and the commit it counted from", () => {
+        const dir = repo(four, tree);
+        const fork = git(dir, ["rev-parse", "main"]);
+        write(dir, { "packages/a.ts": "export const a = 7;\n" });
+        commit(dir, "change a package");
+        expect(changed(dir).status).toBe(0);
+        const scoped = report(dir, "quick") as Report & { changed?: unknown; base?: unknown };
+        expect(scoped.changed).toBe(true);
+        expect(scoped.base).toBe(fork);
+    });
+
+    it("records the first parent of the last merge as the base on main", () => {
+        const dir = repo(four, tree);
+        const before = git(dir, ["rev-parse", "main"]);
+        git(dir, ["checkout", "-q", "main"]);
+        git(dir, [...author, "merge", "-q", "--no-ff", "--no-edit", "unit/X-1"]);
+        expect(changed(dir).status).toBe(0);
+        const scoped = report(dir, "quick") as Report & { changed?: unknown; base?: unknown };
+        expect(scoped.changed).toBe(true);
+        expect(scoped.base).toBe(before);
+    });
+
+    it("records a null base when there is no main to count from", () => {
+        const dir = repo(four, tree);
+        git(dir, ["branch", "-q", "-D", "main"]);
+        expect(changed(dir).status).toBe(0);
+        const scoped = report(dir, "quick") as Report & { changed?: unknown; base?: unknown };
+        expect(scoped.changed).toBe(true);
+        expect(scoped).toHaveProperty("base", null);
+    });
+
+    it("leaves the changed and base fields out of a full run's report", () => {
+        const dir = repo(four, tree);
+        expect(validate(dir, ["--tier", "quick"]).status).toBe(0);
+        const full = report(dir, "quick");
+        expect(Object.keys(full).sort()).toEqual(["results", "sha", "tier"]);
+    });
+
     it("refuses a paths field that isn't a list of strings, naming the suite", () => {
         for (const value of ['"crates/**"', "[1]", "3"]) {
             const entry = `[[suite]]\nname = "p1"\ntiers = ["quick"]\ncommand = "true"\npaths = ${value}\n`;
@@ -919,4 +1000,114 @@ describe("the repo's own suites under the HAR-10 runner (build-plan.md 5.2)", ()
             expect(ran(dir), name).toContain(name);
         }
     }, 120_000);
+});
+
+// 5.2 and 6.10: the commit, nightly, weekly and release tiers run their suites against the real
+// stack from infra/compose.yaml, so validate brings it up first with `docker compose up -d
+// --wait` and reports that step ahead of the suites. A `docker` placed first on PATH records how
+// it was called and exits with the status it is given.
+describe("pnpm validate and the stack (HAR-10)", () => {
+    const composeFile = "services: {}\n";
+
+    function withDocker(status: number): { bin: string; log: string } {
+        const bin = realpathSync(mkdtempSync(join(tmpdir(), "wishbox-docker-")));
+        made.push(bin);
+        const log = join(bin, "docker.log");
+        const script = join(bin, "docker");
+        writeFileSync(
+            script,
+            `#!/bin/sh\nprintf '%s|%s\\n' "$PWD" "$*" >> '${log}'\nexit ${String(status)}\n`,
+        );
+        chmodSync(script, 0o755);
+        return { bin, log };
+    }
+
+    function calls(log: string): string[] {
+        return existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : [];
+    }
+
+    const stackTiers = ["commit", "nightly", "weekly", "release"];
+    const name = "stack from infra/compose.yaml";
+
+    it("starts the stack before the suites of the commit, nightly, weekly and release tiers", () => {
+        for (const t of stackTiers) {
+            const dir = scratch(suite("s", [t]), { "infra/compose.yaml": composeFile });
+            const docker = withDocker(0);
+            const { status, err } = validate(dir, ["--tier", t], {
+                PATH: `${docker.bin}:${process.env["PATH"] ?? ""}`,
+            });
+            expect(status, `${t}: ${err}`).toBe(0);
+            expect(calls(docker.log), t).toEqual([
+                `${dir}|compose -f infra/compose.yaml up -d --wait`,
+            ]);
+            const results = report(dir, t).results;
+            expect(
+                results.map((r) => [r.suite, r.result]),
+                t,
+            ).toEqual([
+                [name, "pass"],
+                ["s", "pass"],
+            ]);
+            expect(typeof results[0]?.seconds, t).toBe("number");
+            expect(err, t).toContain(name);
+        }
+    });
+
+    it("leaves the stack alone in the quick, pre-commit and devices tiers", () => {
+        for (const t of ["quick", "pre-commit", "devices"]) {
+            const dir = scratch(suite("s", [t]), { "infra/compose.yaml": composeFile });
+            const docker = withDocker(0);
+            const { status, err } = validate(dir, ["--tier", t], {
+                PATH: `${docker.bin}:${process.env["PATH"] ?? ""}`,
+            });
+            expect(status, `${t}: ${err}`).toBe(0);
+            expect(calls(docker.log), t).toEqual([]);
+            expect(
+                report(dir, t).results.map((r) => r.suite),
+                t,
+            ).toEqual(["s"]);
+        }
+    });
+
+    it("starts no stack in a repo with no infra/compose.yaml", () => {
+        const dir = scratch(suite("s", ["commit"]));
+        const docker = withDocker(0);
+        const { status, err } = validate(dir, ["--tier", "commit"], {
+            PATH: `${docker.bin}:${process.env["PATH"] ?? ""}`,
+        });
+        expect(status, err).toBe(0);
+        expect(calls(docker.log)).toEqual([]);
+        expect(report(dir, "commit").results.map((r) => r.suite)).toEqual(["s"]);
+    });
+
+    it("fails the tier when the stack doesn't come up, and still runs and reports the suites", () => {
+        const dir = scratch(suite("s", ["commit"]), { "infra/compose.yaml": composeFile });
+        const docker = withDocker(1);
+        const { status, err } = validate(dir, ["--tier", "commit"], {
+            PATH: `${docker.bin}:${process.env["PATH"] ?? ""}`,
+        });
+        expect(status, err).toBe(1);
+        expect(report(dir, "commit").results.map((r) => [r.suite, r.result])).toEqual([
+            [name, "fail"],
+            ["s", "pass"],
+        ]);
+    });
+
+    it("fails the tier and names docker when there is no docker to start the stack", () => {
+        const dir = scratch(suite("s", ["commit"]), { "infra/compose.yaml": composeFile });
+        const bin = realpathSync(mkdtempSync(join(tmpdir(), "wishbox-nodocker-")));
+        made.push(bin);
+        for (const tool of ["git", "sh"]) {
+            const found = execFileSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" });
+            symlinkSync(found.trim(), join(bin, tool));
+        }
+        const { status, err } = validate(dir, ["--tier", "commit"], { PATH: bin });
+        expect(status, err).toBe(1);
+        const results = report(dir, "commit").results;
+        expect(results.map((r) => [r.suite, r.result])).toEqual([
+            [name, "fail"],
+            ["s", "pass"],
+        ]);
+        expect(results[0]?.note ?? "").toMatch(/docker/i);
+    });
 });

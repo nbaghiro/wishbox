@@ -84,4 +84,35 @@ test.describe("the flows framework (HAR-10)", () => {
         );
         await expect(page.routeFromHAR(join(root, "missing.har"))).rejects.toThrow(/intercept/i);
     });
+
+    // 6.3 holds for every page and context, including those a flow opens itself.
+    test("refuses to intercept a route on a page or context the flow opens", async ({
+        browser,
+        context,
+    }) => {
+        const opened = await context.newPage();
+        const own = await browser.newContext();
+        const ownPage = await own.newPage();
+        const direct = await browser.newPage();
+        try {
+            const targets = [opened, own, ownPage, direct, direct.context()];
+            for (const [i, target] of targets.entries()) {
+                await expect(
+                    target.route("**/*", (route) => route.continue()),
+                    String(i),
+                ).rejects.toThrow(/intercept/i);
+                await expect(
+                    target.routeFromHAR(join(root, "missing.har")),
+                    String(i),
+                ).rejects.toThrow(/intercept/i);
+                await expect(
+                    target.routeWebSocket("**/*", (ws) => ws.close()),
+                    String(i),
+                ).rejects.toThrow(/intercept/i);
+            }
+        } finally {
+            await direct.context().close();
+            await own.close();
+        }
+    });
 });
