@@ -55,7 +55,8 @@ CREATE TABLE "friendships" (
 	"ended_at" timestamp with time zone,
 	"ended_reason" "friendship_end_reason",
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "friendships_check" CHECK (("friendships"."state" = 'ended') = ("friendships"."ended_at" is not null and "friendships"."ended_reason" is not null))
+	CONSTRAINT "friendships_check" CHECK (("friendships"."state" = 'ended') = ("friendships"."ended_at" is not null and "friendships"."ended_reason" is not null)),
+	CONSTRAINT "friendships_approved" CHECK ("friendships"."state" <> 'active' or ("friendships"."approved_a_at" is not null and "friendships"."approved_b_at" is not null))
 );
 --> statement-breakpoint
 ALTER TABLE "friendships" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -95,6 +96,7 @@ CREATE TABLE "sessions" (
 --> statement-breakpoint
 ALTER TABLE "sessions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "shares" ADD COLUMN "friendship_id" uuid;--> statement-breakpoint
+ALTER TABLE "children" ADD CONSTRAINT "children_id_family_id_key" UNIQUE("id","family_id");--> statement-breakpoint
 ALTER TABLE "blocks" ADD CONSTRAINT "blocks_family_id_families_id_fk" FOREIGN KEY ("family_id") REFERENCES "public"."families"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "blocks" ADD CONSTRAINT "blocks_child_id_children_id_fk" FOREIGN KEY ("child_id") REFERENCES "public"."children"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "blocks" ADD CONSTRAINT "blocks_blocked_child_id_children_id_fk" FOREIGN KEY ("blocked_child_id") REFERENCES "public"."children"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -109,12 +111,16 @@ ALTER TABLE "friendships" ADD CONSTRAINT "friendships_child_a_children_id_fk" FO
 ALTER TABLE "friendships" ADD CONSTRAINT "friendships_family_a_families_id_fk" FOREIGN KEY ("family_a") REFERENCES "public"."families"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "friendships" ADD CONSTRAINT "friendships_child_b_children_id_fk" FOREIGN KEY ("child_b") REFERENCES "public"."children"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "friendships" ADD CONSTRAINT "friendships_family_b_families_id_fk" FOREIGN KEY ("family_b") REFERENCES "public"."families"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "friendships" ADD CONSTRAINT "friendships_child_a_family_a_fk" FOREIGN KEY ("child_a","family_a") REFERENCES "public"."children"("id","family_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "friendships" ADD CONSTRAINT "friendships_child_b_family_b_fk" FOREIGN KEY ("child_b","family_b") REFERENCES "public"."children"("id","family_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "play_cards" ADD CONSTRAINT "play_cards_child_id_children_id_fk" FOREIGN KEY ("child_id") REFERENCES "public"."children"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "play_cards" ADD CONSTRAINT "play_cards_family_id_families_id_fk" FOREIGN KEY ("family_id") REFERENCES "public"."families"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "play_cards" ADD CONSTRAINT "play_cards_child_id_family_id_fk" FOREIGN KEY ("child_id","family_id") REFERENCES "public"."children"("id","family_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session_seats" ADD CONSTRAINT "session_seats_session_id_sessions_id_fk" FOREIGN KEY ("session_id") REFERENCES "public"."sessions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session_seats" ADD CONSTRAINT "session_seats_family_id_families_id_fk" FOREIGN KEY ("family_id") REFERENCES "public"."families"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session_seats" ADD CONSTRAINT "session_seats_child_id_children_id_fk" FOREIGN KEY ("child_id") REFERENCES "public"."children"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session_seats" ADD CONSTRAINT "session_seats_friendship_id_friendships_id_fk" FOREIGN KEY ("friendship_id") REFERENCES "public"."friendships"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "session_seats" ADD CONSTRAINT "session_seats_child_id_family_id_fk" FOREIGN KEY ("child_id","family_id") REFERENCES "public"."children"("id","family_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_game_version_id_versions_id_fk" FOREIGN KEY ("game_version_id") REFERENCES "public"."versions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "friend_reports_state_created" ON "friend_reports" USING btree ("state","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "friendships_open_pair" ON "friendships" USING btree ("child_a","child_b") WHERE "friendships"."state" <> 'ended';--> statement-breakpoint
@@ -127,7 +133,9 @@ ALTER TABLE "shares" ADD CONSTRAINT "shares_friendship_id_friendships_id_fk" FOR
 CREATE POLICY "blocks_family" ON "blocks" AS PERMISSIVE FOR ALL TO public USING (family_id = nullif(current_setting('app.family', true), '')::uuid) WITH CHECK (family_id = nullif(current_setting('app.family', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "friend_invites_family" ON "friend_invites" AS PERMISSIVE FOR ALL TO public USING (family_id = nullif(current_setting('app.family', true), '')::uuid) WITH CHECK (family_id = nullif(current_setting('app.family', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "friend_reports_reporter" ON "friend_reports" AS PERMISSIVE FOR ALL TO public USING (reporter_family = nullif(current_setting('app.family', true), '')::uuid) WITH CHECK (reporter_family = nullif(current_setting('app.family', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "friendships_either_family" ON "friendships" AS PERMISSIVE FOR ALL TO public USING (family_a = nullif(current_setting('app.family', true), '')::uuid or family_b = nullif(current_setting('app.family', true), '')::uuid) WITH CHECK (family_a = nullif(current_setting('app.family', true), '')::uuid or family_b = nullif(current_setting('app.family', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "friendships_either_family" ON "friendships" AS PERMISSIVE FOR SELECT TO public USING (family_a = nullif(current_setting('app.family', true), '')::uuid or family_b = nullif(current_setting('app.family', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "friendships_either_family_insert" ON "friendships" AS PERMISSIVE FOR INSERT TO public WITH CHECK (family_a = nullif(current_setting('app.family', true), '')::uuid or family_b = nullif(current_setting('app.family', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "friendships_either_family_update" ON "friendships" AS PERMISSIVE FOR UPDATE TO public USING (family_a = nullif(current_setting('app.family', true), '')::uuid or family_b = nullif(current_setting('app.family', true), '')::uuid) WITH CHECK (family_a = nullif(current_setting('app.family', true), '')::uuid or family_b = nullif(current_setting('app.family', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "play_cards_family" ON "play_cards" AS PERMISSIVE FOR ALL TO public USING (family_id = nullif(current_setting('app.family', true), '')::uuid) WITH CHECK (family_id = nullif(current_setting('app.family', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "play_cards_friend_read" ON "play_cards" AS PERMISSIVE FOR SELECT TO public USING (exists (
                 select 1 from friendships f
@@ -135,5 +143,8 @@ CREATE POLICY "play_cards_friend_read" ON "play_cards" AS PERMISSIVE FOR SELECT 
                    and ((f.child_a = play_cards.child_id and f.family_b = nullif(current_setting('app.family', true), '')::uuid)
                      or (f.child_b = play_cards.child_id and f.family_a = nullif(current_setting('app.family', true), '')::uuid))
             ));--> statement-breakpoint
-CREATE POLICY "session_seats_seated" ON "session_seats" AS PERMISSIVE FOR ALL TO public USING (session_id in (select seated_sessions(nullif(current_setting('app.family', true), '')::uuid))) WITH CHECK (family_id = nullif(current_setting('app.family', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "sessions_seated" ON "sessions" AS PERMISSIVE FOR ALL TO public USING (id in (select seated_sessions(nullif(current_setting('app.family', true), '')::uuid)));
+CREATE POLICY "session_seats_seated" ON "session_seats" AS PERMISSIVE FOR SELECT TO public USING (session_id in (select seated_sessions(nullif(current_setting('app.family', true), '')::uuid)));--> statement-breakpoint
+CREATE POLICY "session_seats_own_insert" ON "session_seats" AS PERMISSIVE FOR INSERT TO public WITH CHECK (family_id = nullif(current_setting('app.family', true), '')::uuid and seat_allowed(session_id, child_id, friendship_id));--> statement-breakpoint
+CREATE POLICY "session_seats_own_update" ON "session_seats" AS PERMISSIVE FOR UPDATE TO public USING (family_id = nullif(current_setting('app.family', true), '')::uuid) WITH CHECK (family_id = nullif(current_setting('app.family', true), '')::uuid and session_id in (select seated_sessions(nullif(current_setting('app.family', true), '')::uuid)));--> statement-breakpoint
+CREATE POLICY "session_seats_own_delete" ON "session_seats" AS PERMISSIVE FOR DELETE TO public USING (family_id = nullif(current_setting('app.family', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "sessions_seated" ON "sessions" AS PERMISSIVE FOR SELECT TO public USING (id in (select seated_sessions(nullif(current_setting('app.family', true), '')::uuid)));

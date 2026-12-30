@@ -8,6 +8,7 @@ import {
     bigint,
     check,
     customType,
+    foreignKey,
     index,
     integer,
     jsonb,
@@ -87,7 +88,12 @@ export const children = pgTable(
         settings: jsonb("settings").notNull().default({}),
         dailyBudgetUsd: numeric("daily_budget_usd").notNull().default("0"),
     },
-    (t) => [index("children_family").on(t.familyId), singleFamily("children")],
+    (t) => [
+        // The target of the foreign keys that tie a child to the family a row names for it.
+        unique("children_id_family_id_key").on(t.id, t.familyId),
+        index("children_family").on(t.familyId),
+        singleFamily("children"),
+    ],
 );
 
 export const games = pgTable(
@@ -323,6 +329,11 @@ export const playCards = pgTable(
         updatedAt: created("updated_at"),
     },
     (t) => [
+        foreignKey({
+            name: "play_cards_child_id_family_id_fk",
+            columns: [t.childId, t.familyId],
+            foreignColumns: [children.id, children.familyId],
+        }).onDelete("cascade"),
         index("play_cards_family").on(t.familyId),
         singleFamily("play_cards"),
         pgPolicy("play_cards_friend_read", {
@@ -358,7 +369,11 @@ export const friendInvites = pgTable(
     () => [singleFamily("friend_invites")],
 );
 
-// A link table: it names two families and either may read it.
+const eitherFamily = sql`family_a = ${currentFamily} or family_b = ${currentFamily}`;
+
+// A link table: it names two families and either may read it. Rows are kept as history, so no
+// family deletes one. A trigger (migration 0003) lets a family set only its own side's approval,
+// and the check makes a friendship active only once both sides approved (live-play.md 3.3).
 export const friendships = pgTable(
     "friendships",
     {
@@ -389,6 +404,20 @@ export const friendships = pgTable(
             "friendships_check",
             sql`(${t.state} = 'ended') = (${t.endedAt} is not null and ${t.endedReason} is not null)`,
         ),
+        check(
+            "friendships_approved",
+            sql`${t.state} <> 'active' or (${t.approvedAAt} is not null and ${t.approvedBAt} is not null)`,
+        ),
+        foreignKey({
+            name: "friendships_child_a_family_a_fk",
+            columns: [t.childA, t.familyA],
+            foreignColumns: [children.id, children.familyId],
+        }).onDelete("cascade"),
+        foreignKey({
+            name: "friendships_child_b_family_b_fk",
+            columns: [t.childB, t.familyB],
+            foreignColumns: [children.id, children.familyId],
+        }).onDelete("cascade"),
         uniqueIndex("friendships_open_pair")
             .on(t.childA, t.childB)
             .where(sql`${t.state} <> 'ended'`),
@@ -397,10 +426,22 @@ export const friendships = pgTable(
         index("friendships_family_b").on(t.familyB),
         pgPolicy("friendships_either_family", {
             as: "permissive",
-            for: "all",
+            for: "select",
             to: "public",
-            using: sql`family_a = ${currentFamily} or family_b = ${currentFamily}`,
-            withCheck: sql`family_a = ${currentFamily} or family_b = ${currentFamily}`,
+            using: eitherFamily,
+        }),
+        pgPolicy("friendships_either_family_insert", {
+            as: "permissive",
+            for: "insert",
+            to: "public",
+            withCheck: eitherFamily,
+        }),
+        pgPolicy("friendships_either_family_update", {
+            as: "permissive",
+            for: "update",
+            to: "public",
+            using: eitherFamily,
+            withCheck: eitherFamily,
         }),
     ],
 );
@@ -421,11 +462,12 @@ export const blocks = pgTable(
     (t) => [primaryKey({ columns: [t.childId, t.blockedChildId] }), singleFamily("blocks")],
 );
 
-// seated_sessions (migration 0001) runs as the schema's owner, so the policies on sessions and
-// session_seats can ask which sessions a family is seated in without reading under themselves.
+// seated_sessions and seat_allowed (migration 0001) run as the schema's owner, so the policies on
+// sessions and session_seats can ask about seats without reading under themselves. Both answer
+// only for the family app.family names.
 const seated = sql`(select seated_sessions(${currentFamily}))`;
 
-// A link table: a family sees the sessions it has a seat in.
+// A link table: a family reads the sessions it has a seat in. The live layer writes them.
 export const sessions = pgTable(
     "sessions",
     {
@@ -444,16 +486,18 @@ export const sessions = pgTable(
     () => [
         pgPolicy("sessions_seated", {
             as: "permissive",
-            for: "all",
+            for: "select",
             to: "public",
             using: sql`id in ${seated}`,
         }),
     ],
 );
 
-// A link table: every seat of a family's sessions. Readers go through the app.session_seats view
-// (migration 0003), which hides family_id on seats that aren't the current family's. A seat is
-// written by its own family, so family_id defaults to it.
+// A link table: every seat of a family's sessions. Families reach it only through the
+// app.session_seats view (migration 0003), which hides family_id on seats that aren't the current
+// family's. A family writes only its own seats, so family_id defaults to it, and takes a seat
+// only in a session of its own game, one it already sits in, or one a friend sits in through the
+// active friendship the seat names (live-play.md 3.2 and 4.2).
 export const sessionSeats = pgTable(
     "session_seats",
     {
@@ -473,13 +517,36 @@ export const sessionSeats = pgTable(
     },
     (t) => [
         primaryKey({ columns: [t.sessionId, t.seat] }),
+        foreignKey({
+            name: "session_seats_child_id_family_id_fk",
+            columns: [t.childId, t.familyId],
+            foreignColumns: [children.id, children.familyId],
+        }).onDelete("cascade"),
         index("session_seats_family").on(t.familyId),
         pgPolicy("session_seats_seated", {
             as: "permissive",
-            for: "all",
+            for: "select",
             to: "public",
             using: sql`session_id in ${seated}`,
-            withCheck: sql`family_id = ${currentFamily}`,
+        }),
+        pgPolicy("session_seats_own_insert", {
+            as: "permissive",
+            for: "insert",
+            to: "public",
+            withCheck: sql`family_id = ${currentFamily} and seat_allowed(session_id, child_id, friendship_id)`,
+        }),
+        pgPolicy("session_seats_own_update", {
+            as: "permissive",
+            for: "update",
+            to: "public",
+            using: sql`family_id = ${currentFamily}`,
+            withCheck: sql`family_id = ${currentFamily} and session_id in ${seated}`,
+        }),
+        pgPolicy("session_seats_own_delete", {
+            as: "permissive",
+            for: "delete",
+            to: "public",
+            using: sql`family_id = ${currentFamily}`,
         }),
     ],
 );

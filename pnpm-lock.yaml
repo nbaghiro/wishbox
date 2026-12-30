@@ -367,6 +367,9 @@ importers:
 
   packages/db:
     dependencies:
+      drizzle-kit:
+        specifier: 0.31.11
+        version: 0.31.11
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
@@ -374,15 +377,15 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
     devDependencies:
+      '@stryker-mutator/core':
+        specifier: 10.2.0
+        version: 10.2.0(@types/node@26.6.12)
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
       '@vitest/coverage-v8':
         specifier: 5.1.2
         version: 5.1.2(vitest@5.1.2)
-      drizzle-kit:
-        specifier: 0.31.11
-        version: 0.31.11
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))

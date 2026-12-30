@@ -63,6 +63,10 @@ const packages: Package[] = [
         chunks: [{ id: "engine", runner: "command", rest: true, weight: 1 }],
     },
     {
+        dir: "packages/db",
+        chunks: [{ id: "db", runner: "vitest", rest: true, weight: 1 }],
+    },
+    {
         dir: "harness/trace-compare",
         chunks: [{ id: "trace-compare", runner: "vitest", rest: true, weight: 1 }],
     },

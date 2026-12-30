@@ -1,6 +1,6 @@
 {
-    "id": "31db8456-a1a4-4ad1-91bc-4eb0c8c42344",
-    "prevId": "0c6b691d-01ab-4c2c-b9d4-909944216891",
+    "id": "dec54fd6-dd5e-470b-8bec-00f543307d03",
+    "prevId": "5b52df51-316b-40ef-999d-d441deefabbd",
     "version": "7",
     "dialect": "postgresql",
     "tables": {
@@ -163,7 +163,13 @@
                 }
             },
             "compositePrimaryKeys": {},
-            "uniqueConstraints": {},
+            "uniqueConstraints": {
+                "children_id_family_id_key": {
+                    "name": "children_id_family_id_key",
+                    "columns": ["id", "family_id"],
+                    "nullsNotDistinct": false
+                }
+            },
             "policies": {
                 "children_family": {
                     "name": "children_family",
@@ -777,6 +783,24 @@
                     "columnsTo": ["id"],
                     "onUpdate": "no action",
                     "onDelete": "cascade"
+                },
+                "friendships_child_a_family_a_fk": {
+                    "name": "friendships_child_a_family_a_fk",
+                    "tableFrom": "friendships",
+                    "columnsFrom": ["child_a", "family_a"],
+                    "tableTo": "children",
+                    "columnsTo": ["id", "family_id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
+                },
+                "friendships_child_b_family_b_fk": {
+                    "name": "friendships_child_b_family_b_fk",
+                    "tableFrom": "friendships",
+                    "columnsFrom": ["child_b", "family_b"],
+                    "tableTo": "children",
+                    "columnsTo": ["id", "family_id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
                 }
             },
             "compositePrimaryKeys": {},
@@ -785,7 +809,21 @@
                 "friendships_either_family": {
                     "name": "friendships_either_family",
                     "as": "PERMISSIVE",
-                    "for": "ALL",
+                    "for": "SELECT",
+                    "to": ["public"],
+                    "using": "family_a = nullif(current_setting('app.family', true), '')::uuid or family_b = nullif(current_setting('app.family', true), '')::uuid"
+                },
+                "friendships_either_family_insert": {
+                    "name": "friendships_either_family_insert",
+                    "as": "PERMISSIVE",
+                    "for": "INSERT",
+                    "to": ["public"],
+                    "withCheck": "family_a = nullif(current_setting('app.family', true), '')::uuid or family_b = nullif(current_setting('app.family', true), '')::uuid"
+                },
+                "friendships_either_family_update": {
+                    "name": "friendships_either_family_update",
+                    "as": "PERMISSIVE",
+                    "for": "UPDATE",
                     "to": ["public"],
                     "using": "family_a = nullif(current_setting('app.family', true), '')::uuid or family_b = nullif(current_setting('app.family', true), '')::uuid",
                     "withCheck": "family_a = nullif(current_setting('app.family', true), '')::uuid or family_b = nullif(current_setting('app.family', true), '')::uuid"
@@ -795,6 +833,10 @@
                 "friendships_check": {
                     "name": "friendships_check",
                     "value": "(\"friendships\".\"state\" = 'ended') = (\"friendships\".\"ended_at\" is not null and \"friendships\".\"ended_reason\" is not null)"
+                },
+                "friendships_approved": {
+                    "name": "friendships_approved",
+                    "value": "\"friendships\".\"state\" <> 'active' or (\"friendships\".\"approved_a_at\" is not null and \"friendships\".\"approved_b_at\" is not null)"
                 }
             },
             "isRLSEnabled": false
@@ -1125,6 +1167,15 @@
                     "columnsTo": ["id"],
                     "onUpdate": "no action",
                     "onDelete": "cascade"
+                },
+                "play_cards_child_id_family_id_fk": {
+                    "name": "play_cards_child_id_family_id_fk",
+                    "tableFrom": "play_cards",
+                    "columnsFrom": ["child_id", "family_id"],
+                    "tableTo": "children",
+                    "columnsTo": ["id", "family_id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
                 }
             },
             "compositePrimaryKeys": {},
@@ -1380,6 +1431,15 @@
                     "columnsTo": ["id"],
                     "onUpdate": "no action",
                     "onDelete": "no action"
+                },
+                "session_seats_child_id_family_id_fk": {
+                    "name": "session_seats_child_id_family_id_fk",
+                    "tableFrom": "session_seats",
+                    "columnsFrom": ["child_id", "family_id"],
+                    "tableTo": "children",
+                    "columnsTo": ["id", "family_id"],
+                    "onUpdate": "no action",
+                    "onDelete": "cascade"
                 }
             },
             "compositePrimaryKeys": {
@@ -1393,10 +1453,31 @@
                 "session_seats_seated": {
                     "name": "session_seats_seated",
                     "as": "PERMISSIVE",
-                    "for": "ALL",
+                    "for": "SELECT",
                     "to": ["public"],
-                    "using": "session_id in (select seated_sessions(nullif(current_setting('app.family', true), '')::uuid))",
-                    "withCheck": "family_id = nullif(current_setting('app.family', true), '')::uuid"
+                    "using": "session_id in (select seated_sessions(nullif(current_setting('app.family', true), '')::uuid))"
+                },
+                "session_seats_own_insert": {
+                    "name": "session_seats_own_insert",
+                    "as": "PERMISSIVE",
+                    "for": "INSERT",
+                    "to": ["public"],
+                    "withCheck": "family_id = nullif(current_setting('app.family', true), '')::uuid and seat_allowed(session_id, child_id, friendship_id)"
+                },
+                "session_seats_own_update": {
+                    "name": "session_seats_own_update",
+                    "as": "PERMISSIVE",
+                    "for": "UPDATE",
+                    "to": ["public"],
+                    "using": "family_id = nullif(current_setting('app.family', true), '')::uuid",
+                    "withCheck": "family_id = nullif(current_setting('app.family', true), '')::uuid and session_id in (select seated_sessions(nullif(current_setting('app.family', true), '')::uuid))"
+                },
+                "session_seats_own_delete": {
+                    "name": "session_seats_own_delete",
+                    "as": "PERMISSIVE",
+                    "for": "DELETE",
+                    "to": ["public"],
+                    "using": "family_id = nullif(current_setting('app.family', true), '')::uuid"
                 }
             },
             "checkConstraints": {},
@@ -1485,7 +1566,7 @@
                 "sessions_seated": {
                     "name": "sessions_seated",
                     "as": "PERMISSIVE",
-                    "for": "ALL",
+                    "for": "SELECT",
                     "to": ["public"],
                     "using": "id in (select seated_sessions(nullif(current_setting('app.family', true), '')::uuid))"
                 }
