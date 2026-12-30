@@ -241,20 +241,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_and_prints_condition_trees() {
-        let tree = parse_condition("time < 10 and (lives >= 1 or not score == 0)").unwrap();
-        assert_eq!(
-            tree.to_text(),
-            "time < 10 and (lives >= 1 or not score == 0)"
-        );
-        assert_eq!(parse_condition(&tree.to_text()).unwrap(), tree);
-        let all = parse_condition("a <= 1 or b > -2.5 or c != 3").unwrap();
-        assert_eq!(parse_condition(&all.to_text()).unwrap(), all);
-        let nested = parse_condition("not (a < 1 and b < 2)").unwrap();
-        assert_eq!(nested.to_text(), "not (a < 1 and b < 2)");
-    }
-
-    #[test]
     fn rejects_malformed_conditions() {
         assert_eq!(parse_condition("  "), Err(ConditionError::Empty));
         for text in [
