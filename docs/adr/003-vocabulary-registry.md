@@ -202,7 +202,7 @@ against the default.
    presets are catalogue data for the model and for `new-game` version 1 bases, and no kid-facing
    preset picker is built until Naib answers.
 7. **O7 itself** has "decide by G0". The mechanism above is its default. Its age band and audience
-   (one band, 7 to 12) belong to ADR 017.
+   (one band, 7 to 12) belong to ADR 017, which decided them on 2026-12-29.
 
 Owned elsewhere: fact kinds and providers (ADR 016), `Num` expressions in action parameters
 (rules.md open decision 22, ADR 004), `in-state` on a template with no such machine (ADR 004), how

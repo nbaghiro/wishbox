@@ -11,7 +11,7 @@ Each statement carries one of four labels, as in [kernel-contracts.md](kernel-co
 - **Proposed (pending Naib):** a default chosen here where a product choice is needed. Agents build against it until Naib answers. Each one is repeated in section 17.
 - **To measure:** a number only a measurement can settle.
 
-Releases are named as plan-review H10 proposes: R0 is the home build for Naib's own kids, R1 the family pilot, R2 the public launch.
+Releases are named as releases-and-turns.md section 1 defines them (ADR 017): R0 is the home build for Naib's own kids, R1 the family pilot, R2 the public launch.
 
 Kid-facing lines here are spoken by Nova, the one kid-facing helper, who builds the game and plays it to check it ([ui-and-brand.md](ui-and-brand.md) section 6, decided by Naib on 2026-12-25). Older docs call the same voice Boo.
 
@@ -52,7 +52,7 @@ Kid-facing lines here are spoken by Nova, the one kid-facing helper, who builds 
 
 - **Decided.** Generated images are in the pilot, off the simulation's path; D15 is replaced (engine-flexibility.md section 13, decision 1, and section 12 item 7).
 - **Decided.** Nano Banana 3 is the primary provider and gpt-image-2.6 flare the fallback. Provider terms for child-directed services are deferred to the public launch, because the first build is for Naib's own kids (decision 5).
-- **Proposed (pending Naib).** The provider-terms work (the Google under-18 clause in image-bakeoff.md section 6, or a switch of primary) happens before R1 rather than R2, because R1 is the first release in which other families' children use the providers. That placement belongs to [releases-and-turns.md](releases-and-turns.md) section 1, which proposes it; this spec follows it and doesn't decide it.
+- **Decided (Naib, 2026-12-29, ADR 017).** The provider-terms work (the Google under-18 clause in image-bakeoff.md section 6, or a switch of primary) happens before R1 rather than R2, because R1 is the first release in which other families' children use the providers. That placement belongs to [releases-and-turns.md](releases-and-turns.md) section 1; this spec follows it.
 - **Decided.** A game is playable before any generated art is ready (engine-flexibility.md section 8.4).
 - **Decided.** The app is a neutral Wishbox-branded platform; art styles belong to games. So style packs are keyed by a game's finish, and nothing in this lane styles the app's own chrome.
 - **Decided.** World packs are built offline by long-running sandboxed jobs whose loop we own ([background-builds.md](../background-builds.md)). Section 13 says how they use this lane.
@@ -296,7 +296,7 @@ The two-provider rules in this section, failover in 9.2 and the cross-provider l
 
 ### 9.4 Single-provider mode
 
-releases-and-turns.md section 1.4 proposes that if the primary switches at the R1 terms gate, R1 runs on gpt-image-2.6 flare alone, with no fallback, until a second provider's terms meet the same gate. Under 9.3's two-provider rule that would leave no finish enabled. So a provider counts only when it's **active**: listed in the provider config as a primary or fallback and cleared for the release it serves. **Proposed (pending Naib):** single-provider mode, the config with `fallback = "none"`:
+releases-and-turns.md section 1.4 decides (ADR 017) that if the primary switches at the R1 terms gate, R1 runs on gpt-image-2.6 flare alone, with no fallback, until a second provider's terms meet the same gate. Under 9.3's two-provider rule that would leave no finish enabled. So a provider counts only when it's **active**: listed in the provider config as a primary or fallback and cleared for the release it serves. **Decided (Naib, 2026-12-29, ADR 017):** single-provider mode, the config with `fallback = "none"`:
 
 - **Finishes.** A finish is enabled when it has a passing pack for every active provider. With one active provider, that one pack is enough. Packs for an inactive provider are kept but marked stale; they must pass the eval again before that provider becomes active.
 - **Failover.** There's nothing to fail over to. On a provider error or rate limit the request retries once on the same provider after a short backoff, inside the per-request deadline (section 12), and counts the call against `request_max_calls`. On a second error or the per-call deadline it ends `failed`, the library look stays and Nova says so. Engine-flexibility.md section 8.4 already makes a missing image harmless, so an outage costs art, not play.

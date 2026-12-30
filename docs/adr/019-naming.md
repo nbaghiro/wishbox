@@ -126,8 +126,8 @@ No unit checks for a leftover Ghosties identifier. See "Still open", item 3.
 
 ## Still open
 
-Proposed (pending Naib) or still to be done, not covered by his decisions of 2026-12-25. Agents
-build against the default until he answers.
+Proposed (pending Naib) or still to be done, not covered by their decisions of 2026-12-25. Agents
+build against the default until they answer.
 
 | # | Item | Default | Source |
 |---|---|---|---|

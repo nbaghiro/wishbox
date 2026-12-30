@@ -9,7 +9,7 @@
 
 Naib adopted spec/abi-v1.md as written on 2026-12-25, with ABI v1 and Tape v1 as
 kernel-contracts.md writes them, camera rigs as state, the `choice` seat event, 8 seats in the
-ABI and 4 per game, and no late join. He also accepted that proof search runs on the client and
+ABI and 4 per game, and no late join. They also accepted that proof search runs on the client and
 the server replays and samples. This ADR records those decisions and points to the spec section
 that holds each layout. It doesn't restate the byte tables.
 
@@ -238,8 +238,8 @@ Contract rows: reversible by ADR during Phase 0, an interface change after it.
 
 ## Still open
 
-Proposed (pending Naib) in the sources and not covered by his acceptance. Agents build against
-the default until he answers.
+Proposed (pending Naib) in the sources and not covered by their acceptance. Agents build against
+the default until they answer.
 
 | # | Item | Default | Source |
 |---|---|---|---|

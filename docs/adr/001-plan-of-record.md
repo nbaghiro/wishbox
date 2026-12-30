@@ -77,7 +77,7 @@ How the order is applied:
   that document in the same PR (P0-1's exit criterion). So a merged ADR and the documents it
   touches always agree, and the order above never has to choose between them.
 - **How decisions are marked.** A decision Naib has made is written "Decided (Naib, date)" or
-  "Adopted (Naib, date)" where it applies. A default he hasn't settled is written "Proposed
+  "Adopted (Naib, date)" where it applies. A default they haven't settled is written "Proposed
   (pending Naib)". "Contract" in a spec marks a rule that follows from a decision and needs no
   separate answer.
 - **Open decisions live in their spec (O20).** Each spec ends with its own list of proposed
@@ -173,11 +173,11 @@ Each item has a default that agents build against until Naib answers.
 3. **Two specs that disagree with no named owner.** No source settles this. Default: neither
    wins. The unit that finds it records the contradiction in both specs' "changes needed
    elsewhere" sections and raises it with Naib, and builds nothing that depends on the point
-   until he answers.
+   until they answer.
 
 Open items in the areas of other ADRs, such as the calendar (O21, ADR 020) and the releases
 (ADR 017), are listed in those ADRs.
 
 ## Decided 2026-12-25
 
-Still open item 3 (two specs that disagree with no named owner): decided by Naib on 2026-12-25 as the default reads. Neither wins, the unit records the clash and asks Naib, and builds nothing that depends on that point until he answers. Every other still-open item here keeps its written default.
+Still open item 3 (two specs that disagree with no named owner): decided by Naib on 2026-12-25 as the default reads. Neither wins, the unit records the clash and asks Naib, and builds nothing that depends on that point until they answer. Every other still-open item here keeps its written default.

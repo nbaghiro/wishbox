@@ -8,7 +8,7 @@ Nothing here is built. No size or cost in this document is a measurement. Where 
 
 Each statement carries one of four labels, as in kernel-contracts.md:
 
-- **Decided:** settled by Naib. Here that means his answers of 2026-12-25 in engine-readiness-2026-12-25.md section 7, and his adoption on the same day of every proposal in this spec as written: ABI v1 and Tape v1 as kernel-contracts.md writes them, camera rigs as state, the `choice` seat event adopted before the freeze, f64 compute with f32 storage and table trig, NaN as a fault checked after every phase, 8 seats in the ABI and 4 per game, no late join.
+- **Decided:** settled by Naib. Here that means their answers of 2026-12-25 in engine-readiness-2026-12-25.md section 7, and their adoption on the same day of every proposal in this spec as written: ABI v1 and Tape v1 as kernel-contracts.md writes them, camera rigs as state, the `choice` seat event adopted before the freeze, f64 compute with f32 storage and table trig, NaN as a fault checked after every phase, 8 seats in the ABI and 4 per game, no late join.
 - **Contract:** an engineering rule this spec sets. An ADR can reverse it in Phase 0; after Phase 0 a reversal is an interface change.
 - **Proposed:** a default chosen here. Naib adopted every one as written on 2026-12-25, so each is now marked **Decided (Naib, 2026-12-25)** in place and listed in section 17.
 - **To measure:** a number that only a Phase 0 or later measurement can settle.

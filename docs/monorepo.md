@@ -428,7 +428,7 @@ re-implements `apply` or a hash.
 | TypeScript checks | `tsc`, ESLint, Prettier, `knip`, `api-extractor`, Stryker |
 | Tests | Rust `proptest`; Vitest for the few TypeScript unit tests; Playwright for flows; the harness driver in `harness/sessions` |
 | Data | Postgres 18, Drizzle migrations (expand and contract), the job table |
-| Local stack | `infra/compose.yaml` on ports 8470 to 8479 (8471 is the explorer); `apps/live` runs locally under `wrangler dev` (workerd) |
+| Local stack | `infra/compose.yaml` on the O16 block, ports 8470 to 8480 (8471 is the explorer); `apps/live` runs locally under `wrangler dev` (workerd) on 8480 |
 
 ## Testing
 

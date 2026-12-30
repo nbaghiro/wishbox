@@ -11,6 +11,8 @@ Each statement carries one of four labels, as in kernel-contracts.md:
 - **Proposed (pending Naib):** a default chosen here where a product choice is needed. Agents build against it until Naib answers. Each one is repeated in section 10.
 - **To measure:** a number only the blocks spike, the slice or a later unit can settle.
 
+Naib decided the section 10 defaults on 2026-12-29 (ADRs 017 and 018), so the statements that carried the Proposed label now read Decided, with the date and the ADR.
+
 This spec uses the names the other specs use: the eleven blocks and their collections (`things`, `stats`, `rules`, `behaviours`, `states`, `schedules`, `spawners`, `slots`, `graphs`, `controls`, `view`), the top-level `players`, `events`, `spaces`, `look`, `text`, `meta` and `modules` sections (things-and-players.md sections 5.1 and 7.4, build-plan.md section 3.1), seats (kernel-contracts.md section 4), and the ladder rungs of engine-flexibility.md section 7.2.
 
 ## Contents
@@ -32,36 +34,36 @@ This spec uses the names the other specs use: the eleven blocks and their collec
 
 ### 1.1 The three releases
 
-**Proposed (pending Naib):** the release structure in this section, meaning the three releases and their definitions in the table below, R0 without a consent flow, the R0 checks in 1.3, the R1 gates in 1.4 and the R2 gates in 1.5. The basis is the fix the review proposes for H10; Naib hasn't adopted it yet, which is why art-pipeline.md and live-play.md cite R0, R1 and R2 "as plan-review H10 proposes". The only Decided input is decision 5, below. The Contract rules inside 1.3 (the safety pipeline runs in R0, the hosting ADR comes before any Cloudflare use) hold whatever release structure Naib adopts. Open decision 17 in section 10 covers adopting it.
+**Decided (2026-12-29, ADR 017):** the release structure in this section, meaning the three releases and their definitions in the table below, R0 without a consent flow, the R0 checks in 1.3, the R1 gates in 1.4 and the R2 gates in 1.5. The basis is the fix the review proposes for H10. Decision 5, below, was decided earlier. The Contract rules inside 1.3 (the safety pipeline runs in R0, the hosting ADR comes before any Cloudflare use) are unchanged. Open decision 17 in section 10 covered adopting it.
 
 | Release | Who plays | Devices and accounts | Gate |
 |---|---|---|---|
 | **R0, the home build** | Naib's own children | Naib's own devices, child profiles under Naib's grown-up account, no consent flow | G3 and the R0 checks in 1.3 |
-| **R1, the family pilot** | Other families' children, invited by Naib, about 50 children (Proposed (pending Naib), the number O7 already uses) | Families' own devices, each family with a grown-up account and verified consent | G4 and the R1 gates in 1.4 |
+| **R1, the family pilot** | Other families' children, invited by Naib, about 50 children (Decided (2026-12-29, ADR 017), the number O7 already uses) | Families' own devices, each family with a grown-up account and verified consent | G4 and the R1 gates in 1.4 |
 | **R2, the public launch** | Any family that signs up | Public sign-up | The R2 gates in 1.5 |
 
-**Decided:** the first build is for Naib's own kids, and terms for child-directed providers are deferred to the public launch (engine-flexibility.md section 13, decision 5). This spec reads "the first build" as R0, and places the provider-terms work before R1 rather than R2, because R1 is the first release in which other families' children use the providers. That placement is **Proposed (pending Naib)**: decision 5 says "public launch", and the review (H10) points out that Google's terms rule out the primary image provider as soon as other families' children use it.
+**Decided:** the first build is for Naib's own kids, and terms for child-directed providers are deferred to the public launch (engine-flexibility.md section 13, decision 5). This spec reads "the first build" as R0, and places the provider-terms work before R1 rather than R2, because R1 is the first release in which other families' children use the providers. That placement is **Decided (2026-12-29, ADR 017)** and amends decision 5, which says "public launch"; the review (H10) points out that Google's terms rule out the primary image provider as soon as other families' children use it.
 
 Before R0, Naib's kids may try prototypes and the thin slice (section 8) as test sessions, as P0-7 already plans. Those are tests, not a release: nothing from them is kept as a game, and they run on development builds.
 
 ### 1.2 One age band
 
-**Proposed (pending Naib):** one target band for every release, ages 7 to 12. Inside it, the three values the `Band` enum already carries (`7-8`, `9-10`, `11-12`) set difficulty bands, the text caps in rules.md section 10.2 and the kid-like bot's settings. Ages 5 and 6 stay out (O11). This replaces O7's "ages 8 to 11" and matches background-builds.md section 4 ("kind and safe for 7 to 12 year olds"), so every doc names the same band.
+**Decided (2026-12-29, ADR 017):** one target band for every release, ages 7 to 12. Inside it, the three values the `Band` enum already carries (`7-8`, `9-10`, `11-12`) set difficulty bands, the text caps in rules.md section 10.2 and the kid-like bot's settings. Ages 5 and 6 stay out (O11). This replaces O7's "ages 8 to 11" and matches background-builds.md section 4 ("kind and safe for 7 to 12 year olds"), so every doc names the same band.
 
-The whole band is under 13, so every R1 and R2 child account falls under COPPA and needs verified consent. Under the proposed structure (1.1), R0 has no consent flow because Naib is the grown-up for every child in it.
+The whole band is under 13, so every R1 and R2 child account falls under COPPA and needs verified consent. Under the release structure (1.1), R0 has no consent flow because Naib is the grown-up for every child in it.
 
 ### 1.3 R0, the home build
 
 What R0 is:
 
-- **Data stays in one family.** Naib's grown-up account, his children's profiles, and his devices. Nothing a child makes is shared outside the family. There's no sign-up page.
+- **Data stays in one family.** Naib's grown-up account, their children's profiles, and their devices. Nothing a child makes is shared outside the family. There's no sign-up page.
 - **The safety pipeline still runs.** The scrubber, the safety classifier, the `VisibleText` checks and the image checks run exactly as they will in R1. **Contract:** R0 doesn't switch off any safety step, because the model still writes text and images that children read, and because R1 must ship the same pipeline that R0 has tested.
 - **Providers as decided.** Nano Banana 3 for images with gpt-image-2.6 flare as the fallback (decided). The text models and speech providers are those the build plan names; their child-directed terms are an R1 gate, not an R0 one.
-- **Hosting on the O1 default.** **Proposed (pending Naib):** R0 runs on the AWS default (O1). R0 has no live play: under build-plan.md O27 and section 5.3.2, LIV-3 to LIV-5 are built after G4, inside R1, so live play at home (L1) comes no earlier than LIV-3 to LIV-5: L1 needs the whole live layer (LIV-3 and LIV-4) and its operations (LIV-5), as live-play.md section 2 says. Ghost runs within the family (LIV-2) are the one multiplayer feature in R0.
-- **The hosting ADR comes first.** **Contract:** nothing runs on Cloudflare, in any release, until the hosting ADR is merged. That matches live-play.md, which writes the ADR in Phase 0 (P0-1) before G0 (its sections 2 and 8) and lists it as a prerequisite for live play at home (L1). What stays an R1 gate is the ADR's coverage of cross-family data (section 1.4).
+- **Hosting on a home machine.** **Decided (2026-12-29, ADR 017):** R0 runs on a home machine, as ADR 008 decides, and moves to AWS at R1 (1.4). R0 has no live play: under build-plan.md O27 and section 5.3.2, LIV-3 to LIV-5 are built after G4, inside R1, so live play at home (L1) comes no earlier than LIV-3 to LIV-5: L1 needs the whole live layer (LIV-3 and LIV-4) and its operations (LIV-5), as live-play.md section 2 says. Ghost runs within the family (LIV-2) are the one multiplayer feature in R0.
+- **The hosting ADR comes first.** **Contract:** nothing runs on Cloudflare, in any release, until the hosting ADR is merged. live-play.md planned the ADR in Phase 0 (P0-1), before G0 (its sections 2 and 8). G0 passed on 2026-12-28 without it, so the ADR is now due before any LIV unit starts (ADR 017), and it stays a prerequisite for live play at home (L1). What stays an R1 gate is the ADR's coverage of cross-family data (section 1.4).
 - **Scope cut for R0.** Which families, modes and art kinds ship in R0 is build-plan.md section 5.3.2 (the R0 cuts, ADR 020). This spec only requires that R0 contain the new-game and edit paths in sections 3 and 4, because those are what the kids use.
 
-R0 checks, on top of G3, all **Proposed (pending Naib)** as part of the release structure (1.1):
+R0 checks, on top of G3, all **Decided (2026-12-29, ADR 017)** as part of the release structure (1.1):
 
 1. The safety suites at their blocking bars (`safety_blocking = 1.0`), on cassettes and live.
 2. Lumen's precision bars on the known-good sets (D14), per family that R0 ships.
@@ -69,11 +71,11 @@ R0 checks, on top of G3, all **Proposed (pending Naib)** as part of the release 
 4. The cost ledger (TRN-9) running, with a daily cap Naib sets.
 5. Deletion works for a single child profile, end to end.
 
-**Proposed (pending Naib):** R0 data carries into R1 inside the same family account, with Naib consenting through the R1 consent flow like any other grown-up. Nothing R0 made is visible outside the family until then.
+**Decided (2026-12-29, ADR 017):** R0 data carries into R1 inside the same family account, with Naib consenting through the R1 consent flow like any other grown-up. Nothing R0 made is visible outside the family until then.
 
 ### 1.4 R1, the family pilot
 
-**Proposed (pending Naib)**, as part of the release structure (1.1): R1 starts only when every gate below is met. Each names its owner.
+**Decided (2026-12-29, ADR 017)**, as part of the release structure (1.1): R1 starts only when every gate below is met. Each names its owner.
 
 | Gate | What it means | Owner |
 |---|---|---|
@@ -84,15 +86,15 @@ R0 checks, on top of G3, all **Proposed (pending Naib)** as part of the release 
 | Image provider | Either Google confirms in writing that Nano Banana 3 may be used in a service directed at children, or the primary switches to gpt-image-2.6 flare with OpenAI's consent and zero-retention conditions met (image-bakeoff.md section 7) | Naib |
 | Model access | Every model call goes through the API under the company's own keys and terms (D27). The subscription backends are removed from `agents`, and every latency target is measured again on the API | Naib |
 | Hosting on AWS | The server, workers, Postgres and storage run on AWS in `ca-central-1` as build-plan.md O1 describes, moved from the home machine with the same containers, and a clean-account staging deploy has passed (ADR 008, OPS-2) | Naib |
-| Hosting ADR, cross-family | The hosting ADR (merged before G0, section 1.3) covers data from more than one family: which children's data passes through Cloudflare and AWS when families play together, where it's stored and for how long (engine-flexibility.md section 11.3, live-play.md section 8) | Naib |
+| Hosting ADR, cross-family | The hosting ADR (due before any LIV unit, section 1.3) covers data from more than one family: which children's data passes through Cloudflare and AWS when families play together, where it's stored and for how long (engine-flexibility.md section 11.3, live-play.md section 8) | Naib |
 | Cross-family play | The friendship consent model across families (H11, LIV-1) is built and tested, since G4 needs ghost runs across families (build-plan.md O27). Live play with friends (L3) waits for LIV-3 to LIV-5 inside R1 (section 1.6) | Data and app lanes |
 | Moderation | Reports, recall and the moderation console with a written policy and response time (PIL-2); deletion end to end (PIL-3) | Pilot lane |
 
-**Proposed (pending Naib):** if the primary image provider switches, R1 runs with gpt-image-2.6 flare alone and no fallback provider. Engine-flexibility.md section 8.4 already makes a failed or missing image harmless (the library look stays), so an outage costs art, not play. A second provider is added only once its terms meet the same gate.
+**Decided (2026-12-29, ADR 017):** if the primary image provider switches, R1 runs with gpt-image-2.6 flare alone and no fallback provider. Engine-flexibility.md section 8.4 already makes a failed or missing image harmless (the library look stays), so an outage costs art, not play. A second provider is added only once its terms meet the same gate.
 
 ### 1.5 R2, the public launch
 
-R2 gates, all **Proposed (pending Naib)**, since none is decided yet:
+R2 gates, all **Decided (2026-12-29, ADR 017)**:
 
 1. An R1 report approved by Naib, with the pilot's measured latency, cost per child per day, moderation volume and Lumen precision.
 2. Counsel's review of the public terms and notices, and of any change in data flows since R1.
@@ -103,7 +105,7 @@ R2 gates, all **Proposed (pending Naib)**, since none is decided yet:
 
 ### 1.6 Packs, images and online play per release
 
-These rows settle where realworld-worlds.md and background-builds.md disagree. All are **Proposed (pending Naib)**.
+These rows settle where realworld-worlds.md and background-builds.md disagree. All are **Decided (2026-12-29, ADR 017)**.
 
 | Capability | R0 | R1 | R2 |
 |---|---|---|---|
@@ -183,9 +185,9 @@ Each class has a scope in code (F10). The handler declares `touches`; `touches` 
 
 "Edit through presets" means the handler may insert a vetted preset (engine-flexibility.md section 5.3), which the server copies with fresh ids and ranks (things-and-players.md section 7.2), but may not write rules, behaviours, states or graphs itself. For `graphs`, the `content` class sets the `text` of nodes and of the edges out of a choice node, which is option text of the same kind (spec/slots-and-graphs.md section 7.3; decided 2026-12-25). For `behaviours`, "set" means the parameters with domains (a patrol's speed, a chase's range); adding or removing an entry, or changing its atom, needs edit.
 
-**The quiz mark is out of every scope.** The `graded` field of a `choose` Control or a graph choice node (rules.md section 10.3, ui-and-brand.md section 2.3) is written only by the version 2 plan step (section 3.2 step 1), which isn't a class handler. No column above reaches it, `set` included, so a handler op that sets or clears `graded` fails the scope check, and so does a model op in the plan step's own build loop. A turn whose scope allows removing the Control or node may still remove the whole question; validation then has nothing graded to check there. Proposed (pending Naib), with the mark itself.
+**The quiz mark is out of every scope.** The `graded` field of a `choose` Control or a graph choice node (rules.md section 10.3, ui-and-brand.md section 2.3) is written only by the version 2 plan step (section 3.2 step 1), which isn't a class handler. No column above reaches it, `set` included, so a handler op that sets or clears `graded` fails the scope check, and so does a model op in the plan step's own build loop. A turn whose scope allows removing the Control or node may still remove the whole question; validation then has nothing graded to check there. Decided (2026-12-29, ADR 018), with the mark itself.
 
-**Contract:** the `difficulty` column is the scope of the capped tuning search (section 2.1). "Numbers" is narrower than set: `set` ops only, only on fields with a numeric domain (`Stops` or `Range`), and never on a value the kid pinned with a knob or named in a turn (section 4). Text, look, layout and enums are out of reach, so a search can't change the level or what the game says. When the search misses and the Haiku `knob` handler runs instead, that turn uses the `knob` column. **Proposed (pending Naib):** module params with numeric domains are in reach, as the knob catalogue already exposes them; the search never adds, removes or rebinds anything. Ops stay under the per-version cap (200, build-plan.md section 3.1). Every scope is a test: the edit-request eval (F10) carries forbidden paths per class, and a stand-in handler that writes outside its scope must be rejected at step 5.
+**Contract:** the `difficulty` column is the scope of the capped tuning search (section 2.1). "Numbers" is narrower than set: `set` ops only, only on fields with a numeric domain (`Stops` or `Range`), and never on a value the kid pinned with a knob or named in a turn (section 4). Text, look, layout and enums are out of reach, so a search can't change the level or what the game says. When the search misses and the Haiku `knob` handler runs instead, that turn uses the `knob` column. **Decided (2026-12-29, ADR 018):** module params with numeric domains are in reach, as the knob catalogue already exposes them; the search never adds, removes or rebinds anything. Ops stay under the per-version cap (200, build-plan.md section 3.1). Every scope is a test: the edit-request eval (F10) carries forbidden paths per class, and a stand-in handler that writes outside its scope must be rejected at step 5.
 
 ---
 
@@ -201,7 +203,7 @@ Build-plan.md section 2.4 kept free-form recipe writing out of the pilot, and th
 4. **Validate and review.** Step 5 as usual, then `review.quick` (step 6). A golden base is certified for its seeds, but the inserted presets and changed numbers can break that, so Lumen still runs. The line writer runs at the same time (section 4).
 5. **Show.** Version 1 commits and streams. Library art is on screen at once.
 
-**Proposed (pending Naib):** if the intent call hits its deadline or returns nothing valid, the server cancels it and builds version 1 without the model. It picks a base by matching the scrubbed request's words against the facets in the base index (the goose's top-down collect game when nothing matches), applies no ops, and runs steps 3 to 5 as usual. Nova's line is templated: "Here's a game to start with while I build yours." Version 2 still starts, and its plan step writes the intent itself. A timeout is recorded per turn, so the spike and the slice show how often it happens.
+**Decided (2026-12-29, ADR 018):** if the intent call hits its deadline or returns nothing valid, the server cancels it and builds version 1 without the model. It picks a base by matching the scrubbed request's words against the facets in the base index (the goose's top-down collect game when nothing matches), applies no ops, and runs steps 3 to 5 as usual. Nova's line is templated: "Here's a game to start with while I build yours." Version 2 still starts, and its plan step writes the intent itself. A timeout is recorded per turn, so the spike and the slice show how often it happens.
 
 If the base doesn't cover a must-have, version 1 still ships, and Nova says plainly what's coming: "Here's your garden and your hedgehog. The goose that steals apples is in the next version." The sentence comes from the server's `dropped` list (section 6), not from the model.
 
@@ -216,7 +218,7 @@ Version 2 starts as soon as the intent exists (or, after a version 1 timeout, st
 5. **Commit as offered.** Version 2 is stored as an offered version, not the current one. Its line is written from its diff against version 1.
 6. **Offer.** Nova offers it at the end of the kid's current round, never in the middle of one, and never applies it without the kid saying yes (production-plan.md flow 1, step 8).
 
-**Proposed (pending Naib):** if the kid has changed version 1 while version 2 was building, the server rebases version 2's ops onto the current version with stale-base revalidation. If that fails, it re-applies the kid's own ops on top of version 2 instead. If both fail, version 2 isn't offered, and Nova says the full version couldn't include the kid's latest change and offers to build it again.
+**Decided (2026-12-29, ADR 018):** if the kid has changed version 1 while version 2 was building, the server rebases version 2's ops onto the current version with stale-base revalidation. If that fails, it re-applies the kid's own ops on top of version 2 instead. If both fail, version 2 isn't offered, and Nova says the full version couldn't include the kid's latest change and offers to build it again.
 
 If version 2 fails its checks after the fallback in section 6, version 1 stays, and Nova names any must-have it still lacks.
 
@@ -233,13 +235,13 @@ The review counted seven steps in sequence for a chat edit, with engine-flexibil
 3. Validate and place.
 4. Lumen: `review.quick`, and module admission for `mechanic` (unadmitted code never commits). **At the same time**, the line writer turns the validated diff into Nova's line and runs the text check. If Lumen refutes the version, the line is discarded and the repair loop runs. This is the first change: the line writer no longer waits for Lumen.
 
-   Also at the same time, and only when the version adds or changes a graded choice whose answer source is `checked` or `fiction` (rules.md section 10.3), the **quiz answer check** runs. **Proposed (pending Naib):** the checker is a different model from the one that wrote the question: Haiku when Sonnet wrote it, Sonnet when Haiku did. It gets the question and the options without the marked answer, answers it, and says whether exactly one option is correct and, for `fiction`, whether the question needs real-world knowledge. Its verdict is stored in the version's `answerSources` (build-plan.md section 3.1). A disagreement fails validation and goes to the fix search (a bank swap, else one repair, else the question is dropped). Estimates, not measurements: about 600 ms on Haiku and 1,500 ms on Sonnet per question, inside step 4's time because it runs beside Lumen, and about 1k input and 200 output tokens per question, charged to the turn's class cost line (5.7). A version with more than 3 such questions checks them in parallel.
+   Also at the same time, and only when the version adds or changes a graded choice whose answer source is `checked` or `fiction` (rules.md section 10.3), the **quiz answer check** runs. **Decided (2026-12-29, ADR 018):** the checker is a different model from the one that wrote the question: Haiku when Sonnet wrote it, Sonnet when Haiku did. It gets the question and the options without the marked answer, answers it, and says whether exactly one option is correct and, for `fiction`, whether the question needs real-world knowledge. Its verdict is stored in the version's `answerSources` (build-plan.md section 3.1). A disagreement fails validation and goes to the fix search (a bank swap, else one repair, else the question is dropped). Estimates, not measurements: about 600 ms on Haiku and 1,500 ms on Sonnet per question, inside step 4's time because it runs beside Lumen, and about 1k input and 200 output tokens per question, charged to the turn's class cost line (5.7). A version with more than 3 such questions checks them in parallel.
 5. Commit and stream.
 
 **After commit**, on the server pool, in this order:
 
 1. **The certificate** (build-plan.md section 3.6), as now. If it disagrees with the client's verdict, the Lumen card updates and says so.
-2. **Tape replay.** Every winning tape the kid has made on this game is replayed against the new version. **Proposed (pending Naib):** at most the 20 most recent winning tapes per game. A tape that used to win and now doesn't is a regression finding. The version stays current, because the kid asked for the change; after the round, Nova says what no longer works and offers undo ("Your old way past the goose doesn't work any more, because it's faster now. Want to undo that?"). Replay never blocks the commit.
+2. **Tape replay.** Every winning tape the kid has made on this game is replayed against the new version. **Decided (2026-12-29, ADR 018):** at most the 20 most recent winning tapes per game. A tape that used to win and now doesn't is a regression finding. The version stays current, because the kid asked for the change; after the round, Nova says what no longer works and offers undo ("Your old way past the goose doesn't work any more, because it's faster now. Want to undo that?"). Replay never blocks the commit.
 3. **Tuning.** This is the second change: tuning no longer runs before the kid plays. The exception is a `difficulty` request, where a capped search is the handler and runs before commit (2.1, 5.5); this step is skipped for it. The search may move only numbers the model chose in this turn, never a value the kid set with a knob or named in a turn (those are pinned). If it finds a set inside the age band, the result is a server version applied at the next go (O9), with a note on the card. A tuning version must pass `review.quick` and must not break any winning tape; otherwise it's discarded.
 4. **Art arrival**, when the turn asked for art, through the image lane (M6).
 
@@ -284,7 +286,7 @@ With tuning and one tape replay in front of the commit, the same path would add 
 | Commit, apply, first frame | Server, client | 180 | 480 | Estimate |
 | **Sum** | | **6,950** | **19,580** | No current objective fits |
 
-`chat_edit` can't hold structural edits written by Sonnet with tools. **Proposed (pending Naib):** a new line, `structural_edit = [7000, 20000]`, with `chat_edit` applying to `knob`, `content`, `difficulty` and `explain` only (5.5). The acknowledgement still arrives under `first_words`, and the stage shows that Nova is building.
+`chat_edit` can't hold structural edits written by Sonnet with tools. **Decided (2026-12-29, ADR 018):** a new line, `structural_edit = [7000, 20000]`, with `chat_edit` applying to `knob`, `content`, `difficulty` and `explain` only (5.5). The acknowledgement still arrives under `first_words`, and the stage shows that Nova is building.
 
 ### 5.3 A new game, version 1
 
@@ -313,7 +315,7 @@ With tuning and one tape replay in front of the commit, the same path would add 
 | Commit as offered | Server | 30 | 80 | Estimate |
 | **Sum** | | **28,730** | **98,880** | No current objective |
 
-**Proposed (pending Naib):** a new line, `full_build_offered = [30000, 100000]`, measured from `input.final` to the version 2 offer being ready. The kid sees the offer at the end of their round, so the time they notice is often longer than this; it doesn't block play.
+**Decided (2026-12-29, ADR 018):** a new line, `full_build_offered = [30000, 100000]`, measured from `input.final` to the version 2 offer being ready. The kid sees the offer at the end of their round, so the time they notice is often longer than this; it doesn't block play.
 
 ### 5.5 A difficulty request, and an explain request
 
@@ -341,7 +343,7 @@ When the search runs to its cap without reaching the band, the `knob` handler (6
 | Stream | Server, SSE | 30 | 80 | Estimate |
 | **Sum** | | **1,750** | **3,930** | Objective `chat_edit`, measured to the end of Nova's line |
 
-**Proposed (pending Naib):** `explain` is measured against `chat_edit` from `input.final` to the end of Nova's line, since there's no frame to wait for.
+**Decided (2026-12-29, ADR 018):** `explain` is measured against `chat_edit` from `input.final` to the end of Nova's line, since there's no frame to wait for.
 
 ### 5.6 The mechanic class
 
@@ -357,12 +359,12 @@ The `[latency_ms]` section of `budgets.toml` gains `structural_edit` and `full_b
 
 Build-plan.md and walkthrough-goose.md section 3.1 fall back to "the nearest golden game with the kid's cast and look" after two failed checks. That quietly drops the mechanic the kid asked for. **Contract:** the fallback keeps every must-have it can, and says plainly which ones it couldn't keep.
 
-**Must-haves.** The intent lists them (walkthrough-goose.md section 2 already has `mustHave`). **Proposed (pending Naib):** at most three per request, and they are the cast the kid named and the things the kid said happen ("the goose steals apples"). Playful details ("naughty") and look-only details are nice-to-haves. The plan step maps each must-have to the needs that deliver it, so the server knows which part of a draft carries which must-have.
+**Must-haves.** The intent lists them (walkthrough-goose.md section 2 already has `mustHave`). **Decided (2026-12-29, ADR 018):** at most three per request, and they are the cast the kid named and the things the kid said happen ("the goose steals apples"). Playful details ("naughty") and look-only details are nice-to-haves. The plan step maps each must-have to the needs that deliver it, so the server knows which part of a draft carries which must-have.
 
 **The order**, once the loop's repair budget is spent or an error signature repeats (F8):
 
 1. **Drop failing nice-to-haves** and revalidate.
-2. **Step a failing must-have down the ladder** by one rung, for example from a module to a combination of blocks or a preset, or from a combination to a reinterpretation. **Proposed (pending Naib):** the loop keeps 20% of its budget in reserve for this one attempt.
+2. **Step a failing must-have down the ladder** by one rung, for example from a module to a combination of blocks or a preset, or from a combination to a reinterpretation. **Decided (2026-12-29, ADR 018):** the loop keeps 20% of its budget in reserve for this one attempt.
 3. **Commit without that must-have** if the rest of the draft stands. For a new game, version 1 is this step.
 4. **Commit nothing** if no draft passes. Nova says what couldn't be made, and what the kid can try instead.
 
@@ -385,7 +387,7 @@ The design rests on one claim: a model can turn open-ended kid prompts into vali
 | Two pipelines | Version 1 (section 3.1) and version 2 (section 3.2), with `schema`, `catalog`, `example` and `check`; `look` from the prototype renderer's still; `probe` only if P0-4's compiler is ready, otherwise a module draft counts as the module rung, not run | No |
 | Throwaway validator | TypeScript: schema shape, `Ref` resolution, domains, selector cardinality, parsing condition text into trees | No; deleted once SCH-1 lands |
 | Throwaway block interpreter | JavaScript over the prototype cores (`.scratchpad/templates.js` for 2D and `.scratchpad/options/d3-spike/core.js` for 3D): things, stats, rules, states, schedules, spawners, slots and the controls the cores support; graphs and views only as far as text panels. Recipes are in units and the 2D core is in pixels, so the interpreter converts at 48 px per unit at that boundary (kernel-contracts.md 1.6) | No |
-| Demo recipes, bases, presets and examples | The twenty demo games written by hand as block recipes in the spike's TypeScript types. They are the base index version 1 chooses from, the `example` pool version 2 looks up, and the input to the static pass below. **Proposed (pending Naib):** about a dozen presets cut from them (a chaser, a patrol, a wave row, a pickup with a counter, and so on) are the spike's preset list | As drafts for CON-8, which rewrites them against SCH-1's types; the code is replaced |
+| Demo recipes, bases, presets and examples | The twenty demo games written by hand as block recipes in the spike's TypeScript types. They are the base index version 1 chooses from, the `example` pool version 2 looks up, and the input to the static pass below. **Decided (2026-12-29, ADR 018):** about a dozen presets cut from them (a chaser, a patrol, a wave row, a pickup with a counter, and so on) are the spike's preset list | As drafts for CON-8, which rewrites them against SCH-1's types; the code is replaced |
 | Throwaway static pass | An effect-graph and potential pass (lumen-composed.md sections 4 and 5) over the twenty demo recipes, timed per recipe, so the cost of Lumen's static pass per version has a first figure (lumen-composed.md section 10). There's no trap-seeking bot in the spike: its cost is first measured in LUM-5 | No |
 
 **Contract:** the prompt set is disjoint from the examples the model sees, as F11 requires. Open prompts see all twenty demos as bases and examples. A demo prompt is scored leave-one-out: when the prompt for demo d runs, d is removed from the base index and the `example` pool (presets stay, since they're parts rather than games), so the model can't copy the game it's asked to make and the demo-prompt validity target measures real writing. Every prompt runs through each pipeline k = 3 times, about 420 runs in all for 70 prompts.
@@ -413,7 +415,7 @@ When P0-4's compiler is ready and the spike does run probes, it records each pro
 
 ### 7.3 Targets and what happens on a miss
 
-**Proposed (pending Naib)**, all targets:
+**Decided (2026-12-29, ADR 018)**, all targets:
 
 - Version 1 valid at the first try on at least 95% of prompts.
 - Version 2 valid within two repairs on at least 85% of demo prompts and 70% of open prompts.
@@ -422,7 +424,7 @@ When P0-4's compiler is ready and the spike does run probes, it records each pro
 
 On a miss, the schema, the index and the examples change first, as P0-4's rule for (e) already says. If version 1 misses, the base and preset set grows. If version 2's validity on the open set falls well short (below 50%), Naib chooses between more presets and a stronger reinterpretation rung, or opening families in smaller waves (the H12 cut). The spike's report, with its measured numbers, goes into the Phase 0 report that G0 reads.
 
-**Estimate:** about three weeks of agent work, run alongside P0-4: two for the pieces above as first planned, and about one more for writing the twenty demos as block recipes (estimate, about a day for each two demos). That still fits inside Phase 0's four weeks. **Proposed (pending Naib):** a live spend cap of US$150 for the spike's model calls, recorded in `docs/plan-status.json`.
+**Estimate:** about three weeks of agent work, run alongside P0-4: two for the pieces above as first planned, and about one more for writing the twenty demos as block recipes (estimate, about a day for each two demos). That still fits inside Phase 0's four weeks. **Decided (2026-12-29, ADR 018):** a live spend cap of US$150 for the spike's model calls, recorded in `docs/plan-status.json`.
 
 ---
 
@@ -439,7 +441,7 @@ The slice:
 5. **No Lumen at G1**, since every LUM unit is in M2. Two harness checks stand in for it, over `sim.wasm` (SIM-6) and both run in TRN-11b: each base is served only on the seeds where its recorded winning tape (CON-1's) replays to a win, and on each of those seeds a null tape (no input) must not win. Both results go in the G1 report. Everything else on the Lumen card shows "still checking" (D14), and no card claims more than those two checks.
 6. The kid plays, and the run is recorded as a tape.
 7. One `content` or `knob` edit ("more apples", "make the goose faster"), with tape replay after commit.
-8. **Proposed (pending Naib):** version 2 runs in the slice only as far as "validated and runs 60 s without a fault", and is offered on a development flag to Naib, not to his kids, because the full server review doesn't exist before M2.
+8. **Decided (2026-12-29, ADR 018):** version 2 runs in the slice only as far as "validated and runs 60 s without a fault", and is offered on a development flag to Naib, not to their kids, because the full server review doesn't exist before M2.
 
 **Exit criteria:** the slice's e2e test passes on cassettes per commit and live nightly; each step in sections 5.1 and 5.3 has a first measured p50 and p95 on a named device and workload; and the results are written into the G1 report.
 
@@ -464,23 +466,23 @@ This spec doesn't edit them. These are the changes for whoever owns each file. S
 | production-plan.md flow 1 | Template fill becomes intent and base; "free-form `spec.write` stays a phase 2 feature" goes |
 | engine-flexibility.md §7.1 | Step 4 (tune) moves after commit (section 4); version 1 and version 2 replace the single build |
 | engine-flexibility.md §7.3 | Tape replay runs after commit and never blocks it (section 4) |
-| engine-flexibility.md §13 decision 5 | Note that provider terms are an R1 gate here, pending Naib (1.1) |
+| engine-flexibility.md §13 decision 5 | Note that provider terms are an R1 gate here (1.1) |
 | walkthrough-goose.md §3, §3.1 | The full recipe is version 2; the fallback sentence becomes section 6 |
-| realworld-worlds.md §5 open question 1 | Answered by the table in 1.6, pending Naib |
+| realworld-worlds.md §5 open question 1 | Answered by the table in 1.6 |
 | background-builds.md §4 | Already uses 7 to 12; no change |
 | art-pipeline.md §8 | The "before a game is shared outside a family" sampling rule is labelled R2, but sharing across families starts in R1 under the H11 model (1.6, live-play.md L2). Relabel it R1, or say that cross-family sharing in R1 waits for it |
-| live-play.md §2, §8 | No change: this spec now follows it, with the hosting ADR before G0 and any Cloudflare use (1.3) |
+| live-play.md §2, §8 | No change: the hosting ADR still comes before any Cloudflare use and live play at home, and is now due before any LIV unit (1.3) |
 
 ---
 
 ## 10. Open decisions
 
-All Proposed (pending Naib), with the default this spec uses:
+Decided by Naib on 2026-12-29: items 1 to 8, 17 and 20 in ADR 017, the rest in ADR 018. Each is listed with the default this spec uses:
 
 1. **Provider terms before R1, not R2.** Decision 5 defers child-directed provider terms to the public launch; this spec makes them an R1 gate because R1 is the first release with other families' children (1.1).
 2. **R1 size:** about 50 children, as O7 has it (1.1).
 3. **One age band:** ages 7 to 12, with `7-8`, `9-10` and `11-12` as difficulty and text bands inside it (1.2).
-4. **R0 hosting:** the AWS default (O1); no live play in R0, which follows build-plan.md O27 (1.3).
+4. **R0 hosting:** a home machine until R1, as ADR 008 decides; no live play in R0, which follows build-plan.md O27 (1.3).
 5. **R0 data into R1:** it carries over inside the family account, with Naib consenting through the R1 flow (1.3).
 6. **Single provider after a switch:** gpt-image-2.6 flare alone in R1 if the primary switches, until a second provider passes the terms gate (1.4).
 7. **R2 gates**, including a billing decision, since O15 covers only the pilot (1.5).
@@ -493,7 +495,7 @@ All Proposed (pending Naib), with the default this spec uses:
 14. **Spike targets and spend cap:** the targets in 7.3 and US$150 for live model calls.
 15. **Version 2 in the slice:** validated and run only, behind a development flag for Naib (8).
 16. **Version 1 on a timeout:** a 3.5 s deadline on the intent call; past it, a base matched by words with no ops and a templated line, and version 2 writes the intent (3.1).
-17. **Adopting R0, R1 and R2:** the three releases as the review's H10 fix defines them, R0 with no consent flow, the R0 checks (1.3), the R1 gates (1.4) and the R2 gates (1.5). Items 1 to 8 assume this structure; if Naib defines the releases differently, they are redone against his definition (1.1).
+17. **Adopting R0, R1 and R2:** the three releases as the review's H10 fix defines them, R0 with no consent flow, the R0 checks (1.3), the R1 gates (1.4) and the R2 gates (1.5). Items 1 to 8 assume this structure; if Naib defines the releases differently, they are redone against their definition (1.1).
 18. **`explain` latency:** measured against `chat_edit` to the end of Nova's line (5.5).
 19. **Quiz answer check:** a model other than the question's writer checks every graded choice with a `checked` or `fiction` source, beside Lumen in step 4, charged to the class's cost line; estimates 600 ms on Haiku and 1,500 ms on Sonnet per question (4).
 20. **No live play in R0**, following build-plan.md O27 (1.3, 1.6).

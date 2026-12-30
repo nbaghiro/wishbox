@@ -12,8 +12,8 @@ first_words = [600, 1200]
 first_playable = [4000, 8000]         # new-game version 1 (releases-and-turns.md 5.3)
 chat_edit = [2500, 6000]              # knob, content, difficulty and explain only (5.1, 5.5);
                                       # explain is measured to the end of Nova's line
-structural_edit = [7000, 20000]       # releases-and-turns.md 5.2, proposed (pending Naib)
-full_build_offered = [30000, 100000]  # new-game version 2, input.final to offer ready (5.4), proposed
+structural_edit = [7000, 20000]       # releases-and-turns.md 5.2, ADR 018
+full_build_offered = [30000, 100000]  # new-game version 2, input.final to offer ready (5.4), ADR 018
 mechanic_offered = [15000, 45000]     # stays until P0-4, P0-8 and TRN-6 measure it (5.6)
 knob_change = [100, 250]
 client_verdict_tier2 = [300, 1000]

@@ -222,8 +222,8 @@ a same-step win; division; unbounded spawn loops; and rule-heavy recipes skippin
 
 ## Still open
 
-Proposed (pending Naib) and not covered by his acceptance. Agents build against each default
-until he answers. Numbers are rules.md's open decisions.
+Proposed (pending Naib) and not covered by their acceptance. Agents build against each default
+until they answer. Numbers are rules.md's open decisions.
 
 1. **Other caps (2):** 4 transitions per machine per step; 12 levels and 64 nodes per condition,
    as in `budgets.toml [rules]`.

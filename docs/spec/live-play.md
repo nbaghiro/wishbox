@@ -55,9 +55,9 @@ Live play is the last part of multiplayer to build, because it's the only part t
 | L2. Friends and ghost runs across families | Add an approved friend, share a game with them, race their ghost | The friendship model (section 3), consent, counsel, the hosting ADR's cross-family coverage | Yes, the items in 3.5 | R1 |
 | L3. Live play with friends | Play a shared game live with an approved friend | L1 and L2, moderation for reports | Yes | R1, once LIV-3 to LIV-5 pass and L2 has run for a while (build-plan.md O27) |
 
-**Proposed (pending Naib), as build-plan.md O27 schedules it:** no live work unit starts before G3 is approved, since until then the engine, tapes and ABI are still settling. LIV-2 (ghost runs) is built during the R0 checks, LIV-1 (friendships) in M4 for G4, and LIV-3 to LIV-5 (the live layer) after G4, inside R1. G4 needs ghost runs across families, not live play. So R0 has no live play, and L1 comes no earlier than LIV-3 to LIV-5: L1 needs the whole live layer in sections 4 to 6 (LIV-3 and LIV-4), and LIV-5 carries the live layer's operations (8.5), which a session at home needs as much as one with friends. The one piece of live work that comes earlier is the hosting ADR, which H11 asks for before G0, because it changes O1 and O2 and must be agreed before Phase 0 freezes the plan.
+**Decided (Naib, 2026-12-29, ADR 017, item 20), as build-plan.md O27 schedules it:** no live work unit starts before G3 is approved, since until then the engine, tapes and ABI are still settling. LIV-2 (ghost runs) is built during the R0 checks, LIV-1 (friendships) in M4 for G4, and LIV-3 to LIV-5 (the live layer) after G4, inside R1. G4 needs ghost runs across families, not live play. So R0 has no live play, and L1 comes no earlier than LIV-3 to LIV-5: L1 needs the whole live layer in sections 4 to 6 (LIV-3 and LIV-4), and LIV-5 carries the live layer's operations (8.5), which a session at home needs as much as one with friends. The one piece of live work that comes earlier is the hosting ADR, which H11 asks for before G0, because it changes O1 and O2 and must be agreed before Phase 0 freezes the plan.
 
-**Contract**, the same rule as releases-and-turns.md section 1.3: nothing runs on Cloudflare, in any release, until the hosting ADR is merged. The ADR is written in P0-1 and merged before G0, so it's in place long before L1. What stays an R1 gate is the ADR's coverage of data from more than one family (releases-and-turns.md section 1.4), which L2 and L3 need and L1 doesn't.
+**Contract**, the same rule as releases-and-turns.md section 1.3: nothing runs on Cloudflare, in any release, until the hosting ADR is merged. The ADR was planned for P0-1, before G0; G0 passed on 2026-12-28 without it, so it's now due before any LIV unit starts (ADR 017), which still puts it in place before L1. What stays an R1 gate is the ADR's coverage of data from more than one family (releases-and-turns.md section 1.4), which L2 and L3 need and L1 doesn't.
 
 Ghost runs need no live layer at all: a ghost is a tape replayed on the kid's own device, in the review instance's worker (section 7). So the first multiplayer a kid sees costs no Cloudflare work.
 
@@ -547,7 +547,7 @@ A ghost run is a friend's or sibling's recorded run replayed beside the kid's ow
 
 ## 8. The hosting ADR outline
 
-H11 asks for this ADR before G0, and engine-flexibility.md section 13 lists it as open. This is its outline; the ADR itself is written in Phase 0 (P0-1, alongside ADR 008 on hosting, observability and auth) and merged before G0. Nothing runs on Cloudflare before it's merged (section 2). Its sections on data from more than one family (8.2 to 8.4 as they apply to friends) are reviewed again as an R1 gate (releases-and-turns.md section 1.4).
+H11 asks for this ADR before G0, and engine-flexibility.md section 13 lists it as open. This is its outline; the ADR itself was planned for Phase 0 (P0-1, alongside ADR 008 on hosting, observability and auth) and is now due before any LIV unit starts (ADR 017). Nothing runs on Cloudflare before it's merged (section 2). Its sections on data from more than one family (8.2 to 8.4 as they apply to friends) are reviewed again as an R1 gate (releases-and-turns.md section 1.4).
 
 ### 8.1 Decision to record
 
@@ -651,7 +651,7 @@ This spec doesn't edit other files. These are the rows the build-plan rewrite (H
 
 Proposed defaults agents build against until Naib decides:
 
-1. **When live work starts.** As build-plan.md O27 has it: LIV-2 in the R0 checks, LIV-1 in M4, LIV-3 to LIV-5 after G4, inside R1, so there's no live play in R0 and L1 comes no earlier than LIV-3 to LIV-5. The hosting ADR comes before G0 and must be merged before anything runs on Cloudflare, L1 included; its cross-family coverage is an R1 gate (section 2).
+1. **When live work starts.** As build-plan.md O27 has it: LIV-2 in the R0 checks, LIV-1 in M4, LIV-3 to LIV-5 after G4, inside R1, so there's no live play in R0 and L1 comes no earlier than LIV-3 to LIV-5. The hosting ADR comes before any LIV unit starts and must be merged before anything runs on Cloudflare, L1 included; its cross-family coverage is an R1 gate (section 2).
 2. **The friendship rules** in 3.1: both grown-ups approve, invites start outside the app, no search or suggestions, play cards only.
 3. **Invite codes.** 8 characters, single use, 72 hours (3.3).
 4. **Asking for a friend.** A child's "Ask a grown-up to add a friend" puts a note on their own grown-up's dashboard only (3.3).

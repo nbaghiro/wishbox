@@ -230,8 +230,8 @@ It also measures the module pass cost on the tier 3 profile. A miss follows buil
 
 ## Still open
 
-Proposed (pending Naib) and not covered by his acceptance. Agents build against the default until
-he answers. Numbers are modules-and-blocks.md's open decisions.
+Proposed (pending Naib) and not covered by their acceptance. Agents build against the default until
+they answer. Numbers are modules-and-blocks.md's open decisions.
 
 1. **`onLate` (1):** dropped.
 2. **Cross-step cycles (2):** one pass per step and late delivery are fixed by ADR 004 and

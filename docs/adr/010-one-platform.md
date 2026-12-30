@@ -225,8 +225,8 @@ clippy config in P0-2 is where one would go.
 
 ## Still open
 
-Proposed (pending Naib) in the sources and not covered by his acceptance. Agents build against
-the default until he answers.
+Proposed (pending Naib) in the sources and not covered by their acceptance. Agents build against
+the default until they answer.
 
 | # | Item | Default | Source |
 |---|---|---|---|
@@ -245,7 +245,7 @@ the default until he answers.
 | 13 | Water drag unit | u32 in 1/65,536 per second | kc 2.6, 7 item 19 |
 | 14 | `hit` and `crushed` events | Registered events, once per contact; a blocked Projectile raises `hit` instead of `touch` | kc 2.4, 7 item 22 |
 | 15 | `sticky` on `ballistic` | A sticky Projectile stops where it raised `hit` and is a Kinematic fixture from the next step | kc 2.5, 7 item 23 |
-| 16 | Size ceilings before P0-6 | Ceilings for `sim.wasm`, `render.wasm` and tier 3 first load are set before P0-6 measures, so the split rule can fail. No numbers are proposed yet; until Naib sets them, the `[size]` lines stay "measurement plus 10%" and the split is P0-6's written answer plus his call | engine-readiness 2 item 2; rust-core-structure 5 item 1 |
+| 16 | Size ceilings before P0-6 | Ceilings for `sim.wasm`, `render.wasm` and tier 3 first load are set before P0-6 measures, so the split rule can fail. No numbers are proposed yet; until Naib sets them, the `[size]` lines stay "measurement plus 10%" and the split is P0-6's written answer plus their call | engine-readiness 2 item 2; rust-core-structure 5 item 1 |
 | 17 | If the sim build splits | Two complete builds behind one ABI, base and 3D; a game loads one | rust-core-structure 5 item 2 |
 
 To measure, owned by the units named: substep cost at 2 and 4 substeps on tiers 2 and 3
