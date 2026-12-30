@@ -8,6 +8,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { join, resolve } from "node:path";
+import { pipeline } from "node:stream";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -66,12 +67,23 @@ const front = createServer((req, res) => {
         { host, port: SERVER_PORT, method: req.method, path: req.url, headers: req.headers },
         (answer) => {
             res.writeHead(answer.statusCode ?? 502, answer.headers);
-            answer.pipe(res);
+            pipeline(answer, res, (error) => {
+                if (error instanceof Error) {
+                    upstream.destroy();
+                }
+            });
         },
     );
     upstream.once("error", (error) => {
+        if (res.headersSent) {
+            res.destroy(error);
+            return;
+        }
         res.writeHead(502, { "content-type": "text/plain; charset=utf-8" });
         res.end(`the server on ${String(SERVER_PORT)} didn't answer: ${error.message}`);
+    });
+    req.once("error", () => {
+        upstream.destroy();
     });
     req.pipe(upstream);
 });
