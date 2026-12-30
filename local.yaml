@@ -9,3 +9,4 @@ hosts:
     storage.wishbox: 8475 # object storage console (infra/compose.yaml)
     mail.wishbox: 8477 # Mailpit (infra/compose.yaml)
     studio.wishbox: 8479 # Drizzle Studio
+    live.wishbox: 8480 # wrangler dev for apps/live
