@@ -6,6 +6,7 @@
 mod analysis;
 mod atoms;
 mod binary;
+mod draft;
 mod expr;
 mod frame;
 mod hash;
@@ -46,7 +47,10 @@ pub use binary::{
     to_binary,
 };
 pub use blocks::view::{CAMERAS, camera_number};
-pub use expr::{CmpOp, Condition, ConditionError, parse_condition};
+pub use expr::{
+    Aggregate, Arg, CmpOp, Condition, ConditionError, DEPTH_MAX, MathOp, NODES_MAX, Num, Param,
+    Party, Quantifier, Selector, StatRef, parse_condition,
+};
 pub use frame::{
     COUNT_BLOCK, DESCRIPTOR_LEN, DrawItem, FLAG_ENDED, FLAG_NON_FINITE, FLAG_TRUNCATED,
     FRAME_VERSION, FrameError, FrameLayout, FrameView, HEADER_LEN, SectionId,

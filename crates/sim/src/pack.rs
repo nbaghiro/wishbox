@@ -24,10 +24,10 @@ mod tests {
     #[test]
     fn checks_pack_spaces_against_the_recipe() {
         let recipe = [BinarySpace {
-            kind: SpaceKind::Side,
+            kind: SpaceKind::Lanes,
             anchors: vec![],
         }];
-        assert_eq!(spaces(&recipe, None).unwrap()[0].kind, SpaceKind::Side);
+        assert_eq!(spaces(&recipe, None).unwrap()[0].kind, SpaceKind::Lanes);
         let pack = |space| PackSim {
             spaces: vec![PackSpace { space, elements: 0 }],
         };

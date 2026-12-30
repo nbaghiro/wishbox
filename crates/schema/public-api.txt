@@ -55,6 +55,95 @@ impl<T> core::clone::CloneToUninit for schema::ActKind where T: core::clone::Clo
 pub unsafe fn schema::ActKind::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for schema::ActKind
 pub fn schema::ActKind::from(T) -> T
+pub enum schema::Aggregate
+pub schema::Aggregate::Max = 3
+pub schema::Aggregate::Min = 2
+pub schema::Aggregate::Sum = 1
+impl schema::Aggregate
+pub fn schema::Aggregate::name(self) -> &'static str
+impl core::clone::Clone for schema::Aggregate
+pub fn schema::Aggregate::clone(&self) -> Self
+impl core::cmp::Eq for schema::Aggregate
+impl core::cmp::PartialEq for schema::Aggregate
+pub fn schema::Aggregate::eq(&self, &Self) -> bool
+impl core::fmt::Debug for schema::Aggregate
+pub fn schema::Aggregate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for schema::Aggregate
+impl core::marker::StructuralPartialEq for schema::Aggregate
+impl core::marker::Forget for schema::Aggregate
+impl core::marker::Freeze for schema::Aggregate
+impl core::marker::Move for schema::Aggregate
+impl core::marker::Send for schema::Aggregate
+impl core::marker::Sync for schema::Aggregate
+impl core::marker::Unpin for schema::Aggregate
+impl core::marker::UnsafeUnpin for schema::Aggregate
+impl core::panic::unwind_safe::RefUnwindSafe for schema::Aggregate
+impl core::panic::unwind_safe::UnwindSafe for schema::Aggregate
+impl<T, U> core::convert::Into<U> for schema::Aggregate where U: core::convert::From<T>
+pub fn schema::Aggregate::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for schema::Aggregate where U: core::convert::Into<T>
+pub type schema::Aggregate::Error = never
+pub fn schema::Aggregate::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for schema::Aggregate where U: core::convert::TryFrom<T>
+pub type schema::Aggregate::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn schema::Aggregate::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for schema::Aggregate where T: core::clone::Clone
+pub type schema::Aggregate::Owned = T
+pub fn schema::Aggregate::clone_into(&self, &mut T)
+pub fn schema::Aggregate::to_owned(&self) -> T
+impl<T> core::any::Any for schema::Aggregate where T: 'static + ?core::marker::Sized
+pub fn schema::Aggregate::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for schema::Aggregate where T: ?core::marker::Sized
+pub fn schema::Aggregate::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for schema::Aggregate where T: ?core::marker::Sized
+pub fn schema::Aggregate::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for schema::Aggregate where T: core::clone::Clone
+pub unsafe fn schema::Aggregate::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for schema::Aggregate
+pub fn schema::Aggregate::from(T) -> T
+pub enum schema::Arg
+pub schema::Arg::Cond(schema::Condition)
+pub schema::Arg::Id(alloc::string::String)
+pub schema::Arg::Num(schema::Num)
+pub schema::Arg::Selector(schema::Selector)
+impl core::clone::Clone for schema::Arg
+pub fn schema::Arg::clone(&self) -> Self
+impl core::cmp::PartialEq for schema::Arg
+pub fn schema::Arg::eq(&self, &Self) -> bool
+impl core::fmt::Debug for schema::Arg
+pub fn schema::Arg::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for schema::Arg
+impl core::marker::Forget for schema::Arg
+impl core::marker::Freeze for schema::Arg
+impl core::marker::Move for schema::Arg
+impl core::marker::Send for schema::Arg
+impl core::marker::Sync for schema::Arg
+impl core::marker::Unpin for schema::Arg
+impl core::marker::UnsafeUnpin for schema::Arg
+impl core::panic::unwind_safe::RefUnwindSafe for schema::Arg
+impl core::panic::unwind_safe::UnwindSafe for schema::Arg
+impl<T, U> core::convert::Into<U> for schema::Arg where U: core::convert::From<T>
+pub fn schema::Arg::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for schema::Arg where U: core::convert::Into<T>
+pub type schema::Arg::Error = never
+pub fn schema::Arg::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for schema::Arg where U: core::convert::TryFrom<T>
+pub type schema::Arg::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn schema::Arg::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for schema::Arg where T: core::clone::Clone
+pub type schema::Arg::Owned = T
+pub fn schema::Arg::clone_into(&self, &mut T)
+pub fn schema::Arg::to_owned(&self) -> T
+impl<T> core::any::Any for schema::Arg where T: 'static + ?core::marker::Sized
+pub fn schema::Arg::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for schema::Arg where T: ?core::marker::Sized
+pub fn schema::Arg::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for schema::Arg where T: ?core::marker::Sized
+pub fn schema::Arg::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for schema::Arg where T: core::clone::Clone
+pub unsafe fn schema::Arg::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for schema::Arg
+pub fn schema::Arg::from(T) -> T
 pub enum schema::BinaryCount
 pub schema::BinaryCount::Fixed(u16)
 pub schema::BinaryCount::PerSeat
@@ -158,12 +247,14 @@ pub unsafe fn schema::BinaryError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for schema::BinaryError
 pub fn schema::BinaryError::from(T) -> T
 pub enum schema::CmpOp
-pub schema::CmpOp::Eq
-pub schema::CmpOp::Ge
-pub schema::CmpOp::Gt
-pub schema::CmpOp::Le
-pub schema::CmpOp::Lt
-pub schema::CmpOp::Ne
+pub schema::CmpOp::Eq = 3
+pub schema::CmpOp::Ge = 5
+pub schema::CmpOp::Gt = 6
+pub schema::CmpOp::Le = 2
+pub schema::CmpOp::Lt = 1
+pub schema::CmpOp::Ne = 4
+impl schema::CmpOp
+pub fn schema::CmpOp::text(self) -> &'static str
 impl core::clone::Clone for schema::CmpOp
 pub fn schema::CmpOp::clone(&self) -> Self
 impl core::cmp::Eq for schema::CmpOp
@@ -206,14 +297,27 @@ impl<T> core::convert::From<T> for schema::CmpOp
 pub fn schema::CmpOp::from(T) -> T
 pub enum schema::Condition
 pub schema::Condition::And(alloc::vec::Vec<schema::Condition>)
+pub schema::Condition::Atom
+pub schema::Condition::Atom::atom: alloc::string::String
+pub schema::Condition::Atom::params: alloc::vec::Vec<schema::Param>
 pub schema::Condition::Compare
+pub schema::Condition::Compare::l: schema::Num
 pub schema::Condition::Compare::op: schema::CmpOp
-pub schema::Condition::Compare::stat: alloc::string::String
-pub schema::Condition::Compare::value: f64
+pub schema::Condition::Compare::r: schema::Num
+pub schema::Condition::Literal(bool)
+pub schema::Condition::Match
+pub schema::Condition::Match::field: alloc::string::String
+pub schema::Condition::Match::is: alloc::string::String
 pub schema::Condition::Not(alloc::boxed::Box<schema::Condition>)
 pub schema::Condition::Or(alloc::vec::Vec<schema::Condition>)
+pub schema::Condition::Quantified
+pub schema::Condition::Quantified::agg: schema::Quantifier
+pub schema::Condition::Quantified::cond: alloc::boxed::Box<schema::Condition>
+pub schema::Condition::Quantified::of: schema::Selector
 impl schema::Condition
+pub fn schema::Condition::from_value(&schema::Value) -> core::result::Result<schema::Condition, schema::ConditionError>
 pub fn schema::Condition::to_text(&self) -> alloc::string::String
+pub fn schema::Condition::to_value(&self) -> schema::Value
 impl core::clone::Clone for schema::Condition
 pub fn schema::Condition::clone(&self) -> Self
 impl core::cmp::PartialEq for schema::Condition
@@ -254,6 +358,9 @@ impl<T> core::convert::From<T> for schema::Condition
 pub fn schema::Condition::from(T) -> T
 pub enum schema::ConditionError
 pub schema::ConditionError::Empty
+pub schema::ConditionError::Malformed
+pub schema::ConditionError::TooDeep
+pub schema::ConditionError::TooLarge
 pub schema::ConditionError::Trailing
 pub schema::ConditionError::Trailing::at: usize
 pub schema::ConditionError::Unexpected
@@ -401,13 +508,13 @@ pub unsafe fn schema::FrameError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for schema::FrameError
 pub fn schema::FrameError::from(T) -> T
 pub enum schema::JsonErrorKind
-pub schema::JsonErrorKind::BadEscape
-pub schema::JsonErrorKind::BadNumber
-pub schema::JsonErrorKind::DuplicateKey
-pub schema::JsonErrorKind::TooDeep
-pub schema::JsonErrorKind::TrailingInput
-pub schema::JsonErrorKind::UnexpectedChar
-pub schema::JsonErrorKind::UnexpectedEnd
+pub schema::JsonErrorKind::BadEscape = 3
+pub schema::JsonErrorKind::BadNumber = 4
+pub schema::JsonErrorKind::DuplicateKey = 5
+pub schema::JsonErrorKind::TooDeep = 7
+pub schema::JsonErrorKind::TrailingInput = 6
+pub schema::JsonErrorKind::UnexpectedChar = 2
+pub schema::JsonErrorKind::UnexpectedEnd = 1
 impl core::clone::Clone for schema::JsonErrorKind
 pub fn schema::JsonErrorKind::clone(&self) -> Self
 impl core::cmp::Eq for schema::JsonErrorKind
@@ -491,6 +598,54 @@ impl<T> core::clone::CloneToUninit for schema::LayoutError where T: core::clone:
 pub unsafe fn schema::LayoutError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for schema::LayoutError
 pub fn schema::LayoutError::from(T) -> T
+pub enum schema::MathOp
+pub schema::MathOp::Add = 1
+pub schema::MathOp::Max = 5
+pub schema::MathOp::Min = 4
+pub schema::MathOp::Mul = 3
+pub schema::MathOp::Sub = 2
+impl schema::MathOp
+pub fn schema::MathOp::text(self) -> &'static str
+impl core::clone::Clone for schema::MathOp
+pub fn schema::MathOp::clone(&self) -> Self
+impl core::cmp::Eq for schema::MathOp
+impl core::cmp::PartialEq for schema::MathOp
+pub fn schema::MathOp::eq(&self, &Self) -> bool
+impl core::fmt::Debug for schema::MathOp
+pub fn schema::MathOp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for schema::MathOp
+impl core::marker::StructuralPartialEq for schema::MathOp
+impl core::marker::Forget for schema::MathOp
+impl core::marker::Freeze for schema::MathOp
+impl core::marker::Move for schema::MathOp
+impl core::marker::Send for schema::MathOp
+impl core::marker::Sync for schema::MathOp
+impl core::marker::Unpin for schema::MathOp
+impl core::marker::UnsafeUnpin for schema::MathOp
+impl core::panic::unwind_safe::RefUnwindSafe for schema::MathOp
+impl core::panic::unwind_safe::UnwindSafe for schema::MathOp
+impl<T, U> core::convert::Into<U> for schema::MathOp where U: core::convert::From<T>
+pub fn schema::MathOp::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for schema::MathOp where U: core::convert::Into<T>
+pub type schema::MathOp::Error = never
+pub fn schema::MathOp::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for schema::MathOp where U: core::convert::TryFrom<T>
+pub type schema::MathOp::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn schema::MathOp::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for schema::MathOp where T: core::clone::Clone
+pub type schema::MathOp::Owned = T
+pub fn schema::MathOp::clone_into(&self, &mut T)
+pub fn schema::MathOp::to_owned(&self) -> T
+impl<T> core::any::Any for schema::MathOp where T: 'static + ?core::marker::Sized
+pub fn schema::MathOp::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for schema::MathOp where T: ?core::marker::Sized
+pub fn schema::MathOp::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for schema::MathOp where T: ?core::marker::Sized
+pub fn schema::MathOp::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for schema::MathOp where T: core::clone::Clone
+pub unsafe fn schema::MathOp::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for schema::MathOp
+pub fn schema::MathOp::from(T) -> T
 pub enum schema::MigrateError
 pub schema::MigrateError::NoFormat
 pub schema::MigrateError::UnknownFormat
@@ -597,6 +752,63 @@ impl<T> core::clone::CloneToUninit for schema::ModeId where T: core::clone::Clon
 pub unsafe fn schema::ModeId::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for schema::ModeId
 pub fn schema::ModeId::from(T) -> T
+pub enum schema::Num
+pub schema::Num::Aggregate
+pub schema::Num::Aggregate::agg: schema::Aggregate
+pub schema::Num::Aggregate::over: schema::StatRef
+pub schema::Num::Code(alloc::vec::Vec<u8>)
+pub schema::Num::Count(schema::Selector)
+pub schema::Num::Event(alloc::string::String)
+pub schema::Num::Literal(f64)
+pub schema::Num::Math
+pub schema::Num::Math::args: alloc::vec::Vec<schema::Num>
+pub schema::Num::Math::op: schema::MathOp
+pub schema::Num::Query
+pub schema::Num::Query::params: alloc::vec::Vec<schema::Param>
+pub schema::Num::Query::query: alloc::string::String
+pub schema::Num::Stat(schema::StatRef)
+impl schema::Num
+pub fn schema::Num::from_value(&schema::Value) -> core::option::Option<schema::Num>
+pub fn schema::Num::to_text(&self) -> alloc::string::String
+pub fn schema::Num::to_value(&self) -> schema::Value
+impl core::clone::Clone for schema::Num
+pub fn schema::Num::clone(&self) -> Self
+impl core::cmp::PartialEq for schema::Num
+pub fn schema::Num::eq(&self, &Self) -> bool
+impl core::fmt::Debug for schema::Num
+pub fn schema::Num::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for schema::Num
+impl core::marker::Forget for schema::Num
+impl core::marker::Freeze for schema::Num
+impl core::marker::Move for schema::Num
+impl core::marker::Send for schema::Num
+impl core::marker::Sync for schema::Num
+impl core::marker::Unpin for schema::Num
+impl core::marker::UnsafeUnpin for schema::Num
+impl core::panic::unwind_safe::RefUnwindSafe for schema::Num
+impl core::panic::unwind_safe::UnwindSafe for schema::Num
+impl<T, U> core::convert::Into<U> for schema::Num where U: core::convert::From<T>
+pub fn schema::Num::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for schema::Num where U: core::convert::Into<T>
+pub type schema::Num::Error = never
+pub fn schema::Num::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for schema::Num where U: core::convert::TryFrom<T>
+pub type schema::Num::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn schema::Num::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for schema::Num where T: core::clone::Clone
+pub type schema::Num::Owned = T
+pub fn schema::Num::clone_into(&self, &mut T)
+pub fn schema::Num::to_owned(&self) -> T
+impl<T> core::any::Any for schema::Num where T: 'static + ?core::marker::Sized
+pub fn schema::Num::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for schema::Num where T: ?core::marker::Sized
+pub fn schema::Num::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for schema::Num where T: ?core::marker::Sized
+pub fn schema::Num::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for schema::Num where T: core::clone::Clone
+pub unsafe fn schema::Num::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for schema::Num
+pub fn schema::Num::from(T) -> T
 pub enum schema::Op
 pub schema::Op::Add
 pub schema::Op::Add::after: core::option::Option<core::option::Option<alloc::string::String>>
@@ -801,6 +1013,101 @@ impl<T> core::clone::CloneToUninit for schema::PackError where T: core::clone::C
 pub unsafe fn schema::PackError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for schema::PackError
 pub fn schema::PackError::from(T) -> T
+pub enum schema::Party
+pub schema::Party::EachPlayer = 5
+pub schema::Party::EachTeam = 6
+pub schema::Party::Game = 3
+pub schema::Party::Instigator = 4
+pub schema::Party::Other = 2
+pub schema::Party::This = 1
+pub schema::Party::Viewer = 7
+impl schema::Party
+pub fn schema::Party::name(self) -> &'static str
+impl core::clone::Clone for schema::Party
+pub fn schema::Party::clone(&self) -> Self
+impl core::cmp::Eq for schema::Party
+impl core::cmp::PartialEq for schema::Party
+pub fn schema::Party::eq(&self, &Self) -> bool
+impl core::fmt::Debug for schema::Party
+pub fn schema::Party::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for schema::Party
+impl core::marker::StructuralPartialEq for schema::Party
+impl core::marker::Forget for schema::Party
+impl core::marker::Freeze for schema::Party
+impl core::marker::Move for schema::Party
+impl core::marker::Send for schema::Party
+impl core::marker::Sync for schema::Party
+impl core::marker::Unpin for schema::Party
+impl core::marker::UnsafeUnpin for schema::Party
+impl core::panic::unwind_safe::RefUnwindSafe for schema::Party
+impl core::panic::unwind_safe::UnwindSafe for schema::Party
+impl<T, U> core::convert::Into<U> for schema::Party where U: core::convert::From<T>
+pub fn schema::Party::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for schema::Party where U: core::convert::Into<T>
+pub type schema::Party::Error = never
+pub fn schema::Party::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for schema::Party where U: core::convert::TryFrom<T>
+pub type schema::Party::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn schema::Party::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for schema::Party where T: core::clone::Clone
+pub type schema::Party::Owned = T
+pub fn schema::Party::clone_into(&self, &mut T)
+pub fn schema::Party::to_owned(&self) -> T
+impl<T> core::any::Any for schema::Party where T: 'static + ?core::marker::Sized
+pub fn schema::Party::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for schema::Party where T: ?core::marker::Sized
+pub fn schema::Party::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for schema::Party where T: ?core::marker::Sized
+pub fn schema::Party::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for schema::Party where T: core::clone::Clone
+pub unsafe fn schema::Party::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for schema::Party
+pub fn schema::Party::from(T) -> T
+pub enum schema::Quantifier
+pub schema::Quantifier::All = 2
+pub schema::Quantifier::Any = 1
+impl schema::Quantifier
+pub fn schema::Quantifier::name(self) -> &'static str
+impl core::clone::Clone for schema::Quantifier
+pub fn schema::Quantifier::clone(&self) -> Self
+impl core::cmp::Eq for schema::Quantifier
+impl core::cmp::PartialEq for schema::Quantifier
+pub fn schema::Quantifier::eq(&self, &Self) -> bool
+impl core::fmt::Debug for schema::Quantifier
+pub fn schema::Quantifier::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for schema::Quantifier
+impl core::marker::StructuralPartialEq for schema::Quantifier
+impl core::marker::Forget for schema::Quantifier
+impl core::marker::Freeze for schema::Quantifier
+impl core::marker::Move for schema::Quantifier
+impl core::marker::Send for schema::Quantifier
+impl core::marker::Sync for schema::Quantifier
+impl core::marker::Unpin for schema::Quantifier
+impl core::marker::UnsafeUnpin for schema::Quantifier
+impl core::panic::unwind_safe::RefUnwindSafe for schema::Quantifier
+impl core::panic::unwind_safe::UnwindSafe for schema::Quantifier
+impl<T, U> core::convert::Into<U> for schema::Quantifier where U: core::convert::From<T>
+pub fn schema::Quantifier::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for schema::Quantifier where U: core::convert::Into<T>
+pub type schema::Quantifier::Error = never
+pub fn schema::Quantifier::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for schema::Quantifier where U: core::convert::TryFrom<T>
+pub type schema::Quantifier::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn schema::Quantifier::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for schema::Quantifier where T: core::clone::Clone
+pub type schema::Quantifier::Owned = T
+pub fn schema::Quantifier::clone_into(&self, &mut T)
+pub fn schema::Quantifier::to_owned(&self) -> T
+impl<T> core::any::Any for schema::Quantifier where T: 'static + ?core::marker::Sized
+pub fn schema::Quantifier::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for schema::Quantifier where T: ?core::marker::Sized
+pub fn schema::Quantifier::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for schema::Quantifier where T: ?core::marker::Sized
+pub fn schema::Quantifier::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for schema::Quantifier where T: core::clone::Clone
+pub unsafe fn schema::Quantifier::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for schema::Quantifier
+pub fn schema::Quantifier::from(T) -> T
 #[repr(u8)] pub enum schema::QuantityTag
 pub schema::QuantityTag::Accel = 5
 pub schema::QuantityTag::Angle = 9
@@ -913,19 +1220,19 @@ pub unsafe fn schema::RecordKind::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for schema::RecordKind
 pub fn schema::RecordKind::from(T) -> T
 pub enum schema::RefKind
-pub schema::RefKind::Anchor
-pub schema::RefKind::Control
-pub schema::RefKind::Graph
-pub schema::RefKind::Module
-pub schema::RefKind::Rule
-pub schema::RefKind::Schedule
-pub schema::RefKind::Slots
-pub schema::RefKind::Space
-pub schema::RefKind::Spawner
-pub schema::RefKind::Stat
-pub schema::RefKind::States
-pub schema::RefKind::Text
-pub schema::RefKind::Thing
+pub schema::RefKind::Anchor = 2
+pub schema::RefKind::Control = 11
+pub schema::RefKind::Graph = 10
+pub schema::RefKind::Module = 13
+pub schema::RefKind::Rule = 5
+pub schema::RefKind::Schedule = 7
+pub schema::RefKind::Slots = 9
+pub schema::RefKind::Space = 1
+pub schema::RefKind::Spawner = 8
+pub schema::RefKind::Stat = 4
+pub schema::RefKind::States = 6
+pub schema::RefKind::Text = 12
+pub schema::RefKind::Thing = 3
 impl schema::RefKind
 pub fn schema::RefKind::section(self) -> core::option::Option<&'static str>
 impl core::clone::Clone for schema::RefKind
@@ -1177,6 +1484,62 @@ impl<T> core::clone::CloneToUninit for schema::Segment where T: core::clone::Clo
 pub unsafe fn schema::Segment::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for schema::Segment
 pub fn schema::Segment::from(T) -> T
+pub enum schema::Selector
+pub schema::Selector::Event(alloc::string::String)
+pub schema::Selector::Hero(core::option::Option<alloc::boxed::Box<schema::Selector>>)
+pub schema::Selector::Members(alloc::boxed::Box<schema::Selector>)
+pub schema::Selector::Owner(core::option::Option<alloc::boxed::Box<schema::Selector>>)
+pub schema::Selector::Party(schema::Party)
+pub schema::Selector::Player(alloc::string::String)
+pub schema::Selector::Query
+pub schema::Selector::Query::params: alloc::vec::Vec<schema::Param>
+pub schema::Selector::Query::query: alloc::string::String
+pub schema::Selector::Tag(alloc::string::String)
+pub schema::Selector::Team(alloc::string::String)
+pub schema::Selector::TeamOf(alloc::boxed::Box<schema::Selector>)
+pub schema::Selector::Thing(alloc::string::String)
+impl schema::Selector
+pub fn schema::Selector::from_value(&schema::Value) -> core::option::Option<schema::Selector>
+pub fn schema::Selector::to_text(&self) -> alloc::string::String
+pub fn schema::Selector::to_value(&self) -> schema::Value
+impl core::clone::Clone for schema::Selector
+pub fn schema::Selector::clone(&self) -> Self
+impl core::cmp::PartialEq for schema::Selector
+pub fn schema::Selector::eq(&self, &Self) -> bool
+impl core::fmt::Debug for schema::Selector
+pub fn schema::Selector::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for schema::Selector
+impl core::marker::Forget for schema::Selector
+impl core::marker::Freeze for schema::Selector
+impl core::marker::Move for schema::Selector
+impl core::marker::Send for schema::Selector
+impl core::marker::Sync for schema::Selector
+impl core::marker::Unpin for schema::Selector
+impl core::marker::UnsafeUnpin for schema::Selector
+impl core::panic::unwind_safe::RefUnwindSafe for schema::Selector
+impl core::panic::unwind_safe::UnwindSafe for schema::Selector
+impl<T, U> core::convert::Into<U> for schema::Selector where U: core::convert::From<T>
+pub fn schema::Selector::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for schema::Selector where U: core::convert::Into<T>
+pub type schema::Selector::Error = never
+pub fn schema::Selector::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for schema::Selector where U: core::convert::TryFrom<T>
+pub type schema::Selector::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn schema::Selector::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for schema::Selector where T: core::clone::Clone
+pub type schema::Selector::Owned = T
+pub fn schema::Selector::clone_into(&self, &mut T)
+pub fn schema::Selector::to_owned(&self) -> T
+impl<T> core::any::Any for schema::Selector where T: 'static + ?core::marker::Sized
+pub fn schema::Selector::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for schema::Selector where T: ?core::marker::Sized
+pub fn schema::Selector::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for schema::Selector where T: ?core::marker::Sized
+pub fn schema::Selector::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for schema::Selector where T: core::clone::Clone
+pub unsafe fn schema::Selector::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for schema::Selector
+pub fn schema::Selector::from(T) -> T
 #[repr(u8)] pub enum schema::ShapeKind
 pub schema::ShapeKind::Ball = 2
 pub schema::ShapeKind::Box = 1
@@ -1231,10 +1594,10 @@ pub unsafe fn schema::ShapeKind::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for schema::ShapeKind
 pub fn schema::ShapeKind::from(T) -> T
 #[repr(u8)] pub enum schema::Sides
-pub schema::Sides::Coop = 1
+pub schema::Sides::EachPlayer = 2
 pub schema::Sides::Solo = 0
 pub schema::Sides::Teams = 3
-pub schema::Sides::Versus = 2
+pub schema::Sides::Together = 1
 impl schema::Sides
 pub const schema::Sides::ALL: &'static [schema::Sides]
 pub fn schema::Sides::from_name(&str) -> core::option::Option<schema::Sides>
@@ -1285,9 +1648,13 @@ pub unsafe fn schema::Sides::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for schema::Sides
 pub fn schema::Sides::from(T) -> T
 #[repr(u8)] pub enum schema::SpaceKind
+pub schema::SpaceKind::Board = 6
 pub schema::SpaceKind::Free = 0
-pub schema::SpaceKind::Side = 2
-pub schema::SpaceKind::Terrain = 3
+pub schema::SpaceKind::Heightfield = 3
+pub schema::SpaceKind::Lanes = 4
+pub schema::SpaceKind::Path = 2
+pub schema::SpaceKind::Planet = 7
+pub schema::SpaceKind::Rooms = 5
 pub schema::SpaceKind::Tiles = 1
 impl schema::SpaceKind
 pub const schema::SpaceKind::ALL: &'static [schema::SpaceKind]
@@ -2172,6 +2539,47 @@ impl<T> core::clone::CloneToUninit for schema::PackSpace where T: core::clone::C
 pub unsafe fn schema::PackSpace::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for schema::PackSpace
 pub fn schema::PackSpace::from(T) -> T
+pub struct schema::Param
+pub schema::Param::name: alloc::string::String
+pub schema::Param::value: schema::Arg
+impl core::clone::Clone for schema::Param
+pub fn schema::Param::clone(&self) -> Self
+impl core::cmp::PartialEq for schema::Param
+pub fn schema::Param::eq(&self, &Self) -> bool
+impl core::fmt::Debug for schema::Param
+pub fn schema::Param::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for schema::Param
+impl core::marker::Forget for schema::Param
+impl core::marker::Freeze for schema::Param
+impl core::marker::Move for schema::Param
+impl core::marker::Send for schema::Param
+impl core::marker::Sync for schema::Param
+impl core::marker::Unpin for schema::Param
+impl core::marker::UnsafeUnpin for schema::Param
+impl core::panic::unwind_safe::RefUnwindSafe for schema::Param
+impl core::panic::unwind_safe::UnwindSafe for schema::Param
+impl<T, U> core::convert::Into<U> for schema::Param where U: core::convert::From<T>
+pub fn schema::Param::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for schema::Param where U: core::convert::Into<T>
+pub type schema::Param::Error = never
+pub fn schema::Param::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for schema::Param where U: core::convert::TryFrom<T>
+pub type schema::Param::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn schema::Param::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for schema::Param where T: core::clone::Clone
+pub type schema::Param::Owned = T
+pub fn schema::Param::clone_into(&self, &mut T)
+pub fn schema::Param::to_owned(&self) -> T
+impl<T> core::any::Any for schema::Param where T: 'static + ?core::marker::Sized
+pub fn schema::Param::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for schema::Param where T: ?core::marker::Sized
+pub fn schema::Param::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for schema::Param where T: ?core::marker::Sized
+pub fn schema::Param::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for schema::Param where T: core::clone::Clone
+pub unsafe fn schema::Param::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for schema::Param
+pub fn schema::Param::from(T) -> T
 pub struct schema::Path(pub alloc::vec::Vec<schema::Segment>)
 impl schema::Path
 pub fn schema::Path::from_value(&schema::Value) -> core::option::Option<schema::Path>
@@ -2344,6 +2752,51 @@ impl<T> core::borrow::BorrowMut<T> for schema::Registry where T: ?core::marker::
 pub fn schema::Registry::borrow_mut(&mut self) -> &mut T
 impl<T> core::convert::From<T> for schema::Registry
 pub fn schema::Registry::from(T) -> T
+pub struct schema::StatRef
+pub schema::StatRef::of: core::option::Option<schema::Selector>
+pub schema::StatRef::stat: alloc::string::String
+impl schema::StatRef
+pub fn schema::StatRef::from_value(&schema::Value) -> core::option::Option<schema::StatRef>
+pub fn schema::StatRef::to_text(&self) -> alloc::string::String
+pub fn schema::StatRef::to_value(&self) -> schema::Value
+impl core::clone::Clone for schema::StatRef
+pub fn schema::StatRef::clone(&self) -> Self
+impl core::cmp::PartialEq for schema::StatRef
+pub fn schema::StatRef::eq(&self, &Self) -> bool
+impl core::fmt::Debug for schema::StatRef
+pub fn schema::StatRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for schema::StatRef
+impl core::marker::Forget for schema::StatRef
+impl core::marker::Freeze for schema::StatRef
+impl core::marker::Move for schema::StatRef
+impl core::marker::Send for schema::StatRef
+impl core::marker::Sync for schema::StatRef
+impl core::marker::Unpin for schema::StatRef
+impl core::marker::UnsafeUnpin for schema::StatRef
+impl core::panic::unwind_safe::RefUnwindSafe for schema::StatRef
+impl core::panic::unwind_safe::UnwindSafe for schema::StatRef
+impl<T, U> core::convert::Into<U> for schema::StatRef where U: core::convert::From<T>
+pub fn schema::StatRef::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for schema::StatRef where U: core::convert::Into<T>
+pub type schema::StatRef::Error = never
+pub fn schema::StatRef::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for schema::StatRef where U: core::convert::TryFrom<T>
+pub type schema::StatRef::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn schema::StatRef::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for schema::StatRef where T: core::clone::Clone
+pub type schema::StatRef::Owned = T
+pub fn schema::StatRef::clone_into(&self, &mut T)
+pub fn schema::StatRef::to_owned(&self) -> T
+impl<T> core::any::Any for schema::StatRef where T: 'static + ?core::marker::Sized
+pub fn schema::StatRef::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for schema::StatRef where T: ?core::marker::Sized
+pub fn schema::StatRef::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for schema::StatRef where T: ?core::marker::Sized
+pub fn schema::StatRef::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for schema::StatRef where T: core::clone::Clone
+pub unsafe fn schema::StatRef::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for schema::StatRef
+pub fn schema::StatRef::from(T) -> T
 pub struct schema::Stop
 impl schema::Stop
 pub fn schema::Stop::new(schema::QuantityTag, f64) -> schema::Stop
@@ -2479,12 +2932,14 @@ pub const schema::BINARY_HEADER_LEN: usize
 pub const schema::BINARY_MAGIC: [u8; 4]
 pub const schema::CAMERAS: [&str; 4]
 pub const schema::COUNT_BLOCK: usize
+pub const schema::DEPTH_MAX: usize
 pub const schema::DESCRIPTOR_LEN: usize
 pub const schema::FLAG_ENDED: u32
 pub const schema::FLAG_NON_FINITE: u32
 pub const schema::FLAG_TRUNCATED: u32
 pub const schema::FRAME_VERSION: u16
 pub const schema::HEADER_LEN: usize
+pub const schema::NODES_MAX: usize
 pub const schema::OPS_PER_VERSION: usize
 pub const schema::SEATS_MAX: usize
 pub const schema::STEPS_PER_SECOND: u32

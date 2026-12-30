@@ -49,8 +49,8 @@ impl Outcome {
     /// One side for a solo or coop game; one per seat otherwise.
     pub(crate) fn new(sides: Sides, seats: u8) -> Outcome {
         let count = match sides {
-            Sides::Solo | Sides::Coop => 1,
-            Sides::Versus | Sides::Teams => usize::from(seats),
+            Sides::Solo | Sides::Together => 1,
+            Sides::EachPlayer | Sides::Teams => usize::from(seats),
         };
         Outcome {
             sides: vec![Side::PLAYING; count],
@@ -107,7 +107,7 @@ mod tests {
         assert_eq!(o.sides[0].status, Status::Won);
         assert_eq!((o.sides[0].place, o.sides[0].decided_step), (1, 3));
         assert!(o.decided());
-        assert_eq!(Outcome::new(Sides::Versus, 3).sides.len(), 3);
+        assert_eq!(Outcome::new(Sides::EachPlayer, 3).sides.len(), 3);
         for v in 0..4 {
             assert_eq!(Status::from_u8(v).map(|s| s as u8), Some(v));
         }

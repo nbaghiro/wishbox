@@ -5,19 +5,19 @@ use crate::recipe::Value;
 /// The kinds a `Ref` can name. Each kind is its own id namespace.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RefKind {
-    Space,
-    Anchor,
-    Thing,
-    Stat,
-    Rule,
-    States,
-    Schedule,
-    Spawner,
-    Slots,
-    Graph,
-    Control,
-    Text,
-    Module,
+    Space = 1,
+    Anchor = 2,
+    Thing = 3,
+    Stat = 4,
+    Rule = 5,
+    States = 6,
+    Schedule = 7,
+    Spawner = 8,
+    Slots = 9,
+    Graph = 10,
+    Control = 11,
+    Text = 12,
+    Module = 13,
 }
 
 impl RefKind {
@@ -45,17 +45,17 @@ impl RefKind {
 /// What a selector returns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Returns {
-    Instances,
-    Players,
-    Teams,
+    Instances = 1,
+    Players = 2,
+    Teams = 3,
 }
 
 /// How many a selector can return.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cardinality {
-    One,
-    AtMostOne,
-    Many,
+    One = 1,
+    AtMostOne = 2,
+    Many = 3,
 }
 
 /// A selector's type, read from its stored form (`{ "sel": ... }`).

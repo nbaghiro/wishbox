@@ -57,6 +57,7 @@
 //! assert_eq!(nearest("4", "1.2"), ["1"]);
 //! ```
 
+use crate::atoms::SpaceKind;
 use crate::blocks::{behaviours, controls, graphs, rules, schedules, slots, spawners, states};
 use crate::blocks::{stats, things, view};
 use crate::ids;
@@ -116,13 +117,13 @@ impl Value {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JsonErrorKind {
-    UnexpectedEnd,
-    UnexpectedChar,
-    BadEscape,
-    BadNumber,
-    DuplicateKey,
-    TrailingInput,
-    TooDeep,
+    UnexpectedEnd = 1,
+    UnexpectedChar = 2,
+    BadEscape = 3,
+    BadNumber = 4,
+    DuplicateKey = 5,
+    TrailingInput = 6,
+    TooDeep = 7,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -409,13 +410,18 @@ impl Recipe {
         Recipe { doc }
     }
 
-    /// Parses recipe JSON. The document isn't validated; [`validate`] does that.
+    /// Parses recipe JSON, a draft or a stored recipe, into the stored form: condition, `Num` and
+    /// selector text become trees, unnamed nested elements get ids and ordered ones ranks, literal
+    /// text moves into the `text` table, and collections are stored in rank or id order. The
+    /// document isn't validated; [`validate`] does that.
     ///
     /// # Errors
     ///
     /// A [`JsonError`] when the text isn't JSON.
     pub fn from_json(text: &str) -> Result<Recipe, JsonError> {
-        parse_json(text).map(Recipe::from_value)
+        let mut doc = parse_json(text)?;
+        crate::draft::normalise(&mut doc);
+        Ok(Recipe::from_value(doc))
     }
 
     #[must_use]
@@ -534,9 +540,12 @@ pub fn validate(recipe: &Recipe) -> Result<(), Vec<ValidationError>> {
         check_keyed(doc, name, &mut found);
     }
     let index = RecipeIndex::build(recipe);
+    check_records(doc, &mut found);
     check_seats(doc, &mut found);
+    check_spaces(recipe, &mut found);
+    check_viewer(doc, &mut found);
     things::validate(recipe, &index, &mut found);
-    stats::validate(recipe, &mut found);
+    stats::validate(recipe, &index, &mut found);
     rules::validate(recipe, &index, &mut found);
     behaviours::validate(recipe, &mut found);
     states::validate(recipe, &mut found);
@@ -681,7 +690,244 @@ fn check_seats(doc: &Value, found: &mut Findings) {
         Some(seats) if seats.is_empty() || seats.len() > SEATS_MAX => {
             found.add(&[field("players"), field("seats")], ValidationCode::SeatCap);
         }
-        Some(_) => {}
+        Some(seats) => {
+            let mut seen = Vec::new();
+            for seat in seats {
+                let id = seat.id().unwrap_or("");
+                let legal = SEAT_IDS[..SEATS_MAX].contains(&id) && !seen.contains(&id);
+                seen.push(id);
+                if !legal {
+                    found.add(
+                        &[field("players"), field("seats"), keyed(id)],
+                        ValidationCode::OutOfDomain,
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// The fixed seat ids; a recipe uses the first [`SEATS_MAX`].
+const SEAT_IDS: [&str; 8] = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"];
+
+/// A space's kind is one of kernel-contracts.md 2.6's, and only a tile space has a `cell` size.
+fn check_spaces(recipe: &Recipe, found: &mut Findings) {
+    for space in recipe.section("spaces") {
+        let at = |name: &str| {
+            [
+                field("spaces"),
+                keyed(space.id().unwrap_or("")),
+                field(name),
+            ]
+        };
+        let kind = space.get("kind").and_then(Value::as_str);
+        match kind.map(SpaceKind::from_name) {
+            None => found.add(&at("kind"), ValidationCode::MissingField),
+            Some(None) => found.add(&at("kind"), ValidationCode::OutOfDomain),
+            Some(Some(_)) => {}
+        }
+        if let Some(cell) = space.get("cell") {
+            let size = cell
+                .as_f64()
+                .is_some_and(|c| c > 0.0 && crate::units::in_level(c));
+            if kind != Some(SpaceKind::Tiles.name()) || !size {
+                found.add(&at("cell"), ValidationCode::OutOfDomain);
+            }
+        }
+    }
+}
+
+/// `viewer` is valid only in the View, so no simulation logic depends on who is watching
+/// (rules.md 1.1).
+fn check_viewer(doc: &Value, found: &mut Findings) {
+    fn holds_viewer(value: &Value) -> bool {
+        match value {
+            Value::Object(fields) => {
+                value.get("sel").and_then(Value::as_str) == Some("viewer")
+                    || fields.iter().any(|(_, v)| holds_viewer(v))
+            }
+            Value::Array(items) => items.iter().any(holds_viewer),
+            _ => false,
+        }
+    }
+    let Value::Object(sections) = doc else {
+        return;
+    };
+    for (name, section) in sections {
+        if name == "view" {
+            continue;
+        }
+        match section {
+            Value::Array(items) => {
+                for item in items.iter().filter(|i| holds_viewer(i)) {
+                    found.add(
+                        &[field(name), keyed(item.id().unwrap_or(""))],
+                        ValidationCode::OutOfDomain,
+                    );
+                }
+            }
+            other if holds_viewer(other) => found.add(&[field(name)], ValidationCode::OutOfDomain),
+            _ => {}
+        }
+    }
+}
+
+/// The declared keys of every closed record type (things-and-players.md 7.3, build-plan.md 3.1),
+/// as a path of sections and nested collections from the document root.
+const RECORDS: [(&[&str], &[&str]); 21] = [
+    (
+        &[],
+        &[
+            "format",
+            "pins",
+            "meta",
+            "players",
+            "spaces",
+            "things",
+            "stats",
+            "rules",
+            "states",
+            "schedules",
+            "spawners",
+            "slots",
+            "graphs",
+            "controls",
+            "view",
+            "events",
+            "modules",
+            "look",
+            "text",
+        ],
+    ),
+    (
+        &["pins"],
+        &["schema", "engineAbi", "api", "compiler", "worldPack"],
+    ),
+    (&["meta"], &["title", "band", "goal"]),
+    (&["players"], &["seats", "teams", "outcome", "lateJoin"]),
+    (&["players", "seats"], &["id", "by", "hero"]),
+    (
+        &["spaces"],
+        &["id", "kind", "cell", "layout", "resolved", "overrides"],
+    ),
+    (
+        &["things"],
+        &[
+            "id",
+            "rank",
+            "count",
+            "seats",
+            "start",
+            "tags",
+            "body",
+            "look",
+            "stats",
+            "behaviours",
+            "slots",
+        ],
+    ),
+    (&["things", "stats"], &["id", "stat", "start", "min", "max"]),
+    (&["things", "slots"], &["id", "slots", "capacity"]),
+    (
+        &["stats"],
+        &[
+            "id",
+            "rank",
+            "on",
+            "start",
+            "min",
+            "max",
+            "perSecond",
+            "label",
+        ],
+    ),
+    (
+        &["rules"],
+        &[
+            "id", "rank", "label", "phase", "priority", "when", "if", "do",
+        ],
+    ),
+    (
+        &["states"],
+        &[
+            "id",
+            "rank",
+            "on",
+            "start",
+            "initial",
+            "states",
+            "transitions",
+        ],
+    ),
+    (
+        &["states", "states"],
+        &["id", "rank", "behaviours", "rules", "leaveAfter"],
+    ),
+    (
+        &["states", "transitions"],
+        &["id", "rank", "from", "to", "on", "if", "after"],
+    ),
+    (
+        &["slots"],
+        &[
+            "id", "rank", "on", "capacity", "accepts", "start", "combine",
+        ],
+    ),
+    (&["slots", "start"], &["id", "rank", "make", "count"]),
+    (&["slots", "combine"], &["id", "rank", "a", "b", "makes"]),
+    (
+        &["graphs"],
+        &["id", "rank", "on", "start", "travellers", "nodes", "edges"],
+    ),
+    (
+        &["graphs", "nodes"],
+        &["id", "rank", "kind", "locked", "room", "text", "graded"],
+    ),
+    (
+        &["graphs", "edges"],
+        &["id", "rank", "from", "to", "on", "if", "after", "text"],
+    ),
+    (&["text"], &["id", "text"]),
+];
+
+/// Reports every key a closed record doesn't declare, at the key's path.
+fn check_records(doc: &Value, found: &mut Findings) {
+    fn walk(
+        value: &Value,
+        steps: &[&str],
+        allowed: &[&str],
+        at: &mut Vec<Segment>,
+        found: &mut Findings,
+    ) {
+        let Some((step, rest)) = steps.split_first() else {
+            if let Value::Object(fields) = value {
+                for (key, _) in fields
+                    .iter()
+                    .filter(|(k, _)| !allowed.contains(&k.as_str()))
+                {
+                    at.push(field(key));
+                    found.add(at, ValidationCode::OutOfDomain);
+                    at.pop();
+                }
+            }
+            return;
+        };
+        at.push(field(step));
+        match value.get(step) {
+            Some(Value::Array(items)) => {
+                for item in items {
+                    at.push(keyed(item.id().unwrap_or("")));
+                    walk(item, rest, allowed, at, found);
+                    at.pop();
+                }
+            }
+            Some(inner) => walk(inner, rest, allowed, at, found),
+            None => {}
+        }
+        at.pop();
+    }
+    for (steps, allowed) in RECORDS {
+        walk(doc, steps, allowed, &mut Vec::new(), found);
     }
 }
 

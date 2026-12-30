@@ -3,7 +3,7 @@
 use crate::recipe::{Findings, Range, Recipe, field, keyed};
 
 /// A container's `capacity` (slots-and-graphs.md 2).
-const CAPACITY: Range = Range {
+pub(crate) const CAPACITY: Range = Range {
     min: 1.0,
     max: 16.0,
     step: 1.0,

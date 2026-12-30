@@ -96,13 +96,17 @@ atoms! {
     }
 }
 
-// Space kinds (kernel-contracts.md 2).
+// Space kinds (kernel-contracts.md 2.6).
 atoms! {
     SpaceKind {
         Free = 0 => "free",
         Tiles = 1 => "tiles",
-        Side = 2 => "side",
-        Terrain = 3 => "terrain",
+        Path = 2 => "path",
+        Heightfield = 3 => "heightfield",
+        Lanes = 4 => "lanes",
+        Rooms = 5 => "rooms",
+        Board = 6 => "board",
+        Planet = 7 => "planet",
     }
 }
 
@@ -120,8 +124,8 @@ atoms! {
 atoms! {
     Sides {
         Solo = 0 => "solo",
-        Coop = 1 => "coop",
-        Versus = 2 => "versus",
+        Together = 1 => "together",
+        EachPlayer = 2 => "each-player",
         Teams = 3 => "teams",
     }
 }

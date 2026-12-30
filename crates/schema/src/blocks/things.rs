@@ -2,7 +2,9 @@
 
 use crate::atoms::{ModeId, ShapeKind};
 use crate::index::RecipeIndex;
+use crate::ops::Segment;
 use crate::recipe::{Findings, Recipe, ValidationCode, Value, field, keyed};
+use crate::refs::RefKind;
 use crate::registry::{RegistryKind, registry};
 
 /// The most instances one template may declare with a fixed count.
@@ -22,10 +24,90 @@ pub fn count(thing: &Value) -> Option<Count> {
     match thing.get("count") {
         None => Some(Count::Fixed(1)),
         Some(Value::String(s)) if s == "per-seat" => Some(Count::PerSeat),
+        Some(Value::String(s)) if s == "one" => Some(Count::Fixed(1)),
         Some(Value::Number(n)) if (1.0..=COUNT_MAX).contains(n) => {
             crate::units::whole(*n).map(Count::Fixed)
         }
         Some(_) => None,
+    }
+}
+
+/// The tags the recipe's templates declare, which `Ref<"tag">` fields may name.
+pub(crate) fn declared_tags(recipe: &Recipe) -> Vec<&str> {
+    let mut tags: Vec<&str> = recipe
+        .section("things")
+        .iter()
+        .filter_map(|t| t.get("tags").and_then(Value::as_array))
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    tags.sort_unstable();
+    tags.dedup();
+    tags
+}
+
+/// Whether a value set holds unique scalars (things-and-players.md 7.1).
+pub(crate) fn is_value_set(value: &Value) -> bool {
+    let Some(items) = value.as_array() else {
+        return false;
+    };
+    let mut seen: Vec<String> = Vec::new();
+    for item in items {
+        if matches!(item, Value::Array(_) | Value::Object(_)) {
+            return false;
+        }
+        let text = crate::hash::canonical_json(item);
+        if seen.contains(&text) {
+            return false;
+        }
+        seen.push(text);
+    }
+    true
+}
+
+/// A template's `count` is `"many"`, the default, `"one"` or `"per-seat"`; the last two place
+/// instances at load, so they need a `start`.
+fn check_count(thing: &Value, path: &dyn Fn(&str) -> [Segment; 3], found: &mut Findings) {
+    let placed = match thing.get("count") {
+        None => false,
+        Some(Value::String(c)) if c == "many" => false,
+        Some(Value::String(c)) if c == "one" || c == "per-seat" => true,
+        Some(_) => {
+            found.add(&path("count"), ValidationCode::OutOfDomain);
+            return;
+        }
+    };
+    if placed && thing.get("start").is_none() {
+        found.add(&path("start"), ValidationCode::MissingField);
+    }
+}
+
+/// `Thing.slots` is a keyed list of capacity overrides, at most one per Slots block
+/// (slots-and-graphs.md 2.1).
+fn check_slots(thing: &Value, index: &RecipeIndex, at: &[Segment; 3], found: &mut Findings) {
+    let Some(list) = thing.get("slots") else {
+        return;
+    };
+    let Some(list) = list.as_array() else {
+        found.add(at, ValidationCode::WrongType);
+        return;
+    };
+    let mut seen = Vec::new();
+    for entry in list {
+        let Some(block) = entry.get("slots").and_then(Value::as_str) else {
+            found.add(at, ValidationCode::WrongType);
+            continue;
+        };
+        if index.get(RefKind::Slots, block).is_none() {
+            found.add(at, ValidationCode::DanglingRef);
+        }
+        if seen.contains(&block) {
+            found.add(at, ValidationCode::DuplicateId);
+        }
+        seen.push(block);
+        let mut path = at.to_vec();
+        path.extend([keyed(entry.id().unwrap_or(block)), field("capacity")]);
+        crate::blocks::slots::CAPACITY.check(entry.get("capacity"), &path, false, found);
     }
 }
 
@@ -34,28 +116,31 @@ pub(crate) fn validate(recipe: &Recipe, index: &RecipeIndex, found: &mut Finding
         let id = thing.id().unwrap_or("");
         let at = [field("things"), keyed(id)];
         let path = |name: &str| [at[0].clone(), at[1].clone(), field(name)];
-        if count(thing).is_none() {
-            found.add(&path("count"), ValidationCode::OutOfDomain);
+        check_count(thing, &path, found);
+        if thing.get("tags").is_some_and(|t| !is_value_set(t)) {
+            found.add(&path("tags"), ValidationCode::OutOfDomain);
         }
-        match thing
-            .get("start")
-            .and_then(|s| s.get("anchor"))
-            .and_then(Value::as_str)
+        if thing.get("seats").is_some_and(|s| !is_value_set(s)) {
+            found.add(&path("seats"), ValidationCode::OutOfDomain);
+        }
+        check_slots(thing, index, &path("slots"), found);
+        if let Some(anchor) = thing.get("start").and_then(|s| s.get("anchor"))
+            && anchor
+                .as_str()
+                .is_none_or(|a| index.anchor_space(a).is_none())
         {
-            Some(anchor) if index.anchor_space(anchor).is_none() => {
-                found.add(&path("start"), ValidationCode::DanglingRef);
-            }
-            Some(_) => {}
-            None => found.add(&path("start"), ValidationCode::MissingField),
+            found.add(&path("start"), ValidationCode::DanglingRef);
         }
         match thing.get("body") {
             Some(body) => validate_body(body, &path("body"), found),
             None => found.add(&path("body"), ValidationCode::MissingField),
         }
-        if let Some(shape) = thing.get("look").and_then(|l| l.get("shape"))
-            && shape.as_str().and_then(ShapeKind::from_name).is_none()
-        {
-            found.add(&path("look"), ValidationCode::OutOfDomain);
+        match thing.get("look").map(|l| l.get("shape")) {
+            None => found.add(&path("look"), ValidationCode::MissingField),
+            Some(Some(shape)) if shape.as_str().and_then(ShapeKind::from_name).is_none() => {
+                found.add(&path("look"), ValidationCode::OutOfDomain);
+            }
+            Some(_) => {}
         }
     }
 }

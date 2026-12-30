@@ -1,25 +1,52 @@
 //! Stats: a number per owner with a start, bounds and a per-second change (rules.md 2).
 
 use crate::atoms::OwnerKind;
+use crate::blocks::things;
+use crate::index::RecipeIndex;
 use crate::recipe::{Findings, Recipe, ValidationCode, Value, field, keyed};
+use crate::refs::RefKind;
 
-/// A stat's owner kind, read from its `on` field (`{ "kind": ... }`), the game when absent.
+/// A stat's owner kind, read from its `on` field (`{ "kind": ... }`), the game when absent. A
+/// `thing` or `tag` owner is an instance.
 #[must_use]
 pub fn owner(stat: &Value) -> Option<OwnerKind> {
     match stat.get("on") {
         None => Some(OwnerKind::Game),
-        Some(on) => on
-            .get("kind")
-            .and_then(Value::as_str)
-            .and_then(OwnerKind::from_name),
+        Some(on) => match on.get("kind").and_then(Value::as_str)? {
+            "thing" | "tag" => Some(OwnerKind::Instance),
+            "instance" => None,
+            kind => OwnerKind::from_name(kind),
+        },
     }
 }
 
-pub(crate) fn validate(recipe: &Recipe, found: &mut Findings) {
+/// Whether `on` is one of the five owner-kind objects of things-and-players.md 3, naming a
+/// template or a declared tag where its kind needs one.
+pub(crate) fn is_owner_kind(on: &Value, recipe: &Recipe, index: &RecipeIndex) -> bool {
+    let Value::Object(fields) = on else {
+        return false;
+    };
+    let named = |key: &str| on.get(key).and_then(Value::as_str);
+    match (named("kind"), fields.len()) {
+        (Some("game" | "player" | "team"), 1) => true,
+        (Some("thing"), 2) => {
+            named("thing").is_some_and(|t| index.get(RefKind::Thing, t).is_some())
+        }
+        (Some("tag"), 2) => {
+            named("tag").is_some_and(|t| things::declared_tags(recipe).contains(&t))
+        }
+        _ => false,
+    }
+}
+
+pub(crate) fn validate(recipe: &Recipe, index: &RecipeIndex, found: &mut Findings) {
     for stat in recipe.section("stats") {
         let at = [field("stats"), keyed(stat.id().unwrap_or(""))];
         let path = |name: &str| [at[0].clone(), at[1].clone(), field(name)];
-        if owner(stat).is_none() {
+        if stat
+            .get("on")
+            .is_some_and(|on| !is_owner_kind(on, recipe, index))
+        {
             found.add(&path("on"), ValidationCode::OutOfDomain);
         }
         let number = |name: &str| stat.get(name).map(Value::as_f64);

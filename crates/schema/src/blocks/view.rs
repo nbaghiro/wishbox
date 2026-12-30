@@ -1,7 +1,7 @@
 //! The View block: the camera, the HUD, overlays and panels (kernel-contracts.md 5,
 //! ui-and-brand.md 2).
 
-use crate::recipe::{Findings, Recipe, ValidationCode, Value, field};
+use crate::recipe::{Findings, Recipe, ValidationCode, Value, field, keyed};
 
 /// The camera kinds, numbered as `RigView.camera` stores them.
 pub const CAMERAS: [&str; 4] = ["topDown", "side", "follow3d", "first3d"];
@@ -33,6 +33,19 @@ pub(crate) fn validate(recipe: &Recipe, found: &mut Findings) {
     for name in ["hud", "overlays", "panels"] {
         if view.get(name).is_some_and(|v| v.as_array().is_none()) {
             found.add(&[field("view"), field(name)], ValidationCode::WrongType);
+        }
+    }
+    let panels = view.get("panels").and_then(Value::as_array).unwrap_or(&[]);
+    for panel in panels {
+        if let Some(graph) = panel.get("graph")
+            && !crate::blocks::controls::names_graph(recipe, graph)
+        {
+            let at = [
+                field("view"),
+                field("panels"),
+                keyed(panel.id().unwrap_or("")),
+            ];
+            found.add(&at, ValidationCode::DanglingRef);
         }
     }
 }

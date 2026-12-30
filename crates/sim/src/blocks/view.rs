@@ -43,7 +43,7 @@ mod tests {
     #[test]
     fn writes_the_end_card() {
         assert_eq!(end_view(9)[0], 9);
-        let mut outcome = Outcome::new(Sides::Versus, 3);
+        let mut outcome = Outcome::new(Sides::EachPlayer, 3);
         outcome.sides[0] = Side {
             status: Status::Won,
             place: 1,

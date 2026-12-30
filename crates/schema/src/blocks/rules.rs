@@ -1,8 +1,10 @@
 //! Rules: a trigger event, an optional condition and actions (rules.md 3 and 4).
 
-use crate::atoms::{ActKind, EventKind};
-use crate::expr::parse_condition;
+use crate::atoms::{ActKind, EventKind, OwnerKind};
+use crate::blocks::{stats, things};
+use crate::expr::{Condition, Leaf, Selector, parse_condition};
 use crate::index::RecipeIndex;
+use crate::ops::Segment;
 use crate::recipe::{Findings, Range, Recipe, ValidationCode, Value, field, keyed};
 use crate::refs::RefKind;
 
@@ -28,6 +30,50 @@ pub fn actions(rule: &Value) -> Vec<Option<ActKind>> {
                 .and_then(ActKind::from_name)
         })
         .collect()
+}
+
+/// Checks a condition, written as text or stored as a tree: it parses within the caps, every stat
+/// it reads exists, a game stat is read without `of`, and every tag it names is declared.
+pub(crate) fn check_condition(
+    value: &Value,
+    recipe: &Recipe,
+    at: &[Segment],
+    found: &mut Findings,
+) {
+    let tree = match value {
+        Value::String(text) => parse_condition(text),
+        stored => Condition::from_value(stored),
+    };
+    let Ok(tree) = tree else {
+        found.add(at, ValidationCode::OutOfDomain);
+        return;
+    };
+    let tags = things::declared_tags(recipe);
+    let mut code = None;
+    tree.visit(&mut |leaf| {
+        let wrong = match leaf {
+            Leaf::Stat(read) => {
+                let stat = recipe
+                    .section("stats")
+                    .iter()
+                    .find(|s| s.id() == Some(&read.stat));
+                match stat {
+                    None => Some(ValidationCode::DanglingRef),
+                    Some(stat) => (stats::owner(stat) == Some(OwnerKind::Game)
+                        && read.of.is_some())
+                    .then_some(ValidationCode::OutOfDomain),
+                }
+            }
+            Leaf::Selector(Selector::Tag(tag)) if !tags.contains(&tag.as_str()) => {
+                Some(ValidationCode::DanglingRef)
+            }
+            Leaf::Selector(_) => None,
+        };
+        code = code.or(wrong);
+    });
+    if let Some(code) = code {
+        found.add(at, code);
+    }
 }
 
 /// A rule's `priority` (rules.md 4.3).
@@ -57,13 +103,13 @@ pub(crate) fn validate(recipe: &Recipe, index: &RecipeIndex, found: &mut Finding
             }
             Some(_) => {}
         }
-        if let Some(condition) = rule.get("if")
-            && condition
-                .as_str()
-                .map(parse_condition)
-                .is_none_or(|c| c.is_err())
-        {
-            found.add(&path("if"), ValidationCode::OutOfDomain);
+        if let Some(condition) = rule.get("if") {
+            check_condition(condition, recipe, &path("if"), found);
+        }
+        if let Some(becomes) = rule.get("when").and_then(|w| w.get("becomes")) {
+            let mut at = path("when").to_vec();
+            at.push(field("becomes"));
+            check_condition(becomes, recipe, &at, found);
         }
         PRIORITY.check(rule.get("priority"), &path("priority"), false, found);
         if let Some(phase) = rule.get("phase")

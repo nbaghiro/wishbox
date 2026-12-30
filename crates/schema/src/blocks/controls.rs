@@ -33,7 +33,26 @@ pub(crate) fn validate(recipe: &Recipe, found: &mut Findings) {
             Some(_) => found.add(&at, ValidationCode::DanglingRef),
             None => found.add(&at, ValidationCode::MissingField),
         }
+        if let Some(graph) = control.get("graph") {
+            let path = [at[0].clone(), at[1].clone(), field("graph")];
+            if control.get("options").is_some() || scheme(control) != Some(Scheme::Choose) {
+                found.add(&path, ValidationCode::OutOfDomain);
+            }
+            if !names_graph(recipe, graph) {
+                found.add(&path, ValidationCode::DanglingRef);
+            }
+        }
     }
+}
+
+/// Whether a `Ref<"graph">` field names a Graph block of the recipe.
+pub(crate) fn names_graph(recipe: &Recipe, graph: &Value) -> bool {
+    graph.as_str().is_some_and(|g| {
+        recipe
+            .section("graphs")
+            .iter()
+            .any(|block| block.id() == Some(g))
+    })
 }
 
 #[cfg(test)]

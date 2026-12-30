@@ -1,0 +1,642 @@
+//! Drafts become stored recipes (build-plan.md 3.1, things-and-players.md 7): condition and `Num`
+//! text becomes trees, selector text becomes `{ sel }` objects, nested elements the model left
+//! unnamed get ids from their kind, ordered collections get ranks in written order, literal text
+//! moves into the `text` table, value sets are sorted, a one-number range is stored as `[v, v]`,
+//! and every keyed collection is stored in rank order, or by id where it has no rank.
+
+use crate::expr::{Num, Selector, parse_condition, parse_num, parse_selector};
+use crate::ids::{is_id, rank_between};
+use crate::recipe::Value;
+
+/// The record kinds a draft holds, each with the fields the normaliser rewrites.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Recipe = 1,
+    Meta = 2,
+    Players = 3,
+    Space = 4,
+    Resolved = 5,
+    Thing = 6,
+    Body = 7,
+    Collide = 8,
+    Stat = 9,
+    Rule = 10,
+    Trigger = 11,
+    Action = 12,
+    States = 13,
+    State = 14,
+    Transition = 15,
+    Behaviour = 16,
+    Schedule = 17,
+    Row = 18,
+    Spawn = 19,
+    Bag = 20,
+    Where = 21,
+    Spawner = 22,
+    Slots = 23,
+    Combine = 24,
+    Graph = 25,
+    Node = 26,
+    Edge = 27,
+    Control = 28,
+    Choice = 29,
+    Refusal = 30,
+    View = 31,
+    Camera = 32,
+    Hud = 33,
+    Overlay = 34,
+    Panel = 35,
+    End = 36,
+    Star = 37,
+    Plain = 38,
+}
+
+/// Where a generated id comes from (things-and-players.md 7.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Hint {
+    /// Written by the model; never generated.
+    Model = 1,
+    /// The value of the element's own field of this name.
+    Field = 2,
+    /// `<from>-to-<to>`.
+    FromTo = 3,
+    /// `<widget>-<stat>`.
+    WidgetStat = 4,
+    /// `at-<time>`.
+    At = 5,
+    /// `<a>-with-<b>`.
+    Pair = 6,
+    /// The id the `with` selector names.
+    With = 7,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Field {
+    Keyed {
+        kind: Kind,
+        ranked: bool,
+        hint: Hint,
+        from: &'static str,
+    },
+    Record(Kind),
+    List(Kind),
+    Cond,
+    Sel,
+    Stat,
+    Text,
+    Values,
+    Range,
+}
+
+const fn keyed(kind: Kind, ranked: bool) -> Field {
+    Field::Keyed {
+        kind,
+        ranked,
+        hint: Hint::Model,
+        from: "",
+    }
+}
+
+const fn named(kind: Kind, ranked: bool, hint: Hint, from: &'static str) -> Field {
+    Field::Keyed {
+        kind,
+        ranked,
+        hint,
+        from,
+    }
+}
+
+/// Every field the normaliser rewrites, by the record kind that holds it.
+const FIELDS: [(Kind, &str, Field); 119] = [
+    (Kind::Recipe, "meta", Field::Record(Kind::Meta)),
+    (Kind::Recipe, "players", Field::Record(Kind::Players)),
+    (Kind::Recipe, "spaces", keyed(Kind::Space, false)),
+    (Kind::Recipe, "things", keyed(Kind::Thing, true)),
+    (Kind::Recipe, "stats", keyed(Kind::Stat, true)),
+    (Kind::Recipe, "rules", keyed(Kind::Rule, true)),
+    (Kind::Recipe, "states", keyed(Kind::States, true)),
+    (Kind::Recipe, "schedules", keyed(Kind::Schedule, true)),
+    (Kind::Recipe, "spawners", keyed(Kind::Spawner, true)),
+    (Kind::Recipe, "slots", keyed(Kind::Slots, true)),
+    (Kind::Recipe, "graphs", keyed(Kind::Graph, true)),
+    (Kind::Recipe, "controls", keyed(Kind::Control, true)),
+    (Kind::Recipe, "view", Field::Record(Kind::View)),
+    (Kind::Recipe, "events", keyed(Kind::Plain, false)),
+    (Kind::Recipe, "modules", keyed(Kind::Plain, true)),
+    (Kind::Recipe, "text", keyed(Kind::Plain, false)),
+    (Kind::Meta, "title", Field::Text),
+    (Kind::Players, "seats", keyed(Kind::Plain, false)),
+    (Kind::Players, "teams", keyed(Kind::Plain, true)),
+    (Kind::Space, "resolved", Field::Record(Kind::Resolved)),
+    (Kind::Space, "overrides", keyed(Kind::Plain, false)),
+    (Kind::Resolved, "anchors", keyed(Kind::Plain, false)),
+    (Kind::Resolved, "walls", keyed(Kind::Plain, false)),
+    (Kind::Resolved, "cells", keyed(Kind::Plain, false)),
+    (Kind::Resolved, "scenery", keyed(Kind::Plain, false)),
+    (Kind::Thing, "tags", Field::Values),
+    (Kind::Thing, "seats", Field::Values),
+    (
+        Kind::Thing,
+        "stats",
+        named(Kind::Plain, false, Hint::Field, "stat"),
+    ),
+    (
+        Kind::Thing,
+        "behaviours",
+        named(Kind::Behaviour, true, Hint::Field, "use"),
+    ),
+    (
+        Kind::Thing,
+        "slots",
+        named(Kind::Plain, false, Hint::Field, "slots"),
+    ),
+    (Kind::Thing, "body", Field::Record(Kind::Body)),
+    (Kind::Thing, "label", Field::Text),
+    (
+        Kind::Body,
+        "collide",
+        named(Kind::Collide, false, Hint::With, ""),
+    ),
+    (Kind::Collide, "with", Field::Sel),
+    (Kind::Stat, "label", Field::Text),
+    (Kind::Rule, "label", Field::Text),
+    (Kind::Rule, "when", Field::Record(Kind::Trigger)),
+    (Kind::Rule, "if", Field::Cond),
+    (
+        Kind::Rule,
+        "do",
+        named(Kind::Action, true, Hint::Field, "act"),
+    ),
+    (Kind::Trigger, "becomes", Field::Cond),
+    (Kind::Trigger, "each", Field::Sel),
+    (Kind::Trigger, "on", Field::Sel),
+    (Kind::Trigger, "a", Field::Sel),
+    (Kind::Trigger, "b", Field::Sel),
+    (Kind::Trigger, "of", Field::Sel),
+    (Kind::Action, "target", Field::Sel),
+    (Kind::Action, "of", Field::Sel),
+    (Kind::Action, "who", Field::Sel),
+    (Kind::Action, "self", Field::Sel),
+    (Kind::Action, "at", Field::Sel),
+    (Kind::Action, "item", Field::Sel),
+    (Kind::Action, "with", Field::Sel),
+    (Kind::Action, "text", Field::Text),
+    (Kind::States, "states", keyed(Kind::State, true)),
+    (
+        Kind::States,
+        "transitions",
+        named(Kind::Transition, true, Hint::FromTo, ""),
+    ),
+    (
+        Kind::State,
+        "behaviours",
+        named(Kind::Behaviour, true, Hint::Field, "use"),
+    ),
+    (Kind::Transition, "if", Field::Cond),
+    (Kind::Behaviour, "target", Field::Sel),
+    (Kind::Behaviour, "from", Field::Sel),
+    (Kind::Behaviour, "prefer", Field::Sel),
+    (Kind::Behaviour, "among", Field::Sel),
+    (Kind::Schedule, "rows", named(Kind::Row, true, Hint::At, "")),
+    (Kind::Row, "spawn", Field::Record(Kind::Spawn)),
+    (
+        Kind::Row,
+        "stats",
+        named(Kind::Plain, false, Hint::Field, "stat"),
+    ),
+    (
+        Kind::Spawn,
+        "bag",
+        named(Kind::Bag, true, Hint::Field, "make"),
+    ),
+    (
+        Kind::Spawn,
+        "make",
+        named(Kind::Plain, true, Hint::Field, "make"),
+    ),
+    (Kind::Spawn, "where", Field::Record(Kind::Where)),
+    (Kind::Bag, "count", Field::Range),
+    (Kind::Bag, "gap", Field::Range),
+    (
+        Kind::Bag,
+        "stats",
+        named(Kind::Plain, false, Hint::Field, "stat"),
+    ),
+    (Kind::Bag, "where", Field::Record(Kind::Where)),
+    (Kind::Where, "from", Field::Sel),
+    (
+        Kind::Spawner,
+        "make",
+        named(Kind::Plain, true, Hint::Field, "make"),
+    ),
+    (Kind::Spawner, "placed", keyed(Kind::Plain, false)),
+    (Kind::Spawner, "where", Field::Record(Kind::Where)),
+    (Kind::Spawner, "owner", Field::Sel),
+    (Kind::Slots, "accepts", Field::Values),
+    (
+        Kind::Slots,
+        "start",
+        named(Kind::Plain, true, Hint::Field, "make"),
+    ),
+    (
+        Kind::Slots,
+        "combine",
+        named(Kind::Combine, true, Hint::Pair, ""),
+    ),
+    (Kind::Combine, "a", Field::Sel),
+    (Kind::Combine, "b", Field::Sel),
+    (Kind::Graph, "travellers", Field::Sel),
+    (Kind::Graph, "nodes", keyed(Kind::Node, true)),
+    (
+        Kind::Graph,
+        "edges",
+        named(Kind::Edge, true, Hint::FromTo, ""),
+    ),
+    (Kind::Node, "text", Field::Text),
+    (Kind::Edge, "on", Field::Record(Kind::Trigger)),
+    (Kind::Edge, "if", Field::Cond),
+    (Kind::Edge, "text", Field::Text),
+    (Kind::Control, "options", keyed(Kind::Choice, true)),
+    (Kind::Control, "palette", keyed(Kind::Choice, true)),
+    (Kind::Control, "refuse", Field::List(Kind::Refusal)),
+    (Kind::Control, "verbs", Field::Values),
+    (Kind::Control, "open", Field::Cond),
+    (Kind::Control, "owner", Field::Sel),
+    (Kind::Control, "label", Field::Text),
+    (Kind::Choice, "text", Field::Text),
+    (Kind::Choice, "if", Field::Cond),
+    (Kind::Refusal, "if", Field::Cond),
+    (Kind::Refusal, "say", Field::Text),
+    (Kind::View, "camera", Field::Record(Kind::Camera)),
+    (
+        Kind::View,
+        "hud",
+        named(Kind::Hud, true, Hint::WidgetStat, ""),
+    ),
+    (
+        Kind::View,
+        "overlays",
+        named(Kind::Overlay, false, Hint::Field, "widget"),
+    ),
+    (
+        Kind::View,
+        "panels",
+        named(Kind::Panel, true, Hint::Field, "widget"),
+    ),
+    (Kind::View, "end", Field::Record(Kind::End)),
+    (Kind::Camera, "follow", Field::Sel),
+    (Kind::Camera, "target", Field::Sel),
+    (Kind::Hud, "stat", Field::Stat),
+    (Kind::Hud, "when", Field::Cond),
+    (Kind::Hud, "text", Field::Text),
+    (Kind::Hud, "label", Field::Text),
+    (Kind::Overlay, "near", Field::Sel),
+    (Kind::Panel, "text", Field::Text),
+    (Kind::Panel, "when", Field::Cond),
+    (Kind::Panel, "owner", Field::Sel),
+    (Kind::End, "stars", Field::List(Kind::Star)),
+    (Kind::End, "won", Field::Record(Kind::End)),
+    (Kind::End, "lost", Field::Record(Kind::End)),
+    (Kind::End, "text", Field::Text),
+    (Kind::Star, "if", Field::Cond),
+];
+
+/// The text table while a draft is read: existing entries and the ones literals add.
+#[derive(Debug, Default)]
+struct Texts {
+    entries: Vec<(String, String)>,
+    added: Vec<(String, String)>,
+}
+
+impl Texts {
+    fn read(doc: &Value) -> Texts {
+        let entries = doc
+            .get("text")
+            .and_then(Value::as_array)
+            .unwrap_or(&[])
+            .iter()
+            .filter_map(|e| Some((e.id()?.to_owned(), e.get("text")?.as_str()?.to_owned())))
+            .collect();
+        Texts {
+            entries,
+            added: Vec::new(),
+        }
+    }
+
+    fn all(&self) -> impl Iterator<Item = &(String, String)> {
+        self.entries.iter().chain(&self.added)
+    }
+
+    /// The text id a field stores for `written`: the id itself, the entry already holding that
+    /// string, or a new entry named `<owner>-<field>`.
+    fn store(&mut self, written: &str, owner: &str, field: &str) -> String {
+        if let Some((id, _)) = self.all().find(|(id, _)| id == written) {
+            return id.clone();
+        }
+        if let Some((id, _)) = self.all().find(|(_, text)| text == written) {
+            return id.clone();
+        }
+        let taken: Vec<String> = self.all().map(|(id, _)| id.clone()).collect();
+        let id = unique(&fit(&format!("{owner}-{field}")), &taken);
+        self.added.push((id.clone(), written.to_owned()));
+        id
+    }
+}
+
+/// Rewrites a draft in place into its stored form. Values the normaliser can't read are left as
+/// written, for validation to report at their path.
+pub(crate) fn normalise(doc: &mut Value) {
+    if !matches!(doc, Value::Object(_)) {
+        return;
+    }
+    let mut texts = Texts::read(doc);
+    record(doc, Kind::Recipe, "", &mut texts);
+    if texts.added.is_empty() {
+        return;
+    }
+    let added = texts.added.into_iter().map(|(id, text)| {
+        Value::Object(vec![
+            ("id".to_owned(), Value::String(id)),
+            ("text".to_owned(), Value::String(text)),
+        ])
+    });
+    if let Value::Object(fields) = doc {
+        match fields.iter_mut().find(|(k, _)| k == "text") {
+            Some((_, Value::Array(list))) => list.extend(added),
+            Some(_) => {}
+            None => fields.push(("text".to_owned(), Value::Array(added.collect()))),
+        }
+        if let Some((_, Value::Array(list))) = fields.iter_mut().find(|(k, _)| k == "text") {
+            sort(list, "id");
+        }
+    }
+}
+
+fn sort(list: &mut [Value], by: &str) {
+    list.sort_by(|a, b| {
+        let key = |v: &Value| v.get(by).and_then(Value::as_str).unwrap_or("").to_owned();
+        key(a).cmp(&key(b))
+    });
+}
+
+fn record(value: &mut Value, kind: Kind, owner: &str, texts: &mut Texts) {
+    let act = value.get("act").and_then(Value::as_str).map(str::to_owned);
+    let Value::Object(entries) = value else {
+        return;
+    };
+    for (key, field) in entries.iter_mut() {
+        if kind == Kind::Action {
+            action_number(key, act.as_deref(), field);
+        }
+        let Some((_, _, shape)) = FIELDS.iter().find(|(k, name, _)| *k == kind && name == key)
+        else {
+            continue;
+        };
+        apply(field, *shape, owner, key, texts);
+    }
+}
+
+fn apply(value: &mut Value, shape: Field, owner: &str, key: &str, texts: &mut Texts) {
+    match shape {
+        Field::Keyed {
+            kind,
+            ranked,
+            hint,
+            from,
+        } => collection(value, kind, ranked, hint, from, texts),
+        Field::Record(kind) => record(
+            value,
+            kind,
+            if owner.is_empty() { key } else { owner },
+            texts,
+        ),
+        Field::List(kind) => {
+            if let Value::Array(list) = value {
+                for item in list {
+                    record(item, kind, owner, texts);
+                }
+            }
+        }
+        Field::Cond => {
+            if let Some(tree) = value.as_str().and_then(|t| parse_condition(t).ok()) {
+                *value = tree.to_value();
+            }
+        }
+        Field::Sel => {
+            if let Some(sel) = value.as_str().and_then(|t| parse_selector(t).ok()) {
+                *value = sel.to_value();
+            }
+        }
+        Field::Stat => stat_ref(value),
+        Field::Text => {
+            if let Value::String(written) = value {
+                *written = texts.store(written, owner, key);
+            }
+        }
+        Field::Values => {
+            if let Value::Array(list) = value {
+                list.sort_by_key(crate::hash::canonical_json);
+            }
+        }
+        Field::Range => {
+            if let Value::Number(n) = value {
+                *value = Value::Array(vec![Value::Number(*n), Value::Number(*n)]);
+            }
+        }
+    }
+}
+
+/// An action's numeric parameters take a `Num` tree, `move-stat`'s `by` also `"all"`, and its
+/// `from` and `to` are stat references.
+fn action_number(key: &str, act: Option<&str>, value: &mut Value) {
+    match (key, act) {
+        ("by", _) if value.as_str() != Some("all") => apply_num(value),
+        ("to", Some("set-stat")) | ("count", Some("spawn")) => apply_num(value),
+        ("from" | "to", Some("move-stat")) => stat_ref(value),
+        _ => {}
+    }
+}
+
+fn apply_num(value: &mut Value) {
+    if let Some(num) = value.as_str().and_then(|t| parse_num(t).ok()) {
+        *value = num.to_value();
+    }
+}
+
+fn stat_ref(value: &mut Value) {
+    match value {
+        Value::String(text) => {
+            if let Ok(Num::Stat(stat)) = parse_num(text) {
+                *value = stat.to_value();
+            }
+        }
+        Value::Object(fields) => {
+            for (key, of) in fields.iter_mut() {
+                if key == "of"
+                    && let Some(sel) = of.as_str().and_then(|t| parse_selector(t).ok())
+                {
+                    *of = sel.to_value();
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn collection(
+    value: &mut Value,
+    kind: Kind,
+    ranked: bool,
+    hint: Hint,
+    from: &str,
+    texts: &mut Texts,
+) {
+    let Value::Array(list) = value else {
+        return;
+    };
+    if list.iter().any(|e| !matches!(e, Value::Object(_))) {
+        return;
+    }
+    let mut taken: Vec<String> = list
+        .iter()
+        .filter_map(|e| e.id().map(str::to_owned))
+        .collect();
+    for element in list.iter_mut() {
+        if element.id().is_some() || hint == Hint::Model {
+            continue;
+        }
+        let Some(base) = id_hint(element, hint, from) else {
+            continue;
+        };
+        let id = unique(&fit(&base), &taken);
+        taken.push(id.clone());
+        if let Value::Object(fields) = element {
+            fields.insert(0, ("id".to_owned(), Value::String(id)));
+        }
+    }
+    for element in list.iter_mut() {
+        let owner = element.id().unwrap_or("").to_owned();
+        record(element, kind, &owner, texts);
+    }
+    if ranked {
+        allocate_ranks(list);
+    }
+    sort(list, if ranked { "rank" } else { "id" });
+}
+
+/// The name a selector, written or stored, gives a generated id: the thing or the tag it names.
+fn selector_name(value: &Value) -> Option<String> {
+    let stored = match value {
+        Value::String(text) => parse_selector(text).ok()?,
+        other => Selector::from_value(other)?,
+    };
+    match stored {
+        Selector::Thing(name) | Selector::Tag(name) => Some(name),
+        other => Some(other.to_text()),
+    }
+}
+
+fn id_hint(element: &Value, hint: Hint, from: &str) -> Option<String> {
+    let text = |key: &str| element.get(key).and_then(Value::as_str).map(str::to_owned);
+    match hint {
+        Hint::Model => None,
+        Hint::Field => text(from),
+        Hint::FromTo => Some(format!("{}-to-{}", text("from")?, text("to")?)),
+        Hint::WidgetStat => {
+            let widget = text("widget")?;
+            let stat = element.get("stat").and_then(|s| match s {
+                Value::String(name) => Some(name.clone()),
+                other => other.get("stat").and_then(Value::as_str).map(str::to_owned),
+            });
+            Some(match stat {
+                Some(stat) => format!("{widget}-{stat}"),
+                None => widget,
+            })
+        }
+        Hint::At => {
+            let at = element.get("at").and_then(Value::as_f64)?;
+            Some(format!("at-{}", crate::hash::format_number(at)))
+        }
+        Hint::Pair => Some(format!(
+            "{}-with-{}",
+            selector_name(element.get("a")?)?,
+            selector_name(element.get("b")?)?
+        )),
+        Hint::With => selector_name(element.get("with")?),
+    }
+}
+
+/// Fits a hint to the id grammar: lower case, letters, digits and hyphens, starting with a letter,
+/// cut to 28 characters so a `-n` suffix still fits.
+fn fit(hint: &str) -> String {
+    let mut out: String = hint
+        .chars()
+        .map(|c| {
+            let c = c.to_ascii_lowercase();
+            if c.is_ascii_lowercase() || c.is_ascii_digit() {
+                c
+            } else {
+                '-'
+            }
+        })
+        .skip_while(|c| !c.is_ascii_lowercase())
+        .take(28)
+        .collect();
+    if out.is_empty() {
+        out.push_str("item");
+    }
+    out
+}
+
+/// `base`, or `base-2`, `base-3` and so on, whichever is first free and a legal id.
+fn unique(base: &str, taken: &[String]) -> String {
+    let free = |id: &str| is_id(id) && !taken.iter().any(|t| t == id);
+    if free(base) {
+        return base.to_owned();
+    }
+    let mut n = 2;
+    loop {
+        let id = format!("{base}-{n}");
+        if free(&id) {
+            return id;
+        }
+        n += 1;
+    }
+}
+
+/// Gives every element without a rank one after the collection's last rank, in written order,
+/// spread so that their length grows with the logarithm of their number.
+fn allocate_ranks(list: &mut [Value]) {
+    let missing = list.iter().filter(|e| e.get("rank").is_none()).count();
+    if missing == 0 {
+        return;
+    }
+    let highest = list
+        .iter()
+        .filter_map(|e| e.get("rank").and_then(Value::as_str))
+        .max()
+        .map(str::to_owned);
+    let mut ranks = spread(highest.as_deref(), None, missing).into_iter();
+    for element in list.iter_mut() {
+        if element.get("rank").is_none()
+            && let Some(rank) = ranks.next()
+        {
+            let at_id = usize::from(element.id().is_some());
+            if let Value::Object(fields) = element {
+                fields.insert(at_id, ("rank".to_owned(), Value::String(rank)));
+            }
+        }
+    }
+}
+
+fn spread(low: Option<&str>, high: Option<&str>, count: usize) -> Vec<String> {
+    if count == 0 {
+        return Vec::new();
+    }
+    let mid = rank_between(low, high);
+    let before = (count - 1) / 2;
+    let mut out = spread(low, Some(&mid), before);
+    out.push(mid.clone());
+    out.extend(spread(Some(&mid), high, count - 1 - before));
+    out
+}
