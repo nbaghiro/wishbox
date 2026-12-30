@@ -1,8 +1,18 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { createHash, createHmac, randomUUID } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import {
+    chmodSync,
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    realpathSync,
+    rmSync,
+    writeFileSync,
+} from "node:fs";
 import { connect } from "node:net";
-import { dirname, join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
@@ -18,29 +28,6 @@ function text(path: string): string {
     return readFileSync(join(root, path), "utf8");
 }
 
-function devScript(): string {
-    const manifest = JSON.parse(text("package.json")) as { scripts?: Record<string, string> };
-    const script = manifest.scripts?.["dev"];
-    if (script === undefined) {
-        throw new Error("the root package.json has no dev script");
-    }
-    return script;
-}
-
-// The dev script's text with the repo files it names, so it may call a script under infra/.
-function withReferences(body: string): string {
-    const named = [...new Set(body.match(/[\w.-]+(?:\/[\w.-]+)+/g) ?? [])]
-        .map((path) => join(root, path))
-        .filter((path) => existsSync(path) && statSync(path).isFile());
-    return [body, ...named.map((path) => readFileSync(path, "utf8"))].join("\n");
-}
-
-test("runs apps/live under wrangler dev from pnpm dev", () => {
-    const body = withReferences(devScript());
-    expect(body).toMatch(/wrangler\s+dev/);
-    expect(body).toContain("apps/live");
-});
-
 let dev: ChildProcess | undefined;
 let output = "";
 let exited: number | null | undefined;
@@ -51,6 +38,66 @@ function alive(): void {
             `pnpm dev exited with ${String(exited)} before the stack was up:\n${output}`,
         );
     }
+}
+
+type Recorded = { path: string; calls: () => string[] };
+
+// A folder put first on pnpm dev's PATH with one command in it, which appends its arguments to
+// a log and then runs the given shell body.
+function recorded(command: string, body: string): Recorded {
+    const bin = mkdtempSync(join(tmpdir(), "wishbox-ops1-"));
+    const log = join(bin, `${command}.log`);
+    writeFileSync(log, "");
+    writeFileSync(join(bin, command), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\n${body}\n`);
+    chmodSync(join(bin, command), 0o755);
+    return {
+        path: `${bin}${delimiter}${process.env["PATH"] ?? ""}`,
+        calls: () =>
+            readFileSync(log, "utf8")
+                .split("\n")
+                .filter((line) => line.length > 0),
+    };
+}
+
+function realCommand(command: string): string {
+    return execFileSync("sh", ["-c", `command -v ${command}`], { encoding: "utf8" }).trim();
+}
+
+async function startDev(path: string): Promise<void> {
+    output = "";
+    exited = undefined;
+    const child = spawn("pnpm", ["run", "dev"], {
+        cwd: root,
+        detached: true,
+        stdio: "pipe",
+        env: { ...process.env, PATH: path },
+    });
+    child.stdout.on("data", (data: Buffer) => {
+        output += data.toString("utf8");
+    });
+    child.stderr.on("data", (data: Buffer) => {
+        output += data.toString("utf8");
+    });
+    child.once("exit", (code) => {
+        exited = code;
+    });
+    dev = child;
+    await until("the web app on 8470", async () => {
+        const response = await fetch(`http://${host}:8470/`);
+        if (!response.ok) {
+            throw new Error(`8470 answered ${String(response.status)}`);
+        }
+    });
+}
+
+async function stopDev(): Promise<void> {
+    const child = dev;
+    if (child?.pid === undefined || exited !== undefined) {
+        return;
+    }
+    const gone = new Promise((done) => child.once("exit", done));
+    process.kill(-child.pid, "SIGTERM");
+    await gone;
 }
 
 async function until<T>(what: string, probe: () => Promise<T>, ms = 300_000): Promise<T> {
@@ -192,32 +239,17 @@ async function s3(method: string, path: string, body = ""): Promise<Response> {
 test.describe("pnpm dev brings the local stack up on the O16 ports (OPS-1)", () => {
     test.describe.configure({ mode: "serial", timeout: 600_000 });
 
+    // docker is recorded on its way to the real binary, because the containers may already be up
+    // and a running stack alone doesn't show that pnpm dev started it.
+    let docker: Recorded | undefined;
+
     test.beforeAll(async () => {
-        output = "";
-        exited = undefined;
-        dev = spawn("pnpm", ["run", "dev"], { cwd: root, detached: true, stdio: "pipe" });
-        dev.stdout?.on("data", (data: Buffer) => {
-            output += data.toString("utf8");
-        });
-        dev.stderr?.on("data", (data: Buffer) => {
-            output += data.toString("utf8");
-        });
-        dev.once("exit", (code) => {
-            exited = code;
-        });
-        await until("the web app on 8470", async () => {
-            const response = await fetch(`http://${host}:8470/`);
-            if (!response.ok) {
-                throw new Error(`8470 answered ${String(response.status)}`);
-            }
-        });
+        docker = recorded("docker", `exec '${realCommand("docker")}' "$@"`);
+        await startDev(docker.path);
     });
 
-    test.afterAll(() => {
-        const pid = dev?.pid;
-        if (pid !== undefined && exited === undefined) {
-            process.kill(-pid, "SIGTERM");
-        }
+    test.afterAll(async () => {
+        await stopDev();
     });
 
     test("serves Postgres 18 on 8473", async () => {
@@ -320,6 +352,98 @@ test.describe("pnpm dev brings the local stack up on the O16 ports (OPS-1)", () 
         await expect(page.getByTestId("stage")).toBeVisible();
         expect((await answered).ok()).toBe(true);
         expect(errors).toEqual([]);
+        alive();
+    });
+
+    test("brings the compose stack up itself", () => {
+        const calls = docker?.calls() ?? [];
+        const up = calls.find((call) => /\bcompose\b.*\bup\b/.test(call));
+        expect(up, `pnpm dev ran docker with:\n${calls.join("\n")}`).toBeDefined();
+        expect(up).toContain("infra/compose.yaml");
+        alive();
+    });
+});
+
+// O16 gives the stack the block 8470 to 8479 and names each port in local.yaml. pnpm dev's own
+// services hold 8470 and 8472 to 8478.
+const BLOCK = { from: 8470, to: 8479 };
+const TAKEN = [8470, 8472, 8473, 8474, 8475, 8476, 8477, 8478];
+
+// Every process below pnpm dev, by pid, with its command line. pnpm runs each script in a
+// process group of its own, so this follows parent pids.
+function descendants(top: number): { pid: number; command: string }[] {
+    const table = execFileSync("ps", ["-A", "-o", "pid=,ppid=,command="], { encoding: "utf8" })
+        .split("\n")
+        .map((line) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line))
+        .filter((match) => match !== null)
+        .map((match) => ({
+            pid: Number(match[1]),
+            parent: Number(match[2]),
+            command: match[3] ?? "",
+        }));
+    const found: { pid: number; command: string }[] = [];
+    const parents = [top];
+    for (let parent = parents.pop(); parent !== undefined; parent = parents.pop()) {
+        for (const row of table.filter((entry) => entry.parent === parent)) {
+            found.push({ pid: row.pid, command: row.command });
+            parents.push(row.pid);
+        }
+    }
+    return found;
+}
+
+function workingFolder(pid: number): string {
+    const listing = execFileSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], {
+        encoding: "utf8",
+    });
+    return /^n(.+)$/m.exec(listing)?.[1] ?? "";
+}
+
+test.describe("pnpm dev runs apps/live under wrangler dev (OPS-1)", () => {
+    test.describe.configure({ mode: "serial", timeout: 600_000 });
+
+    const live = join(root, "apps/live");
+    const manifest = join(live, "package.json");
+    let made: "folder" | "manifest" | undefined;
+
+    // Until apps/live exists, a bare package stands in for it and a wrangler on PATH that waits
+    // stands in for the CLI, so the test sees what pnpm dev starts once the Worker lands.
+    test.beforeAll(async () => {
+        let path = process.env["PATH"] ?? "";
+        if (!existsSync(manifest)) {
+            made = existsSync(live) ? "manifest" : "folder";
+            mkdirSync(live, { recursive: true });
+            writeFileSync(
+                manifest,
+                `${JSON.stringify({ name: "@wishbox/live", private: true })}\n`,
+            );
+            path = recorded("wrangler", "sleep 3600").path;
+        }
+        await startDev(path);
+    });
+
+    test.afterAll(async () => {
+        await stopDev();
+        if (made === "folder") {
+            rmSync(live, { recursive: true, force: true });
+        } else if (made === "manifest") {
+            rmSync(manifest, { force: true });
+        }
+    });
+
+    test("runs apps/live under wrangler dev on a free port of the O16 block", () => {
+        const processes = descendants(dev?.pid ?? 0);
+        const wrangler = processes.find((p) => /wrangler\S*\s+dev\b/.test(p.command));
+        const seen = processes.map((p) => p.command).join("\n");
+        expect(wrangler, `pnpm dev's processes:\n${seen}`).toBeDefined();
+        expect(realpathSync(workingFolder(wrangler?.pid ?? 0))).toBe(realpathSync(live));
+        const port = Number(/--port[=\s]+(\d+)/.exec(wrangler?.command ?? "")?.[1] ?? Number.NaN);
+        expect(port).toBeGreaterThanOrEqual(BLOCK.from);
+        expect(port).toBeLessThanOrEqual(BLOCK.to);
+        expect(TAKEN).not.toContain(port);
+        expect(text("local.yaml")).toMatch(
+            new RegExp(String.raw`^\s+[\w.-]+:\s*${String(port)}\b`, "m"),
+        );
         alive();
     });
 });

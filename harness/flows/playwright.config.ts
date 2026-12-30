@@ -8,6 +8,12 @@ export default defineConfig({
     timeout: 60_000,
     forbidOnly: true,
     use: { baseURL: `http://127.0.0.1:${String(port)}` },
+    // `pnpm dev` rebuilds apps/web/dist, which the server on 8479 serves to the other flows, so
+    // the local stack flow runs after them.
+    projects: [
+        { name: "flows", testIgnore: "local-stack.spec.ts" },
+        { name: "local stack", testMatch: "local-stack.spec.ts", dependencies: ["flows"] },
+    ],
     webServer: {
         command: [
             "pnpm --dir ../../packages/engine run build",
