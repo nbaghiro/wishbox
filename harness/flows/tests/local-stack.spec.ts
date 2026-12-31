@@ -18,7 +18,7 @@ import { expect, test } from "@playwright/test";
 
 // OPS-1 (build-plan.md 5.2): `pnpm dev` brings the local stack up on the O16 ports, 8470 web,
 // 8472 server, 8473 Postgres 18, 8474 and 8475 object storage, 8476 and 8477 Mailpit and 8478
-// the fault proxy, and runs `apps/live` under `wrangler dev` (6.1, monorepo.md).
+// the fault proxy, and runs `apps/live` under `wrangler dev` on 8480 (6.1, monorepo.md).
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
@@ -364,10 +364,8 @@ test.describe("pnpm dev brings the local stack up on the O16 ports (OPS-1)", () 
     });
 });
 
-// O16 gives the stack the block 8470 to 8479 and names each port in local.yaml. pnpm dev's own
-// services hold 8470 and 8472 to 8478.
-const BLOCK = { from: 8470, to: 8479 };
-const TAKEN = [8470, 8472, 8473, 8474, 8475, 8476, 8477, 8478];
+// O16 gives apps/live port 8480 of the block 8470 to 8480, named live.wishbox in local.yaml.
+const LIVE_PORT = 8480;
 
 // Every process below pnpm dev, by pid, with its command line. pnpm runs each script in a
 // process group of its own, so this follows parent pids.
@@ -431,18 +429,16 @@ test.describe("pnpm dev runs apps/live under wrangler dev (OPS-1)", () => {
         }
     });
 
-    test("runs apps/live under wrangler dev on a free port of the O16 block", () => {
+    test("runs apps/live under wrangler dev on 8480, its O16 port", () => {
         const processes = descendants(dev?.pid ?? 0);
         const wrangler = processes.find((p) => /wrangler\S*\s+dev\b/.test(p.command));
         const seen = processes.map((p) => p.command).join("\n");
         expect(wrangler, `pnpm dev's processes:\n${seen}`).toBeDefined();
         expect(realpathSync(workingFolder(wrangler?.pid ?? 0))).toBe(realpathSync(live));
         const port = Number(/--port[=\s]+(\d+)/.exec(wrangler?.command ?? "")?.[1] ?? Number.NaN);
-        expect(port).toBeGreaterThanOrEqual(BLOCK.from);
-        expect(port).toBeLessThanOrEqual(BLOCK.to);
-        expect(TAKEN).not.toContain(port);
+        expect(port).toBe(LIVE_PORT);
         expect(text("local.yaml")).toMatch(
-            new RegExp(String.raw`^\s+[\w.-]+:\s*${String(port)}\b`, "m"),
+            new RegExp(String.raw`^\s+live\.wishbox:\s*${String(LIVE_PORT)}\b`, "m"),
         );
         alive();
     });

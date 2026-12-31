@@ -1340,10 +1340,10 @@ name = "serves the web app on 8470 and the server on 8472"
 
 [[invariant]]
 id = "OPS-1.live-under-wrangler"
-statement = "pnpm dev runs apps/live under wrangler dev, in workerd, from apps/live on a port of the O16 block that local.yaml names and that none of the stack's own services hold"
-source = "build-plan.md 5.2 OPS-1, 6.1 principle 1, monorepo.md"
+statement = "pnpm dev runs apps/live under wrangler dev, in workerd, from apps/live on 8480, the port O16 gives it, which local.yaml names live.wishbox"
+source = "build-plan.md 5.2 OPS-1, O16, 6.1 principle 1, monorepo.md"
 test = "harness/flows/tests/local-stack.spec.ts"
-name = "runs apps/live under wrangler dev on a free port of the O16 block"
+name = "runs apps/live under wrangler dev on 8480, its O16 port"
 
 [[invariant]]
 id = "OPS-1.compose-up"
