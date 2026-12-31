@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type * as Db from "../src/index.ts";
+import { dropDatabase, dropRole, scratchName, sweep } from "./scratch.ts";
 
 const adminUrl = process.env["DATABASE_URL"] ?? "postgres://wishbox:wishbox@127.0.0.1:8473/wishbox";
 
@@ -93,9 +94,8 @@ interface Policy {
 
 type Row = Record<string, unknown>;
 
-const tag = randomUUID().replaceAll("-", "").slice(0, 12);
-const database = `wbx_dat1_${tag}`;
-const probe = `wbx_dat1_probe_${tag}`;
+const database = scratchName("families");
+const probe = scratchName("probe");
 const probePassword = randomUUID();
 
 let admin: pg.Client;
@@ -422,6 +422,7 @@ async function seedAll(): Promise<void> {
 beforeAll(async () => {
     admin = new pg.Client({ connectionString: adminUrl });
     await admin.connect();
+    await sweep(admin);
     await admin.query(`create database ${database}`);
     await admin.query(
         `create role ${probe} login nosuperuser nobypassrls password '${probePassword}'`,
@@ -450,11 +451,14 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-    await reader.end();
-    await owner.end();
-    await admin.query(`drop database if exists ${database} with (force)`);
-    await admin.query(`drop role if exists ${probe}`);
-    await admin.end();
+    try {
+        await reader.end();
+        await owner.end();
+    } finally {
+        await dropDatabase(admin, database);
+        await dropRole(admin, probe);
+        await admin.end();
+    }
 }, 60_000);
 
 describe("expand and contract migrations", () => {

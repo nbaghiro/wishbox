@@ -1,12 +1,14 @@
 // DAT-1: the package refuses to load when schema.ts and the migrations drizzle-kit generated from
 // it disagree. Each case copies the package's sources and migrations, edits the newest snapshot
-// the way a schema change without its migration would leave it, and loads the copy.
+// the way a schema change without its migration would leave it, and loads the copy. The static
+// import is the module the package loads, which an unedited copy must match.
 
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { schemaMigrations } from "../src/migrations.ts";
 
 type Json = Record<string, unknown>;
 
@@ -47,10 +49,12 @@ function newestSnapshot(journal: Json): string {
     return `${String(entries.length - 1).padStart(4, "0")}_snapshot.json`;
 }
 
-// Copies src and migrations, applies the edits, and imports the copy's migrations module.
+// Copies src and migrations, applies the edits, and imports the copy's migrations module. A
+// replacement is written as the whole file instead.
 async function load(edit: {
     snapshot?: (s: Json) => void;
     journal?: (j: Json) => void;
+    replace?: { snapshot?: unknown; journal?: unknown };
 }): Promise<Json> {
     const copy = mkdtempSync(join(tmpdir(), "wbx-db-drift-"));
     copies.push(copy);
@@ -66,8 +70,15 @@ async function load(edit: {
     const snapshot = record(JSON.parse(readFileSync(snapshotPath, "utf8")), "snapshot");
     edit.snapshot?.(snapshot);
     edit.journal?.(journal);
-    writeFileSync(snapshotPath, JSON.stringify(snapshot));
-    writeFileSync(join(meta, "_journal.json"), JSON.stringify(journal));
+    const replace = edit.replace ?? {};
+    writeFileSync(
+        snapshotPath,
+        JSON.stringify("snapshot" in replace ? replace.snapshot : snapshot),
+    );
+    writeFileSync(
+        join(meta, "_journal.json"),
+        JSON.stringify("journal" in replace ? replace.journal : journal),
+    );
     const module: unknown = await import(pathToFileURL(join(copy, "src", "migrations.ts")).href);
     return record(module, "module");
 }
@@ -171,6 +182,7 @@ describe("drift between schema.ts and the migrations", () => {
         );
         const tags = records(journal["entries"], "entries").map((e) => e["tag"]);
         const loaded = records(module["schemaMigrations"], "schemaMigrations");
+        expect(loaded).toEqual(schemaMigrations);
         expect(loaded.map((m) => m["id"])).toEqual(tags);
         for (const migration of loaded) {
             expect(migration["sql"]).toBe(
@@ -182,6 +194,57 @@ describe("drift between schema.ts and the migrations", () => {
     for (const [what, edit] of Object.entries(drifts)) {
         it(`refuses to load on ${what}`, async () => {
             await expect(load({ snapshot: edit })).rejects.toThrow(/pnpm migrations:generate/);
+        });
+    }
+
+    it("names every section that drifted", async () => {
+        await expect(
+            load({
+                snapshot: (s) => {
+                    delete at(s, "tables")["public.jobs"];
+                    delete at(s, "enums")["public.report_reason"];
+                },
+            }),
+        ).rejects.toThrow(
+            "run pnpm migrations:generate: schema.ts and the migrations differ in tables, enums",
+        );
+    });
+
+    it("refuses to load on a section the snapshot lacks", async () => {
+        await expect(
+            load({
+                snapshot: (s) => {
+                    delete s["policies"];
+                },
+            }),
+        ).rejects.toThrow(/differ in policies$/);
+    });
+
+    it("refuses to load on a section only the snapshot has", async () => {
+        await expect(
+            load({
+                snapshot: (s) => {
+                    s["extra"] = {};
+                },
+            }),
+        ).rejects.toThrow(/differ in extra$/);
+    });
+
+    for (const [what, value] of [
+        ["null", null],
+        ["a list", []],
+        ["a string", "snapshot"],
+    ] as const) {
+        it(`refuses to load a snapshot that is ${what}`, async () => {
+            await expect(load({ replace: { snapshot: value } })).rejects.toThrow(
+                /migrations\/meta\/\d{4}_snapshot\.json isn't a JSON object/,
+            );
+        });
+
+        it(`refuses to load a journal that is ${what}`, async () => {
+            await expect(load({ replace: { journal: value } })).rejects.toThrow(
+                "migrations/meta/_journal.json isn't a JSON object",
+            );
         });
     }
 
@@ -205,4 +268,19 @@ describe("drift between schema.ts and the migrations", () => {
             }),
         ).rejects.toThrow(/no tag/);
     });
+
+    for (const [what, entry] of [
+        ["that is null", null],
+        ["whose tag isn't a string", { idx: 4, tag: 4 }],
+    ] as const) {
+        it(`refuses to load a journal entry ${what}`, async () => {
+            await expect(
+                load({
+                    journal: (j) => {
+                        j["entries"] = [...records(j["entries"], "entries"), entry];
+                    },
+                }),
+            ).rejects.toThrow("a journal entry has no tag");
+        });
+    }
 });

@@ -6,11 +6,11 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type * as Db from "../src/index.ts";
+import { dropDatabase, scratchName, sweep } from "./scratch.ts";
 
 const adminUrl = process.env["DATABASE_URL"] ?? "postgres://wishbox:wishbox@127.0.0.1:8473/wishbox";
 
-const tag = randomUUID().replaceAll("-", "").slice(0, 12);
-const database = `wbx_dat1_conn_${tag}`;
+const database = scratchName("conn");
 const families = [randomUUID(), randomUUID()] as const;
 
 let admin: pg.Client;
@@ -20,6 +20,7 @@ let pkg: typeof Db;
 beforeAll(async () => {
     admin = new pg.Client({ connectionString: adminUrl });
     await admin.connect();
+    await sweep(admin);
     await admin.query(`create database ${database}`);
     const url = new URL(adminUrl);
     url.pathname = `/${database}`;
@@ -49,9 +50,12 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-    await owner.end();
-    await admin.query(`drop database if exists ${database} with (force)`);
-    await admin.end();
+    try {
+        await owner.end();
+    } finally {
+        await dropDatabase(admin, database);
+        await admin.end();
+    }
 }, 60_000);
 
 describe("withFamily over the configured connection", () => {

@@ -6,12 +6,12 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { migrations } from "../src/index.ts";
+import { dropDatabase, scratchName, sweep } from "./scratch.ts";
 
 const adminUrl = process.env["DATABASE_URL"] ?? "postgres://wishbox:wishbox@127.0.0.1:8473/wishbox";
 
-const tag = randomUUID().replaceAll("-", "").slice(0, 12);
-const fromEmpty = `wbx_dat1_empty_${tag}`;
-const fromSnapshot = `wbx_dat1_snapshot_${tag}`;
+const fromEmpty = scratchName("empty");
+const fromSnapshot = scratchName("snapshot");
 
 let admin: pg.Client;
 const clients = new Map<string, pg.Client>();
@@ -87,6 +87,7 @@ async function schemaOf(name: string): Promise<Record<string, string[]>> {
 beforeAll(async () => {
     admin = new pg.Client({ connectionString: adminUrl });
     await admin.connect();
+    await sweep(admin);
     for (const name of [fromEmpty, fromSnapshot]) {
         await admin.query(`create database ${name}`);
         const db = new pg.Client({ connectionString: urlFor(name) });
@@ -96,13 +97,16 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-    for (const db of clients.values()) {
-        await db.end();
+    try {
+        for (const db of clients.values()) {
+            await db.end();
+        }
+    } finally {
+        for (const name of [fromEmpty, fromSnapshot]) {
+            await dropDatabase(admin, name);
+        }
+        await admin.end();
     }
-    for (const name of [fromEmpty, fromSnapshot]) {
-        await admin.query(`drop database if exists ${name} with (force)`);
-    }
-    await admin.end();
 }, 60_000);
 
 describe("migrations (build-plan.md 6.9)", () => {
