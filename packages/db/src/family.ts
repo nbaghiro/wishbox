@@ -19,9 +19,11 @@ let pool: pg.Pool | undefined;
 function connections(): pg.Pool {
     if (pool === undefined) {
         const created = new pg.Pool({ connectionString: process.env["DATABASE_URL"] });
-        // An idle connection Postgres closes emits an error here; the pool drops it and opens a
-        // fresh one on the next checkout.
-        created.on("error", () => undefined);
+        // An idle connection Postgres closes emits an error here. The pool drops that connection
+        // and opens a fresh one on the next checkout, so the error is reported, not thrown.
+        created.on("error", (error) => {
+            process.emitWarning(error);
+        });
         pool = created;
     }
     return pool;
