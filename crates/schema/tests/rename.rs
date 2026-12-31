@@ -2,12 +2,14 @@
 //! id, so renaming every declared id leaves the per-step state hash of a replayed tape unchanged,
 //! while `simHash` changes because ids are in the stored simulation projection. For the Slots and
 //! Graph blocks (slots-and-graphs.md 12, S14 and R11) renaming every Slots block, combine rule,
-//! node and edge leaves the per-step `hash64()` of a replayed tape unchanged, and a rename never
-//! moves an element, since they are stored and compiled in rank order.
+//! node and edge changes `simHash` and never moves an element, since they are stored in rank
+//! order, and a recipe holding them stays a load error (A7) until the simulation runs them.
 
 #[cfg(test)]
 mod rename {
-    use schema::{Recipe, Value, canonical_json, hashes, parse_json, to_binary, validate};
+    use schema::{
+        BinaryError, Recipe, Value, canonical_json, hashes, parse_json, to_binary, validate,
+    };
     use sim::{Game, JOIN};
     use std::path::Path;
 
@@ -101,7 +103,7 @@ mod rename {
     }
 
     // The rename base with a player pouch holding a combine rule, a game shelf, the three
-    // templates the rule names, and a game graph whose condition edges are taken during the tape.
+    // templates the rule names, and a game graph with a timed edge and a condition edge.
     fn with_slots_and_graph() -> String {
         let mut doc = parse_json(&fixture("rename-base.json")).unwrap();
         let Value::Object(fields) = &mut doc else {
@@ -171,28 +173,57 @@ mod rename {
         ("ridge-to-summit", "edge-1"),
     ];
 
-    // S14: rename every Slots block and combine rule; R11: rename every node and edge.
+    fn loaded(text: &str) -> Result<Vec<u8>, BinaryError> {
+        to_binary(&Recipe::from_json(text).unwrap())
+    }
+
+    fn without(text: &str, section: &str) -> String {
+        let mut doc = parse_json(text).unwrap();
+        let Value::Object(fields) = &mut doc else {
+            panic!("not an object");
+        };
+        let at = fields.iter_mut().find(|(k, _)| k == section).unwrap();
+        at.1 = Value::Array(Vec::new());
+        canonical_json(&doc)
+    }
+
+    // S14: rename every Slots block and combine rule; R11: rename every node and edge. This
+    // build's simulation doesn't run Slots blocks or graphs, so by A7 a recipe that holds them
+    // is a load error, never a game that runs without them, before a rename and after it. The
+    // replayed `hash64()` half of S14 and R11 needs the simulation that runs them.
     #[test]
-    fn renaming_slots_and_graph_ids_keeps_every_step_hash() {
+    fn renaming_slots_and_graph_ids_changes_sim_hash_and_still_refuses_to_load() {
         let base = with_slots_and_graph();
-        let before = replay(&base);
-        for renames in [&SLOTS_IDS[..], &GRAPH_IDS[..]] {
+        let mut every = SLOTS_IDS.to_vec();
+        every.extend(GRAPH_IDS);
+        for renames in [&SLOTS_IDS[..], &GRAPH_IDS[..], &every[..]] {
             let text = stored(&renamed(&base, renames));
             assert_ne!(text, base, "{renames:?} changed nothing");
-            assert_eq!(
-                replay(&text),
-                before,
-                "renaming {renames:?} changed a step hash"
-            );
             assert_ne!(
                 hashes(&Recipe::from_json(&base).unwrap()).sim,
                 hashes(&Recipe::from_json(&text).unwrap()).sim,
                 "renaming {renames:?} kept simHash"
             );
+            assert_eq!(
+                loaded(&without(&text, "graphs")),
+                Err(BinaryError::Unsupported { section: "slots" }),
+                "{renames:?}"
+            );
+            assert_eq!(
+                loaded(&without(&text, "slots")),
+                Err(BinaryError::Unsupported { section: "graphs" }),
+                "{renames:?}"
+            );
+            assert!(
+                matches!(loaded(&text), Err(BinaryError::Unsupported { .. })),
+                "{renames:?}"
+            );
         }
-        let mut every = SLOTS_IDS.to_vec();
-        every.extend(GRAPH_IDS);
-        assert_eq!(replay(&stored(&renamed(&base, &every))), before);
+        let neither = without(&without(&base, "slots"), "graphs");
+        assert!(
+            loaded(&neither).is_ok(),
+            "the rest of the recipe didn't load"
+        );
     }
 
     #[test]

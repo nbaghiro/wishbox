@@ -105,9 +105,15 @@ pub struct BinaryRecipe {
 }
 
 /// The sections whose blocks this build can't compile yet; a recipe that uses them is refused.
-/// Slots blocks and graphs compile to no records until the simulation runs them
-/// (slots-and-graphs.md 11), so a recipe holding them loads without them.
-const LATER: [&str; 5] = ["states", "schedules", "spawners", "modules", "events"];
+const LATER: [&str; 7] = [
+    "states",
+    "schedules",
+    "spawners",
+    "slots",
+    "graphs",
+    "modules",
+    "events",
+];
 
 fn number(v: Option<&Value>, default: f64) -> f64 {
     v.and_then(Value::as_f64).unwrap_or(default)
