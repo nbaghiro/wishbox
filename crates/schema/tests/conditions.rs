@@ -5,14 +5,17 @@
 
 #[cfg(test)]
 mod conditions {
-    use schema::{Recipe, Value, canonical_json, parse_condition, parse_json, validate};
+    use schema::{
+        Condition, ConditionError, Num, Recipe, Selector, Value, canonical_json, parse_condition,
+        parse_json, validate,
+    };
     use std::path::Path;
 
     // rules.md 2.2, the examples that are conditions on their own.
     const EXAMPLES: [(&str, &str); 5] = [
         (
             "apples of owner(other) > 0",
-            r#"{ "cmp": ">", "l": { "stat": "apples", "of": { "sel": "owner", "of": { "sel": "other" } } }, "r": 0 }"#,
+            r#"{ "cmp": "gt", "l": { "stat": "apples", "of": { "sel": "owner", "of": { "sel": "other" } } }, "r": 0 }"#,
         ),
         (
             "in-state(self, goose-mind, sneak)",
@@ -20,15 +23,15 @@ mod conditions {
         ),
         (
             "count(tag:beetle) == 0",
-            r#"{ "cmp": "==", "l": { "agg": "count", "of": { "sel": "tag", "tag": "beetle" } }, "r": 0 }"#,
+            r#"{ "cmp": "eq", "l": { "agg": "count", "of": { "sel": "tag", "tag": "beetle" } }, "r": 0 }"#,
         ),
         (
             "max(apples of each-player) >= 2",
-            r#"{ "cmp": ">=", "l": { "agg": "max", "over": { "stat": "apples", "of": { "sel": "each-player" } } }, "r": 2 }"#,
+            r#"{ "cmp": "ge", "l": { "agg": "max", "over": { "stat": "apples", "of": { "sel": "each-player" } } }, "r": 2 }"#,
         ),
         (
             "any(each-player, apples >= 2)",
-            r#"{ "agg": "any", "of": { "sel": "each-player" }, "where": { "cmp": ">=", "l": { "stat": "apples" }, "r": 2 } }"#,
+            r#"{ "agg": "any", "of": { "sel": "each-player" }, "where": { "cmp": "ge", "l": { "stat": "apples" }, "r": 2 } }"#,
         ),
     ];
 
@@ -63,14 +66,14 @@ mod conditions {
             "in-state(self, goose-mind, sneak) && apples of owner(other) > 0",
             r#"{ "and": [
                 { "atom": "in-state", "of": { "sel": "self" }, "machine": "goose-mind", "state": "sneak" },
-                { "cmp": ">", "l": { "stat": "apples", "of": { "sel": "owner", "of": { "sel": "other" } } },
+                { "cmp": "gt", "l": { "stat": "apples", "of": { "sel": "owner", "of": { "sel": "other" } } },
                   "r": 0 } ] }"#,
         );
         same_tree(
             "schedule-done(waves) && count(tag:beetle) == 0",
             r#"{ "and": [
                 { "atom": "schedule-done", "schedule": "waves" },
-                { "cmp": "==", "l": { "agg": "count", "of": { "sel": "tag", "tag": "beetle" } }, "r": 0 } ] }"#,
+                { "cmp": "eq", "l": { "agg": "count", "of": { "sel": "tag", "tag": "beetle" } }, "r": 0 } ] }"#,
         );
     }
 
@@ -88,16 +91,16 @@ mod conditions {
         same_tree(
             "apples > 1 && coins > 2 || time < 3",
             r#"{ "or": [
-                { "and": [ { "cmp": ">", "l": { "stat": "apples" }, "r": 1 },
-                           { "cmp": ">", "l": { "stat": "coins" }, "r": 2 } ] },
-                { "cmp": "<", "l": { "stat": "time" }, "r": 3 } ] }"#,
+                { "and": [ { "cmp": "gt", "l": { "stat": "apples" }, "r": 1 },
+                           { "cmp": "gt", "l": { "stat": "coins" }, "r": 2 } ] },
+                { "cmp": "lt", "l": { "stat": "time" }, "r": 3 } ] }"#,
         );
         same_tree(
             "apples > 1 && (coins > 2 || time < 3)",
             r#"{ "and": [
-                { "cmp": ">", "l": { "stat": "apples" }, "r": 1 },
-                { "or": [ { "cmp": ">", "l": { "stat": "coins" }, "r": 2 },
-                          { "cmp": "<", "l": { "stat": "time" }, "r": 3 } ] } ] }"#,
+                { "cmp": "gt", "l": { "stat": "apples" }, "r": 1 },
+                { "or": [ { "cmp": "gt", "l": { "stat": "coins" }, "r": 2 },
+                          { "cmp": "lt", "l": { "stat": "time" }, "r": 3 } ] } ] }"#,
         );
         same_tree(
             "!in-state(self, chill, warm)",
@@ -105,27 +108,27 @@ mod conditions {
         );
         same_tree(
             "apples * 2 > coins",
-            r#"{ "cmp": ">", "l": { "math": "*", "args": [ { "stat": "apples" }, 2 ] }, "r": { "stat": "coins" } }"#,
+            r#"{ "cmp": "gt", "l": { "math": "mul", "args": [ { "stat": "apples" }, 2 ] }, "r": { "stat": "coins" } }"#,
         );
         same_tree(
             "apples - 1 >= 0",
-            r#"{ "cmp": ">=", "l": { "math": "-", "args": [ { "stat": "apples" }, 1 ] }, "r": 0 }"#,
+            r#"{ "cmp": "ge", "l": { "math": "sub", "args": [ { "stat": "apples" }, 1 ] }, "r": 0 }"#,
         );
         same_tree(
             "-1 * bite < 0",
-            r#"{ "cmp": "<", "l": { "math": "*", "args": [ -1, { "stat": "bite" } ] }, "r": 0 }"#,
+            r#"{ "cmp": "lt", "l": { "math": "mul", "args": [ -1, { "stat": "bite" } ] }, "r": 0 }"#,
         );
         same_tree(
             "max(apples, coins) >= 2",
-            r#"{ "cmp": ">=", "l": { "math": "max", "args": [ { "stat": "apples" }, { "stat": "coins" } ] }, "r": 2 }"#,
+            r#"{ "cmp": "ge", "l": { "math": "max", "args": [ { "stat": "apples" }, { "stat": "coins" } ] }, "r": 2 }"#,
         );
         same_tree(
             "sum(apples of each-player) >= 10",
-            r#"{ "cmp": ">=", "l": { "agg": "sum", "over": { "stat": "apples", "of": { "sel": "each-player" } } }, "r": 10 }"#,
+            r#"{ "cmp": "ge", "l": { "agg": "sum", "over": { "stat": "apples", "of": { "sel": "each-player" } } }, "r": 10 }"#,
         );
         same_tree(
             "all(each-player, apples >= 2)",
-            r#"{ "agg": "all", "of": { "sel": "each-player" }, "where": { "cmp": ">=", "l": { "stat": "apples" }, "r": 2 } }"#,
+            r#"{ "agg": "all", "of": { "sel": "each-player" }, "where": { "cmp": "ge", "l": { "stat": "apples" }, "r": 2 } }"#,
         );
         same_tree("true", "true");
         same_tree("false", "false");
@@ -135,23 +138,23 @@ mod conditions {
     fn names_with_hyphens_and_digits_are_one_name() {
         same_tree(
             "apples-2 > 0",
-            r#"{ "cmp": ">", "l": { "stat": "apples-2" }, "r": 0 }"#,
+            r#"{ "cmp": "gt", "l": { "stat": "apples-2" }, "r": 0 }"#,
         );
         same_tree(
             "carrying of goose > 0",
-            r#"{ "cmp": ">", "l": { "stat": "carrying", "of": { "sel": "thing", "thing": "goose" } }, "r": 0 }"#,
+            r#"{ "cmp": "gt", "l": { "stat": "carrying", "of": { "sel": "thing", "thing": "goose" } }, "r": 0 }"#,
         );
         same_tree(
             "hp of player:2 > 0",
-            r#"{ "cmp": ">", "l": { "stat": "hp", "of": { "sel": "player", "seat": "p2" } }, "r": 0 }"#,
+            r#"{ "cmp": "gt", "l": { "stat": "hp", "of": { "sel": "player", "seat": "p2" } }, "r": 0 }"#,
         );
         same_tree(
             "score of team:reds >= 3",
-            r#"{ "cmp": ">=", "l": { "stat": "score", "of": { "sel": "team", "team": "reds" } }, "r": 3 }"#,
+            r#"{ "cmp": "ge", "l": { "stat": "score", "of": { "sel": "team", "team": "reds" } }, "r": 3 }"#,
         );
         same_tree(
             "apples of hero(viewer) > 0",
-            r#"{ "cmp": ">", "l": { "stat": "apples", "of": { "sel": "hero", "of": { "sel": "viewer" } } }, "r": 0 }"#,
+            r#"{ "cmp": "gt", "l": { "stat": "apples", "of": { "sel": "hero", "of": { "sel": "viewer" } } }, "r": 0 }"#,
         );
     }
 
@@ -239,15 +242,15 @@ mod conditions {
                     "count(tag:beetle)".to_owned(),
                 ),
                 _ => {
-                    let ops: Vec<&str> = ["+", "-", "*"]
+                    let ops: Vec<(&str, &str)> = [("add", "+"), ("sub", "-"), ("mul", "*")]
                         .into_iter()
-                        .filter(|o| *o != parent)
+                        .filter(|(name, _)| *name != parent)
                         .collect();
-                    let op = ops[self.next(ops.len())];
-                    let (lt, lx) = self.num(depth - 1, op);
-                    let (rt, rx) = self.num(depth - 1, op);
+                    let (name, op) = ops[self.next(ops.len())];
+                    let (lt, lx) = self.num(depth - 1, name);
+                    let (rt, rx) = self.num(depth - 1, name);
                     (
-                        format!(r#"{{ "math": "{op}", "args": [{lt}, {rt}] }}"#),
+                        format!(r#"{{ "math": "{name}", "args": [{lt}, {rt}] }}"#),
                         format!("({lx}) {op} ({rx})"),
                     )
                 }
@@ -262,11 +265,18 @@ mod conditions {
                 .collect();
             match kinds[self.next(kinds.len())] {
                 "cmp" => {
-                    let op = ["<", "<=", "==", "!=", ">=", ">"][self.next(6)];
+                    let (name, op) = [
+                        ("lt", "<"),
+                        ("le", "<="),
+                        ("eq", "=="),
+                        ("ne", "!="),
+                        ("ge", ">="),
+                        ("gt", ">"),
+                    ][self.next(6)];
                     let (lt, lx) = self.num(depth.min(2), "");
                     let (rt, rx) = self.num(depth.min(2), "");
                     (
-                        format!(r#"{{ "cmp": "{op}", "l": {lt}, "r": {rt} }}"#),
+                        format!(r#"{{ "cmp": "{name}", "l": {lt}, "r": {rt} }}"#),
                         format!("({lx}) {op} ({rx})"),
                     )
                 }
@@ -429,7 +439,7 @@ mod conditions {
         assert_eq!(
             stored_if(&doc, "open"),
             canonical_json(&json(
-                r#"{ "cmp": "==", "l": { "event": "option" }, "r": { "code": [1, 2, 3, 4] } }"#
+                r#"{ "cmp": "eq", "l": { "event": "option" }, "r": { "code": [1, 2, 3, 4] } }"#
             ))
         );
     }
@@ -457,6 +467,206 @@ mod conditions {
         let mut doc = base();
         set(&mut doc, rule_if, Value::String(wide));
         assert!(!accepted(&doc), "a condition of 67 nodes was accepted");
+    }
+
+    // rules.md 2.1: operators are stored by name and the text form keeps the symbols.
+    const CMP: [(&str, &str); 6] = [
+        ("lt", "<"),
+        ("le", "<="),
+        ("eq", "=="),
+        ("ne", "!="),
+        ("ge", ">="),
+        ("gt", ">"),
+    ];
+    const MATH: [(&str, &str); 3] = [("add", "+"), ("sub", "-"), ("mul", "*")];
+
+    #[test]
+    fn operators_are_stored_by_name_and_written_as_symbols() {
+        for (name, symbol) in CMP {
+            let text = format!("apples {symbol} 1");
+            let tree = json(&format!(
+                r#"{{ "cmp": "{name}", "l": {{ "stat": "apples" }}, "r": 1 }}"#
+            ));
+            let parsed = parse_condition(&text).unwrap();
+            assert_eq!(canonical_json(&parsed.to_value()), canonical_json(&tree));
+            assert_eq!(Condition::from_value(&tree), Ok(parsed.clone()));
+            assert_eq!(parsed.to_text(), text);
+            assert_eq!(stored_tree(&text), canonical_json(&tree));
+            let symbolic = json(&format!(
+                r#"{{ "cmp": "{symbol}", "l": {{ "stat": "apples" }}, "r": 1 }}"#
+            ));
+            assert!(
+                Condition::from_value(&symbolic).is_err(),
+                "a stored {symbol:?} was read"
+            );
+        }
+        for (name, symbol) in MATH {
+            let text = format!("apples {symbol} 2 > 0");
+            let num = json(&format!(
+                r#"{{ "math": "{name}", "args": [{{ "stat": "apples" }}, 2] }}"#
+            ));
+            let tree = json(&format!(
+                r#"{{ "cmp": "gt", "l": {}, "r": 0 }}"#,
+                canonical_json(&num)
+            ));
+            let parsed = parse_condition(&text).unwrap();
+            assert_eq!(canonical_json(&parsed.to_value()), canonical_json(&tree));
+            assert_eq!(parsed.to_text(), text);
+            let read = Num::from_value(&num).unwrap_or_else(|| panic!("{name}"));
+            assert_eq!(canonical_json(&read.to_value()), canonical_json(&num));
+            assert_eq!(read.to_text(), format!("apples {symbol} 2"));
+            let symbolic = json(&format!(
+                r#"{{ "math": "{symbol}", "args": [{{ "stat": "apples" }}, 2] }}"#
+            ));
+            assert!(
+                Num::from_value(&symbolic).is_none(),
+                "a stored {symbol:?} was read"
+            );
+        }
+        for name in ["min", "max"] {
+            let num = json(&format!(
+                r#"{{ "math": "{name}", "args": [{{ "stat": "apples" }}, 2] }}"#
+            ));
+            let read = Num::from_value(&num).unwrap_or_else(|| panic!("{name}"));
+            assert_eq!(canonical_json(&read.to_value()), canonical_json(&num));
+            assert_eq!(read.to_text(), format!("{name}(apples, 2)"));
+        }
+    }
+
+    #[test]
+    fn a_stored_tree_with_an_operator_symbol_is_refused() {
+        let mut doc = base();
+        set(
+            &mut doc,
+            &["rules", "#out-of-time", "if"],
+            json(r#"{ "cmp": ">", "l": { "stat": "spare" }, "r": 0 }"#),
+        );
+        assert!(!accepted(&doc), "a stored \">\" was accepted");
+        set(
+            &mut doc,
+            &["rules", "#out-of-time", "if"],
+            json(r#"{ "cmp": "gt", "l": { "stat": "spare" }, "r": 0 }"#),
+        );
+        assert!(accepted(&doc));
+    }
+
+    // A tree of `k` comparisons `spare + 1 > n` (five nodes each) and `m` comparisons `spare > n`
+    // (three nodes each) under one `&&`: 5k + 3m + 1 nodes, counting every node of the stored
+    // Bool and Num tree.
+    fn conjunction(k: usize, m: usize) -> String {
+        let with_math = (0..k).map(|n| format!("spare + 1 > {n}"));
+        let plain = (0..m).map(|n| format!("spare > {n}"));
+        with_math.chain(plain).collect::<Vec<_>>().join(" && ")
+    }
+
+    #[test]
+    fn the_node_cap_counts_arithmetic_and_its_arguments() {
+        let at_cap = parse_condition(&conjunction(12, 1)).unwrap();
+        assert_eq!(Condition::from_value(&at_cap.to_value()), Ok(at_cap));
+        assert_eq!(
+            parse_condition(&conjunction(11, 3)),
+            Err(ConditionError::TooLarge),
+            "65 nodes"
+        );
+        let mut doc = base();
+        set(
+            &mut doc,
+            &["rules", "#out-of-time", "if"],
+            Value::String(conjunction(12, 1)),
+        );
+        assert!(accepted(&doc), "a condition of 64 nodes was refused");
+        set(
+            &mut doc,
+            &["rules", "#out-of-time", "if"],
+            Value::String(conjunction(11, 3)),
+        );
+        assert!(!accepted(&doc), "a condition of 65 nodes was accepted");
+    }
+
+    // `spare` wrapped in `levels` additions, far past the depth cap with few nodes.
+    fn deep_num(levels: usize) -> String {
+        let mut num = r#"{ "stat": "spare" }"#.to_owned();
+        for _ in 0..levels {
+            num = format!(r#"{{ "math": "add", "args": [{num}, 1] }}"#);
+        }
+        num
+    }
+
+    #[test]
+    fn the_caps_reach_inside_parameters_and_selectors() {
+        let deep = deep_num(20);
+        let in_chance = json(&format!(r#"{{ "atom": "chance", "p": {deep} }}"#));
+        assert_eq!(
+            Condition::from_value(&in_chance),
+            Err(ConditionError::TooDeep)
+        );
+        let in_query = |wrap: &str| {
+            let query = format!(
+                r#"{{ "sel": "query", "query": "in-radius", "from": {{ "sel": "self" }}, "r": {deep},
+                     "among": {{ "sel": "tag", "tag": "beetle" }} }}"#
+            );
+            let of = wrap.replace("QUERY", &query);
+            json(&format!(
+                r#"{{ "cmp": "eq", "l": {{ "agg": "count", "of": {of} }}, "r": 0 }}"#
+            ))
+        };
+        for wrap in [
+            "QUERY",
+            r#"{ "sel": "team-of", "of": QUERY }"#,
+            r#"{ "sel": "members", "of": { "sel": "team-of", "of": QUERY } }"#,
+            r#"{ "sel": "owner", "of": QUERY }"#,
+            r#"{ "sel": "hero", "of": { "sel": "owner", "of": QUERY } }"#,
+        ] {
+            assert_eq!(
+                Condition::from_value(&in_query(wrap)),
+                Err(ConditionError::TooDeep),
+                "{wrap}"
+            );
+        }
+        let wide: Vec<String> = (0..70).map(|n| n.to_string()).collect();
+        let wide = json(&format!(
+            r#"{{ "atom": "chance", "p": {{ "math": "max", "args": [{}] }} }}"#,
+            wide.join(", ")
+        ));
+        assert_eq!(Condition::from_value(&wide), Err(ConditionError::TooLarge));
+    }
+
+    #[test]
+    fn owner_and_hero_selectors_take_only_an_optional_of() {
+        for good in [
+            r#"{ "sel": "hero" }"#,
+            r#"{ "sel": "hero", "of": { "sel": "viewer" } }"#,
+            r#"{ "sel": "owner" }"#,
+            r#"{ "sel": "owner", "of": { "sel": "other" } }"#,
+            r#"{ "sel": "team-of", "of": { "sel": "self" } }"#,
+            r#"{ "sel": "members", "of": { "sel": "team-of", "of": { "sel": "self" } } }"#,
+        ] {
+            let sel = Selector::from_value(&json(good)).unwrap_or_else(|| panic!("{good}"));
+            assert_eq!(canonical_json(&sel.to_value()), canonical_json(&json(good)));
+        }
+        for bad in [
+            r#"{ "sel": "hero", "tag": "goose" }"#,
+            r#"{ "sel": "hero", "of": { "sel": "viewer" }, "tag": "goose" }"#,
+            r#"{ "sel": "hero", "of": "viewer" }"#,
+            r#"{ "sel": "owner", "thing": "goose" }"#,
+            r#"{ "sel": "team-of" }"#,
+            r#"{ "sel": "members", "of": { "sel": "self" }, "team": "red" }"#,
+        ] {
+            assert!(Selector::from_value(&json(bad)).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_tag_or_team_selector_needs_a_name() {
+        assert!(parse_condition("count(tag:beetle) == 0").is_ok());
+        assert!(parse_condition("count(members(team:red)) == 0").is_ok());
+        for bad in [
+            "count(tag:) == 0",
+            "count(members(team:)) == 0",
+            "has-tag(tag:, beetle)",
+        ] {
+            assert!(parse_condition(bad).is_err(), "{bad:?} parsed");
+        }
     }
 
     #[test]

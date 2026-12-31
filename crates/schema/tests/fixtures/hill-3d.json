@@ -71,7 +71,7 @@
             "id": "win",
             "rank": "m",
             "when": {
-                "becomes": { "cmp": ">=", "l": { "stat": "apples" }, "r": 5 },
+                "becomes": { "cmp": "ge", "l": { "stat": "apples" }, "r": 5 },
                 "each": { "sel": "each-player" }
             },
             "do": [{ "id": "win", "rank": "h", "act": "win", "who": { "sel": "self" } }]

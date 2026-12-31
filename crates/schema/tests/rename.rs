@@ -1,12 +1,13 @@
 //! Renames (things-and-players.md 7.6 step 6, ADR 002 "Renames"): nothing at run time reads an
 //! id, so renaming every declared id leaves the per-step state hash of a replayed tape unchanged,
 //! while `simHash` changes because ids are in the stored simulation projection. For the Slots and
-//! Graph blocks (slots-and-graphs.md 12, S14 and R11) a rename never moves an element, since
-//! containers, graphs, nodes, edges and combine rules are stored and compiled in rank order.
+//! Graph blocks (slots-and-graphs.md 12, S14 and R11) renaming every Slots block, combine rule,
+//! node and edge leaves the per-step `hash64()` of a replayed tape unchanged, and a rename never
+//! moves an element, since they are stored and compiled in rank order.
 
 #[cfg(test)]
 mod rename {
-    use schema::{Recipe, Value, canonical_json, hashes, parse_json, to_binary};
+    use schema::{Recipe, Value, canonical_json, hashes, parse_json, to_binary, validate};
     use sim::{Game, JOIN};
     use std::path::Path;
 
@@ -97,6 +98,101 @@ mod rename {
             hashes(&Recipe::from_json(&all).unwrap()).sim,
             hashes(&Recipe::from_json(&base).unwrap()).sim
         );
+    }
+
+    // The rename base with a player pouch holding a combine rule, a game shelf, the three
+    // templates the rule names, and a game graph whose condition edges are taken during the tape.
+    fn with_slots_and_graph() -> String {
+        let mut doc = parse_json(&fixture("rename-base.json")).unwrap();
+        let Value::Object(fields) = &mut doc else {
+            panic!("not an object");
+        };
+        let mut set = |key: &str, value: &str| {
+            let at = fields.iter_mut().find(|(k, _)| k == key).unwrap();
+            at.1 = parse_json(value).unwrap();
+        };
+        set(
+            "things",
+            r#"[
+                { "id": "runner", "rank": "h", "count": "per-seat",
+                  "start": { "anchor": "seat-starts" }, "tags": ["runner"],
+                  "body": { "mode": "free2d", "r": 0.5, "speed": 4 }, "look": { "shape": "box" } },
+                { "id": "string", "rank": "m", "tags": ["string"],
+                  "body": { "mode": "free2d", "r": 0.3, "speed": 1 }, "look": { "shape": "box" } },
+                { "id": "magnet", "rank": "q", "tags": ["magnet"],
+                  "body": { "mode": "free2d", "r": 0.3, "speed": 1 }, "look": { "shape": "box" } },
+                { "id": "line", "rank": "t", "tags": ["line"],
+                  "body": { "mode": "free2d", "r": 0.3, "speed": 1 }, "look": { "shape": "box" } }
+            ]"#,
+        );
+        set(
+            "slots",
+            r#"[
+                { "id": "pouch", "rank": "h", "on": { "kind": "player" }, "capacity": 4,
+                  "combine": [ { "id": "string-with-magnet", "rank": "h",
+                                 "a": "string", "b": "magnet", "makes": "line" } ] },
+                { "id": "shelf", "rank": "m", "on": { "kind": "game" }, "capacity": 2 }
+            ]"#,
+        );
+        set(
+            "graphs",
+            r#"[
+                { "id": "trail", "rank": "h", "on": { "kind": "game" }, "start": "camp",
+                  "nodes": [
+                      { "id": "camp", "rank": "h" },
+                      { "id": "ridge", "rank": "m" },
+                      { "id": "summit", "rank": "t", "kind": "ending" }
+                  ],
+                  "edges": [
+                      { "id": "camp-to-ridge", "rank": "h", "from": "camp", "to": "ridge",
+                        "after": 0.5 },
+                      { "id": "ridge-to-summit", "rank": "m", "from": "ridge", "to": "summit",
+                        "if": "spare > 2" }
+                  ] }
+            ]"#,
+        );
+        let text = canonical_json(&doc);
+        validate(&Recipe::from_json(&text).unwrap()).unwrap();
+        stored(&text)
+    }
+
+    const SLOTS_IDS: [(&str, &str); 3] = [
+        ("pouch", "satchel"),
+        ("shelf", "rack"),
+        ("string-with-magnet", "lure"),
+    ];
+
+    const GRAPH_IDS: [(&str, &str); 6] = [
+        ("trail", "path"),
+        ("camp", "zz-camp"),
+        ("ridge", "aa-ridge"),
+        ("summit", "aa-summit"),
+        ("camp-to-ridge", "edge-2"),
+        ("ridge-to-summit", "edge-1"),
+    ];
+
+    // S14: rename every Slots block and combine rule; R11: rename every node and edge.
+    #[test]
+    fn renaming_slots_and_graph_ids_keeps_every_step_hash() {
+        let base = with_slots_and_graph();
+        let before = replay(&base);
+        for renames in [&SLOTS_IDS[..], &GRAPH_IDS[..]] {
+            let text = stored(&renamed(&base, renames));
+            assert_ne!(text, base, "{renames:?} changed nothing");
+            assert_eq!(
+                replay(&text),
+                before,
+                "renaming {renames:?} changed a step hash"
+            );
+            assert_ne!(
+                hashes(&Recipe::from_json(&base).unwrap()).sim,
+                hashes(&Recipe::from_json(&text).unwrap()).sim,
+                "renaming {renames:?} kept simHash"
+            );
+        }
+        let mut every = SLOTS_IDS.to_vec();
+        every.extend(GRAPH_IDS);
+        assert_eq!(replay(&stored(&renamed(&base, &every))), before);
     }
 
     #[test]

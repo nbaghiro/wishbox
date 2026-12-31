@@ -1,14 +1,14 @@
 //! Domains and stored enums: a value at each boundary of a `Range` validates and one just past it
 //! fails at its path (E2; the nearest legal value the error carries is the example in recipe.rs's
-//! documentation, and the quantity tags of kernel-contracts.md 1.6 are units.rs's); the space
-//! kinds, modes and sides are the specs' ids; and schema types are never cfg-gated, with explicit
-//! discriminants on every stored enum (A7).
+//! documentation); the quantity tags and their plausible ranges are kernel-contracts.md 1.6's
+//! table; the space kinds, modes and sides are the specs' ids; and schema types are never
+//! cfg-gated, with explicit discriminants on every stored enum (A7).
 
 #[cfg(test)]
 mod domains {
     use schema::{
-        ModeId, Recipe, Segment, Sides, SpaceKind, ValidationCode, Value, canonical_json,
-        parse_json, validate,
+        ModeId, QuantityTag, Recipe, STEPS_PER_SECOND, Segment, Sides, SpaceKind, Stop,
+        ValidationCode, Value, canonical_json, f32_bits, f32_value, parse_json, per_step, validate,
     };
     use std::path::{Path, PathBuf};
 
@@ -323,6 +323,151 @@ mod domains {
         for sides in Sides::ALL {
             assert_eq!(Sides::from_u8(*sides as u8), Some(*sides));
             assert_eq!(Sides::from_name(sides.name()), Some(*sides));
+        }
+        for tag in QuantityTag::ALL {
+            assert_eq!(QuantityTag::from_u8(tag as u8), Some(tag));
+            assert_eq!(QuantityTag::from_name(tag.name()), Some(tag));
+        }
+        assert_eq!(QuantityTag::from_u8(10), None);
+        assert_eq!(QuantityTag::from_name("pixels"), None);
+    }
+
+    // kernel-contracts.md 1.6: the tags and their plausible ranges in units; time, count, ratio
+    // and angle have no unit check.
+    const TAGS: [(&str, Option<(f64, f64)>); 10] = [
+        ("size", Some((0.1, 4.0))),
+        ("reach", Some((0.5, 20.0))),
+        ("extent", Some((4.0, 180.0))),
+        ("speed", Some((0.5, 23.0))),
+        ("launch", Some((2.0, 60.0))),
+        ("accel", Some((2.0, 90.0))),
+        ("time", None),
+        ("count", None),
+        ("ratio", None),
+        ("angle", None),
+    ];
+
+    #[test]
+    fn quantity_tags_are_the_kernel_contracts_table() {
+        let mut names: Vec<&str> = QuantityTag::ALL.iter().map(|t| t.name()).collect();
+        names.sort_unstable();
+        let mut want: Vec<&str> = TAGS.iter().map(|(n, _)| *n).collect();
+        want.sort_unstable();
+        assert_eq!(names, want);
+        for (name, range) in TAGS {
+            let tag = QuantityTag::from_name(name).unwrap();
+            assert_eq!(tag.range(), range, "{name}");
+            if let Some((low, high)) = range {
+                assert!(high < 48.0 * low, "{name} spans a factor of 48 or more");
+                assert!(tag.contains(low) && tag.contains(high), "{name}");
+                assert!(!tag.contains(high * 1.01), "{name}");
+                assert!(!tag.contains(low * 0.99), "{name}");
+                assert!(!tag.contains(f64::NAN), "{name}");
+            } else {
+                assert!(tag.contains(0.02) && tag.contains(5000.0), "{name}");
+                assert!(tag.contains(-1.0), "{name}");
+                assert!(!tag.contains(f64::INFINITY), "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_length_left_in_pixels_lies_outside_its_tag() {
+        let tag = |name| QuantityTag::from_name(name).unwrap();
+        assert!(tag("speed").contains(4.5) && !tag("speed").contains(220.0));
+        assert!(tag("reach").contains(3.0) && !tag("reach").contains(150.0));
+        assert!(tag("size").contains(0.4) && !tag("size").contains(18.0));
+        assert!(tag("extent").contains(37.5) && !tag("extent").contains(1800.0));
+    }
+
+    #[test]
+    fn a_stop_keeps_its_tag_and_value() {
+        let walk = Stop::new(QuantityTag::Speed, 4.5);
+        assert_eq!(walk.tag(), QuantityTag::Speed);
+        assert_eq!(walk.value().to_bits(), 4.5f64.to_bits());
+        let jump = Stop::new(QuantityTag::Launch, 12.0);
+        assert_eq!(jump.tag(), QuantityTag::Launch);
+        assert_eq!(jump.value().to_bits(), 12.0f64.to_bits());
+        assert_ne!(walk, jump);
+    }
+
+    // kernel-contracts.md 1: whole steps at 60 Hz.
+    #[test]
+    fn per_second_quantities_step_at_60_hz() {
+        assert_eq!(STEPS_PER_SECOND, 60);
+        assert_eq!(per_step(-60.0).to_bits(), (-1.0f64).to_bits());
+        assert_eq!(per_step(30.0).to_bits(), 0.5f64.to_bits());
+        assert_eq!(per_step(0.0).to_bits(), 0.0f64.to_bits());
+    }
+
+    fn pow2(n: i32) -> f64 {
+        f64::from_bits(u64::from((1023 + n).unsigned_abs()) << 52)
+    }
+
+    // abi-v1.md 2.1: a stored f32 is the f64 rounded once to binary32, ties to even.
+    #[test]
+    fn f32_bits_rounds_to_nearest_even() {
+        let max = f64::from(f32::MAX);
+        let eps = f64::from(f32::EPSILON);
+        let table: [(f64, u32); 27] = [
+            (0.0, 0),
+            (-0.0, 0x8000_0000),
+            (1.0, 0x3F80_0000),
+            (-1.0, 0xBF80_0000),
+            (0.1, 0x3DCC_CCCD),
+            (4.5, 0x4090_0000),
+            (1.0 / 3.0, 0x3EAA_AAAB),
+            (-12.0 / 60.0, 0xBE4C_CCCD),
+            (65_504.0, 0x477F_E000),
+            (max, 0x7F7F_FFFF),
+            (max * (1.0 + eps / 4.0), 0x7F7F_FFFF),
+            (max + pow2(103), 0x7F80_0000),
+            (max * 2.0, 0x7F80_0000),
+            (-max * 2.0, 0xFF80_0000),
+            (f64::INFINITY, 0x7F80_0000),
+            (f64::NEG_INFINITY, 0xFF80_0000),
+            (1.0 + eps / 2.0, 0x3F80_0000),
+            (1.0 + eps * 1.5, 0x3F80_0002),
+            (1.0 + eps / 2.0 + f64::EPSILON, 0x3F80_0001),
+            (f64::from(f32::MIN_POSITIVE), 0x0080_0000),
+            (f64::from(f32::MIN_POSITIVE) / 3.0, 0x002A_AAAB),
+            (1e-40, 0x0001_16C2),
+            (pow2(-149), 1),
+            (pow2(-150) * 1.5, 1),
+            (pow2(-150), 0),
+            (1e-46, 0),
+            (1e-300, 0),
+        ];
+        for (x, bits) in table {
+            assert_eq!(f32_bits(x), bits, "{x:e}");
+        }
+        assert_eq!(f32_bits(f64::NAN) & 0x7F80_0000, 0x7F80_0000);
+        assert_ne!(f32_bits(f64::NAN) & 0x007F_FFFF, 0);
+
+        // Over the normal range, the result is the nearest binary32 and a tie goes to the even
+        // pattern, checked against the patterns either side of it.
+        let mut x = 0.3f64;
+        for _ in 0..2000 {
+            for v in [x, -x] {
+                let bits = f32_bits(v);
+                let got = f32_value(bits);
+                let off = (v - got).abs();
+                for near in [bits - 1, bits + 1] {
+                    let other = (v - f32_value(near)).abs();
+                    assert!(off <= other, "{v:e}: {bits:#x} is farther than {near:#x}");
+                    if off.to_bits() == other.to_bits() {
+                        assert_eq!(bits & 1, 0, "{v:e}: a tie went to the odd pattern");
+                    }
+                }
+            }
+            x = x * 1.737_19 % 1.0e6 + 1.0e-7;
+        }
+        for bits in [0u32, 1, 0x3F80_0000, 0x4090_0000, 0x8000_0001, 0x7F7F_FFFF] {
+            assert_eq!(
+                f32_value(bits).to_bits(),
+                f64::from(f32::from_bits(bits)).to_bits()
+            );
+            assert_eq!(f32_bits(f32_value(bits)), bits);
         }
     }
 }

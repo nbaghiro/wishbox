@@ -6,8 +6,8 @@
 #[cfg(test)]
 mod recipe {
     use schema::{
-        Recipe, Value, canonical_json, hashes, is_id, is_rank, parse_json, rank_between, validate,
-        visible_text,
+        BinaryCount, BinaryRecipe, Recipe, Segment, ValidationCode, Value, canonical_json, hashes,
+        is_id, is_rank, parse_json, rank_between, to_binary, validate, visible_text,
     };
     use std::path::{Path, PathBuf};
 
@@ -318,7 +318,7 @@ mod recipe {
             at(&doc, &["rules", "#steal", "if"]),
             r#"{ "and": [
                 { "atom": "in-state", "of": { "sel": "self" }, "machine": "goose-mind", "state": "sneak" },
-                { "cmp": ">", "l": { "stat": "apples", "of": { "sel": "owner", "of": { "sel": "other" } } },
+                { "cmp": "gt", "l": { "stat": "apples", "of": { "sel": "owner", "of": { "sel": "other" } } },
                   "r": 0 } ] }"#,
         );
         same(
@@ -327,7 +327,7 @@ mod recipe {
         );
         same(
             at(&doc, &["rules", "#win", "when"]),
-            r#"{ "becomes": { "cmp": ">=", "l": { "stat": "apples" }, "r": 10 },
+            r#"{ "becomes": { "cmp": "ge", "l": { "stat": "apples" }, "r": 10 },
                  "each": { "sel": "each-player" } }"#,
         );
         same(
@@ -341,17 +341,17 @@ mod recipe {
                     "if",
                 ],
             ),
-            r#"{ "cmp": ">=", "l": { "stat": "apples", "of": { "sel": "owner", "of": { "sel": "hero" } } },
+            r#"{ "cmp": "ge", "l": { "stat": "apples", "of": { "sel": "owner", "of": { "sel": "hero" } } },
                  "r": 2 }"#,
         );
         same(
             at(&doc, &["view", "hud", "#counter-carrying", "when"]),
-            r#"{ "cmp": ">", "l": { "stat": "carrying", "of": { "sel": "thing", "thing": "goose" } },
+            r#"{ "cmp": "gt", "l": { "stat": "carrying", "of": { "sel": "thing", "thing": "goose" } },
                  "r": 0 }"#,
         );
         let solo = stored(&fixture("goose-solo.json"));
         let trap = at(&solo, &["rules", "#too-few-left", "when", "becomes"]);
-        assert_eq!(get(trap, "cmp").as_str(), Some("<"));
+        assert_eq!(get(trap, "cmp").as_str(), Some("lt"));
         same(get(trap, "r"), "10");
     }
 
@@ -431,7 +431,7 @@ mod recipe {
         );
         same(
             at(&ember, &["rules", "#bite", "do", "#change-stat", "by"]),
-            r#"{ "math": "*", "args": [-1, { "stat": "bite" }] }"#,
+            r#"{ "math": "mul", "args": [-1, { "stat": "bite" }] }"#,
         );
         same(
             at(
@@ -948,6 +948,39 @@ mod recipe {
         assert!(accepted(&doc));
     }
 
+    // things-and-players.md 2.1: a "many" template, the default, has no instances until a
+    // spawner or `spawn` makes one; a "one" template has one and a "per-seat" template one per
+    // joined seat.
+    #[test]
+    fn a_many_template_starts_with_no_instances() {
+        let compiled = |count: Option<&str>| {
+            let mut doc = skeleton();
+            let count = count.map_or(String::new(), |c| format!(r#""count": {c}, "#));
+            push(
+                &mut doc,
+                &["things"],
+                &format!(
+                    r#"{{ "id": "crate", "rank": "m", {count}"start": {{ "anchor": "seat-starts" }},
+                         "tags": ["crate"], "body": {{ "mode": "free2d", "r": 0.5, "speed": 4 }},
+                         "look": {{ "shape": "box" }} }}"#
+                ),
+            );
+            let recipe = Recipe::from_json(&canonical_json(&doc)).unwrap();
+            let binary = BinaryRecipe::decode(&to_binary(&recipe).unwrap()).unwrap();
+            assert_eq!(binary.templates.len(), 2);
+            assert_eq!(
+                binary.templates[0].count,
+                BinaryCount::PerSeat,
+                "the runner"
+            );
+            binary.templates[1].count
+        };
+        assert_eq!(compiled(None), BinaryCount::Fixed(0), "count left out");
+        assert_eq!(compiled(Some(r#""many""#)), BinaryCount::Fixed(0));
+        assert_eq!(compiled(Some(r#""one""#)), BinaryCount::Fixed(1));
+        assert_eq!(compiled(Some(r#""per-seat""#)), BinaryCount::PerSeat);
+    }
+
     #[test]
     fn seats_are_p1_to_p4_in_a_recipe() {
         let mut doc = skeleton();
@@ -965,6 +998,43 @@ mod recipe {
         assert!(accepted(&doc));
         push(&mut doc, &["players", "seats"], r#"{ "id": "p5" }"#);
         assert!(!accepted(&doc));
+    }
+
+    // slots-and-graphs.md 5.3: a panel's `graph` is a `Ref<"graph">`.
+    #[test]
+    fn a_panel_naming_a_missing_graph_is_a_dangling_ref() {
+        let mut doc = with_slots_and_graph();
+        *at_mut(&mut doc, &["view", "panels", "#panel", "graph"]) = json("\"story\"");
+        let errors = validate(&Recipe::from_json(&canonical_json(&doc)).unwrap()).unwrap_err();
+        let at_panel: Vec<_> = errors
+            .iter()
+            .filter(|e| {
+                e.path.0
+                    == [
+                        Segment::Field("view".to_owned()),
+                        Segment::Field("panels".to_owned()),
+                        Segment::Id("panel".to_owned()),
+                    ]
+            })
+            .map(|e| e.code)
+            .collect();
+        assert_eq!(at_panel, [ValidationCode::DanglingRef], "{errors:?}");
+
+        let mut two = with_slots_and_graph();
+        push(
+            &mut two,
+            &["view", "panels"],
+            r#"{ "id": "panel-2", "rank": "m", "widget": "panel", "graph": "talk" }"#,
+        );
+        assert!(accepted(&two));
+        *at_mut(&mut two, &["view", "panels", "#panel-2", "graph"]) = json("\"pouch\"");
+        let errors = validate(&Recipe::from_json(&canonical_json(&two)).unwrap()).unwrap_err();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(errors[0].code, ValidationCode::DanglingRef);
+        assert_eq!(
+            errors[0].path.0.last(),
+            Some(&Segment::Id("panel-2".to_owned()))
+        );
     }
 
     #[test]
@@ -1059,7 +1129,7 @@ mod recipe {
                 &library,
                 &["graphs", "#story", "edges", "#searching-to-caught", "if"],
             ),
-            r#"{ "cmp": ">=", "l": { "stat": "noise" }, "r": 3 }"#,
+            r#"{ "cmp": "ge", "l": { "stat": "noise" }, "r": 3 }"#,
         );
         same(
             at(
