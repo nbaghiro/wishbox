@@ -1,7 +1,7 @@
 //! Canonical form and recipe hashes (build-plan.md 3.3): RFC 8785 JSON, the sim and look
 //! projections, and BLAKE3-256 under the domain-tag rule of abi-v1.md 9.1.
 
-use crate::recipe::{Recipe, Value};
+use crate::recipe::{Recipe, Value, order};
 use std::fmt::Write;
 
 const IV: [u32; 8] = [
@@ -297,10 +297,11 @@ fn write_canonical(out: &mut String, value: &Value) {
             out.push(']');
         }
         Value::Object(fields) => {
-            let mut sorted: Vec<&(String, Value)> = fields.iter().collect();
-            sorted.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
+            let sorted = order(fields.len(), &|a, b| {
+                fields[a].0.encode_utf16().gt(fields[b].0.encode_utf16())
+            });
             out.push('{');
-            for (i, (key, item)) in sorted.iter().enumerate() {
+            for (i, (key, item)) in sorted.iter().map(|&at| &fields[at]).enumerate() {
                 if i > 0 {
                     out.push(',');
                 }

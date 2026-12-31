@@ -6,7 +6,7 @@
 
 use crate::expr::{Num, Selector, parse_condition, parse_num, parse_selector};
 use crate::ids::{is_id, rank_between};
-use crate::recipe::Value;
+use crate::recipe::{Value, order, reorder};
 
 /// The record kinds a draft holds, each with the fields the normaliser rewrites.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -361,11 +361,10 @@ pub(crate) fn normalise(doc: &mut Value) {
     }
 }
 
-fn sort(list: &mut [Value], by: &str) {
-    list.sort_by(|a, b| {
-        let key = |v: &Value| v.get(by).and_then(Value::as_str).unwrap_or("").to_owned();
-        key(a).cmp(&key(b))
-    });
+fn sort(list: &mut Vec<Value>, by: &str) {
+    let key = |i: usize| list[i].get(by).and_then(Value::as_str).unwrap_or("");
+    let positions = order(list.len(), &|a, b| key(a) > key(b));
+    reorder(list, &positions);
 }
 
 fn record(value: &mut Value, kind: Kind, owner: &str, texts: &mut Texts) {
@@ -422,7 +421,9 @@ fn apply(value: &mut Value, shape: Field, owner: &str, key: &str, texts: &mut Te
         }
         Field::Values => {
             if let Value::Array(list) = value {
-                list.sort_by_key(crate::hash::canonical_json);
+                let keys: Vec<String> = list.iter().map(crate::hash::canonical_json).collect();
+                let positions = order(keys.len(), &|a, b| keys[a] > keys[b]);
+                reorder(list, &positions);
             }
         }
         Field::Range => {
@@ -511,16 +512,26 @@ fn collection(
     sort(list, if ranked { "rank" } else { "id" });
 }
 
-/// The name a selector, written or stored, gives a generated id: the thing or the tag it names.
+/// The name a selector, written or stored, gives a generated id: the thing, tag, team, seat or
+/// event field it names, or else its keyword or query.
 fn selector_name(value: &Value) -> Option<String> {
     let stored = match value {
         Value::String(text) => parse_selector(text).ok()?,
         other => Selector::from_value(other)?,
     };
-    match stored {
-        Selector::Thing(name) | Selector::Tag(name) => Some(name),
-        other => Some(other.to_text()),
-    }
+    Some(match stored {
+        Selector::Thing(name)
+        | Selector::Tag(name)
+        | Selector::Team(name)
+        | Selector::Player(name)
+        | Selector::Event(name)
+        | Selector::Query { query: name, .. } => name,
+        Selector::Party(party) => party.name().to_owned(),
+        Selector::Owner(_) => "owner".to_owned(),
+        Selector::Hero(_) => "hero".to_owned(),
+        Selector::TeamOf(_) => "team-of".to_owned(),
+        Selector::Members(_) => "members".to_owned(),
+    })
 }
 
 fn id_hint(element: &Value, hint: Hint, from: &str) -> Option<String> {

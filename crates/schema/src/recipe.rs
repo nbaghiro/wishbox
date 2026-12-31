@@ -934,13 +934,46 @@ fn check_records(doc: &Value, found: &mut Findings) {
 /// The elements of a keyed section in rank order, ties broken by position.
 #[must_use]
 pub fn ranked(items: &[Value]) -> Vec<&Value> {
-    let mut sorted: Vec<&Value> = items.iter().collect();
-    sorted.sort_by(|a, b| {
-        let ra = a.get("rank").and_then(Value::as_str).unwrap_or("");
-        let rb = b.get("rank").and_then(Value::as_str).unwrap_or("");
-        ra.cmp(rb)
-    });
-    sorted
+    let rank = |i: usize| items[i].get("rank").and_then(Value::as_str).unwrap_or("");
+    order(items.len(), &|a, b| rank(a) > rank(b))
+        .into_iter()
+        .map(|i| &items[i])
+        .collect()
+}
+
+/// The positions `0..n` in a stable order, where `after(a, b)` says `a` belongs after `b`. Every
+/// sort in the crate goes through this one merge sort, so the wasm build carries one copy.
+pub(crate) fn order(n: usize, after: &dyn Fn(usize, usize) -> bool) -> Vec<usize> {
+    let mut list: Vec<usize> = (0..n).collect();
+    let mut spare = list.clone();
+    let mut width = 1;
+    while width < n {
+        let mut start = 0;
+        while start < n {
+            let mid = (start + width).min(n);
+            let end = (start + 2 * width).min(n);
+            let (mut i, mut j) = (start, mid);
+            for slot in &mut spare[start..end] {
+                if j < end && (i >= mid || after(list[i], list[j])) {
+                    *slot = list[j];
+                    j += 1;
+                } else {
+                    *slot = list[i];
+                    i += 1;
+                }
+            }
+            start = end;
+        }
+        std::mem::swap(&mut list, &mut spare);
+        width *= 2;
+    }
+    list
+}
+
+/// Puts a list's elements in the order of `order`'s positions.
+pub(crate) fn reorder(list: &mut Vec<Value>, positions: &[usize]) {
+    let mut taken: Vec<Option<Value>> = std::mem::take(list).into_iter().map(Some).collect();
+    list.extend(positions.iter().filter_map(|&i| taken[i].take()));
 }
 
 #[cfg(test)]

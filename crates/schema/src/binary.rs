@@ -3,7 +3,7 @@
 //! `sim_hash`. Every number is stored as binary32 (abi-v1.md 2.1).
 
 use crate::atoms::{ActKind, EventKind, ModeId, OwnerKind, Scheme, ShapeKind, Sides, SpaceKind};
-use crate::blocks::things::{Count, count};
+use crate::blocks::things::{Count, starting};
 use crate::blocks::{controls, rules, stats};
 use crate::hash::hashes;
 use crate::index::RecipeIndex;
@@ -260,10 +260,10 @@ fn compile_templates(
             .position(|a| Some(a.id.as_str()) == anchor_id);
         let r = number(body.and_then(|b| b.get("r")), 0.5);
         templates.push(BinaryTemplate {
-            count: match (thing.get("count"), count(thing)) {
-                (_, Some(Count::PerSeat)) => BinaryCount::PerSeat,
-                (Some(_), Some(Count::Fixed(n))) => BinaryCount::Fixed(n),
-                _ => BinaryCount::Fixed(0),
+            count: match starting(thing) {
+                Some(Count::PerSeat) => BinaryCount::PerSeat,
+                Some(Count::Fixed(n)) => BinaryCount::Fixed(n),
+                None => BinaryCount::Fixed(0),
             },
             mode,
             space,

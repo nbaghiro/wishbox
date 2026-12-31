@@ -3,7 +3,7 @@
 use crate::atoms::{ModeId, ShapeKind};
 use crate::index::RecipeIndex;
 use crate::ops::Segment;
-use crate::recipe::{Findings, Recipe, ValidationCode, Value, field, keyed};
+use crate::recipe::{Findings, Recipe, ValidationCode, Value, field, keyed, order};
 use crate::refs::RefKind;
 use crate::registry::{RegistryKind, registry};
 
@@ -17,8 +17,9 @@ pub enum Count {
     Fixed(u16),
 }
 
-/// Reads a template's `count`: `"per-seat"` or a whole number from 1 to [`COUNT_MAX`], with 1
-/// when it's absent.
+/// Reads a `count` written as `"per-seat"`, `"one"` or a whole number from 1 to [`COUNT_MAX`],
+/// with 1 when it's absent. A stored template's `count` is read through `starting`, which
+/// defaults to `"many"` and refuses a number before it reads the rest here.
 #[must_use]
 pub fn count(thing: &Value) -> Option<Count> {
     match thing.get("count") {
@@ -34,14 +35,17 @@ pub fn count(thing: &Value) -> Option<Count> {
 
 /// The tags the recipe's templates declare, which `Ref<"tag">` fields may name.
 pub(crate) fn declared_tags(recipe: &Recipe) -> Vec<&str> {
-    let mut tags: Vec<&str> = recipe
+    let written: Vec<&str> = recipe
         .section("things")
         .iter()
         .filter_map(|t| t.get("tags").and_then(Value::as_array))
         .flatten()
         .filter_map(Value::as_str)
         .collect();
-    tags.sort_unstable();
+    let mut tags: Vec<&str> = order(written.len(), &|a, b| written[a] > written[b])
+        .into_iter()
+        .map(|i| written[i])
+        .collect();
     tags.dedup();
     tags
 }
@@ -65,20 +69,27 @@ pub(crate) fn is_value_set(value: &Value) -> bool {
     true
 }
 
-/// A template's `count` is `"many"`, the default, `"one"` or `"per-seat"`; the last two place
-/// instances at load, so they need a `start`.
+/// The instances a stored template starts with (things-and-players.md 2.1): none for `"many"`,
+/// the default, one for `"one"` and one per joined seat for `"per-seat"`; anything else is out
+/// of the domain. Validation and the binary encoder both read the count through this.
+pub(crate) fn starting(thing: &Value) -> Option<Count> {
+    match thing.get("count").map(Value::as_str) {
+        None | Some(Some("many")) => Some(Count::Fixed(0)),
+        Some(Some(_)) => count(thing),
+        Some(None) => None,
+    }
+}
+
+/// `"one"` and `"per-seat"` templates place instances at load, so they need a `start`.
 fn check_count(thing: &Value, path: &dyn Fn(&str) -> [Segment; 3], found: &mut Findings) {
-    let placed = match thing.get("count") {
-        None => false,
-        Some(Value::String(c)) if c == "many" => false,
-        Some(Value::String(c)) if c == "one" || c == "per-seat" => true,
+    match starting(thing) {
+        None => found.add(&path("count"), ValidationCode::OutOfDomain),
+        Some(Count::Fixed(0)) => {}
         Some(_) => {
-            found.add(&path("count"), ValidationCode::OutOfDomain);
-            return;
+            if thing.get("start").is_none() {
+                found.add(&path("start"), ValidationCode::MissingField);
+            }
         }
-    };
-    if placed && thing.get("start").is_none() {
-        found.add(&path("start"), ValidationCode::MissingField);
     }
 }
 
