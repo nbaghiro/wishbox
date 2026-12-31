@@ -72,12 +72,11 @@ enum Hint {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Field {
-    Keyed {
-        kind: Kind,
-        ranked: bool,
-        hint: Hint,
-        from: &'static str,
-    },
+    /// A keyed collection of `kind` records, ranked or not, with ids from the model.
+    Keyed(Kind, bool),
+    /// A keyed collection whose ids come from `hint`, reading the field named last when it
+    /// takes one.
+    Named(Kind, bool, Hint, &'static str),
     Record(Kind),
     List(Kind),
     Cond,
@@ -88,74 +87,60 @@ enum Field {
     Range,
 }
 
-const fn keyed(kind: Kind, ranked: bool) -> Field {
-    Field::Keyed {
-        kind,
-        ranked,
-        hint: Hint::Model,
-        from: "",
-    }
-}
-
-const fn named(kind: Kind, ranked: bool, hint: Hint, from: &'static str) -> Field {
-    Field::Keyed {
-        kind,
-        ranked,
-        hint,
-        from,
-    }
-}
-
 /// Every field the normaliser rewrites, by the record kind that holds it.
 const FIELDS: [(Kind, &str, Field); 119] = [
     (Kind::Recipe, "meta", Field::Record(Kind::Meta)),
     (Kind::Recipe, "players", Field::Record(Kind::Players)),
-    (Kind::Recipe, "spaces", keyed(Kind::Space, false)),
-    (Kind::Recipe, "things", keyed(Kind::Thing, true)),
-    (Kind::Recipe, "stats", keyed(Kind::Stat, true)),
-    (Kind::Recipe, "rules", keyed(Kind::Rule, true)),
-    (Kind::Recipe, "states", keyed(Kind::States, true)),
-    (Kind::Recipe, "schedules", keyed(Kind::Schedule, true)),
-    (Kind::Recipe, "spawners", keyed(Kind::Spawner, true)),
-    (Kind::Recipe, "slots", keyed(Kind::Slots, true)),
-    (Kind::Recipe, "graphs", keyed(Kind::Graph, true)),
-    (Kind::Recipe, "controls", keyed(Kind::Control, true)),
+    (Kind::Recipe, "spaces", Field::Keyed(Kind::Space, false)),
+    (Kind::Recipe, "things", Field::Keyed(Kind::Thing, true)),
+    (Kind::Recipe, "stats", Field::Keyed(Kind::Stat, true)),
+    (Kind::Recipe, "rules", Field::Keyed(Kind::Rule, true)),
+    (Kind::Recipe, "states", Field::Keyed(Kind::States, true)),
+    (
+        Kind::Recipe,
+        "schedules",
+        Field::Keyed(Kind::Schedule, true),
+    ),
+    (Kind::Recipe, "spawners", Field::Keyed(Kind::Spawner, true)),
+    (Kind::Recipe, "slots", Field::Keyed(Kind::Slots, true)),
+    (Kind::Recipe, "graphs", Field::Keyed(Kind::Graph, true)),
+    (Kind::Recipe, "controls", Field::Keyed(Kind::Control, true)),
     (Kind::Recipe, "view", Field::Record(Kind::View)),
-    (Kind::Recipe, "events", keyed(Kind::Plain, false)),
-    (Kind::Recipe, "modules", keyed(Kind::Plain, true)),
-    (Kind::Recipe, "text", keyed(Kind::Plain, false)),
+    (Kind::Recipe, "events", Field::Keyed(Kind::Plain, false)),
+    (Kind::Recipe, "modules", Field::Keyed(Kind::Plain, true)),
+    (Kind::Recipe, "text", Field::Keyed(Kind::Plain, false)),
     (Kind::Meta, "title", Field::Text),
-    (Kind::Players, "seats", keyed(Kind::Plain, false)),
-    (Kind::Players, "teams", keyed(Kind::Plain, true)),
+    (Kind::Players, "seats", Field::Keyed(Kind::Plain, false)),
+    (Kind::Players, "teams", Field::Keyed(Kind::Plain, true)),
     (Kind::Space, "resolved", Field::Record(Kind::Resolved)),
-    (Kind::Space, "overrides", keyed(Kind::Plain, false)),
-    (Kind::Resolved, "anchors", keyed(Kind::Plain, false)),
-    (Kind::Resolved, "walls", keyed(Kind::Plain, false)),
-    (Kind::Resolved, "cells", keyed(Kind::Plain, false)),
-    (Kind::Resolved, "scenery", keyed(Kind::Plain, false)),
+    (Kind::Space, "overrides", Field::Keyed(Kind::Plain, false)),
+    (Kind::Resolved, "anchors", Field::Keyed(Kind::Plain, false)),
+    (Kind::Resolved, "walls", Field::Keyed(Kind::Plain, false)),
+    (Kind::Resolved, "cells", Field::Keyed(Kind::Plain, false)),
+    (Kind::Resolved, "scenery", Field::Keyed(Kind::Plain, false)),
     (Kind::Thing, "tags", Field::Values),
     (Kind::Thing, "seats", Field::Values),
     (
         Kind::Thing,
         "stats",
-        named(Kind::Plain, false, Hint::Field, "stat"),
+        Field::Named(Kind::Plain, false, Hint::Field, "stat"),
     ),
     (
         Kind::Thing,
         "behaviours",
-        named(Kind::Behaviour, true, Hint::Field, "use"),
+        Field::Named(Kind::Behaviour, true, Hint::Field, "use"),
     ),
     (
         Kind::Thing,
         "slots",
-        named(Kind::Plain, false, Hint::Field, "slots"),
+        Field::Named(Kind::Plain, false, Hint::Field, "slots"),
     ),
     (Kind::Thing, "body", Field::Record(Kind::Body)),
     (Kind::Thing, "label", Field::Text),
     (
         Kind::Body,
         "collide",
-        named(Kind::Collide, false, Hint::With, ""),
+        Field::Named(Kind::Collide, false, Hint::With, ""),
     ),
     (Kind::Collide, "with", Field::Sel),
     (Kind::Stat, "label", Field::Text),
@@ -165,7 +150,7 @@ const FIELDS: [(Kind, &str, Field); 119] = [
     (
         Kind::Rule,
         "do",
-        named(Kind::Action, true, Hint::Field, "act"),
+        Field::Named(Kind::Action, true, Hint::Field, "act"),
     ),
     (Kind::Trigger, "becomes", Field::Cond),
     (Kind::Trigger, "each", Field::Sel),
@@ -181,38 +166,42 @@ const FIELDS: [(Kind, &str, Field); 119] = [
     (Kind::Action, "item", Field::Sel),
     (Kind::Action, "with", Field::Sel),
     (Kind::Action, "text", Field::Text),
-    (Kind::States, "states", keyed(Kind::State, true)),
+    (Kind::States, "states", Field::Keyed(Kind::State, true)),
     (
         Kind::States,
         "transitions",
-        named(Kind::Transition, true, Hint::FromTo, ""),
+        Field::Named(Kind::Transition, true, Hint::FromTo, ""),
     ),
     (
         Kind::State,
         "behaviours",
-        named(Kind::Behaviour, true, Hint::Field, "use"),
+        Field::Named(Kind::Behaviour, true, Hint::Field, "use"),
     ),
     (Kind::Transition, "if", Field::Cond),
     (Kind::Behaviour, "target", Field::Sel),
     (Kind::Behaviour, "from", Field::Sel),
     (Kind::Behaviour, "prefer", Field::Sel),
     (Kind::Behaviour, "among", Field::Sel),
-    (Kind::Schedule, "rows", named(Kind::Row, true, Hint::At, "")),
+    (
+        Kind::Schedule,
+        "rows",
+        Field::Named(Kind::Row, true, Hint::At, ""),
+    ),
     (Kind::Row, "spawn", Field::Record(Kind::Spawn)),
     (
         Kind::Row,
         "stats",
-        named(Kind::Plain, false, Hint::Field, "stat"),
+        Field::Named(Kind::Plain, false, Hint::Field, "stat"),
     ),
     (
         Kind::Spawn,
         "bag",
-        named(Kind::Bag, true, Hint::Field, "make"),
+        Field::Named(Kind::Bag, true, Hint::Field, "make"),
     ),
     (
         Kind::Spawn,
         "make",
-        named(Kind::Plain, true, Hint::Field, "make"),
+        Field::Named(Kind::Plain, true, Hint::Field, "make"),
     ),
     (Kind::Spawn, "where", Field::Record(Kind::Where)),
     (Kind::Bag, "count", Field::Range),
@@ -220,44 +209,44 @@ const FIELDS: [(Kind, &str, Field); 119] = [
     (
         Kind::Bag,
         "stats",
-        named(Kind::Plain, false, Hint::Field, "stat"),
+        Field::Named(Kind::Plain, false, Hint::Field, "stat"),
     ),
     (Kind::Bag, "where", Field::Record(Kind::Where)),
     (Kind::Where, "from", Field::Sel),
     (
         Kind::Spawner,
         "make",
-        named(Kind::Plain, true, Hint::Field, "make"),
+        Field::Named(Kind::Plain, true, Hint::Field, "make"),
     ),
-    (Kind::Spawner, "placed", keyed(Kind::Plain, false)),
+    (Kind::Spawner, "placed", Field::Keyed(Kind::Plain, false)),
     (Kind::Spawner, "where", Field::Record(Kind::Where)),
     (Kind::Spawner, "owner", Field::Sel),
     (Kind::Slots, "accepts", Field::Values),
     (
         Kind::Slots,
         "start",
-        named(Kind::Plain, true, Hint::Field, "make"),
+        Field::Named(Kind::Plain, true, Hint::Field, "make"),
     ),
     (
         Kind::Slots,
         "combine",
-        named(Kind::Combine, true, Hint::Pair, ""),
+        Field::Named(Kind::Combine, true, Hint::Pair, ""),
     ),
     (Kind::Combine, "a", Field::Sel),
     (Kind::Combine, "b", Field::Sel),
     (Kind::Graph, "travellers", Field::Sel),
-    (Kind::Graph, "nodes", keyed(Kind::Node, true)),
+    (Kind::Graph, "nodes", Field::Keyed(Kind::Node, true)),
     (
         Kind::Graph,
         "edges",
-        named(Kind::Edge, true, Hint::FromTo, ""),
+        Field::Named(Kind::Edge, true, Hint::FromTo, ""),
     ),
     (Kind::Node, "text", Field::Text),
     (Kind::Edge, "on", Field::Record(Kind::Trigger)),
     (Kind::Edge, "if", Field::Cond),
     (Kind::Edge, "text", Field::Text),
-    (Kind::Control, "options", keyed(Kind::Choice, true)),
-    (Kind::Control, "palette", keyed(Kind::Choice, true)),
+    (Kind::Control, "options", Field::Keyed(Kind::Choice, true)),
+    (Kind::Control, "palette", Field::Keyed(Kind::Choice, true)),
     (Kind::Control, "refuse", Field::List(Kind::Refusal)),
     (Kind::Control, "verbs", Field::Values),
     (Kind::Control, "open", Field::Cond),
@@ -271,17 +260,17 @@ const FIELDS: [(Kind, &str, Field); 119] = [
     (
         Kind::View,
         "hud",
-        named(Kind::Hud, true, Hint::WidgetStat, ""),
+        Field::Named(Kind::Hud, true, Hint::WidgetStat, ""),
     ),
     (
         Kind::View,
         "overlays",
-        named(Kind::Overlay, false, Hint::Field, "widget"),
+        Field::Named(Kind::Overlay, false, Hint::Field, "widget"),
     ),
     (
         Kind::View,
         "panels",
-        named(Kind::Panel, true, Hint::Field, "widget"),
+        Field::Named(Kind::Panel, true, Hint::Field, "widget"),
     ),
     (Kind::View, "end", Field::Record(Kind::End)),
     (Kind::Camera, "follow", Field::Sel),
@@ -398,12 +387,10 @@ fn record(value: &mut Value, kind: Kind, owner: &str, texts: &mut Texts) {
 
 fn apply(value: &mut Value, shape: Field, owner: &str, key: &str, texts: &mut Texts) {
     match shape {
-        Field::Keyed {
-            kind,
-            ranked,
-            hint,
-            from,
-        } => collection(value, kind, ranked, hint, from, texts),
+        Field::Keyed(kind, ranked) => collection(value, kind, ranked, Hint::Model, "", texts),
+        Field::Named(kind, ranked, hint, from) => {
+            collection(value, kind, ranked, hint, from, texts);
+        }
         Field::Record(kind) => record(
             value,
             kind,
