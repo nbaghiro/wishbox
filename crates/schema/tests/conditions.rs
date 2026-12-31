@@ -6,8 +6,8 @@
 #[cfg(test)]
 mod conditions {
     use schema::{
-        Condition, ConditionError, Num, Recipe, Selector, Value, canonical_json, parse_condition,
-        parse_json, validate,
+        Condition, ConditionError, Num, Path as RecipePath, Recipe, Segment, Selector, StatRef,
+        ValidationCode, Value, canonical_json, parse_condition, parse_json, validate,
     };
     use std::path::Path;
 
@@ -689,5 +689,338 @@ mod conditions {
             Value::String("count(tag:runner) > 0".to_owned()),
         );
         assert!(accepted(&doc));
+    }
+
+    // rules.md 2.1 and things-and-players.md 4.1: each selector's text and its stored object,
+    // read inside `count(...)` where a selector sits.
+    const SELECTORS: [(&str, &str); 14] = [
+        ("self", r#"{ "sel": "self" }"#),
+        ("owner", r#"{ "sel": "owner" }"#),
+        ("hero", r#"{ "sel": "hero" }"#),
+        (
+            "owner(other)",
+            r#"{ "sel": "owner", "of": { "sel": "other" } }"#,
+        ),
+        ("player:2", r#"{ "sel": "player", "seat": "p2" }"#),
+        ("team:reds", r#"{ "sel": "team", "team": "reds" }"#),
+        ("goose", r#"{ "sel": "thing", "thing": "goose" }"#),
+        ("tag:beetle", r#"{ "sel": "tag", "tag": "beetle" }"#),
+        (
+            "team-of(self)",
+            r#"{ "sel": "team-of", "of": { "sel": "self" } }"#,
+        ),
+        (
+            "members(team-of(self))",
+            r#"{ "sel": "members", "of": { "sel": "team-of", "of": { "sel": "self" } } }"#,
+        ),
+        ("event(with)", r#"{ "sel": "event", "field": "with" }"#),
+        (
+            "nearest(tag:beetle, from: self)",
+            r#"{ "sel": "query", "query": "nearest", "among": { "sel": "tag", "tag": "beetle" },
+                 "from": { "sel": "self" } }"#,
+        ),
+        (
+            "in-radius(self, 3, tag:beetle)",
+            r#"{ "sel": "query", "query": "in-radius", "from": { "sel": "self" }, "r": 3,
+                 "among": { "sel": "tag", "tag": "beetle" } }"#,
+        ),
+        (
+            "contents(bag, tag: map-piece)",
+            r#"{ "sel": "query", "query": "contents", "slot": "bag", "tag": "map-piece" }"#,
+        ),
+    ];
+
+    #[test]
+    fn every_selector_round_trips_through_text_and_its_stored_object() {
+        for (text, stored) in SELECTORS {
+            let stored = json(stored);
+            let sel = Selector::from_value(&stored).unwrap_or_else(|| panic!("{text} wasn't read"));
+            assert_eq!(
+                canonical_json(&sel.to_value()),
+                canonical_json(&stored),
+                "{text}"
+            );
+            assert_eq!(sel.to_text(), text);
+            let cond = format!("count({text}) > 0");
+            let tree = json(&format!(
+                r#"{{ "cmp": "gt", "l": {{ "agg": "count", "of": {} }}, "r": 0 }}"#,
+                canonical_json(&stored)
+            ));
+            let parsed = parse_condition(&cond).unwrap_or_else(|e| panic!("{cond}: {e:?}"));
+            assert_eq!(
+                canonical_json(&parsed.to_value()),
+                canonical_json(&tree),
+                "{cond}"
+            );
+            assert_eq!(parsed.to_text(), cond);
+            assert_eq!(Condition::from_value(&tree), Ok(parsed));
+        }
+    }
+
+    #[test]
+    fn a_stored_selector_carries_only_its_own_fields() {
+        for bad in [
+            r#"{ "sel": "player" }"#,
+            r#"{ "sel": "player", "seat": "p2", "team": "reds" }"#,
+            r#"{ "sel": "team", "seat": "p2" }"#,
+            r#"{ "sel": "event" }"#,
+            r#"{ "sel": "event", "field": "with", "of": { "sel": "self" } }"#,
+            r#"{ "sel": "query", "query": "nearest", "from": { "sel": "self" } }"#,
+            r#"{ "sel": "query", "query": "contents" }"#,
+            r#"{ "sel": "query", "query": "nearest", "among": { "sel": "self" },
+                 "from": { "sel": "self" }, "r": 3 }"#,
+            r#"{ "sel": "self", "of": { "sel": "other" } }"#,
+            r#"{ "sel": "beetle" }"#,
+        ] {
+            assert!(Selector::from_value(&json(bad)).is_none(), "{bad} was read");
+        }
+    }
+
+    // Conditions whose printed form is the text as written: literals, event matches, event
+    // fields, queries, atoms with optional parameters by name, and arithmetic with and without
+    // the parentheses that keep a nested tree.
+    const CANONICAL: [&str; 22] = [
+        "true",
+        "false",
+        "event(option) == b",
+        "event(option) != b",
+        "event(option) == code(1, 2, 3, 4)",
+        "!(spare > 0)",
+        "!(spare > 0 && clock > 0)",
+        "distance(self, goose) < 3",
+        "path-length(self, nearest(tag:beetle, from: self)) <= 4",
+        "count(in-radius(self, 3, tag:beetle)) > 0",
+        "count(contents(bag, tag: map-piece)) >= 3",
+        "in-slot(bag, of: self, tag: map-piece)",
+        "chance(0.5)",
+        "spare + 1 + 2 > 0",
+        "(spare + 1) + 2 > 0",
+        "spare * 2 + 1 > 0",
+        "(spare + 1) * 2 > 0",
+        "(spare * 2) * 3 > 0",
+        "spare * 2 * 3 > 0",
+        "(spare - 1) - 2 > 0",
+        "max(spare + 1, clock) >= 2",
+        "min(spare * 2, clock - 1) >= 2",
+    ];
+
+    #[test]
+    fn every_kind_of_node_prints_in_its_canonical_spelling() {
+        for text in CANONICAL {
+            let parsed = parse_condition(text).unwrap_or_else(|e| panic!("{text}: {e:?}"));
+            assert_eq!(parsed.to_text(), text);
+            assert_eq!(Condition::from_value(&parsed.to_value()), Ok(parsed));
+        }
+        assert_eq!(
+            canonical_json(&parse_condition("spare + 1 + 2 > 0").unwrap().to_value()),
+            canonical_json(&json(
+                r#"{ "cmp": "gt", "l": { "math": "add", "args": [{ "stat": "spare" }, 1, 2] }, "r": 0 }"#
+            ))
+        );
+        assert_eq!(
+            canonical_json(&parse_condition("(spare + 1) + 2 > 0").unwrap().to_value()),
+            canonical_json(&json(
+                r#"{ "cmp": "gt", "l": { "math": "add", "args": [
+                     { "math": "add", "args": [{ "stat": "spare" }, 1] }, 2] }, "r": 0 }"#
+            ))
+        );
+        let trees = [
+            (
+                r#"{ "math": "mul", "args": [{ "math": "mul", "args": [{ "stat": "spare" }, 2] }, 3] }"#,
+                "(spare * 2) * 3",
+            ),
+            (
+                r#"{ "math": "add", "args": [{ "math": "mul", "args": [{ "stat": "spare" }, 2] }, 1] }"#,
+                "spare * 2 + 1",
+            ),
+            (
+                r#"{ "math": "max", "args": [{ "math": "add", "args": [{ "stat": "spare" }, 1] }, 2] }"#,
+                "max(spare + 1, 2)",
+            ),
+            (r#"{ "event": "option" }"#, "event(option)"),
+            (
+                r#"{ "query": "distance", "from": { "sel": "self" },
+                     "to": { "sel": "thing", "thing": "goose" } }"#,
+                "distance(self, goose)",
+            ),
+        ];
+        for (tree, text) in trees {
+            let num = Num::from_value(&json(tree)).unwrap_or_else(|| panic!("{tree}"));
+            assert_eq!(num.to_text(), text);
+            assert_eq!(canonical_json(&num.to_value()), canonical_json(&json(tree)));
+        }
+    }
+
+    #[test]
+    fn a_stat_reference_reads_its_stored_form() {
+        let read = StatRef::from_value(&json(r#"{ "stat": "apples", "of": { "sel": "owner" } }"#));
+        assert_eq!(
+            read.map(|s| s.to_text()),
+            Some("apples of owner".to_owned())
+        );
+        let bare = StatRef::from_value(&json(r#"{ "stat": "apples" }"#));
+        assert_eq!(bare.map(|s| s.to_text()), Some("apples".to_owned()));
+        for bad in [
+            r#"{ "stat": "apples", "of": "owner" }"#,
+            r#"{ "stat": "apples", "tag": "beetle" }"#,
+            r#"{ "of": { "sel": "owner" } }"#,
+        ] {
+            assert!(StatRef::from_value(&json(bad)).is_none(), "{bad} was read");
+        }
+    }
+
+    #[test]
+    fn a_stored_number_tree_keeps_its_arity_and_fields() {
+        for good in [
+            r#"{ "code": [1, 2, 3, 4] }"#,
+            r#"{ "math": "add", "args": [1, 2] }"#,
+            r#"{ "math": "add", "args": [1, 2, 3] }"#,
+        ] {
+            assert!(Num::from_value(&json(good)).is_some(), "{good} wasn't read");
+        }
+        for bad in [
+            r#"{ "code": [] }"#,
+            r#"{ "code": [1], "math": "add" }"#,
+            r#"{ "code": [16.5] }"#,
+            r#"{ "math": "add", "args": [1] }"#,
+            r#"{ "math": "add", "args": [1, 2], "code": [1] }"#,
+            r#"{ "event": "option", "of": { "sel": "self" } }"#,
+            r#"{ "query": "distance", "from": { "sel": "self" } }"#,
+        ] {
+            assert!(Num::from_value(&json(bad)).is_none(), "{bad} was read");
+        }
+        let missing = r#"{ "atom": "in-state", "of": { "sel": "self" }, "machine": "goose-mind" }"#;
+        assert!(
+            Condition::from_value(&json(missing)).is_err(),
+            "an atom without a required parameter was read"
+        );
+        let optional = r#"{ "atom": "slot-is-full", "slot": "bag" }"#;
+        assert!(
+            Condition::from_value(&json(optional)).is_ok(),
+            "an atom without an optional parameter was refused"
+        );
+    }
+
+    #[test]
+    fn only_event_reads_an_event_field() {
+        let tree = parse_condition("count(state) == sneak").unwrap().to_value();
+        assert_eq!(
+            canonical_json(&tree),
+            canonical_json(&json(
+                r#"{ "cmp": "eq", "l": { "agg": "count", "of": { "sel": "thing", "thing": "state" } },
+                     "r": { "stat": "sneak" } }"#
+            ))
+        );
+        assert!(
+            parse_condition("of > 0").is_err(),
+            "\"of\" was read as a name"
+        );
+    }
+
+    #[test]
+    fn a_name_is_at_most_32_characters() {
+        let longest = format!("a{}", "b".repeat(31));
+        assert!(parse_condition(&format!("{longest} > 0")).is_ok());
+        assert!(parse_condition(&format!("{longest}b > 0")).is_err());
+    }
+
+    // Each `!`, comparison, aggregate, count, numeric query and query selector is one level, so
+    // `n` negations over one of these trees is `n` levels plus its own.
+    #[test]
+    fn the_depth_cap_counts_aggregates_counts_and_queries() {
+        let at_cap = format!("{}spare > 0", "!".repeat(11));
+        assert!(
+            parse_condition(&at_cap).is_ok(),
+            "a 12-level condition was refused"
+        );
+        for three_levels in [
+            "max(apples of nearest(tag:beetle, from: self)) >= 2",
+            "count(nearest(tag:beetle, from: self)) > 0",
+            "distance(self, nearest(tag:beetle, from: self)) < 3",
+        ] {
+            let at_cap = format!("{}{three_levels}", "!".repeat(9));
+            let tree = parse_condition(&at_cap).unwrap_or_else(|e| panic!("{at_cap}: {e:?}"));
+            assert!(Condition::from_value(&tree.to_value()).is_ok(), "{at_cap}");
+            let over = format!("{}{three_levels}", "!".repeat(10));
+            assert_eq!(
+                parse_condition(&over),
+                Err(ConditionError::TooDeep),
+                "{over}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_node_cap_counts_inside_quantifiers_and_query_selectors() {
+        let quantified = format!("any(each-player, {})", conjunction(11, 3));
+        assert_eq!(parse_condition(&quantified), Err(ConditionError::TooLarge));
+        // A count over a plain selector is one node, so twelve `count(tag:runner) + 1 > n` and a
+        // `spare > 0` make 64 nodes.
+        let counts = (0..12)
+            .map(|n| format!("count(tag:runner) + 1 > {n}"))
+            .chain(["spare > 0".to_owned()])
+            .collect::<Vec<_>>()
+            .join(" && ");
+        assert!(parse_condition(&counts).is_ok(), "64 nodes were refused");
+        let wide: Vec<String> = (0..70).map(|n| n.to_string()).collect();
+        let in_query = json(&format!(
+            r#"{{ "cmp": "eq", "l": {{ "agg": "count", "of": {{ "sel": "query", "query": "in-radius",
+                 "from": {{ "sel": "self" }}, "r": {{ "math": "max", "args": [{}] }},
+                 "among": {{ "sel": "tag", "tag": "beetle" }} }} }}, "r": 0 }}"#,
+            wide.join(", ")
+        ));
+        assert_eq!(
+            Condition::from_value(&in_query),
+            Err(ConditionError::TooLarge)
+        );
+    }
+
+    fn codes_at_if(cond: &str) -> Vec<ValidationCode> {
+        let mut doc = base();
+        set(
+            &mut doc,
+            &["rules", "#out-of-time", "if"],
+            Value::String(cond.to_owned()),
+        );
+        let recipe = Recipe::from_json(&canonical_json(&doc)).unwrap();
+        let at = RecipePath(vec![
+            Segment::Field("rules".to_owned()),
+            Segment::Id("out-of-time".to_owned()),
+            Segment::Field("if".to_owned()),
+        ]);
+        validate(&recipe).err().map_or(Vec::new(), |errors| {
+            errors
+                .into_iter()
+                .filter(|e| e.path == at)
+                .map(|e| e.code)
+                .collect()
+        })
+    }
+
+    // rules.md 2.1: every reference in a condition resolves, those inside a query's parameters
+    // and an atom's parameters included.
+    #[test]
+    fn every_reference_in_a_condition_resolves() {
+        for good in [
+            "count(tag:runner) > 0",
+            "count(in-radius(self, 2, tag:runner)) > 0",
+            "chance(0.5)",
+        ] {
+            assert_eq!(codes_at_if(good), [], "{good}");
+        }
+        for dangling in [
+            "count(tag:beetle) > 0",
+            "count(in-radius(self, 2, tag:beetle)) > 0",
+            "count(in-radius(self, missing, tag:runner)) > 0",
+            "count(members(team-of(nearest(tag:beetle, from: self)))) > 0",
+            "chance(missing)",
+            "any(each-player, missing > 0)",
+        ] {
+            assert_eq!(
+                codes_at_if(dangling),
+                [ValidationCode::DanglingRef],
+                "{dangling}"
+            );
+        }
     }
 }

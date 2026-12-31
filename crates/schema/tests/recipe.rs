@@ -1236,4 +1236,130 @@ mod recipe {
             json(r#"{ "sel": "viewer" }"#);
         assert!(!accepted(&doc));
     }
+
+    fn errors(value: &Value) -> Vec<(Vec<Segment>, ValidationCode)> {
+        let recipe = Recipe::from_json(&canonical_json(value)).unwrap();
+        validate(&recipe).err().map_or(Vec::new(), |errors| {
+            errors.into_iter().map(|e| (e.path.0, e.code)).collect()
+        })
+    }
+
+    fn path(steps: &[&str]) -> Vec<Segment> {
+        steps
+            .iter()
+            .map(|s| match s.strip_prefix('#') {
+                Some(id) => Segment::Id(id.to_owned()),
+                None => Segment::Field((*s).to_owned()),
+            })
+            .collect()
+    }
+
+    // rules.md 1.1: the error names the element, or the section, that reads `viewer`.
+    #[test]
+    fn a_viewer_outside_the_view_is_named_where_it_is() {
+        let mut doc = skeleton();
+        *at_mut(&mut doc, &["rules", "#out-of-time", "do", "#lose", "who"]) =
+            json(r#"{ "sel": "hero", "of": { "sel": "viewer" } }"#);
+        assert_eq!(
+            errors(&doc),
+            [(
+                path(&["rules", "#out-of-time"]),
+                ValidationCode::OutOfDomain
+            )]
+        );
+        let mut doc = skeleton();
+        *at_mut(&mut doc, &["players", "seats", "#p1", "by"]) = json(r#"{ "sel": "viewer" }"#);
+        let found = errors(&doc);
+        assert!(
+            found.contains(&(path(&["players"]), ValidationCode::OutOfDomain)),
+            "{found:?}"
+        );
+    }
+
+    // kernel-contracts.md 1.1: a tile space's cell is a size in units, so it's positive and
+    // inside the level.
+    #[test]
+    fn a_tile_cell_is_a_positive_size_inside_the_level() {
+        for (cell, ok) in [("2", true), ("0", false), ("-2", false), ("5000", false)] {
+            let mut doc = skeleton();
+            *at_mut(&mut doc, &["spaces", "#meadow", "kind"]) = json("\"tiles\"");
+            *at_mut(&mut doc, &["spaces", "#meadow", "cell"]) = json(cell);
+            let want: Vec<(Vec<Segment>, ValidationCode)> = if ok {
+                Vec::new()
+            } else {
+                vec![(
+                    path(&["spaces", "#meadow", "cell"]),
+                    ValidationCode::OutOfDomain,
+                )]
+            };
+            assert_eq!(errors(&doc), want, "cell {cell}");
+        }
+    }
+
+    // slots-and-graphs.md 2: every Slots block has a capacity; only an override may leave it out.
+    #[test]
+    fn a_slots_block_needs_a_capacity() {
+        let mut doc = with_slots_and_graph();
+        assert_eq!(errors(&doc), []);
+        remove_field(&mut doc, &["slots", "#pouch"], "capacity");
+        assert_eq!(
+            errors(&doc),
+            [(
+                path(&["slots", "#pouch", "capacity"]),
+                ValidationCode::MissingField
+            )]
+        );
+    }
+
+    // things-and-players.md 5.3: an asymmetric game lists one seat on each per-seat template.
+    #[test]
+    fn a_template_may_list_its_seats() {
+        let mut doc = skeleton();
+        *at_mut(&mut doc, &["things", "#runner", "seats"]) = json(r#"["p1"]"#);
+        assert_eq!(errors(&doc), []);
+        *at_mut(&mut doc, &["things", "#runner", "seats"]) = json(r#"["p1", "p1"]"#);
+        assert_eq!(
+            errors(&doc),
+            [(
+                path(&["things", "#runner", "seats"]),
+                ValidationCode::OutOfDomain
+            )]
+        );
+    }
+
+    // rules.md 2.1: `by`, set-stat's `to` and spawn's `count` take a `Num` written as text, and
+    // move-stat's `by` also takes "all".
+    #[test]
+    fn numeric_action_parameters_are_stored_as_trees() {
+        let mut doc = skeleton();
+        push(
+            &mut doc,
+            &["rules"],
+            r#"{ "id": "tick", "rank": "m", "when": { "event": "stat-changed", "stat": "spare" },
+                 "do": [
+                     { "id": "move", "rank": "h", "act": "move-stat", "from": "spare", "to": "clock",
+                       "by": "all" },
+                     { "id": "reset", "rank": "m", "act": "set-stat", "stat": "clock",
+                       "to": "spare + 1" },
+                     { "id": "more", "rank": "q", "act": "spawn", "make": "runner", "count": "spare",
+                       "at": "self" },
+                     { "id": "less", "rank": "t", "act": "change-stat", "stat": "clock",
+                       "by": "-1 * spare" }
+                 ] }"#,
+        );
+        let doc = stored(&canonical_json(&doc));
+        let act = |id: &str| at(&doc, &["rules", "#tick", "do", id]);
+        assert_eq!(get(act("#move"), "by").as_str(), Some("all"));
+        same(get(act("#move"), "from"), r#"{ "stat": "spare" }"#);
+        same(get(act("#move"), "to"), r#"{ "stat": "clock" }"#);
+        same(
+            get(act("#reset"), "to"),
+            r#"{ "math": "add", "args": [{ "stat": "spare" }, 1] }"#,
+        );
+        same(get(act("#more"), "count"), r#"{ "stat": "spare" }"#);
+        same(
+            get(act("#less"), "by"),
+            r#"{ "math": "mul", "args": [-1, { "stat": "spare" }] }"#,
+        );
+    }
 }
