@@ -598,6 +598,76 @@ mod recipe {
         assert!(transitions.iter().all(|id| is_id(id)));
     }
 
+    // things-and-players.md 7.2 and kernel-contracts.md 2.5: a `collide` entry takes the id its
+    // `with` selector names, and its `with` is stored as a selector object.
+    #[test]
+    fn collide_entries_are_named_by_their_with_selector() {
+        let mut doc = skeleton();
+        *at_mut(&mut doc, &["things", "#runner", "body", "collide"]) = json(
+            r#"[ { "with": "tag:pillow", "response": "block" },
+                 { "with": { "sel": "thing", "thing": "goose" }, "response": "block" } ]"#,
+        );
+        let doc = stored(&canonical_json(&doc));
+        let collide = at(&doc, &["things", "#runner", "body", "collide"]);
+        assert_eq!(ids(collide), ["goose", "pillow"]);
+        same(
+            at(collide, &["#pillow", "with"]),
+            r#"{ "sel": "tag", "tag": "pillow" }"#,
+        );
+        same(
+            at(collide, &["#goose", "with"]),
+            r#"{ "sel": "thing", "thing": "goose" }"#,
+        );
+    }
+
+    // things-and-players.md 7.2: a HUD entry is `<widget>-<stat>` whether its stat is written as
+    // a name or as a stored reference, and a bare stat name is stored as a reference.
+    #[test]
+    fn hud_ids_come_from_the_widget_and_the_stat() {
+        let mut doc = skeleton();
+        *at_mut(&mut doc, &["view", "hud"]) = json(
+            r#"[ { "widget": "counter", "stat": "spare" },
+                 { "widget": "timer", "stat": { "stat": "clock", "of": "game" } } ]"#,
+        );
+        let doc = stored(&canonical_json(&doc));
+        let hud = at(&doc, &["view", "hud"]);
+        assert_eq!(ids(hud), ["counter-spare", "timer-clock"]);
+        same(
+            at(hud, &["#counter-spare", "stat"]),
+            r#"{ "stat": "spare" }"#,
+        );
+        same(
+            at(hud, &["#timer-clock", "stat"]),
+            r#"{ "stat": "clock", "of": { "sel": "game" } }"#,
+        );
+    }
+
+    // A draft with no text table gets one for the literal text it writes.
+    #[test]
+    fn literal_text_starts_a_text_table_when_there_is_none() {
+        let mut doc = skeleton();
+        remove_field(&mut doc, &[], "text");
+        *at_mut(&mut doc, &["meta", "title"]) = json("\"Rename base\"");
+        *at_mut(&mut doc, &["stats", "#clock", "label"]) = json("\"Clock\"");
+        *at_mut(&mut doc, &["stats", "#spare", "label"]) = json("\"Spare apples\"");
+        let doc = stored(&canonical_json(&doc));
+        assert_eq!(
+            at(&doc, &["stats", "#spare", "label"]).as_str(),
+            Some("spare-label")
+        );
+        assert_eq!(
+            at(&doc, &["text", "#clock-label", "text"]).as_str(),
+            Some("Clock")
+        );
+        assert_eq!(
+            at(&doc, &["text", "#spare-label", "text"]).as_str(),
+            Some("Spare apples")
+        );
+        let table = ids(get(&doc, "text"));
+        assert_eq!(table.len(), 3, "{table:?}");
+        assert!(table.is_sorted(), "{table:?}");
+    }
+
     #[test]
     fn model_written_ids_are_required() {
         let base = with_slots_and_graph();
