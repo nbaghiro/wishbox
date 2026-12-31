@@ -46,6 +46,15 @@ function familyId() {
         .references(() => families.id, { onDelete: "cascade" });
 }
 
+// A row's child belongs to the family the row names for it.
+function ownChild(name: string, child: AnyPgColumn, family: AnyPgColumn) {
+    return foreignKey({
+        name,
+        columns: [child, family],
+        foreignColumns: [children.id, children.familyId],
+    }).onDelete("cascade");
+}
+
 // The one policy of a family table: rows of the family app.family names, read and written.
 function singleFamily(table: string) {
     return pgPolicy(`${table}_family`, {
@@ -110,7 +119,11 @@ export const games = pgTable(
         shareState: text("share_state").notNull().default("private"),
         remixOf: uuid("remix_of"),
     },
-    (t) => [index("games_family").on(t.familyId), singleFamily("games")],
+    (t) => [
+        ownChild("games_child_id_family_id_fk", t.childId, t.familyId),
+        index("games_family").on(t.familyId),
+        singleFamily("games"),
+    ],
 );
 
 export const versions = pgTable(
@@ -208,6 +221,7 @@ export const turns = pgTable(
         createdAt: created("created_at"),
     },
     (t) => [
+        ownChild("turns_child_id_family_id_fk", t.childId, t.familyId),
         unique("turns_child_id_request_id_key").on(t.childId, t.requestId),
         index("turns_child_created").on(t.childId, t.createdAt),
         index("turns_game_created").on(t.gameId, t.createdAt),
@@ -244,7 +258,9 @@ export const shares = pgTable(
         expiresAt: stamp("expires_at"),
         bundleKey: text("bundle_key"),
         kid: text("kid"),
-        friendshipId: uuid("friendship_id").references((): AnyPgColumn => friendships.id),
+        friendshipId: uuid("friendship_id").references((): AnyPgColumn => friendships.id, {
+            onDelete: "cascade",
+        }),
     },
     (t) => [index("shares_state_expires").on(t.state, t.expiresAt), singleFamily("shares")],
 );
@@ -366,7 +382,10 @@ export const friendInvites = pgTable(
             .default(sql`now() + interval '72 hours'`),
         usedAt: stamp("used_at"),
     },
-    () => [singleFamily("friend_invites")],
+    (t) => [
+        ownChild("friend_invites_child_id_family_id_fk", t.childId, t.familyId),
+        singleFamily("friend_invites"),
+    ],
 );
 
 const eitherFamily = sql`family_a = ${currentFamily} or family_b = ${currentFamily}`;
@@ -404,6 +423,7 @@ export const friendships = pgTable(
             "friendships_check",
             sql`(${t.state} = 'ended') = (${t.endedAt} is not null and ${t.endedReason} is not null)`,
         ),
+        check("friendships_ordered", sql`${t.childA} < ${t.childB}`),
         check(
             "friendships_approved",
             sql`${t.state} <> 'active' or (${t.approvedAAt} is not null and ${t.approvedBAt} is not null)`,
@@ -459,7 +479,11 @@ export const blocks = pgTable(
         by: uuid("by"),
         at: created("at"),
     },
-    (t) => [primaryKey({ columns: [t.childId, t.blockedChildId] }), singleFamily("blocks")],
+    (t) => [
+        primaryKey({ columns: [t.childId, t.blockedChildId] }),
+        ownChild("blocks_child_id_family_id_fk", t.childId, t.familyId),
+        singleFamily("blocks"),
+    ],
 );
 
 // seated_sessions and seat_allowed (migration 0001) run as the schema's owner, so the policies on
@@ -473,9 +497,9 @@ export const sessions = pgTable(
     {
         id: uuid("id").primaryKey().defaultRandom(),
         roomId: uuid("room_id").notNull().defaultRandom(),
-        gameVersionId: uuid("game_version_id")
-            .notNull()
-            .references(() => versions.id),
+        gameVersionId: uuid("game_version_id").references(() => versions.id, {
+            onDelete: "set null",
+        }),
         engineBuild: text("engine_build").notNull().default(""),
         inputDelaySteps: integer("input_delay_steps").notNull().default(0),
         confirmDeadlineSteps: integer("confirm_deadline_steps").notNull().default(0),
@@ -512,7 +536,9 @@ export const sessionSeats = pgTable(
         childId: uuid("child_id")
             .notNull()
             .references(() => children.id, { onDelete: "cascade" }),
-        friendshipId: uuid("friendship_id").references(() => friendships.id),
+        friendshipId: uuid("friendship_id").references(() => friendships.id, {
+            onDelete: "set null",
+        }),
         result: jsonb("result"),
     },
     (t) => [
@@ -568,7 +594,7 @@ export const friendReports = pgTable(
         subjectChild: uuid("subject_child")
             .notNull()
             .references(() => children.id, { onDelete: "cascade" }),
-        sessionId: uuid("session_id").references(() => sessions.id),
+        sessionId: uuid("session_id").references(() => sessions.id, { onDelete: "set null" }),
         reason: reportReason("reason").notNull(),
         guardianNoteEnc: bytea("guardian_note_enc"),
         state: text("state").notNull().default("open"),
@@ -578,6 +604,8 @@ export const friendReports = pgTable(
         closedAt: stamp("closed_at"),
     },
     (t) => [
+        ownChild("friend_reports_reporter_fk", t.reporterChild, t.reporterFamily),
+        ownChild("friend_reports_subject_fk", t.subjectChild, t.subjectFamily),
         index("friend_reports_state_created").on(t.state, t.createdAt),
         pgPolicy("friend_reports_reporter", {
             as: "permissive",

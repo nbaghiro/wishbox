@@ -29,6 +29,20 @@
             "when": 1798637014857,
             "tag": "0003_family_role",
             "breakpoints": true
+        },
+        {
+            "idx": 4,
+            "version": "7",
+            "when": 1798738295946,
+            "tag": "0004_own_children",
+            "breakpoints": true
+        },
+        {
+            "idx": 5,
+            "version": "7",
+            "when": 1798738300621,
+            "tag": "0005_host_friends",
+            "breakpoints": true
         }
     ]
 }

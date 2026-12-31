@@ -876,6 +876,159 @@ describe("with three families seeded", () => {
             expect(outcome).toEqual({ ok: true, rows: [{ seat: 0 }] });
         });
 
+        // live-play.md 3.2 and 4.2: every pair of seats in a room is one family or an active
+        // friendship, so c, a friend of b but not of a, can't join the session a hosts with b and
+        // read a's child and game through it.
+        it("a friend of a friend can't seat itself in a session", async () => {
+            const ab = sessionOf("a", "b");
+            const bc = sessionOf("b", "c");
+            const viaB = only("friendships", "b")["id"];
+            // No returning clause: its read check would refuse the row on its own.
+            const seat = (target: string, session: unknown, n: number): [string, unknown[]] => [
+                `insert into ${target} (session_id, seat, child_id, friendship_id)
+                 values ($1, $2, $3, $4)`,
+                [session, n, only("children", "c")["id"], viaB],
+            ];
+            const direct = await inFamily("c", async (query) => {
+                await query(...seat("session_seats", bc, 8));
+                return query("select seat from session_seats where session_id = $1 and seat = 8", [
+                    bc,
+                ]);
+            });
+            expect(direct, "c joining the session b hosts").toEqual({
+                ok: true,
+                rows: [{ seat: 8 }],
+            });
+            for (const target of ["session_seats", "public.session_seats"]) {
+                const seen = await inFamily("c", async (query) => {
+                    expectRefused(
+                        await query(...seat(target, ab, 7)),
+                        `insert into ${target} as c`,
+                    );
+                    return [
+                        await query("select id from sessions"),
+                        await query("select child_id from session_seats where session_id = $1", [
+                            ab,
+                        ]),
+                    ];
+                });
+                expect(seen, `what c reads after inserting into ${target}`).toEqual([
+                    { ok: true, rows: [{ id: bc }] },
+                    { ok: true, rows: [] },
+                ]);
+            }
+        });
+
+        // A family's rows name only its own children: each child column with the family column
+        // beside it refers to the pair, so naming another family's child fails its foreign key.
+        it("a family can't write a row naming another family's child", async () => {
+            const child = (f: Family): unknown => only("children", f)["id"];
+            const game = only("games", "a")["id"];
+            const writes: [string, (x: unknown) => [string, unknown[]]][] = [
+                [
+                    "games.child_id",
+                    (x) => [
+                        "insert into games (family_id, child_id) values ($1, $2)",
+                        [families.a, x],
+                    ],
+                ],
+                [
+                    "turns.child_id",
+                    (x) => [
+                        `insert into turns (family_id, child_id, game_id, request_id)
+                         values ($1, $2, $3, $4)`,
+                        [families.a, x, game, randomUUID()],
+                    ],
+                ],
+                [
+                    "blocks.child_id",
+                    (x) => [
+                        `insert into blocks (family_id, child_id, blocked_child_id)
+                         values ($1, $2, $3)`,
+                        [families.a, x, child("d")],
+                    ],
+                ],
+                [
+                    "friend_invites.child_id",
+                    (x) => [
+                        `insert into friend_invites (family_id, child_id, code_hash)
+                         values ($1, $2, $3)`,
+                        [families.a, x, randomUUID()],
+                    ],
+                ],
+                [
+                    "friend_reports.reporter_child",
+                    (x) => [
+                        `insert into friend_reports
+                           (reporter_family, reporter_child, subject_family, subject_child, reason)
+                         values ($1, $2, $3, $4, 'unkind')`,
+                        [families.a, x, families.c, child("c")],
+                    ],
+                ],
+            ];
+            await inFamily("a", async (query) => {
+                for (const [what, write] of writes) {
+                    const [mine, mineParams] = write(child("a"));
+                    expect(await query(mine, mineParams), `${what} naming a's child`).toEqual({
+                        ok: true,
+                        rows: [],
+                    });
+                    const [theirs, theirsParams] = write(child("b"));
+                    expect(await query(theirs, theirsParams), `${what} naming b's child`).toEqual({
+                        ok: false,
+                        code: "23503",
+                    });
+                }
+                const report = `insert into friend_reports
+                                  (reporter_family, reporter_child, subject_family, subject_child, reason)
+                                values ($1, $2, $3, $4, 'unkind')`;
+                expect(
+                    await query(report, [families.a, child("a"), families.b, child("c")]),
+                    "friend_reports.subject_child naming c's child as b's",
+                ).toEqual({ ok: false, code: "23503" });
+            });
+        });
+
+        // live-play.md 3.2: one row per pair of children, a < b by id.
+        it("a friendship names its pair once, the lower child id first", async () => {
+            const child = (f: Family): string => String(only("children", f)["id"]);
+            const insert = async (x: Family, y: Family): Promise<Outcome> => {
+                await owner.query("begin");
+                try {
+                    await owner.query(
+                        `insert into friendships (child_a, family_a, child_b, family_b)
+                         values ($1, $2, $3, $4)`,
+                        [child(x), families[x], child(y), families[y]],
+                    );
+                    return { ok: true, rows: [] };
+                } catch (error) {
+                    const code: unknown =
+                        error instanceof Error && "code" in error ? error.code : "";
+                    return { ok: false, code: String(code) };
+                } finally {
+                    await owner.query("rollback");
+                }
+            };
+            const [low, high] =
+                child("a") < child("d") ? (["a", "d"] as const) : (["d", "a"] as const);
+            expect(await insert(low, high), "a new pair, lower id first").toEqual({
+                ok: true,
+                rows: [],
+            });
+            expect(await insert(high, low), "a new pair, higher id first").toEqual({
+                ok: false,
+                code: "23514",
+            });
+            expect(await insert("a", "a"), "a child with itself").toEqual({
+                ok: false,
+                code: "23514",
+            });
+            const [first, second] =
+                child("a") < child("b") ? (["a", "b"] as const) : (["b", "a"] as const);
+            const reversed = await insert(second, first);
+            expect(reversed.ok, "an open pair again, reversed").toBe(false);
+        });
+
         it("a schema-qualified read of session_seats never shows another family's id", async () => {
             for (const family of ["a", "b", "c"] as const) {
                 for (const text of [
