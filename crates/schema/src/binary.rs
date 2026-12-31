@@ -105,15 +105,9 @@ pub struct BinaryRecipe {
 }
 
 /// The sections whose blocks this build can't compile yet; a recipe that uses them is refused.
-const LATER: [&str; 7] = [
-    "states",
-    "schedules",
-    "spawners",
-    "slots",
-    "graphs",
-    "modules",
-    "events",
-];
+/// Slots blocks and graphs compile to no records until the simulation runs them
+/// (slots-and-graphs.md 11), so a recipe holding them loads without them.
+const LATER: [&str; 5] = ["states", "schedules", "spawners", "modules", "events"];
 
 fn number(v: Option<&Value>, default: f64) -> f64 {
     v.and_then(Value::as_f64).unwrap_or(default)
@@ -260,10 +254,10 @@ fn compile_templates(
             .position(|a| Some(a.id.as_str()) == anchor_id);
         let r = number(body.and_then(|b| b.get("r")), 0.5);
         templates.push(BinaryTemplate {
-            count: match count(thing) {
-                Some(Count::PerSeat) => BinaryCount::PerSeat,
-                Some(Count::Fixed(n)) => BinaryCount::Fixed(n),
-                None => BinaryCount::Fixed(1),
+            count: match (thing.get("count"), count(thing)) {
+                (_, Some(Count::PerSeat)) => BinaryCount::PerSeat,
+                (Some(_), Some(Count::Fixed(n))) => BinaryCount::Fixed(n),
+                _ => BinaryCount::Fixed(0),
             },
             mode,
             space,
@@ -403,7 +397,7 @@ impl Reader<'_> {
             let half = [self.float()?, self.float()?, self.float()?];
             let speed = self.float()?;
             let count = match (kind, fixed) {
-                (0, 1..) => BinaryCount::Fixed(fixed),
+                (0, _) => BinaryCount::Fixed(fixed),
                 (1, 0) => BinaryCount::PerSeat,
                 _ => return Err(self.bad()),
             };

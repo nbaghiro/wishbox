@@ -42,8 +42,15 @@ impl CmpOp {
         }
     }
 
-    fn from_text(text: &str) -> Option<CmpOp> {
-        CMP_OPS.into_iter().find(|op| op.text() == text)
+    fn stored(self) -> &'static str {
+        match self {
+            CmpOp::Lt => "lt",
+            CmpOp::Le => "le",
+            CmpOp::Eq => "eq",
+            CmpOp::Ne => "ne",
+            CmpOp::Ge => "ge",
+            CmpOp::Gt => "gt",
+        }
     }
 }
 
@@ -72,6 +79,16 @@ impl MathOp {
             MathOp::Add => "+",
             MathOp::Sub => "-",
             MathOp::Mul => "*",
+            MathOp::Min => "min",
+            MathOp::Max => "max",
+        }
+    }
+
+    fn stored(self) -> &'static str {
+        match self {
+            MathOp::Add => "add",
+            MathOp::Sub => "sub",
+            MathOp::Mul => "mul",
             MathOp::Min => "min",
             MathOp::Max => "max",
         }
@@ -494,7 +511,7 @@ impl Condition {
         match self {
             Condition::Literal(b) => Value::Bool(*b),
             Condition::Compare { op, l, r } => object(vec![
-                ("cmp", text(op.text())),
+                ("cmp", text(op.stored())),
                 ("l", l.to_value()),
                 ("r", r.to_value()),
             ]),
@@ -620,7 +637,7 @@ impl Num {
             }
             Num::Query { query, params } => with_params("query", query, params),
             Num::Math { op, args } => object(vec![
-                ("math", text(op.text())),
+                ("math", text(op.stored())),
                 (
                     "args",
                     Value::Array(args.iter().map(Num::to_value).collect()),
@@ -964,7 +981,7 @@ fn read_cond(value: &Value) -> Option<Condition> {
         return keys_are(value, &["cmp", "l", "r"])
             .then(|| {
                 Some(Condition::Compare {
-                    op: CmpOp::from_text(op)?,
+                    op: CMP_OPS.into_iter().find(|o| o.stored() == op)?,
                     l: read_num(value.get("l")?)?,
                     r: read_num(value.get("r")?)?,
                 })
@@ -1040,7 +1057,7 @@ fn read_num(value: &Value) -> Option<Num> {
         return (keys_are(value, &["code"]) && !symbols.is_empty()).then_some(Num::Code(symbols));
     }
     if let Some(op) = string_at(value, "math") {
-        let op = MATH_OPS.into_iter().find(|o| o.text() == op)?;
+        let op = MATH_OPS.into_iter().find(|o| o.stored() == op)?;
         let args: Vec<Num> = value
             .get("args")?
             .as_array()?
