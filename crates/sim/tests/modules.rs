@@ -30,7 +30,7 @@ mod modules {
                 "\"look\": { \"shape\": \"box\" }\n        },\n        {
             \"id\": \"crate\",
             \"rank\": \"a1\",
-            \"count\": 1,
+            \"count\": \"one\",
             \"start\": { \"anchor\": \"seat-starts\" },
             \"tags\": [\"crate\"],
             \"body\": { \"mode\": \"free2d\", \"r\": 0.5, \"speed\": 4 },

@@ -45,18 +45,25 @@ mod surface {
         if crates > 0 {
             let hero = "\"look\": { \"shape\": \"box\" }\n        }\n    ],";
             assert!(json.contains(hero));
-            let crate_thing = "\"look\": { \"shape\": \"box\" }\n        },\n        {
-            \"id\": \"crate\",
-            \"rank\": \"a1\",
-            \"count\": CRATES,
+            // A "one" template is one instance (things-and-players.md 2.1), so each crate is
+            // its own template.
+            let mut crate_things = String::new();
+            for n in 1..=crates {
+                crate_things += &",
+        {
+            \"id\": \"crate-N\",
+            \"rank\": \"aN\",
+            \"count\": \"one\",
             \"start\": { \"anchor\": \"seat-starts\" },
             \"tags\": [\"crate\"],
             \"body\": { \"mode\": \"free2d\", \"r\": 0.5, \"speed\": 4 },
             \"look\": { \"shape\": \"box\" }
-        }
-    ],"
-            .replace("CRATES", &crates.to_string());
-            json = json.replace(hero, &crate_thing);
+        }"
+                .replace('N', &n.to_string());
+            }
+            let with_crates =
+                format!("\"look\": {{ \"shape\": \"box\" }}\n        }}{crate_things}\n    ],");
+            json = json.replace(hero, &with_crates);
         }
         let recipe = schema::Recipe::from_json(&json).unwrap();
         let mut g = Game::load(&schema::to_binary(&recipe).unwrap(), seed).unwrap();
