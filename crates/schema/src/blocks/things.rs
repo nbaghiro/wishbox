@@ -3,7 +3,7 @@
 use crate::atoms::{ModeId, ShapeKind};
 use crate::index::RecipeIndex;
 use crate::ops::Segment;
-use crate::recipe::{Findings, Recipe, ValidationCode, Value, field, keyed, order};
+use crate::recipe::{Findings, Recipe, ValidationCode, Value, field, keyed};
 use crate::refs::RefKind;
 use crate::registry::{RegistryKind, registry};
 
@@ -35,18 +35,14 @@ pub fn count(thing: &Value) -> Option<Count> {
 
 /// The tags the recipe's templates declare, which `Ref<"tag">` fields may name.
 pub(crate) fn declared_tags(recipe: &Recipe) -> Vec<&str> {
-    let mut written = Vec::new();
+    let mut tags = Vec::new();
     for thing in recipe.section("things") {
         for tag in thing.get("tags").and_then(Value::as_array).unwrap_or(&[]) {
-            if let Some(tag) = tag.as_str() {
-                written.push(tag);
+            if let Some(tag) = tag.as_str()
+                && !tags.contains(&tag)
+            {
+                tags.push(tag);
             }
-        }
-    }
-    let mut tags: Vec<&str> = Vec::with_capacity(written.len());
-    for at in order(written.len(), &|a, b| written[a] > written[b]) {
-        if tags.last() != Some(&written[at]) {
-            tags.push(written[at]);
         }
     }
     tags
