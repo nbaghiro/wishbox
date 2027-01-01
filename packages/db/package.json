@@ -8,7 +8,6 @@
         "migrate": "drizzle-kit migrate",
         "migrations:generate": "drizzle-kit generate",
         "migrations:check": "drizzle-kit check && vitest run --test-timeout=30000",
-        "test": "vitest run --test-timeout=30000",
         "mutate": "stryker run ../../packages/config/stryker.config.js"
     },
     "dependencies": {
