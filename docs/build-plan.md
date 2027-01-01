@@ -17,13 +17,13 @@ Phase 0 with its ADR list and the blocks spike, the units, the calendar, the tes
 `budgets.toml`. Until the Phase 0 ADRs are merged:
 
 - Where a spec and this plan disagree, the spec wins and the row here is a bug to fix (O18).
-- The calendar in section 5.3 is a proposed re-baseline (O21). It replaces the 46-week
-  calendar only once Naib approves ADR 020.
+- The calendar in section 5.3 is the re-baseline Naib approved on 2026-12-31 (O21, ADR 020). It
+  replaces the 46-week calendar of 2026-12-22.
 - The start gate is split (decided by Naib on 2026-12-25). Phase 0 and the engine lanes start
   once the engine ADRs are merged: 001 to 005, 010, 011 and 019, the naming freeze. Phase 0
   freezes no interface until then. Every other ADR in section 4.2 gates only its own lane,
-  and ADR 020 (the calendar) gates M2 onward; the lane mapping is in section 7.6 (proposed,
-  pending Naib). The ADRs are written outside the workflow, in drafting sessions Naib
+  and ADR 020 (the calendar) gates M2 onward; the lane mapping is in section 7.6 (decided by
+  Naib on 2026-12-31, ADR 020). The ADRs are written outside the workflow, in drafting sessions Naib
   reviews, and the workflow checks which are recorded as merged before it starts a unit.
 
 **Updated 2026-12-25.** Naib's answers to the engine readiness check
@@ -82,7 +82,7 @@ take precedence, and the rows below that they change say so.
 | D1 | The server side is TypeScript: API, turn service and job workers. Review workers run the same `.wasm` the browser runs, in isolated Node worker threads. There is no native build on the verdict path: every verdict, certificate and served result comes only from the pinned wasm. **Amended (Naib, 2026-12-25, console-release.md section 6 item 1):** a native host library of the `engine` crate (a Rust API plus a thin C ABI, with the wasm exports as a shim over the same functions) builds per commit for x86-64 and aarch64 and runs the golden tapes in the determinism matrix (6.7), so native and wasm hashes stay equal from the start. It never produces a verdict | core#1, plan#G3, lumen contradiction 1, console-release.md 6 |
 | D2 | Durable work uses a Postgres job table, not Temporal. | plan#G4, lang contradiction 15 |
 | D3 | Model-written mechanics are a small typed TypeScript subset written against the generated `.d.ts`. We compile it to the engine's own bytecode: fixed-size state, exact fuel, movement only through commands, visible text only through checked keys. There is no QuickJS. Proven in the Phase 0 spike. | plan#G2, lang#3, lang#4, core#2, core#21, core#22, lumen#4, lumen#7 |
-| D4 | Keep the full pilot scope and accept 40 to 50 calendar weeks. The scope widened on 2026-12-24 (D20 to D25 in section 1.4), so the week figure no longer holds. Section 5.3 proposes a re-baseline (about 71 weeks to R0 and about 91 to G4, estimates on a stated throughput assumption), which ADR 020 records under plan-review H12; this row stays as the record of the 2026-12-22 decision until Naib approves it (O21). | plan#G7, plan-review H12 |
+| D4 | Keep the full pilot scope and accept 40 to 50 calendar weeks. The scope widened on 2026-12-24 (D20 to D25 in section 1.4), so the week figure no longer holds. Section 5.3's re-baseline (about 69 weeks to R0 and about 91 to G4, estimates on a stated throughput assumption, with world packs out of R0) replaces the week figure; Naib approved it on 2026-12-31 (O21, ADR 020), and this row stays as the record of the 2026-12-22 scope decision, which stands. | plan#G7, plan-review H12 |
 | D5 | The UI is Solid: product app, admin console and marketing site. | plan#G7 (framework) |
 | D6 | Tests use recorded real model responses (cassettes) on every commit, a live run nightly that re-records, and live calls under a budget for random simulations that need new turns. A deterministic stand-in model is allowed only for fault injection in the simulation harness. | lang#19, plan#G12 |
 | D7 | About seven Rust crates, one longer file per concept. Layout in [monorepo.md](monorepo.md). | core#37, plan section 3 |
@@ -132,14 +132,14 @@ Execution never waits on these. The default is what agents build; a later answer
 | O16 | Local ports | Block 8470 to 8480 (8471 is the explorer): 8470 web, 8472 server, 8473 Postgres, 8474 and 8475 object storage, 8476 and 8477 Mailpit, 8478 fault proxy, 8479 Drizzle Studio, 8480 live (`wrangler dev` for `apps/live`). Confirm with `lsof` before claiming. Each is also named in `local.yaml` at the repo root (wishbox.localhost, api.wishbox.localhost and so on) for the shared local Caddy proxy (decided 2026-12-28) | P0-2 |
 | O17 | Franchise and celebrity requests | Nova makes an original character inspired by the request and says so; franchise and celebrity names never appear in visible text (lang#7) | G0 |
 | O18 | Authority between this plan and the specs | **Proposed (pending Naib):** the specs in `spec/` are authoritative for what they define; where a spec and this plan disagree, the spec wins and the row here is a bug to fix (see the note at the top of this plan). ADR 001 records it | P0-1 |
-| O19 | Review of a game with no goal | **Proposed (pending Naib):** the definition is rules.md section 11's. A recipe is a sandbox when no rule can claim `win` or `lose`. A rule that claims only `end` closes the round (rules.md section 3.1) and doesn't make the recipe a goal game, so a toy that closes after a time limit is a sandbox. A sandbox must set `meta.goal: "none"`, and a recipe with a rule that can claim `win` or `lose` must not. A sandbox gets `Claim::NoGoal` (section 3.6): Lumen derives no goal records from its `end` rules, skips every goal check, and the game is shareable when the look checks, the performance checks and the fuzz tapes pass. A recipe with no `win` or `lose` rule and no `meta.goal: "none"` is a validation error, so a goal the model forgot is still caught. Whether a game whose only outcome is a ranked `end` (`rankBy`, "most apples when time runs out") should count as a goal game is O22 | G0 |
+| O19 | Review of a game with no goal | **Decided (Naib, 2026-12-31, ADR 016):** the definition is rules.md section 11's. A recipe is a sandbox when no rule can claim `win` or `lose`. A rule that claims only `end` closes the round (rules.md section 3.1) and doesn't make the recipe a goal game, so a toy that closes after a time limit is a sandbox. A sandbox must set `meta.goal: "none"`, and a recipe with a rule that can claim `win` or `lose` must not. A sandbox gets `Claim::NoGoal` (section 3.6): Lumen derives no goal records from its `end` rules, skips every goal check, and the game is shareable when the look checks, the performance checks and the fuzz tapes pass. A recipe with no `win` or `lose` rule and no `meta.goal: "none"` is a validation error, so a goal the model forgot is still caught. Whether a game whose only outcome is a ranked `end` (`rankBy`, "most apples when time runs out") should count as a goal game is O22 | G0 |
 | O20 | Open decisions in the specs | Each spec in `spec/` ends with its own list of Proposed (pending Naib) defaults. Agents build against them as they do against the defaults in this table, and Naib settles them in the Phase 0 ADRs. This plan cites them where it relies on one and doesn't repeat the lists | P0-1 |
-| O21 | Calendar and R0 cuts | **Proposed (pending Naib):** the re-baseline in section 5.3, about 71 weeks to R0 and about 91 weeks to G4 (estimates at the O25 throughput, against 46 before), with the R0 cuts plan-review H12 lists: families open in waves of 3 or 4, each gated on its Lumen providers and acceptance script; the 2D modes and `char3d` first, so SIM-10 and SIM-11 move to M4; images limited to backdrops and sprites; ghost runs before live play; world packs made by hand with an agent CLI; R1-only units (including DAT-6, DAT-7 and OPS-5) moved out of R0 into M4. ADR 020 records it | P0-1 |
-| O22 | A game whose only outcome is a ranked `end` | **Proposed (pending Naib):** it's a sandbox under O19, as rules.md section 11 now says, and the model writes a competitive game with a `win` or `lose` rule (first to 10, or a target score before time runs out), adding a ranked `end` only as the time-up ending. Lumen's handling of ranked `end` in goal games (lumen-composed.md section 9.4) is unchanged. rules.md section 11 and lumen-composed.md section 5.1 carry the same end-only rule, so validation and Lumen keep one definition | G0 |
+| O21 | Calendar and R0 cuts | **Decided (Naib, 2026-12-31, ADR 020):** the re-baseline in section 5.3. The cuts and the method of section 5.3.4 stand; the figures, about 69 weeks to R0 (71 before packs moved out of R0, O26) and about 91 weeks to G4, stay estimates at the O25 throughput (against 46 before) and are re-dated at G1 from M1's measured throughput (section 5.3.7). The R0 cuts are the ones plan-review H12 lists: families open in waves of 3 or 4, each gated on its Lumen providers and acceptance script; the 2D modes and `char3d` first, so SIM-10 and SIM-11 move to M4; images limited to backdrops and sprites; ghost runs before live play; world packs out of R0 (O26); R1-only units (including DAT-6, DAT-7 and OPS-5) moved out of R0 into M4 | P0-1 |
+| O22 | A game whose only outcome is a ranked `end` | **Decided (Naib, 2026-12-31, ADR 016):** it's a sandbox under O19, as rules.md section 11 now says, and the model writes a competitive game with a `win` or `lose` rule (first to 10, or a target score before time runs out), adding a ranked `end` only as the time-up ending. Lumen's handling of ranked `end` in goal games (lumen-composed.md section 9.4) is unchanged. rules.md section 11 and lumen-composed.md section 5.1 carry the same end-only rule, so validation and Lumen keep one definition | G0 |
 | O23 | The `new_game` cost line | **Proposed (pending Naib):** `new_game = 0.20` stays as the target for the model calls of both versions, with art priced separately by `new_game_art` (section 6.8). It was set for a template fill; TRN-9 re-prices it from the token counts P0-8 measures, and a change goes through CODEOWNERS like any budget line | G1 |
-| O24 | Which families open in which wave | **Proposed (pending Naib):** the five waves in section 5.3.3. Wave 1 (R0) is jump and run, explore and find, catch and dodge, and sneak and escape, which need only the 2D modes and `char3d`, the `character`, `choose` and `lanes` bot actions, and the `supply`, `arrivals`, `pursuit`, `deadline` and `state-search` providers. Waves 2 to 5 open in M4, and every family is open by G4 (D21). A family joins the allowlist only when its acceptance script and providers pass (O7). Before 2026-12-24, game-taxonomy.md section 5 put fly and float in wave 1 and explore and find in wave 2; it now follows section 5.3.3, as the 2.4 Family waves row says. Fly and float needs `forces`, which the R0 cut moves to M4 (section 5.3.2, item 2) | G1 |
-| O25 | Throughput for the calendar | **Proposed (pending Naib):** 2.5 unit-days of work per working day, on average, for one founder running coding agents. The workflow runs at most three units at once (section 7.6), and the gap to 3 is founder review, gates and integration. This is an assumption, not a measurement; section 5.3.6 shows the calendar at 2.0 and 3.0. ADR 020 is re-planned at G1 from M1's measured figure, and after each later gate any lane more than 25% over its estimate is re-estimated (section 5.3.7) | G1 |
-| O26 | World packs in R0 | **Proposed (pending Naib):** two hand-made library packs (WPK-4). R0 ships them if they pass world-packs.md section 8 in time, and R0 doesn't wait for them; without them, R0 uses library worlds and generated spaces only. Taking packs out of R0 entirely, by moving WPK-1 to WPK-4 into M4 ahead of WPK-5 (which depends on WPK-4), brings R0 forward by about 2 weeks, to about week 69, and leaves G4 at about week 91 (estimates, section 5.3.6). This answers world-packs.md section 10 item 21 for planning, pending Naib | G2 |
+| O24 | Which families open in which wave | **Decided (Naib, 2026-12-31, ADR 020):** the five waves in section 5.3.3. Wave 1 (R0) is jump and run, explore and find, catch and dodge, and sneak and escape, which need only the 2D modes and `char3d`, the `character`, `choose` and `lanes` bot actions, and the `supply`, `arrivals`, `pursuit`, `deadline` and `state-search` providers. Waves 2 to 5 open in M4, and every family is open by G4 (D21). A family joins the allowlist only when its acceptance script and providers pass (O7). Before 2026-12-24, game-taxonomy.md section 5 put fly and float in wave 1 and explore and find in wave 2; it now follows section 5.3.3, as the 2.4 Family waves row says. Fly and float needs `forces`, which the R0 cut moves to M4 (section 5.3.2, item 2) | G1 |
+| O25 | Throughput for the calendar | **Decided (Naib, 2026-12-31, ADR 020):** 2.5 unit-days of work per working day, on average, for one founder running coding agents. The workflow runs at most three units at once (section 7.6), and the gap to 3 is founder review, gates and integration. This is an assumption, not a measurement; section 5.3.6 shows the calendar at 2.0 and 3.0. ADR 020 is re-planned at G1 from M1's measured figure, and after each later gate any lane more than 25% over its estimate is re-estimated (section 5.3.7) | G1 |
+| O26 | World packs in R0 | **Decided (Naib, 2026-12-31, ADR 015 and ADR 020):** packs are out of R0, and R0 uses library worlds and generated spaces only. WPK-1 to WPK-4 move into M4 ahead of WPK-5 (which depends on WPK-4), which brings R0 forward by about 2 weeks, to about week 69, and leaves G4 at about week 91 (estimates, section 5.3.6). WPK-4 builds the first packs by hand with the Claude Agent SDK. The earlier default, two hand-made packs shipped in R0 if they passed in time, is dropped. This answers world-packs.md section 10 item 21 | G2 |
 | O27 | Live play and G4 | **Decided (Naib, 2026-12-29, ADR 017):** G4 needs ghost runs across families (LIV-1, LIV-2), not live play. LIV-3 to LIV-5 are built after G4, inside R1, and live play with friends (live-play.md stage L3) opens when they pass, as live-play.md section 2 says it should follow L2. Live play at home (L1) also waits for all of LIV-3 to LIV-5, so no live session runs without client rollback, deploys, alerts and the runbook in place | G3 |
 | O28 | The founder's R1 gates: provider terms and the image provider | **Decided (Naib, 2026-12-29, ADR 017):** under the R1 gates of releases-and-turns.md section 1.4 (D24 defers child-directed terms for the home build only), this is founder work with no unit. In P0-7, Naib asks Google in writing whether Nano Banana 3 may be used in a service directed at children and asks OpenAI about gpt-image-2.6 flare's consent and zero-retention conditions; counsel starts the provider-terms list then and reviews it alongside APP-8 in M4. If Google hasn't confirmed in writing by G3, the primary switches to gpt-image-2.6 flare in single-provider mode before M4 starts. That's a config change (IMG-1) over style packs IMG-9 already builds on both providers, so it adds no unit-days. R1 starts at about week 91 only if these gates have closed by G4 (section 5.3.5) | G3 |
 
@@ -375,7 +375,7 @@ listed in A1, C3, C4 and C6, because the same failure could come back another wa
 | Cost | eng 8.8 vs production-plan 2 | Allowances and per-class bars (F5) | `budgets.toml` |
 | Latency targets | production-plan 2 vs platform 5.6, eng 11.1 | The lines added up from steps in releases-and-turns.md section 5, with `chat_edit` limited to `knob`, `content`, `difficulty` and `explain` and the new `structural_edit` and `full_build_offered` lines, in `budgets.toml` (section 6.8); eng 11.1 is superseded where it differs | releases-and-turns.md section 5, `budgets.toml` |
 | Age bands | brief, worlds.md 9, eng 6.1, production-plan 12; O7 (8 to 11) vs background-builds 4 (7 to 12) | **Decided (Naib, 2026-12-29, ADR 017):** one band, 7 to 12, with `7-8`, `9-10` and `11-12` as difficulty and text bands inside it (O7) | releases-and-turns.md section 1.2 |
-| Delivery plan | production-plan 8 vs eng 13, design-doc 1.2 (22 to 28 weeks for one engineer) and design-doc 19 (figure 19.1, about 24 weeks with a team of four to five) | This plan section 5. The 46-week calendar of 2026-12-22 stays the approved one until Naib accepts the re-baseline in section 5.3 (O21); design-doc 1.2 and 19 carry superseded notices | This plan |
+| Delivery plan | production-plan 8 vs eng 13, design-doc 1.2 (22 to 28 weeks for one engineer) and design-doc 19 (figure 19.1, about 24 weeks with a team of four to five) | This plan section 5. The re-baseline in section 5.3, approved on 2026-12-31 (O21, ADR 020), replaces the 46-week calendar of 2026-12-22; design-doc 1.2 and 19 carry superseded notices | This plan |
 | 3D seam gates | production-plan 4.6, eng 3.6 vs plan#G18 | No seams: 2D and 3D are one platform (E9, D22) | This plan |
 | Package list | platform 9.1 vs rust-core-structure, monorepo.md | [monorepo.md](monorepo.md) | monorepo.md |
 
@@ -402,7 +402,7 @@ its text until its owner edits it; until then, the right-hand column wins.
 | App look | model-language 8 and 9, worlds.md (chrome tone, room light and tier 3 fallback taken from the game), lang#31 (the app reskins to the game's world) vs D26 | The app stays Wishbox; in-game overlays take tokens from the game's palette and finish | ui-and-brand.md section 5 |
 | In-game widgets | View widgets drawn in WebGL vs the accessibility design (G5) | Superseded by ADR 012 (2026-12-26): the renderer draws every widget in Rust, and a hidden DOM mirror built from the same frame data serves screen readers and switch access | ui-and-brand.md section 2 |
 | Releases and audience | O7 (family sharing, about 50 children), the image-provider decision (Naib's own kids), background-builds (7 to 12), design-doc sections 1 and 20 (D10) and eng-doc sections 0 and 6 (a pilot of about 50 children aged 8 to 11, family sharing only) | **Decided (Naib, 2026-12-29, ADR 017):** R0 home build, R1 family pilot, R2 public launch | releases-and-turns.md section 1 |
-| Family waves | game-taxonomy.md section 5, before 2026-12-24 (fly and float in wave 1, explore and find in wave 2) vs the R0 cut (the 2D modes and `char3d` first) | **Proposed (pending Naib):** the waves in section 5.3.3 (O24); game-taxonomy.md section 5 now follows them | This plan |
+| Family waves | game-taxonomy.md section 5, before 2026-12-24 (fly and float in wave 1, explore and find in wave 2) vs the R0 cut (the 2D modes and `char3d` first) | **Decided (Naib, 2026-12-31, ADR 020):** the waves in section 5.3.3 (O24); game-taxonomy.md section 5 now follows them | This plan |
 | World packs | realworld-worlds ("pilot" in one place, an open question in another) vs D25 | Packs pinned by content hash, sim part in `simHash`, collision from three shape kinds; which release ships them is proposed in releases-and-turns.md 1.6 | world-packs.md |
 | Data model | eng 9.1 (one single-family RLS policy on every child-data table, no `friend` share scope) and 9.4 (no rows for link tables, play cards, sessions or the evidence store) vs live-play 3 | Revised in place: eng 9.1 and 9.4 now point to live-play.md section 3.2 and 8.4, which add `play_cards` with its friend-read policy, the link tables, the `friend` share scope and the deletion rows | live-play.md sections 3.2 and 8.4, DAT-1 |
 | Review keys | eng 6.5 (`look_review_key` with no tier) vs world-packs 7.4 (each tier draws different pack geometry) | `tier` is in `look_review_key` (section 3.3); eng 6.5 revised in place | Section 3.3 |
@@ -797,7 +797,7 @@ Card copy below is Nova speaking, with Nova's name and art from `packages/brand`
 | Refuted | No | The reason and the fixes |
 | Unknown | No, until a kid's winning tape or the server's 10× retry lifts it | "I couldn't find a way yet" |
 | Fault | No; the previous version stays current | "Something broke in this version" |
-| NoGoal | Yes, when the look checks, the performance checks and the fuzz tapes pass (O19, proposed) | "A toy to play with, no goal to finish", with look and performance cards only (ui-and-brand.md 3.3) |
+| NoGoal | Yes, when the look checks, the performance checks and the fuzz tapes pass (O19) | "A toy to play with, no goal to finish", with look and performance cards only (ui-and-brand.md 3.3) |
 
 ### 3.7 The turn pipeline
 
@@ -1025,7 +1025,7 @@ files even where they sit in another lane's crate: the table names those files.
 
 The image lane was called ART until 2026-12-25 and was renamed IMG so it can't be confused with
 `crates/art`, which the REN lane owns. Its units are IMG-1 to IMG-11 here and in
-build-workflow.js; art-pipeline.md section 14 still calls them ART-1 to ART-11, one to one.
+build-workflow.js and in art-pipeline.md section 14.
 
 HAR is always built by different agents from the lanes whose behaviour it checks, and its
 oracles are written from this plan and the ADRs, not from the implementation.
@@ -1122,7 +1122,6 @@ games".**
 | CON-2 | World library for the pilot | REN-2 | 5 | Every world passes contrast and CVD checks |
 | CON-3 | Parts kit art for characters and props | REN-2 | 10 | Starter cast built from parts; founder approves the look |
 | CON-8 (new) | Parity corpus (lumen-composed.md section 8): run each of the twenty demos' prototype checks on seeds 1 to 8 and record the baseline class under the mapping of section 8.2; write the wave 1 demos as block recipes, starting from P0-8's hand-written drafts and rewriting them against SCH-1's types, each with one broken variant whose hand check fails, with recorded tapes. Later demos follow their waves in M4 | SIM-6, SCH-9 | 7 (2 for the baselines, 5 for the wave 1 demos; 15 more for the rest, estimate) | Every demo has a recorded baseline class per seed; each wave 1 recipe and broken variant validates and compiles as a CI fixture; the expected classes are reviewed by the founder |
-| WPK-1 (new) | Pack format and loader (world-packs.md sections 2 to 4): the `wishbox-pack/1` manifest, `sim.bin` encoding and decoding with the integer face planes, the three pack hashes feeding SCH-3, heightfields, boxes and hulls in the static layer, `load`'s second buffer with the `pack-invalid`, `pack-missing`, `pack-unexpected` and `pack-space-missing` errors and the load-time range check | SCH-3, SCH-4, SIM-5 | 6 | A hand-written test pack round-trips; a look-only rebuild keeps `simHash`; B12's zero-allocation test passes on a pack recipe; `plat2d` and `free2d` in a pack space fail with `mode-space-incompatible` |
 
 The image lane's units (IMG-n here, ART-n there) are defined in art-pipeline.md section 14, which owns their contents,
 dependencies and exit criteria. Its estimates are in weeks for one engineer with agents; the
@@ -1149,8 +1148,7 @@ contingency.
 The image lane also stores a KTX2 copy of each generated image (console-release.md section 6
 item 7, decided 2026-12-25): IMG-4's post-processing encodes it and IMG-6's asset store keeps it
 beside the original under the same cache key. That's under a day of work (estimate), inside
-those units' week figures, so the table is unchanged. art-pipeline.md section 14 doesn't list it
-yet.
+those units' week figures, so the table is unchanged. art-pipeline.md section 14 lists it too.
 
 **M3: Turns, builder and accounts end to end. Gate G3 "a kid can make, change and play a
 game".** G3 covers the wave 1 families (O24).
@@ -1183,14 +1181,11 @@ game".** G3 covers the wave 1 families (O24).
 | CON-4 | Text tables and controlled vocabulary per band; the vetted question bank per band that the `bank` answer source and the fix search's swap draw on (rules.md 10.3), started for the wave 1 families with quiz and story games | SCH-8 | 5 (3 before the question bank, estimate) | Lines suite out-of-vocabulary rate under its bar; every bank item has a band, a topic and an answer Naib approved |
 | CON-6 | Eval datasets: 400 items per suite × 5 suites, red-team sets, 100 judge labels (founder), the open-ended prompt set started in P0-8 | HAR-2 | 15 (founder time over M1 to M3) | Founder-approved; held-out split sealed |
 | CON-7 (new) | Acceptance scripts for the wave 1 families (ui-and-brand.md section 4) in `docs/acceptance/<family>.md`, with Playwright flows and cassettes, and one golden base per family | APP-4, CON-5 | 6 | Each script passes; a family joins the allowlist only after its script and its providers pass |
-| WPK-2 (new) | `wbx pack` (load, validate, render a camera path, play a sample game), the build-time checks of world-packs.md section 8, the threshold checks of background-builds.md section 4 ported from the Codex thread's scripts and run against YAKŌ as a baseline, and the content-addressed pack store with its evidence bundle; the store sits in the `jobs` role of `apps/server` until `apps/packs` exists | WPK-1, REN-9, LUM-5 | 8 | A pack that fails any section 8 check isn't stored; the YAKŌ baseline run is recorded; the store refuses a pack whose hashes don't recompute |
-| WPK-3 (new) | Pack look parts in `render.wasm`: glTF 2.0 with meshopt, KTX2 textures, per-tier folders, light presets, the outline per tier (world-packs.md sections 6 and 7) | WPK-1, REN-9 | 6 | The `[render3d]` and `[pack]` lines measured on the resource profiles and the family devices (section 6.10) |
-| WPK-4 (new) | Hand-made library packs for R0 (background-builds.md section 8, step 3): **Proposed (pending Naib)** two packs, built with an agent CLI (Claude Agent SDK or Codex CLI) in a sandbox, with Naib reviewing every phase gate. Records agent time, dollars, rounds per phase and the findings the gates caught | WPK-2, WPK-3, IMG-1 | 10, plus founder review time | Each pack passes world-packs.md section 8 and a sample game in it passes Lumen; the cost and time figures are in the M3 report as the first measurement background-builds.md section 7 asks for |
 
 **R0, the home build.** After G3, the R0 checks of releases-and-turns.md section 1.3 run on
 Naib's devices (decided 2026-12-29, ADR 017). R0 contains the M1 to M3 units, the IMG units
-marked R0 above, LIV-2 for ghost runs within the family, and the WPK-4 packs if they pass in
-time (O26). Nothing in R0 depends on an M4 unit.
+marked R0 above and LIV-2 for ghost runs within the family. World packs are out of R0 (O26), so
+WPK-1 to WPK-4 are in M4. Nothing in R0 depends on an M4 unit.
 
 LIV-2 is the one unit built in the R0 checks. Its 5 days run inside the checks' fixed 3 weeks
 (section 5.3.4), so section 5.3.5 costs them in the R0 checks row and leaves them out of M4's
@@ -1231,6 +1226,10 @@ days cover the six providers of waves 3 to 5.
 | DAT-6 | Consent provider integration and direct notice (O4); an R1 unit, built early in M4 so it's tested well before G4; the consent parts of APP-6 | DAT-5, APP-6 | 4 | Sandbox flow passes; no child account without consent |
 | DAT-7 | Email: consent, share approval, deletion confirmation | DAT-5 | 2 | Mailpit captures every template in e2e |
 | OPS-5 | Feature flags and cohorts, for model rollout across families | OPS-2 | 2 | Model rollout per cohort in staging |
+| WPK-1 (new) | Pack format and loader (world-packs.md sections 2 to 4): the `wishbox-pack/1` manifest, `sim.bin` encoding and decoding with the integer face planes, the three pack hashes feeding SCH-3, heightfields, boxes and hulls in the static layer, `load`'s second buffer with the `pack-invalid`, `pack-missing`, `pack-unexpected` and `pack-space-missing` errors and the load-time range check | SCH-3, SCH-4, SIM-5 | 6 | A hand-written test pack round-trips; a look-only rebuild keeps `simHash`; B12's zero-allocation test passes on a pack recipe; `plat2d` and `free2d` in a pack space fail with `mode-space-incompatible` |
+| WPK-2 (new) | `wbx pack` (load, validate, render a camera path, play a sample game), the build-time checks of world-packs.md section 8, the threshold checks of background-builds.md section 4 ported from the Codex thread's scripts and run against YAKŌ as a baseline, and the content-addressed pack store with its evidence bundle; the store sits in the `jobs` role of `apps/server` until `apps/packs` exists | WPK-1, REN-9, LUM-5 | 8 | A pack that fails any section 8 check isn't stored; the YAKŌ baseline run is recorded; the store refuses a pack whose hashes don't recompute |
+| WPK-3 (new) | Pack look parts in `render.wasm`: glTF 2.0 with meshopt, KTX2 textures, per-tier folders, light presets, the outline per tier (world-packs.md sections 6 and 7) | WPK-1, REN-9 | 6 | The `[render3d]` and `[pack]` lines measured on the resource profiles and the family devices (section 6.10) |
+| WPK-4 (new) | Hand-made library packs, the first packs, built before the job runner (background-builds.md section 8, step 3): **Proposed (pending Naib)** two packs, built with the Claude Agent SDK in a sandbox (decided 2026-12-31, ADR 015), with Naib reviewing every phase gate. Packs are out of R0 (O26). Records agent time, dollars, rounds per phase and the findings the gates caught | WPK-2, WPK-3, IMG-1 | 10, plus founder review time | Each pack passes world-packs.md section 8 and a sample game in it passes Lumen; the cost and time figures are in the M4 report as the first measurement background-builds.md section 7 asks for |
 | WPK-5 (new) | The job runner for R1 (background-builds.md sections 2 to 6): brief writer, jobs on the job table (D2), phases, rounds, time and dollar caps, the builder harness interface with our own loop and one agent CLI behind it, one sandbox type, threshold gates and the reviewer call on a different model from the builder; it creates `apps/packs` (was `apps/builds`) and moves the pack store there | WPK-4, DAT-4, OPS-2 | 15 (estimate) | One library pack built end to end by the runner passes its gates with Naib approving the last one; a phase that fails at its round limit stops with its evidence and doesn't lower a threshold |
 
 **After G4, inside R1.** These are R1 work that G4 doesn't wait for (O27), and the calendar
@@ -1252,13 +1251,14 @@ question bank) are this plan's estimates; the LUM figures are
 lumen-composed.md section 10's, and the IMG figures are art-pipeline.md section 14's. None has
 been checked against a built unit.
 
-### 5.3 Calendar (ADR 020, draft)
+### 5.3 Calendar (ADR 020)
 
-**Status.** Proposed (pending Naib), O21. ADR 020 records this section once Naib approves it.
-Until then the 46-week calendar of 2026-12-22 is the last approved one, and it doesn't cover
-the scope decided on 2026-12-24. Every duration in this section, and every day and week
-figure in section 5.2, is an estimate for one founder working with coding agents. None of
-them is a measurement.
+**Status.** Decided (Naib, 2026-12-31), O21, recorded in ADR 020. The R0 cuts in 5.3.2 and the
+method in 5.3.4 stand, and this calendar replaces the 46-week calendar of 2026-12-22. Its dates
+are re-dated at G1 from M1's measured throughput (5.3.7), taking up the pending re-baseline
+inputs listed after 5.3.5. Every duration in this section, and every day and week figure in
+section 5.2, is an estimate for one founder working with coding agents. None of them is a
+measurement.
 
 #### 5.3.1 Context
 
@@ -1286,8 +1286,8 @@ for production (ui-and-brand.md section 5.4).
 | Parity corpus | CON-8, LUM-14, and their later waves | M2; M4 |
 | Image lane | IMG-1 to IMG-11 | M2 to M4 |
 | Live play | LIV-2; LIV-1; LIV-3 to LIV-5 | The R0 checks; M4; after G4 |
-| World-pack format | WPK-1, WPK-2, WPK-3 | M2, M3 |
-| Background builds | WPK-4 (by hand); WPK-5 (job runner); WPK-6 (bake-off) | M3; M4; after G4 |
+| World-pack format | WPK-1, WPK-2, WPK-3 | M4 (O26) |
+| Background builds | WPK-4 (by hand); WPK-5 (job runner); WPK-6 (bake-off) | M4; M4; after G4 |
 | In-game widgets | APP-9, REN-7 | M3 |
 | Wishbox app design (ui-and-brand.md sections 5, 6 and 8) | ADR 019 (naming and brand); APP-1 (`packages/brand` as Wishbox only, with its tokens, fonts and mark); APP-3 and APP-4 (the home page, builder shell and studio cards in the Wishbox look); APP-9 (overlays in the game's look, not the app's); APP-8 (the site) | Phase 0; M2; M3; M4 |
 
@@ -1308,8 +1308,9 @@ These are the cuts H12 lists, and what each one moves in section 5.2.
 4. **Ghost runs before live play.** LIV-2 is built during the R0 checks for use within the
    family. LIV-1 adds friends across families in M4. LIV-3 to LIV-5 come after G4, inside R1
    (O27).
-5. **World packs made by hand with an agent CLI before the job runner.** WPK-4 makes the R0
-   packs by hand; the job runner (WPK-5) is M4 work for R1. R0 doesn't wait for packs (O26).
+5. **World packs out of R0** (O26, decided 2026-12-31). R0 uses library worlds and generated
+   spaces. WPK-1 to WPK-4 move from M2 and M3 into M4, ahead of the job runner (WPK-5) for R1,
+   and WPK-4 still makes the first packs by hand with the Claude Agent SDK.
 6. **R1-only units out of R0.** PIL-2, LIV-1, LUM-13, IMG-5 and IMG-10b were already in M4.
    DAT-6 (consent), DAT-7 (email) and OPS-5 (flags and cohorts) move there from M2 and M3, and
    APP-6 keeps only the parts R0 uses until DAT-6 lands. DAT-6 is first in M4, so consent is
@@ -1317,7 +1318,7 @@ These are the cuts H12 lists, and what each one moves in section 5.2.
 
 #### 5.3.3 Family waves
 
-**Proposed (pending Naib)**, O24. Each wave lists the work it needs beyond the waves before it.
+**Decided (Naib, 2026-12-31, ADR 020)**, O24. Each wave lists the work it needs beyond the waves before it.
 
 | Wave | Families | Modes | Bot actions | Providers | Opens |
 |---|---|---|---|---|---|
@@ -1337,11 +1338,12 @@ scripts in the later-wave CON-7 row bring the first golden game for each.
 
 For each milestone, the length is the longer of two figures: the critical path in unit-days,
 and the milestone's total unit-days divided by the throughput in O25 (2.5 unit-days per
-working day, proposed). One week is added for the founder gate, then 15% for contingency, and
+working day, an assumption). One week is added for the founder gate, then 15% for contingency, and
 the result is rounded to whole weeks. IMG weeks count as 5 unit-days. Phase 0 keeps its
 4-week estimate from section 4, and the R0 checks keep a fixed 3 weeks, which carry LIV-2's 5
 unit-days. M4's 202 unit-days are the sum of its table in section 5.2, IMG-5 and IMG-10b
-included, with LIV-2 excluded because it's built in the R0 checks.
+included, with LIV-2 excluded because it's built in the R0 checks, and before WPK-1 to WPK-4
+moved in (232 with them, O26; section 5.3.5).
 
 This differs from how the 46-week calendar was built, which counted only the critical path. With
 this much parallel work, the founder's capacity to review and integrate binds well before the
@@ -1384,10 +1386,16 @@ change at 2.5, and about a week more at 3.0, which would move that row of 5.3.6 
 
 **Pending re-baseline input (console changes, 2026-12-25):** the ten console-release.md changes add about 22 unit-days (estimate) that the table above doesn't count: 7 in M1 (SCH-9, SIM-5, SIM-9, REN-1, REN-2), 7 in M2 (REN-3, REN-6, DAT-5, MEC-2), 3 in M3 (TRN-1, APP-9) and 5 after G4 (LIV-4), plus about 1 to 2 days in Phase 0, with SIM-5 and TRN-1 on their milestones' critical paths and SIM-9 on the chain to TRN-11b; ADR 020 takes them up when it is re-planned.
 
-That is about 71 weeks to R0 and about 91 weeks to G4 (estimates), against the 46 weeks
-accepted on 2026-12-22 for the whole pilot. G4 lands just past the top of the review's 70 to 90
-week range. Two things put it there: the image lane's 33 weeks of unit work are now counted against
-the same throughput as everything else, and every family is open by G4 rather than later.
+**World packs out of R0 (O26, decided 2026-12-31).** The table above still places WPK-1 in M2
+and WPK-2 to WPK-4 in M3. They are now M4 units, which makes M2 257 unit-days, M3 226 and M4 232,
+and the milestone lengths 15, 25, 22 and 22 weeks: R0 at about week 69 and G4 still at about
+week 91 (estimates, the last row of section 5.3.6). The G1 re-plan redraws the table with them
+in M4.
+
+That is about 71 weeks to R0 before the packs moved, about 69 after, and about 91 weeks to G4
+(estimates), against the 46 weeks accepted on 2026-12-22 for the whole pilot. G4 lands just
+past the top of the review's 70 to 90 week range. Two things put it there: the image lane's 33
+weeks of unit work are now counted against the same throughput as everything else, and every family is open by G4 rather than later.
 
 G4 is one of eight R1 gates (releases-and-turns.md section 1.4, proposed there). Consent,
 cross-family play and moderation are units in M4 (DAT-6, LIV-1, PIL-2, PIL-3), and the hosting
@@ -1400,9 +1408,9 @@ unit-days, so R1 starts at about week 91 only if they have closed by G4 (estimat
 | Assumption | R0 (week, estimate) | G4 (week, estimate) |
 |---|---|---|
 | 2.0 unit-days per working day | about 86 | about 110 |
-| 2.5, as proposed (O25) | about 71 | about 91 |
+| 2.5 (O25), with packs in R0 | about 71 | about 91 |
 | 3.0, the workflow's limit of three units at once | about 62 | about 79 |
-| 2.5, with world packs out of R0 (WPK-1 to WPK-4 moved into M4) | about 69 | about 91 |
+| 2.5, with world packs out of R0 (WPK-1 to WPK-4 moved into M4), adopted (O26) | about 69 | about 91 |
 
 Each row follows section 5.3.4. The milestone lengths, M1 to M4, are 15, 25, 24 and 20 weeks at
 2.5; 18, 31, 30 and 24 at 2.0; 14, 21, 20 and 17 at 3.0 (M1 is bound by its 55-day critical path
@@ -1435,7 +1443,11 @@ R1 after G4 (O28).
   recomputed by the method in 5.3.4, and ADR 020 is amended with the new dates. G1 is the
   first point with enough completed units to measure throughput.
 - **At each later gate**, the report compares estimated and actual unit-days per lane, and any
-  lane more than 25% over (Proposed (pending Naib), O25) is re-estimated before the next milestone starts.
+  lane more than 25% over its estimate is re-estimated before the next milestone starts
+  (decided by Naib on 2026-12-31, ADR 020).
+- **Until TRN-11c lands**, M2 and later units are held, so every build slot goes to the first
+  version first. This is a scheduling choice made on 2026-12-31 and doesn't change a gate
+  (ADR 020).
 
 ---
 
@@ -2035,8 +2047,8 @@ in this order:
    **The gate is split** (decided by Naib on 2026-12-25). The engine ADRs, 001 to 005, 010,
    011 and 019 (the naming freeze), let Phase 0 start and freeze interfaces; P0-1 counts as
    done once all eight are in `done`, and the workflow refuses to start before then. Every
-   other ADR gates only its own lane. **Proposed (pending Naib):** the mapping below, with
-   ADR 020 (the calendar) gating every unit in M2 and later.
+   other ADR gates only its own lane. **Decided (Naib, 2026-12-31, ADR 020):** the mapping
+   below, with ADR 020 (the calendar) gating every unit in M2 and later.
 
    | Lane | Waits on, beyond the engine ADRs |
    |---|---|

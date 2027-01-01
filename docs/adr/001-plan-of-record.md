@@ -107,8 +107,8 @@ How the order is applied:
 - `build-workflow.js` mirrors build-plan.md sections 4.1, 5.2 and 7.2. Any edit to those sections
   updates it in the same change, and each run starts with a sync check that stops on a
   difference (section 7.6 step 3).
-- **The calendar.** The 46-week calendar of 2026-12-22 stays the approved one until Naib approves
-  ADR 020. Section 5.3's re-baseline is a proposal until then (O21).
+- **The calendar.** Section 5.3's re-baseline is the approved calendar since Naib approved ADR 020
+  on 2026-12-31 (O21). It replaced the 46-week calendar of 2026-12-22.
 
 ## Reasons
 

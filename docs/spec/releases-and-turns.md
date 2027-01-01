@@ -105,12 +105,12 @@ R2 gates, all **Decided (2026-12-29, ADR 017)**:
 
 ### 1.6 Packs, images and online play per release
 
-These rows settle where realworld-worlds.md and background-builds.md disagree. All are **Decided (2026-12-29, ADR 017)**.
+These rows settle where realworld-worlds.md and background-builds.md disagree. All are **Decided (2026-12-29, ADR 017)**. The R0 cells of the two pack rows changed on 2026-12-31, when Naib took world packs out of R0 (build-plan.md O26, ADR 015).
 
 | Capability | R0 | R1 | R2 |
 |---|---|---|---|
-| World packs | A few library packs made by hand with an agent CLI, reviewed by Naib (the H12 cut) | Library packs built by the background job runner (background-builds.md) | Kid-requested custom worlds, if the job runner's gates hold in R1 |
-| Variations on a pack (time of day, weather, colours through look parameters; textures only as the pack build made them offline, art-pipeline.md section 13) | Yes | Yes | Yes, and kid-requested textures from the image lane |
+| World packs | None: library worlds and generated spaces only. The first hand-made library packs (WPK-4) are built in M4, ahead of the job runner | Library packs built by the background job runner (background-builds.md) | Kid-requested custom worlds, if the job runner's gates hold in R1 |
+| Variations on a pack (time of day, weather, colours through look parameters; textures only as the pack build made them offline, art-pipeline.md section 13) | No packs in R0 | Yes | Yes, and kid-requested textures from the image lane |
 | Generated images | Backdrops and sprites first (the H12 cut), Nano Banana 3 primary | The kinds R0 shipped, on whichever provider passed the R1 gate | All kinds in engine-flexibility.md section 8.1 |
 | Ghost runs | Within the family | Within a family, and across families only with the H11 model | Same as R1 |
 | Live play | None (build-plan.md O27 and 5.3.2) | Within the family (L1) once LIV-3 to LIV-5 pass, then with approved friends across families (L3) once L2 has run for a while, with the H11 model and the hosting ADR's cross-family coverage | Same as R1 |

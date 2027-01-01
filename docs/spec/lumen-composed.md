@@ -552,7 +552,7 @@ Edits for whoever owns each file; this spec doesn't make them.
 
 ## 13. Open decisions
 
-All Proposed (pending Naib):
+ADR 016 (2026-12-31) adopts every item below as written except 7, 8, 11, 16, 17, 21, 23 and 24, which stay Proposed (pending Naib). Agents build against all of them until Naib decides those.
 
 1. The effect graph is built in `crates/schema`, shared with the validator, and stored keyed by `simHash` (section 3).
 2. Module writes enter the effect graph through their `needs` as modules-and-blocks.md section 3.1 defines them: a `change` need's `sign` (`up`, `down` or `any`, default `any`) and `most`, enforced by the module API, give create and destroy edges, and sign `any` makes the stat untracked. A `set` need, like `set-stat`, is bounded by `max - min`, and on a stat with no `max` it makes the stat untracked. A `move` need adds move edges in both directions between every pair of stats the module can move, within its scope; modules-and-blocks.md sections 3.1 and 5.2 already say so (section 3.3).

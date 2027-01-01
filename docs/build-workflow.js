@@ -53,7 +53,7 @@ const P0 = ["P0-1", "P0-2", "P0-3", "P0-4", "P0-5", "P0-6", "P0-7", "P0-8", "P0-
 // The start gate is split (build-plan.md 7.6, decided by Naib on 2026-12-25). Naib records each
 // merged ADR in docs/plan-status.json as "ADR-NNN". The engine ADRs start Phase 0 and the engine
 // lanes, and P0-1 counts as done once all of them are recorded. Every other ADR gates only its
-// own lane, and ADR 020 (the calendar) gates M2 onward. The lane mapping is proposed in 7.6.
+// own lane, and ADR 020 (the calendar) gates M2 onward. The lane mapping is in 7.6 (decided 2026-12-31).
 const ENGINE_ADRS = ["ADR-001", "ADR-002", "ADR-003", "ADR-004", "ADR-005", "ADR-010", "ADR-011", "ADR-019"];
 const LANE_ADRS = {
     DOC: [],
@@ -173,7 +173,6 @@ const UNITS = [
     { id: "CON-2", m: "M2", lane: "CON", kind: "build", deps: ["REN-2"] },
     { id: "CON-3", m: "M2", lane: "CON", kind: "build", deps: ["REN-2"] },
     { id: "CON-8", m: "M2", lane: "CON", kind: "build", deps: ["SIM-6", "SCH-9"] },
-    { id: "WPK-1", m: "M2", lane: "WPK", kind: "build", deps: ["SCH-3", "SCH-4", "SIM-5"] },
     { id: "IMG-1", m: "M2", lane: "IMG", kind: "build", deps: ["DAT-4"] },
     { id: "IMG-2", m: "M2", lane: "IMG", kind: "build", deps: ["SCH-2", "SCH-8"] },
     { id: "IMG-4", m: "M2", lane: "IMG", kind: "build", deps: ["REN-2"] },
@@ -204,9 +203,6 @@ const UNITS = [
     { id: "CON-4", m: "M3", lane: "CON", kind: "build", deps: ["SCH-8"] },
     { id: "CON-6", m: "M3", lane: "CON", kind: "build", deps: ["HAR-2"] },
     { id: "CON-7", m: "M3", lane: "CON", kind: "build", deps: ["APP-4", "CON-5"] },
-    { id: "WPK-2", m: "M3", lane: "WPK", kind: "build", deps: ["WPK-1", "REN-9", "LUM-5"] },
-    { id: "WPK-3", m: "M3", lane: "WPK", kind: "build", deps: ["WPK-1", "REN-9"] },
-    { id: "WPK-4", m: "M3", lane: "WPK", kind: "build", deps: ["WPK-2", "WPK-3", "IMG-1"] },
     { id: "IMG-3", m: "M3", lane: "IMG", kind: "build", deps: ["TRN-2", "LUM-9"] },
     { id: "IMG-7", m: "M3", lane: "IMG", kind: "build", deps: ["DAT-3", "TRN-1", "TRN-7", "APP-2"] },
     { id: "IMG-8", m: "M3", lane: "IMG", kind: "build", deps: ["TRN-9"] },
@@ -239,6 +235,10 @@ const UNITS = [
     { id: "CON-1L", m: "M4", lane: "CON", kind: "build", deps: ["CON-1", "SIM-10", "SIM-11", "LUM-12L"] },
     { id: "CON-7L", m: "M4", lane: "CON", kind: "build", deps: ["CON-7", "CON-1L", "LUM-6L"] },
     { id: "LUM-14L", m: "M4", lane: "LUM", kind: "build", deps: ["LUM-14", "LUM-12L", "CON-8L"] },
+    { id: "WPK-1", m: "M4", lane: "WPK", kind: "build", deps: ["SCH-3", "SCH-4", "SIM-5"] },
+    { id: "WPK-2", m: "M4", lane: "WPK", kind: "build", deps: ["WPK-1", "REN-9", "LUM-5"] },
+    { id: "WPK-3", m: "M4", lane: "WPK", kind: "build", deps: ["WPK-1", "REN-9"] },
+    { id: "WPK-4", m: "M4", lane: "WPK", kind: "build", deps: ["WPK-2", "WPK-3", "IMG-1"] },
     { id: "WPK-5", m: "M4", lane: "WPK", kind: "build", deps: ["WPK-4", "DAT-4", "OPS-2"] },
     { id: "IMG-5", m: "M4", lane: "IMG", kind: "build", deps: ["IMG-4"] },
     { id: "IMG-10b", m: "M4", lane: "IMG", kind: "build", deps: ["IMG-10a", "PIL-2"] },
@@ -677,8 +677,8 @@ const sync = await retrying(
     `${CONTEXT}
 
 Compare this workflow's unit and gate lists with docs/build-plan.md: every unit in sections 4.1
-and 5.2 (including the IMG rows, whose dependencies are in docs/spec/art-pipeline.md section 14,
-which still calls them ART-1 to ART-11), its milestone, its dependencies and its lane against
+and 5.2 (including the IMG rows, whose dependencies are in docs/spec/art-pipeline.md section 14),
+its milestone, its dependencies and its lane against
 section 5.1, the gate names in section 7.2, and the ADR gate (engine ADRs, per-lane ADRs and the
 calendar ADR) against section 7.6. TRN-11 is
 split here into TRN-11a and TRN-11b, and the later-wave rows are LUM-2L, LUM-6L, LUM-12L,

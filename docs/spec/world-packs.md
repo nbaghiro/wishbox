@@ -485,6 +485,8 @@ The review's calendar finding (H12) suggests building the first packs by hand wi
 
 ## 10. Open decisions
 
+ADR 015 (2026-12-31) adopts items 1, 2, 7 to 9, 11 and 13 to 18 as written. Items 3 to 6, 10 and 12 stay Proposed (pending Naib), and agents build against them until Naib decides.
+
 Proposed defaults agents build against until Naib decides:
 
 1. **File formats.** glTF 2.0 with meshopt geometry and KTX2 textures (2.1).
@@ -510,7 +512,7 @@ Still open, owned elsewhere:
 
 19. **Which places first** (realworld-worlds.md section 7, question 2).
 20. **Who approves a library pack's last gate** (background-builds.md section 9, question 3).
-21. **Whether packs ship in R0:** build-plan.md O26 proposes two hand-made library packs (WPK-4), shipped in R0 if they pass section 8 here in time, with R0 not waiting for them (pending Naib).
+21. **Decided (Naib, 2026-12-31, build-plan.md O26, ADR 015):** packs don't ship in R0, which uses library worlds and generated spaces. WPK-1 to WPK-4 are built in M4, ahead of the job runner.
 22. **The realistic finish's name.** realworld-worlds.md section 6 makes it a finish beside `ink`, `bold`, `soft` and `toon3d` without naming it.
 
 To measure in Phase 0 or the unit that builds it: every line in 7.3 on the resource profiles and the family devices (build-plan.md 6.10), hull against box sweep cost (4.2), step cost at the shape cap (4.2), navigation grid size and bake time (5.4), `sim.bin` size for a city block and a jungle (4.3), whether a quarter of the tier 3 play arena leaves room for a full game (4.3), whether 3D runs usefully on tier 3's software raster (7.3), and the build time and cost of the first pack (background-builds.md section 7).

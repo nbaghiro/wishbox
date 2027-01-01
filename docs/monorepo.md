@@ -51,7 +51,8 @@ its import rules are added, and the determinism matrix gains the native host.
 - **Scope:** keep the full pilot scope and accept 40 to 50 calendar weeks. The 2026-12-24
   decisions add work this estimate doesn't cover; the calendar is re-baselined in build-plan.md
   (plan-review H12), not here.
-- **UI:** Solid for the product app, the admin console and the marketing site.
+- **UI:** Solid for the product app, the admin console and the marketing site. ADR 013
+  (2026-12-31) fixes the major version at Solid 2.
 - **Model in tests:** recorded real responses on every commit, a live run nightly that
   re-records, and live calls under a budget for random simulations that need new turns. A
   deterministic stand-in model only for fault injection in the simulation harness.
@@ -83,8 +84,8 @@ Contracts from the specs that shape the layout: one world unit for 2D and 3D, an
 between modes through proxies and a pair table (kernel-contracts.md sections 1 and 2); `rigid`
 and `rope` as kernel modes with Rapier deferred (section 3); N seats in ABI v1 with a stream per
 seat in tapes, and camera rigs as simulation state where controls are camera-relative (sections
-4 and 5); widget state emitted as frame data and drawn by DOM overlays (ui-and-brand.md section
-2); and world packs with a sim part pinned by hash (world-packs.md).
+4 and 5); widget state emitted as frame data, drawn by the renderer with a hidden DOM mirror for
+accessibility (ADR 012, which replaced the DOM overlays of ui-and-brand.md section 2); and world packs with a sim part pinned by hash (world-packs.md).
 
 Decided by Naib on 2026-12-25 (engine-readiness-2026-12-25.md section 7):
 
@@ -194,7 +195,7 @@ wishbox/
     agents/                router, handlers, context, scrubber, line writer, model client, cassettes
     db/                    Drizzle schema, migrations, RLS policies, withFamily, job queue
     ui/                    Solid component library for the Wishbox app
-    overlays/              in-game DOM widgets: choices, panel, palette, code, bag, end card
+    overlays/              hidden DOM mirror of the in-game widgets, for assistive tech (ADR 012)
     images/                the whole image lane: provider adapters (nb3, gpt26), safety gates,
                            post-processing, asset store, art cost, provider config, telemetry
     brand/                 Wishbox only: tokens, fonts, the mark, app icons, Nova's name and art
@@ -327,7 +328,7 @@ Each package exposes its interface from `src/index.ts` only.
 | `@wishbox/agents` | One turn, model side | `runTurn(ctx, turn, deps): AsyncIterable<TurnEvent>`; `ModelClient` (live, cassette) |
 | `@wishbox/db` | Data access | `db`, `withFamily(id, tx => ...)`, typed queries, `jobs.enqueue/claim/complete`, migrations |
 | `@wishbox/ui` | Solid components for the Wishbox app | Tokens, controls, card shell, accessible primitives |
-| `@wishbox/overlays` | Interactive in-game widgets as DOM over the stage (ui-and-brand.md section 2); one renderer of the frame's widget layout, which a native renderer can follow too | `GameOverlays(props: { widgets: FrameWidgets, seat, tokens: OverlayTokens, send })`: reads the frame's widget section, places each overlay from its placement hint and `anchor(key)`, takes focus from the frame's default focus and focus order, maps keys and gamepad buttons to the navigation actions `move`, `confirm` and `back`, and sends `choice` seat events and Pad writes back through `@wishbox/engine` |
+| `@wishbox/overlays` | The visually hidden DOM mirror of the in-game widgets, for screen reader and switch users (ADR 012). The renderer draws every widget in Rust, interactive ones included; the mirror is built only from the same frame data | `GameOverlays(props: { widgets: FrameWidgets, seat, tokens: OverlayTokens, send })`: reads the frame's widget section, gives each open widget its role, label, options and state, keeps focus in step with the renderer's focus, announces changes through a live region, and sends the same `choice` seat events back through `@wishbox/engine` |
 | `@wishbox/images` | The whole image lane, server only (art-pipeline.md section 9.2): provider adapters, safety gates, post-processing, the asset store, arrival and art cost | `ImageProvider` for `nb3` and `gpt26`, the per-kind provider config, failover, one telemetry shape, and the lane's job steps that the `jobs` role runs |
 | `@wishbox/brand` | Wishbox identity | Tokens, fonts, the mark, app icons, Nova's name and art |
 | `apps/web` | The product | Routes for home, builder, play, embed, grown-up |
@@ -335,7 +336,7 @@ Each package exposes its interface from `src/index.ts` only.
 | `apps/live` | The live layer on Cloudflare (live-play.md section 4), created by LIV-3 | One Worker with `Player`, `Room` and `Session` Durable Objects; verifies signed tickets; relays per-seat inputs; steps the bundled `sim.wasm` builds on confirmed inputs and compares hashes; writes results to AWS through an outbox. No database connection |
 | `apps/packs` | Background world-pack builds (background-builds.md), was `apps/builds`; created by WPK-4 and WPK-5 | Brief writer, job runner with phases, budgets and rounds, a pluggable builder harness, sandbox management, threshold gates and the reviewer call, the pack store (moved here from the `jobs` role) |
 | `apps/admin` | Staff console, created by IMG-10a | Separate origin and auth |
-| `apps/site` | Marketing and legal, created by APP-8 | Static build |
+| `apps/site` | Marketing and legal, created by APP-8 | Static pages built with Solid's prerender (ADR 013) |
 
 Import rules, enforced by the guard and ESLint `no-restricted-imports`: only `engine` loads
 wasm; only `db` imports Drizzle and `pg`; only `agents` imports the Anthropic SDK or starts the `claude` and `codex` CLIs (D27); only
