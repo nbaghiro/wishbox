@@ -304,6 +304,7 @@ const TESTS_SCHEMA = {
         failForTheRightReason: { type: "boolean" },
         testsCommit: { type: "string" },
         notes: { type: "string" },
+        founderQuestion: { type: "string" },
     },
     required: ["branch", "files", "failForTheRightReason", "testsCommit"],
 };
@@ -314,7 +315,9 @@ const BUILD_SCHEMA = {
         branch: { type: "string" },
         tiersGreen: { type: "boolean" },
         interfaceChangeNeeded: { type: "boolean" },
+        selfCheck: { type: "string" },
         notes: { type: "string" },
+        founderQuestion: { type: "string" },
     },
     required: ["branch", "tiersGreen", "interfaceChangeNeeded"],
 };
@@ -404,6 +407,29 @@ function unitBrief(u) {
     return `Unit ${u.id} (lane ${u.lane}, milestone ${u.m}). Its branch is unit/${u.id}.`;
 }
 
+// A decision only Naib can make is reported, not guessed; the script logs it as a founder stop.
+const FOUNDER_QUESTION = `If the unit needs a decision only Naib can make (a setup approval such as a new
+dependency, an account or a spend, a conflict between the plan and a spec, or a change to a frozen
+entry file), put the question in founderQuestion, one sentence naming what you need, and otherwise
+follow these instructions as written.`;
+
+// The build agent runs the reviewer's commit tier checks before it hands over (decided by Naib,
+// 2026-12-31), so a review round isn't spent on what a command could have caught.
+function selfCheck(testsCommit) {
+    return `Before you finish, run the commit tier checks the reviewer will run and fix what fails,
+committing the fixes: changed-line coverage against budgets.toml [coverage] (the per-commit V8
+coverage command and \`cargo llvm-cov\` from CLAUDE.md, checked with
+\`node tools/guard/src/cli.ts --coverage <report.json>...\`), the mutation score on changed files
+against mutation_changed in budgets.toml (\`pnpm turbo run mutate\` in each package you changed,
+and \`cargo mutants --workspace --in-diff\` on \`git diff main...HEAD -- crates\` for crates you
+changed), the protected-files check \`guard --protected ${testsCommit}\` run as CLAUDE.md
+describes (from a worktree at ${testsCommit}, never the branch's own tools/guard/src), the guard
+(\`node tools/guard/src/cli.ts --all\` and \`--registry\`), the unit's acceptance tests and
+\`pnpm validate --tier quick --changed\`. A check you could pass only by editing a file you may
+not edit, such as a surviving mutant that needs a new test, stays failing: name it. Return each
+check's command and result in selfCheck.`;
+}
+
 function testsPrompt(u) {
     return `${CONTEXT}
 
@@ -432,7 +458,7 @@ with the smallest build change that makes it pass, name the change in your notes
 commit as testsCommit (build-plan.md 7.1, item 2, decided by Naib, 2026-12-30). Before you finish, run
 git checkout --detach so the branch is free for the next agent. Return the branch, the files
 you wrote, whether they fail for the right reason, and the full SHA of your last commit as
-testsCommit. ${COMMITS}`;
+testsCommit. ${FOUNDER_QUESTION} ${COMMITS}`;
 }
 
 function buildPrompt(u, tests) {
@@ -447,7 +473,8 @@ the tests, budgets.toml, corpus expectations, cassettes, known-failures.toml or
 tools/guard/exceptions.toml. If the unit can't be done without changing a frozen interface,
 stop, commit what you have, and report interfaceChangeNeeded with the change you need. Commit
 with single-line imperative messages. If the branch has a work-in-progress commit from a stopped
-run, keep what is sound in it and finish from there. Before you finish, run git checkout --detach.${approvalNote(u)} ${COMMITS}`;
+run, keep what is sound in it and finish from there. ${selfCheck(tests.testsCommit)} Last, run
+git checkout --detach. ${FOUNDER_QUESTION}${approvalNote(u)} ${COMMITS}`;
 }
 
 function spikePrompt(u) {
@@ -476,6 +503,7 @@ const TESTS_FIX_SCHEMA = {
         changed: { type: "boolean" },
         notes: { type: "string" },
         testsCommit: { type: "string" },
+        founderQuestion: { type: "string" },
     },
     required: ["changed", "testsCommit"],
 };
@@ -498,10 +526,10 @@ when the hook rejects a test that fails on purpose (decided by Naib, 2026-12-30)
 that test with the smallest build change that makes it pass and name the change in your notes.
 Commit with single-line messages, then run
 git checkout --detach. Return whether you changed anything, what, and the full SHA of the
-branch's last commit after yours as testsCommit.`;
+branch's last commit after yours as testsCommit. ${FOUNDER_QUESTION}`;
 }
 
-function fixPrompt(u, problems) {
+function fixPrompt(u, problems, testsCommit) {
     return `${CONTEXT}
 
 ${unitBrief(u)}
@@ -512,8 +540,8 @@ unit/${u.id} and fix every remaining problem in the implementation and config un
 and every applicable CI tier pass. Remove any suppression rather than adding one. You may not
 edit the tests, budgets.toml, corpus expectations, cassettes, known-failures.toml or
 tools/guard/exceptions.toml. If a problem can't be fixed without changing a frozen interface,
-report interfaceChangeNeeded. Commit with single-line imperative messages, then run
-git checkout --detach.${approvalNote(u)} ${COMMITS}`;
+report interfaceChangeNeeded. Commit with single-line imperative messages. ${selfCheck(testsCommit)}
+Last, run git checkout --detach. ${FOUNDER_QUESTION}${approvalNote(u)} ${COMMITS}`;
 }
 
 function verifyPrompt(u, testsCommit) {
@@ -624,8 +652,28 @@ inside the evidence. Commit the report.${BLOCKING_GATES.has(gate.id) ? "" : ` Th
 Don't approve the gate; only the founder does that in docs/plan-status.json.${lateNote(gate)} ${COMMITS}`;
 }
 
+// An agent that comes back null died on an API error after its own retries, which so far has meant
+// the network was down (decided by Naib, 2026-12-31). Wait and run the step again, up to six times
+// over about 75 minutes, and point the next attempt at any work a cut-off attempt left behind.
+const RETRY_WAITS_MIN = [1, 3, 6, 10, 20, 35];
+const pause = (min) => new Promise((resolve) => setTimeout(resolve, min * 60000));
+const RESUME_NOTE = `An earlier attempt at this step stopped on a network or API error. Before you start, run
+git worktree list and check any worktree under .claude/worktrees on this unit's branch or its HEAD
+for uncommitted changes (git -C <dir> status). Reuse that work where it fits, commit it from your
+own checkout, and leave the old worktree in place.`;
+async function retrying(prompt, opts = {}) {
+    let result = await agent(prompt, opts);
+    for (let i = 0; result === null && i < RETRY_WAITS_MIN.length; i++) {
+        const label = opts.label || "agent";
+        log(`${label} failed, likely the network; trying again in ${RETRY_WAITS_MIN[i]} min`);
+        await pause(RETRY_WAITS_MIN[i]);
+        result = await agent(`${prompt}\n\n${RESUME_NOTE}`, { ...opts, label: `${label} retry ${i + 1}` });
+    }
+    return result;
+}
+
 phase("Sync");
-const sync = await agent(
+const sync = await retrying(
     `${CONTEXT}
 
 Compare this workflow's unit and gate lists with docs/build-plan.md: every unit in sections 4.1
@@ -657,7 +705,7 @@ if (sync.wording.length > 0) {
 }
 
 phase("Status");
-const status = await agent(
+const status = await retrying(
     `${CONTEXT}
 
 Read docs/plan-status.json and git log on main. Return the ids recorded as done (units, and
@@ -712,7 +760,10 @@ function previousGateApproved(gate) {
     return approved.has(previous) || (!BLOCKING_GATES.has(previous) && reported.has(previous));
 }
 
-// Units on the chain to the family playtest run first (build-plan.md 7.6, decided 2026-12-28).
+// The first version is the family playtest on the slice. Units on its chain (it and everything
+// it depends on, directly or not) run first (build-plan.md 7.6, decided 2026-12-28), the longest
+// chain still to go first (decided by Naib, 2026-12-31).
+const FIRST_VERSION = "TRN-11c";
 const FIRST = (() => {
     const chain = new Set();
     const walk = (id) => {
@@ -721,9 +772,32 @@ const FIRST = (() => {
         const u = UNITS.find((x) => x.id === id);
         if (u) u.deps.forEach(walk);
     };
-    walk("TRN-11c");
+    walk(FIRST_VERSION);
     return chain;
 })();
+// The number of units from each chain unit to FIRST_VERSION, counting both ends. A unit's
+// dependents on the chain are never done before it, so this is also the chain still to go.
+const CHAIN_LENGTH = (() => {
+    const length = new Map();
+    const measure = (id) => {
+        if (!length.has(id)) {
+            const after = UNITS.filter((x) => FIRST.has(x.id) && x.deps.includes(id)).map((x) => measure(x.id));
+            length.set(id, 1 + Math.max(0, ...after));
+        }
+        return length.get(id);
+    };
+    FIRST.forEach(measure);
+    return length;
+})();
+// Units outside M0 and M1 wait until FIRST_VERSION has merged, on top of their ADR gates
+// (decided by Naib, 2026-12-31). Set to false to lift the hold.
+const HOLD_UNTIL_FIRST_VERSION = true;
+const heldForFirstVersion = (u) => HOLD_UNTIL_FIRST_VERSION && u.m !== "M0" && u.m !== "M1" && !done.has(FIRST_VERSION);
+
+function canStart(u, gate) {
+    return u.m === gate.milestone && !done.has(u.id) && !BY_HAND.has(u.kind) && !HELD.has(u.id)
+        && adrsMissing(u).length === 0 && !heldForFirstVersion(u);
+}
 
 // When a unit makes something the family can play, check it runs and tell the founder how to start it
 // (decided by Naib, 2026-12-28): the slice on the laptop at TRN-11b, on the family devices at TRN-11c.
@@ -748,26 +822,82 @@ function playPrompt(u) {
     return `${u.id} is merged into main, so ${PLAYABLE[u.id]} can now be played. In the main checkout at ${REPO}, on main, start it exactly as a person would, from a clean shell, with the commands docs/ and the unit's README give. Check it works: a typed wish becomes a game, the game plays to a win and a loss, and one edit replays${u.id === "TRN-11c" ? "; open it on the Playwright descriptors for an iPhone, the foldable in both postures and a MacBook through the home-network address, and play one game by touch; record one session and run \`wbx sessions export\` on it" : ""}. Then stop everything you started, leaving the compose volumes. Return the exact commands to start and stop it, the address to open${u.id === "TRN-11c" ? " on each device and how the grown-up's code is shown" : ""}, what worked, and anything that didn't. Change no files and commit nothing.`;
 }
 
+// Chain units come first, longest chain to go first; off-chain units then fill what is left,
+// one per lane before a second in any lane.
 function readyUnits(gate, limit = PER_BATCH) {
-    const ready = UNITS.filter(
-        (u) => u.m === gate.milestone && !done.has(u.id) && !BY_HAND.has(u.kind) && !HELD.has(u.id)
-            && u.deps.every((d) => done.has(d)) && adrsMissing(u).length === 0,
-    );
-    ready.sort((a, b) => Number(FIRST.has(b.id)) - Number(FIRST.has(a.id)));
-    const picked = [];
-    const lanes = new Set();
-    for (const u of ready) {
+    const ready = UNITS.filter((u) => canStart(u, gate) && u.deps.every((d) => done.has(d)));
+    const chain = ready.filter((u) => FIRST.has(u.id));
+    chain.sort((a, b) => CHAIN_LENGTH.get(b.id) - CHAIN_LENGTH.get(a.id));
+    const picked = chain.slice(0, limit);
+    const rest = ready.filter((u) => !FIRST.has(u.id));
+    const lanes = new Set(picked.map((u) => u.lane));
+    for (const u of rest) {
         if (picked.length < limit && !lanes.has(u.lane)) {
             picked.push(u);
             lanes.add(u.lane);
         }
     }
-    for (const u of ready) {
+    for (const u of rest) {
         if (picked.length < limit && !picked.includes(u)) {
             picked.push(u);
         }
     }
     return picked;
+}
+
+// A unit that needs Naib is logged with this prefix so a monitor can tell him; the other units
+// keep running (decided by Naib, 2026-12-31).
+const founderStops = [];
+function founderStop(u, question) {
+    founderStops.push({ unit: u.id, question });
+    log(`FOUNDER STOP: ${u.id}: ${question}`);
+}
+function noteFounderQuestion(u, result) {
+    if (result && result.founderQuestion) {
+        founderStop(u, result.founderQuestion);
+    }
+}
+function noteInterfaceChange(u, result) {
+    if (result && result.interfaceChangeNeeded) {
+        founderStop(u, `approve a frozen interface change: ${result.notes || "see the build agent's notes"}`);
+    }
+}
+
+// When a chain unit goes to review, the next chain unit's tests may start early in a free slot
+// (decided by Naib, 2026-12-31). Its build still waits for the dependency to merge, and a
+// refresh pass rebases the early tests onto main and fixes them if the review changed an
+// interface. The batch loop sets onReview; earlyTests maps a unit id to { dep, result }.
+const earlyTests = new Map();
+let onReview = () => {};
+
+function earlyTestsPrompt(u, dep) {
+    return `${testsPrompt(u)}
+
+You are writing these tests early. ${u.id} depends on ${dep.id}, which is in review and not merged
+yet. Branch from main and write the tests against main's frozen entry files, its approved
+interfaces and the plan's rows for both units. You may read unit/${dep.id} to see what it adds,
+but don't base on it or copy from it. Leave out a test that needs an item only unit/${dep.id}
+adds to an entry file, and name it in your notes. A test that fails only because ${dep.id}'s code
+isn't on main yet still fails for the right reason.`;
+}
+
+function refreshTestsPrompt(u, depId, early) {
+    return `${CONTEXT}
+
+${unitBrief(u)}
+
+You are the tests agent. This unit's tests were written early, while ${depId} was in review: they
+are on unit/${u.id}, ending at ${early.testsCommit} (${early.files.join(", ")}). The early agent's
+notes: ${early.notes || "none"}. ${depId} has now merged into main. Check out unit/${u.id} and
+rebase it onto main, resolving any conflict on the test side only. Compare the entry files and API
+snapshots on main with what the tests assume. If ${depId}'s review changed an interface, fix the
+tests to match, and write any test the early agent left out, deriving every expectation from the
+plan and the ADRs; add interface items the way a first tests agent would. Then run the tests and
+confirm they fail for the right reason. If the pre-commit hook rejects a commit only because a test
+fails on purpose, follow build-plan.md 7.1 item 2 as the first tests agent did, never --no-verify.
+Before you finish, run git checkout --detach. Return the branch, the test files, whether they fail
+for the right reason, and the full SHA of the branch's last commit as testsCommit.
+${FOUNDER_QUESTION} ${COMMITS}`;
 }
 
 async function runUnit(u) {
@@ -777,7 +907,7 @@ async function runUnit(u) {
     }
     let base = "main";
     if (u.kind === "spike") {
-        const spike = await agent(spikePrompt(u), {
+        const spike = await retrying(spikePrompt(u), {
             label: `${u.id} spike`,
             phase: u.phaseTitle || batchTitle,
             schema: SPIKE_SCHEMA,
@@ -787,27 +917,48 @@ async function runUnit(u) {
             return { unit: u, pass: false, problems: ["spike agent failed"] };
         }
     } else {
-        const tests = await agent(testsPrompt(u), {
-            label: `${u.id} tests`,
-            phase: u.phaseTitle || batchTitle,
-            schema: TESTS_SCHEMA,
-            isolation: "worktree",
-        });
+        let tests = null;
+        const early = earlyTests.get(u.id);
+        if (early) {
+            const first = await early.result;
+            noteFounderQuestion(u, first);
+            if (first && first.failForTheRightReason) {
+                tests = await retrying(refreshTestsPrompt(u, early.dep, first), {
+                    label: `${u.id} tests refresh`,
+                    phase: u.phaseTitle || batchTitle,
+                    schema: TESTS_SCHEMA,
+                    isolation: "worktree",
+                });
+                noteFounderQuestion(u, tests);
+            }
+        }
+        if (!tests || !tests.failForTheRightReason) {
+            tests = await retrying(testsPrompt(u), {
+                label: `${u.id} tests`,
+                phase: u.phaseTitle || batchTitle,
+                schema: TESTS_SCHEMA,
+                isolation: "worktree",
+            });
+            noteFounderQuestion(u, tests);
+        }
         if (!tests || !tests.failForTheRightReason) {
             return { unit: u, pass: false, problems: ["tests not ready: " + (tests ? tests.notes : "agent failed")] };
         }
         base = tests.testsCommit;
-        const built = await agent(buildPrompt(u, tests), {
+        const built = await retrying(buildPrompt(u, tests), {
             label: `${u.id} build`,
             phase: u.phaseTitle || batchTitle,
             schema: BUILD_SCHEMA,
             isolation: "worktree",
         });
+        noteFounderQuestion(u, built);
+        noteInterfaceChange(u, built);
         if (!built || built.interfaceChangeNeeded || !built.tiersGreen) {
             return { unit: u, pass: false, problems: ["build not green: " + (built ? built.notes : "agent failed")] };
         }
     }
-    const verdict = await agent(verifyPrompt(u, base), {
+    onReview(u);
+    const verdict = await retrying(verifyPrompt(u, base), {
         label: `${u.id} verify`,
         phase: u.phaseTitle || batchTitle,
         schema: VERIFY_SCHEMA,
@@ -825,25 +976,28 @@ async function repairUnit(u, verdict, firstBase) {
     let current = verdict;
     for (let round = 1; !current.pass && round <= REPAIR_ROUNDS; round++) {
         log(`${u.id} failed review; repair round ${round} of ${REPAIR_ROUNDS}.`);
-        const testsFixed = await agent(testsFixPrompt(u, current.problems), {
+        const testsFixed = await retrying(testsFixPrompt(u, current.problems), {
             label: `${u.id} tests fix ${round}`,
             phase: u.phaseTitle || batchTitle,
             schema: TESTS_FIX_SCHEMA,
             isolation: "worktree",
         });
+        noteFounderQuestion(u, testsFixed);
         if (testsFixed && testsFixed.testsCommit) {
             base = testsFixed.testsCommit;
         }
-        const fixed = await agent(fixPrompt(u, current.problems), {
+        const fixed = await retrying(fixPrompt(u, current.problems, base), {
             label: `${u.id} fix ${round}`,
             phase: u.phaseTitle || batchTitle,
             schema: BUILD_SCHEMA,
             isolation: "worktree",
         });
+        noteFounderQuestion(u, fixed);
+        noteInterfaceChange(u, fixed);
         if (!fixed || fixed.interfaceChangeNeeded) {
             return { unit: u, pass: false, problems: ["repair stopped: " + (fixed ? fixed.notes : "agent failed")] };
         }
-        const again = await agent(verifyPrompt(u, base), {
+        const again = await retrying(verifyPrompt(u, base), {
             label: `${u.id} verify ${round + 1}`,
             phase: u.phaseTitle || batchTitle,
             schema: VERIFY_SCHEMA,
@@ -875,25 +1029,25 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
     const open = UNITS.filter((u) => u.m === gate.milestone && !done.has(u.id) && !LATE.has(u.id));
     if (open.length === 0) {
         phase("Gate report");
-        let full = await agent(fullRunPrompt(gate, 1), { label: `${gate.id} full run`, schema: FULL_SCHEMA });
+        let full = await retrying(fullRunPrompt(gate, 1), { label: `${gate.id} full run`, schema: FULL_SCHEMA });
         if (full && !full.green) {
             log(`${gate.id} full run failed in ${full.failures.length} suite(s); one repair batch, then one more run.`);
-            await agent(milestoneFixPrompt(gate, full.failures, "tests"), { label: `${gate.id} tests fix`, isolation: "worktree" });
-            await agent(milestoneFixPrompt(gate, full.failures, "build"), { label: `${gate.id} fix`, isolation: "worktree" });
-            const merged = await agent(fixIntegratePrompt(gate), {
+            await retrying(milestoneFixPrompt(gate, full.failures, "tests"), { label: `${gate.id} tests fix`, isolation: "worktree" });
+            await retrying(milestoneFixPrompt(gate, full.failures, "build"), { label: `${gate.id} fix`, isolation: "worktree" });
+            const merged = await retrying(fixIntegratePrompt(gate), {
                 label: `${gate.id} integrate fix`,
                 schema: INTEGRATE_SCHEMA,
             });
             if (!merged || !merged.mainGreen) {
                 return { stopped: "milestone fix", full, merged, history };
             }
-            full = await agent(fullRunPrompt(gate, 2), { label: `${gate.id} full run 2`, schema: FULL_SCHEMA });
+            full = await retrying(fullRunPrompt(gate, 2), { label: `${gate.id} full run 2`, schema: FULL_SCHEMA });
         }
         if (!full || !full.green) {
             log(`${gate.id} full run is still red. Stopping before the gate report.`);
             return { stopped: "full run", full, history };
         }
-        const report = await agent(gatePrompt(gate), { label: `${gate.id} report`, schema: GATE_SCHEMA });
+        const report = await retrying(gatePrompt(gate), { label: `${gate.id} report`, schema: GATE_SCHEMA });
         if (BLOCKING_GATES.has(gate.id)) {
             log(`${gate.id} report written. Approve it in docs/plan-status.json to continue.`);
             return { waitingFor: gate.id, report, history };
@@ -913,6 +1067,11 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
     const waitingOnAdrs = open.filter(
         (u) => !BY_HAND.has(u.kind) && u.deps.every((d) => done.has(d)) && adrsMissing(u).length > 0,
     );
+    const waitingOnFirst = open.filter((u) => !BY_HAND.has(u.kind) && heldForFirstVersion(u));
+    if (units.length === 0 && waitingOnAdrs.length === 0 && waitingOnFirst.length > 0) {
+        log(`Holding ${waitingOnFirst.map((u) => u.id).join(", ")} until ${FIRST_VERSION} merges (HOLD_UNTIL_FIRST_VERSION).`);
+        return { waitingFor: FIRST_VERSION, open: waitingOnFirst.map((u) => u.id), history };
+    }
     if (units.length === 0 && waitingOnAdrs.length > 0) {
         const adrs = [...new Set(waitingOnAdrs.flatMap(adrsMissing))];
         log(`Waiting for ADRs ${adrs.join(", ")} before ${waitingOnAdrs.map((u) => u.id).join(", ")} (build-plan.md section 7.6).`);
@@ -932,6 +1091,39 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
     const passedIds = [];
     let mergeQueue = Promise.resolve(true);
     let integrationProblem = null;
+    const inReview = new Set();
+    const startEarlyTests = () => {
+        for (const depId of inReview) {
+            const dep = UNITS.find((x) => x.id === depId);
+            const next = UNITS.filter(
+                (d) => FIRST.has(d.id) && d.kind === "build" && d.deps.includes(depId) && canStart(d, gate)
+                    && !earlyTests.has(d.id) && !running.has(d.id)
+                    && d.deps.every((x) => x === depId || done.has(x)),
+            );
+            next.sort((a, b) => CHAIN_LENGTH.get(b.id) - CHAIN_LENGTH.get(a.id));
+            for (const d of next) {
+                if (PER_BATCH - running.size <= 0) {
+                    return;
+                }
+                const key = `${d.id} early tests`;
+                const result = retrying(earlyTestsPrompt(d, dep), {
+                    label: key,
+                    phase: `${gate.milestone} ${d.id}`,
+                    schema: TESTS_SCHEMA,
+                    isolation: "worktree",
+                }).catch(() => null);
+                earlyTests.set(d.id, { dep: depId, result });
+                running.set(key, result.then(() => key));
+                log(`${d.id} tests started early while ${depId} is in review.`);
+            }
+        }
+    };
+    onReview = (u) => {
+        if (FIRST.has(u.id)) {
+            inReview.add(u.id);
+            startReady();
+        }
+    };
     const startReady = () => {
         if (integrationProblem) {
             return;
@@ -944,6 +1136,7 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
         for (const u of candidates.slice(0, slots)) {
             u.phaseTitle = `${gate.milestone} ${u.id}`;
             const job = runUnit(u).catch(() => null).then((r) => {
+                inReview.delete(u.id);
                 if (!r || !r.pass) {
                     failed.push(r || { unit: u, pass: false, problems: ["unit run failed"] });
                     return;
@@ -952,7 +1145,7 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
                     if (!ok) {
                         return false;
                     }
-                    const merge = await agent(integratePrompt([u]), {
+                    const merge = await retrying(integratePrompt([u]), {
                         label: `${u.id} integrate`,
                         phase: u.phaseTitle,
                         schema: INTEGRATE_SCHEMA,
@@ -964,7 +1157,7 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
                     done.add(u.id);
                     passedIds.push(u.id);
                     if (PLAYABLE[u.id]) {
-                        const play = await agent(playPrompt(u), {
+                        const play = await retrying(playPrompt(u), {
                             label: `${u.id} ready to play`,
                             phase: u.phaseTitle,
                             schema: PLAY_SCHEMA,
@@ -978,6 +1171,7 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
             });
             running.set(u.id, job.then(() => u.id));
         }
+        startEarlyTests();
     };
     startReady();
     while (running.size > 0) {
@@ -991,6 +1185,7 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
         milestone: gate.milestone,
         passed: passedIds,
         failed: failed.map((r) => ({ id: r.unit.id, problems: r.problems })),
+        founderStops: founderStops.splice(0),
     });
 
     if (integrationProblem) {
