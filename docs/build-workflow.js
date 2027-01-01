@@ -115,7 +115,7 @@ const UNITS = [
     { id: "SIM-4b", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-4a"] },
     { id: "SIM-5a", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-4a"] },
     { id: "SIM-5b", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-5a", "SIM-4b", "SIM-7"] },
-    { id: "SIM-6a", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-5a", "SCH-9", "CON-1"] },
+    { id: "SIM-6a", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-5a", "SCH-9", "CON-1", "SCH-10"] },
     { id: "SIM-6b", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-6a", "SIM-5b", "SCH-10"] },
     { id: "SIM-7", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-3", "SIM-4a"] },
     { id: "SIM-8", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-6a", "SIM-7", "CON-1"] },
@@ -137,7 +137,8 @@ const UNITS = [
     { id: "CON-1", m: "M1", lane: "CON", kind: "build", deps: ["SCH-9"] },
     { id: "CON-5", m: "M1", lane: "CON", kind: "build", deps: ["SIM-6b"] },
     // TRN-11 runs as three units: the server and web parts without the model calls (TRN-11a1), the
-    // model calls and the full slice acceptance (TRN-11a2), then the last part that waits for the sim.
+    // model calls through to a committed version (TRN-11a2), then the last part that waits for the sim
+    // and carries the acceptance that needs the game to play (TRN-11b).
     { id: "TRN-11a1", m: "M1", lane: "TRN", kind: "build", deps: ["SCH-2b", "DAT-2", "DAT-3", "CON-1"] },
     { id: "TRN-11a2", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11a1", "HAR-11"] },
     { id: "TRN-11b", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11a2", "SIM-6a", "SIM-9a", "HAR-12"] },
