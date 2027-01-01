@@ -143,7 +143,7 @@ wishbox/
   crates/
     schema/src/            lib.rs  recipe.rs  ops.rs  hash.rs  migrate.rs  binary.rs  index.rs
                            units.rs  ids.rs  refs.rs  expr.rs  registry.rs  atoms.rs  pack.rs
-                           layout.rs     layout generators, deterministic (SCH-2, TRN-5)
+                           layout.rs     layout generators, deterministic (SCH-2b, TRN-5)
                            analysis.rs   static rule checks that can't call sim (SCH-10)
                            text.rs       the visible-text collector (SCH-8)
                            frame.rs      the frame layout sim writes and render reads

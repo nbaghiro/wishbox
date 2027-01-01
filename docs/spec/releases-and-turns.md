@@ -409,7 +409,7 @@ Things-and-players.md section 12 also asks the spike to measure how reliably the
 
 - how often the model's first probe passes ablation and how often it needs `setup`: first measured with MEC-4's probe runner (modules-and-blocks.md, "To measure");
 - the cost of in-game ablation per version, charged to the review budget: first measured when MEC-4's ablation runs in the server review (C12);
-- the work-unit cost of selector fan-out and spawn queries, which sets rules.md section 9.1's per-step block budget: set from the stress suite on the tier 3 device profile once SIM-6 charges work units (things-and-players.md section 12).
+- the work-unit cost of selector fan-out and spawn queries, which sets rules.md section 9.1's per-step block budget: set from the stress suite on the tier 3 device profile once SIM-6a charges work units (things-and-players.md section 12).
 
 When P0-4's compiler is ready and the spike does run probes, it records each probe's pass or fail on the current game as a diagnostic, with no target.
 
@@ -438,14 +438,14 @@ The slice:
 2. `POST /turns` on `apps/server`: the turn row, SSE, the scrubber's pattern lists, and the safety check and router on Haiku.
 3. The `new-game` version 1 path of section 3.1, over two golden bases (the goose's top-down collect game and Lantern Peaks, the side-view platformer, both CON-1's block recipes).
 4. `schema.wasm` validates; `sim.wasm` runs the game in the browser in the modes those two bases use.
-5. **No Lumen at G1**, since every LUM unit is in M2. Two harness checks stand in for it, over `sim.wasm` (SIM-6) and both run in TRN-11b: each base is served only on the seeds where its recorded winning tape (CON-1's) replays to a win, and on each of those seeds a null tape (no input) must not win. Both results go in the G1 report. Everything else on the Lumen card shows "still checking" (D14), and no card claims more than those two checks.
+5. **No Lumen at G1**, since every LUM unit is in M2. Two harness checks stand in for it, over `sim.wasm` (SIM-6a) and both run in TRN-11b: each base is served only on the seeds where its recorded winning tape (CON-1's) replays to a win, and on each of those seeds a null tape (no input) must not win. Both results go in the G1 report. Everything else on the Lumen card shows "still checking" (D14), and no card claims more than those two checks.
 6. The kid plays, and the run is recorded as a tape.
 7. One `content` or `knob` edit ("more apples", "make the goose faster"), with tape replay after commit.
 8. **Decided (2026-12-29, ADR 018):** version 2 runs in the slice only as far as "validated and runs 60 s without a fault", and is offered on a development flag to Naib, not to their kids, because the full server review doesn't exist before M2.
 
 **Exit criteria:** the slice's e2e test passes on cassettes per commit and live nightly; each step in sections 5.1 and 5.3 has a first measured p50 and p95 on a named device and workload; and the results are written into the G1 report.
 
-The slice pulls small parts of TRN-1, TRN-2, TRN-3, TRN-8, SCH-1, SCH-2 and the stage in `apps/web` into M1. It's build-plan.md's TRN-11 (18 days, estimate), which the build workflow runs as TRN-11a and TRN-11b.
+The slice pulls small parts of TRN-1, TRN-2, TRN-3, TRN-8, SCH-1, SCH-2 and the stage in `apps/web` into M1. It's build-plan.md's TRN-11 (18 days, estimate), which the build workflow runs as TRN-11a1, TRN-11a2 and TRN-11b.
 
 ---
 

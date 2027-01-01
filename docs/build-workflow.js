@@ -96,24 +96,31 @@ const UNITS = [
     { id: "P0-9", m: "M0", lane: "LUM", kind: "spike", deps: ["P0-3"] },
 
     { id: "SCH-1", m: "M1", lane: "SCH", kind: "build", deps: P0 },
-    { id: "SCH-2", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-1"] },
+    // SCH-2, SIM-4, SIM-5, SIM-6, SIM-9, TRN-11a and TRN-11c each run as a slice part and a rest
+    // part, so the first version waits only on what the slice uses (decided by Naib, 2027-01-01).
+    { id: "SCH-2a", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-1"] },
+    { id: "SCH-2b", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2a"] },
     { id: "SCH-3", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-1"] },
     { id: "SCH-8", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-1"] },
     { id: "SCH-9", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-1"] },
-    { id: "SCH-4", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2"] },
-    { id: "SCH-5", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2"] },
-    { id: "SCH-6", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2", "SCH-9"] },
-    { id: "SCH-7", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2"] },
-    { id: "SCH-10", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2", "SCH-9"] },
+    { id: "SCH-4", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2a", "SCH-3"] },
+    { id: "SCH-5", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2b"] },
+    { id: "SCH-6", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2b", "SCH-9"] },
+    { id: "SCH-7", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2b"] },
+    { id: "SCH-10", m: "M1", lane: "SCH", kind: "build", deps: ["SCH-2b", "SCH-9"] },
     { id: "SIM-1", m: "M1", lane: "SIM", kind: "build", deps: P0 },
     { id: "SIM-2", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-1", "SCH-4"] },
     { id: "SIM-3", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-2"] },
-    { id: "SIM-4", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-3"] },
-    { id: "SIM-5", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-4"] },
-    { id: "SIM-6", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-5", "SCH-9"] },
-    { id: "SIM-7", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-3"] },
-    { id: "SIM-8", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-6", "SIM-7", "CON-1"] },
-    { id: "SIM-9", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-7"] },
+    { id: "SIM-4a", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-3", "CON-1"] },
+    { id: "SIM-4b", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-4a"] },
+    { id: "SIM-5a", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-4a"] },
+    { id: "SIM-5b", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-5a", "SIM-4b", "SIM-7"] },
+    { id: "SIM-6a", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-5a", "SCH-9", "CON-1"] },
+    { id: "SIM-6b", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-6a", "SIM-5b", "SCH-10"] },
+    { id: "SIM-7", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-3", "SIM-4a"] },
+    { id: "SIM-8", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-6a", "SIM-7", "CON-1"] },
+    { id: "SIM-9a", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-7"] },
+    { id: "SIM-9b", m: "M1", lane: "SIM", kind: "build", deps: ["SIM-9a"] },
     { id: "DAT-1", m: "M1", lane: "DAT", kind: "build", deps: P0 },
     { id: "DAT-2", m: "M1", lane: "DAT", kind: "build", deps: ["SCH-6"] },
     { id: "DAT-3", m: "M1", lane: "DAT", kind: "build", deps: ["DAT-1", "SCH-3"] },
@@ -121,20 +128,23 @@ const UNITS = [
     { id: "REN-2", m: "M1", lane: "REN", kind: "build", deps: ["REN-1"] },
     { id: "HAR-1", m: "M1", lane: "HAR", kind: "build", deps: P0 },
     { id: "HAR-2", m: "M1", lane: "HAR", kind: "build", deps: ["DAT-2"] },
-    { id: "HAR-6", m: "M1", lane: "HAR", kind: "build", deps: ["SIM-9", "SIM-6"] },
+    { id: "HAR-6", m: "M1", lane: "HAR", kind: "build", deps: ["SIM-9b", "SIM-6a"] },
     { id: "HAR-10", m: "M1", lane: "HAR", kind: "build", deps: P0 },
     { id: "HAR-11", m: "M1", lane: "HAR", kind: "build", deps: ["HAR-2"] },
     { id: "HAR-12", m: "M1", lane: "HAR", kind: "build", deps: ["HAR-11"] },
     { id: "OPS-1", m: "M1", lane: "OPS", kind: "build", deps: P0 },
     { id: "OPS-7", m: "M1", lane: "OPS", kind: "build", deps: ["P0-2"] },
     { id: "CON-1", m: "M1", lane: "CON", kind: "build", deps: ["SCH-9"] },
-    { id: "CON-5", m: "M1", lane: "CON", kind: "build", deps: ["SIM-6"] },
-    // TRN-11 runs as two units: the server and web parts, then the last part that waits for the sim.
-    { id: "TRN-11a", m: "M1", lane: "TRN", kind: "build", deps: ["SCH-2", "DAT-3", "CON-1", "HAR-11"] },
-    { id: "TRN-11b", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11a", "SIM-6", "SIM-9", "HAR-12"] },
+    { id: "CON-5", m: "M1", lane: "CON", kind: "build", deps: ["SIM-6b"] },
+    // TRN-11 runs as three units: the server and web parts without the model calls (TRN-11a1), the
+    // model calls and the full slice acceptance (TRN-11a2), then the last part that waits for the sim.
+    { id: "TRN-11a1", m: "M1", lane: "TRN", kind: "build", deps: ["SCH-2b", "DAT-2", "DAT-3", "CON-1"] },
+    { id: "TRN-11a2", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11a1", "HAR-11"] },
+    { id: "TRN-11b", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11a2", "SIM-6a", "SIM-9a", "HAR-12"] },
     // The family-test kit and the first family playtest on the slice (decided 2026-12-28).
-    { id: "TRN-11c", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11b", "HAR-12"] },
-    { id: "PIL-7", m: "M1", lane: "PIL", kind: "founder", deps: ["TRN-11c"] },
+    { id: "TRN-11c1", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11a2", "HAR-12"] },
+    { id: "TRN-11c2", m: "M1", lane: "TRN", kind: "build", deps: ["TRN-11b", "TRN-11c1"] },
+    { id: "PIL-7", m: "M1", lane: "PIL", kind: "founder", deps: ["TRN-11c2"] },
 
     { id: "MEC-1", m: "M2", lane: "MEC", kind: "build", deps: ["P0-4", "SIM-3"] },
     { id: "MEC-2", m: "M2", lane: "MEC", kind: "build", deps: ["MEC-1", "SCH-6"] },
@@ -142,7 +152,7 @@ const UNITS = [
     { id: "MEC-4", m: "M2", lane: "MEC", kind: "build", deps: ["MEC-3", "LUM-1"] },
     { id: "MEC-5", m: "M2", lane: "MEC", kind: "build", deps: ["MEC-4", "LUM-5"] },
     { id: "MEC-6", m: "M2", lane: "MEC", kind: "build", deps: ["MEC-3"] },
-    { id: "LUM-1", m: "M2", lane: "LUM", kind: "build", deps: ["SIM-6"] },
+    { id: "LUM-1", m: "M2", lane: "LUM", kind: "build", deps: ["SIM-6b"] },
     { id: "LUM-2", m: "M2", lane: "LUM", kind: "build", deps: ["LUM-1"] },
     { id: "LUM-3", m: "M2", lane: "LUM", kind: "build", deps: ["LUM-2"] },
     { id: "LUM-10", m: "M2", lane: "LUM", kind: "build", deps: ["SCH-10", "MEC-1"] },
@@ -164,17 +174,17 @@ const UNITS = [
     { id: "DAT-5", m: "M2", lane: "DAT", kind: "build", deps: ["DAT-1"] },
     { id: "DAT-8", m: "M2", lane: "DAT", kind: "build", deps: ["DAT-4"] },
     { id: "APP-1", m: "M2", lane: "APP", kind: "build", deps: P0 },
-    { id: "APP-2", m: "M2", lane: "APP", kind: "build", deps: ["DAT-2", "SIM-9"] },
+    { id: "APP-2", m: "M2", lane: "APP", kind: "build", deps: ["DAT-2", "SIM-9b"] },
     { id: "HAR-13", m: "M3", lane: "HAR", kind: "build", deps: ["HAR-12", "TRN-11b"] },
     { id: "HAR-3", m: "M2", lane: "HAR", kind: "build", deps: ["HAR-1", "DAT-3"] },
     { id: "HAR-4", m: "M2", lane: "HAR", kind: "build", deps: ["HAR-1"] },
-    { id: "HAR-7", m: "M2", lane: "HAR", kind: "build", deps: ["SIM-9"] },
+    { id: "HAR-7", m: "M2", lane: "HAR", kind: "build", deps: ["SIM-9b"] },
     { id: "HAR-8", m: "M2", lane: "HAR", kind: "build", deps: ["MEC-1"] },
     { id: "CON-2", m: "M2", lane: "CON", kind: "build", deps: ["REN-2"] },
     { id: "CON-3", m: "M2", lane: "CON", kind: "build", deps: ["REN-2"] },
-    { id: "CON-8", m: "M2", lane: "CON", kind: "build", deps: ["SIM-6", "SCH-9"] },
+    { id: "CON-8", m: "M2", lane: "CON", kind: "build", deps: ["SIM-6b", "SCH-9"] },
     { id: "IMG-1", m: "M2", lane: "IMG", kind: "build", deps: ["DAT-4"] },
-    { id: "IMG-2", m: "M2", lane: "IMG", kind: "build", deps: ["SCH-2", "SCH-8"] },
+    { id: "IMG-2", m: "M2", lane: "IMG", kind: "build", deps: ["SCH-2b", "SCH-8"] },
     { id: "IMG-4", m: "M2", lane: "IMG", kind: "build", deps: ["REN-2"] },
     { id: "IMG-6", m: "M2", lane: "IMG", kind: "build", deps: ["IMG-1", "DAT-8"] },
 
@@ -182,7 +192,7 @@ const UNITS = [
     { id: "TRN-2", m: "M3", lane: "TRN", kind: "build", deps: ["TRN-1"] },
     { id: "TRN-3", m: "M3", lane: "TRN", kind: "build", deps: ["TRN-2"] },
     { id: "TRN-4", m: "M3", lane: "TRN", kind: "build", deps: ["TRN-3", "SCH-7"] },
-    { id: "TRN-5", m: "M3", lane: "TRN", kind: "build", deps: ["SIM-6", "LUM-2"] },
+    { id: "TRN-5", m: "M3", lane: "TRN", kind: "build", deps: ["SIM-6b", "LUM-2"] },
     { id: "TRN-6", m: "M3", lane: "TRN", kind: "build", deps: ["TRN-4", "MEC-5"] },
     { id: "TRN-7", m: "M3", lane: "TRN", kind: "build", deps: ["TRN-4", "DAT-4"] },
     { id: "TRN-8", m: "M3", lane: "TRN", kind: "build", deps: ["TRN-5", "TRN-7", "TRN-11b", "LUM-8"] },
@@ -210,7 +220,7 @@ const UNITS = [
     { id: "IMG-10a", m: "M3", lane: "IMG", kind: "build", deps: ["IMG-6", "IMG-7"] },
     { id: "IMG-11", m: "M3", lane: "IMG", kind: "build", deps: ["IMG-1"] },
 
-    { id: "LIV-2", m: "R0", lane: "LIV", kind: "build", deps: ["SIM-9", "APP-5"] },
+    { id: "LIV-2", m: "R0", lane: "LIV", kind: "build", deps: ["SIM-9b", "APP-5"] },
 
     { id: "DAT-6", m: "M4", lane: "DAT", kind: "build", deps: ["DAT-5", "APP-6"] },
     { id: "DAT-7", m: "M4", lane: "DAT", kind: "build", deps: ["DAT-5"] },
@@ -226,8 +236,8 @@ const UNITS = [
     { id: "OPS-6", m: "M4", lane: "OPS", kind: "build", deps: ["OPS-2"] },
     { id: "LIV-1", m: "M4", lane: "LIV", kind: "build", deps: ["DAT-1", "APP-6", "PIL-2"] },
     { id: "LUM-13", m: "M4", lane: "LUM", kind: "build", deps: ["LUM-5", "LIV-2"] },
-    { id: "SIM-10", m: "M4", lane: "SIM", kind: "build", deps: ["SIM-5"] },
-    { id: "SIM-11", m: "M4", lane: "SIM", kind: "build", deps: ["SIM-5"] },
+    { id: "SIM-10", m: "M4", lane: "SIM", kind: "build", deps: ["SIM-5b"] },
+    { id: "SIM-11", m: "M4", lane: "SIM", kind: "build", deps: ["SIM-5b"] },
     { id: "LUM-2L", m: "M4", lane: "LUM", kind: "build", deps: ["LUM-2", "SIM-10", "SIM-11"] },
     { id: "LUM-6L", m: "M4", lane: "LUM", kind: "build", deps: ["LUM-6"] },
     { id: "LUM-12L", m: "M4", lane: "LUM", kind: "build", deps: ["LUM-12"] },
@@ -235,7 +245,7 @@ const UNITS = [
     { id: "CON-1L", m: "M4", lane: "CON", kind: "build", deps: ["CON-1", "SIM-10", "SIM-11", "LUM-12L"] },
     { id: "CON-7L", m: "M4", lane: "CON", kind: "build", deps: ["CON-7", "CON-1L", "LUM-6L"] },
     { id: "LUM-14L", m: "M4", lane: "LUM", kind: "build", deps: ["LUM-14", "LUM-12L", "CON-8L"] },
-    { id: "WPK-1", m: "M4", lane: "WPK", kind: "build", deps: ["SCH-3", "SCH-4", "SIM-5"] },
+    { id: "WPK-1", m: "M4", lane: "WPK", kind: "build", deps: ["SCH-3", "SCH-4", "SIM-5b"] },
     { id: "WPK-2", m: "M4", lane: "WPK", kind: "build", deps: ["WPK-1", "REN-9", "LUM-5"] },
     { id: "WPK-3", m: "M4", lane: "WPK", kind: "build", deps: ["WPK-1", "REN-9"] },
     { id: "WPK-4", m: "M4", lane: "WPK", kind: "build", deps: ["WPK-2", "WPK-3", "IMG-1"] },
@@ -243,7 +253,7 @@ const UNITS = [
     { id: "IMG-5", m: "M4", lane: "IMG", kind: "build", deps: ["IMG-4"] },
     { id: "IMG-10b", m: "M4", lane: "IMG", kind: "build", deps: ["IMG-10a", "PIL-2"] },
 
-    { id: "LIV-3", m: "R1", lane: "LIV", kind: "build", deps: ["SIM-9", "OPS-2"] },
+    { id: "LIV-3", m: "R1", lane: "LIV", kind: "build", deps: ["SIM-9b", "OPS-2"] },
     { id: "LIV-4", m: "R1", lane: "LIV", kind: "build", deps: ["LIV-3", "APP-2"] },
     { id: "LIV-5", m: "R1", lane: "LIV", kind: "build", deps: ["LIV-3", "PIL-2"] },
     { id: "WPK-6", m: "R1", lane: "WPK", kind: "build", deps: ["WPK-5"] },
@@ -681,7 +691,7 @@ and 5.2 (including the IMG rows, whose dependencies are in docs/spec/art-pipelin
 its milestone, its dependencies and its lane against
 section 5.1, the gate names in section 7.2, and the ADR gate (engine ADRs, per-lane ADRs and the
 calendar ADR) against section 7.6. TRN-11 is
-split here into TRN-11a and TRN-11b, and the later-wave rows are LUM-2L, LUM-6L, LUM-12L,
+split here into TRN-11a1, TRN-11a2 and TRN-11b, and the later-wave rows are LUM-2L, LUM-6L, LUM-12L,
 LUM-14L, CON-1L, CON-7L and CON-8L, as section 5.2 names them. Put a difference in "blocking"
 only if it changes what gets built or when: a unit missing or extra, a wrong milestone, lane,
 kind or dependency, a gate missing, out of order or on the wrong milestone, or a wrong ADR gate.
@@ -763,7 +773,7 @@ function previousGateApproved(gate) {
 // The first version is the family playtest on the slice. Units on its chain (it and everything
 // it depends on, directly or not) run first (build-plan.md 7.6, decided 2026-12-28), the longest
 // chain still to go first (decided by Naib, 2026-12-31).
-const FIRST_VERSION = "TRN-11c";
+const FIRST_VERSION = "TRN-11c2";
 const FIRST = (() => {
     const chain = new Set();
     const walk = (id) => {
@@ -800,10 +810,10 @@ function canStart(u, gate) {
 }
 
 // When a unit makes something the family can play, check it runs and tell the founder how to start it
-// (decided by Naib, 2026-12-28): the slice on the laptop at TRN-11b, on the family devices at TRN-11c.
+// (decided by Naib, 2026-12-28): the slice on the laptop at TRN-11b, on the family devices at TRN-11c2.
 const PLAYABLE = {
     "TRN-11b": "the thin slice, played on this Mac in a browser",
-    "TRN-11c": "the thin slice in family mode, played on the family devices over the home network",
+    "TRN-11c2": "the thin slice in family mode, played on the family devices over the home network",
 };
 
 const PLAY_SCHEMA = {
@@ -819,7 +829,7 @@ const PLAY_SCHEMA = {
 };
 
 function playPrompt(u) {
-    return `${u.id} is merged into main, so ${PLAYABLE[u.id]} can now be played. In the main checkout at ${REPO}, on main, start it exactly as a person would, from a clean shell, with the commands docs/ and the unit's README give. Check it works: a typed wish becomes a game, the game plays to a win and a loss, and one edit replays${u.id === "TRN-11c" ? "; open it on the Playwright descriptors for an iPhone, the foldable in both postures and a MacBook through the home-network address, and play one game by touch; record one session and run \`wbx sessions export\` on it" : ""}. Then stop everything you started, leaving the compose volumes. Return the exact commands to start and stop it, the address to open${u.id === "TRN-11c" ? " on each device and how the grown-up's code is shown" : ""}, what worked, and anything that didn't. Change no files and commit nothing.`;
+    return `${u.id} is merged into main, so ${PLAYABLE[u.id]} can now be played. In the main checkout at ${REPO}, on main, start it exactly as a person would, from a clean shell, with the commands docs/ and the unit's README give. Check it works: a typed wish becomes a game, the game plays to a win and a loss, and one edit replays${u.id === "TRN-11c2" ? "; open it on the Playwright descriptors for an iPhone, the foldable in both postures and a MacBook through the home-network address, and play one game by touch; record one session and run \`wbx sessions export\` on it" : ""}. Then stop everything you started, leaving the compose volumes. Return the exact commands to start and stop it, the address to open${u.id === "TRN-11c2" ? " on each device and how the grown-up's code is shown" : ""}, what worked, and anything that didn't. Change no files and commit nothing.`;
 }
 
 // Chain units come first, longest chain to go first; off-chain units then fill what is left,

@@ -695,18 +695,18 @@ Why the kinds differ: an over-approximation can make an unreachable ending look 
 
 ## 11. How it compiles
 
-A note for SCH-1, SIM-6 and the ABI spec; the byte layouts belong to spec/abi-v1.md.
+A note for SCH-1, SIM-6b and the ABI spec; the byte layouts belong to spec/abi-v1.md.
 
 - **SCH-1** types the blocks as written here, with `Thing.slots` as `SlotsOverride[]`, the second `choose` form, the panel's `graph` field, and the new ranked collections.
 - **Slot tables:** per Slots block in rank order, `rows × cells` handles plus a length per row and, for instance containers, a row index column on the arena and a free list of rows. The compiler writes each block's row count and cell count into the binary, so `load` sizes everything before step 0.
 - **Graph tables:** per graph in rank order and owner row, `{ node u8 | none, entered u32, unlocked u64 }`. Nodes are indexed in rank order, edges are compiled into per-node lists in rank order, and each edge's `on`, `if` and `after` compile like a transition's.
 - **Held flag:** a derived column on the arena, rebuilt from the slot tables on restore, read by collision, the broad phase, queries and behaviours to skip held instances.
 - **Transfers** from room nodes are queued as kernel commands and applied at the start of Movement.
-- **SCH-10** adds the validation of sections 3.8 and 5.9 and the event-graph nodes for graph edges. **SIM-6** runs them. LUM-10 adds the effect-graph edges of section 9.1; LUM-12 builds `graph-ends` in M2, as build-plan.md section 5.2 already plans, and LUM-6 the bot actions.
+- **SCH-10** adds the validation of sections 3.8 and 5.9 and the event-graph nodes for graph edges. **SIM-6b** runs them. LUM-10 adds the effect-graph edges of section 9.1; LUM-12 builds `graph-ends` in M2, as build-plan.md section 5.2 already plans, and LUM-6 the bot actions.
 
 ## 12. Test cases
 
-These go into the SCH-1, SCH-2, SCH-10 and SIM-6 suites and LUM-12's provider tests. Expected results are what this spec predicts; none has been run.
+These go into the SCH-1, SCH-2b, SCH-10 and SIM-6b suites and LUM-12's provider tests. Expected results are what this spec predicts; none has been run.
 
 **Slots**
 
@@ -830,6 +830,6 @@ Naib adopted all of these as written on 2026-12-25:
 Still to measure:
 
 - Whether the item-cell cap and the slot and graph tables fit the tier 3 play and review arenas beside a full game, against the B13 memory table (2.5).
-- The work-unit costs of the new atoms and of graph edges per step, from the stress suite on the tier 3 profile once SIM-6 charges work units (10).
+- The work-unit costs of the new atoms and of graph edges per step, from the stress suite on the tier 3 profile once SIM-6b charges work units (10).
 - `graph-ends`' state counts and time per version on the Night Library and the story and quiz corpus, in LUM-12L, and whether 65,536 states is the right cap (9.3).
 - Whether models write graphs, choice nodes and slot rules reliably on first drafts, in the blocks spike (P0-8), which writes the twenty demos as block recipes by hand and runs the open prompts.

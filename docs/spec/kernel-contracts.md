@@ -86,7 +86,7 @@ The arcade gravity of a 2D platformer (37.5 units/s²) is much stronger than the
 
 ### 1.6 The conversion test
 
-Two units check that the unit holds, because Lumen and its bots arrive in M2 (build-plan.md section 5.2) and SIM-5 is an M1 unit. **SIM-5** checks the kernel half of items 1 and 2: positions on a scripted tape, speeds, and the jump apex and longest gap from the motion-preview query, at the tolerances below, plus item 3. Item 4 is the schema's catalogue test: SCH-1 builds the quantity tags and their ranges as schema types, SCH-9 runs the range check over every registry stop in CI, and CON-1's catalogue stops must pass it. **LUM-14** checks the Lumen half of items 1 and 2: Lumen facts, claim class and bot outcome. The parity corpus runs both pairs again once it exists.
+Two units check that the unit holds, because Lumen and its bots arrive in M2 (build-plan.md section 5.2) and SIM-5a and SIM-5b are M1 units. **SIM-5b** checks the kernel half of items 1 and 2: positions on a scripted tape, speeds, and the jump apex and longest gap from the motion-preview query, at the tolerances below. **SIM-5a** checks item 3. Item 4 is the schema's catalogue test: SCH-1 builds the quantity tags and their ranges as schema types, SCH-9 runs the range check over every registry stop in CI, and CON-1's catalogue stops must pass it. **LUM-14** checks the Lumen half of items 1 and 2: Lumen facts, claim class and bot outcome. The parity corpus runs both pairs again once it exists.
 
 1. **Top-down pair.** The goose garden as a `free2d` top-down game and its "make it 3D" version (`char3d` on a flat space with a follow camera, as in walkthrough-goose.md section 9.6). Every Lumen fact that's a length or a speed is equal within 1%. The claim class for each goal is the same. The bot outcome on seeds 1 to 8 is the same, using the parity wording proposed for H5 ("the same claim class or better, and the same bot outcome").
 2. **Side-view pair.** A `plat2d` platformer and its `char3d` version on a lane at z = 0. The jump apex and the longest reachable gap are equal within 2%, and every other Lumen fact that's a length or a speed within 1%, as in the top-down pair. The claim class for each goal is the same, and so is the bot outcome on seeds 1 to 8, with the same parity wording.
@@ -254,7 +254,7 @@ Stats, slots, schedules and graphs aren't spatial, so they're shared across spac
 
 ### 2.9 Tests
 
-These run in the SIM-5 harness:
+These run in the SIM-5a harness over the modes SIM-4a builds, and SIM-5b extends them to `grid`, `path` and `char3d`:
 
 - **Random mode pairs.** For every allowed combination of (mode, mode, space kind, response) in 2.5 and 2.6: 1,000 seeds with random shapes, sizes and speeds drawn from the catalogue's stops, 600 steps each. At the end of every step, `block` and `push` pairs overlap by no more than the tolerance unless a `crushed` contact was raised; `overlap` pairs leave both bodies exactly where they'd be if each ran alone; contact events are sorted and the same from both sides.
 - **Order is fixed.** Changing the order in which bodies of different modes were spawned leaves every position unchanged. Positions are compared by instance name (things-and-players.md section 2.2), since slots and spawn keys both differ when the spawn order changes. No recipe field can change the mode order.
@@ -539,7 +539,7 @@ This spec doesn't edit them. These are the rows the build-plan rewrite (H1) shou
 | Catalogue and registry (SCH-1, SCH-9, CON-1) | A quantity tag on every numeric stop, with the plausible ranges in 1.6, and the item 4 check that every catalogue stop lies inside its tag's range |
 | eng R10, Q3, 7.7 | Canonical viewport in units and per seat (1.3, 5.4) |
 | eng 1.4, Q8 | Rapier deferred with the revisit triggers in 3.4 |
-| SIM-5, SIM-7, LUM-14, SCH-1, SCH-9 | The tests in 1.6 (items 1 to 3 in SIM-5, the Lumen half in LUM-14, item 4 in SCH-1 and SCH-9), 2.9, 3.5, 4.7 and 5.6 |
+| SIM-5a, SIM-5b, SIM-7, LUM-14, SCH-1, SCH-9 | The tests in 1.6 (item 3 in SIM-5a, items 1 and 2 in SIM-5b, the Lumen half in LUM-14, item 4 in SCH-1 and SCH-9), 2.9, 3.5, 4.7 and 5.6 |
 
 ---
 

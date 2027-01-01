@@ -411,7 +411,7 @@ The image lane, `IMG` in build-plan.md (it was called `ART` until 2026-12-25), i
 | Unit | Builds | Depends on | Weeks | Exit criteria | R0 |
 |---|---|---|---|---|---|
 | IMG-1 | Provider adapters for nb3 and gpt26, config file, failover, per-call telemetry | DAT-4 | 3 | A config change moves a kind to the fallback with no code change; telemetry rows for every call | Yes |
-| IMG-2 | `ArtRequest` and `ArtSlot` in `schema`, validation of targets and kinds, `text` refs collected, art in the slices (F2 rewritten) | SCH-2, SCH-8 | 2 | E3 over art fields; E11 collector reaches every `text` ref; a request on a sim field is rejected | Yes |
+| IMG-2 | `ArtRequest` and `ArtSlot` in `schema`, validation of targets and kinds, `text` refs collected, art in the slices (F2 rewritten) | SCH-2b, SCH-8 | 2 | E3 over art fields; E11 collector reaches every `text` ref; a request on a sim field is rejected | Yes |
 | IMG-3 | Safety gates: describe check, image classifier, OCR detection and recognition, title match | TRN-2, LUM-9 | 4 | OCR recall bar met on the labelled set; red-team images blocked; no asset stored without both checks | Yes |
 | IMG-4 | Post-processing: alpha check, background removal, crop, scale, pivots, palette match, seam check and repair | REN-2 | 4 | The bake-off's sprites pass and its checkerboards are rejected; textures pass the seam threshold | Yes, for sprites and flat backdrops; the seam check and repair are built and tested but stay unused while `texture` is off |
 | IMG-5 | Layer split: edit calls, alignment, far plate | IMG-4 | 3 | A three-layer backdrop restacks without gaps against the original | No |

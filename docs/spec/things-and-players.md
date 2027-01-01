@@ -440,7 +440,7 @@ Changing a behaviour inside a state:
 
 ### 7.6 The reachability fuzz test
 
-A test in SCH-2 checks that every field can be reached, and that reaching it changes only that field:
+A test in SCH-2b checks that every field can be reached, and that reaching it changes only that field:
 
 1. **Schema walk.** Walk the Rust type tree that `schema.wasm` is built from, `resolved`, `overrides` and `placed` included. Fail if any array is neither a keyed collection, a value set nor a fixed tuple and isn't inside an opaque value (section 7.1), if any opaque value is of a type not on 7.1's list, if any map has keys not declared by the schema or registry, or if any string field is neither an `Id`, a `Rank`, a `Ref`, an `Enum`, a registry atom name nor `VisibleText`.
 2. **Generated recipes.** Generate random valid recipes covering every block kind, every optional field, and every registry atom with its parameters.
@@ -768,7 +768,7 @@ This page and rules.md now agree on the selector stored and text forms (`{ "sel"
 - **build-plan.md section 3.1:** `prototypes` and `entities` become `things` with `count`; add `players` and `events`; replace "layout provenance is not stored" with section 8; drop `pins.generators` if Naib agrees; the id and collection rules gain section 7.1's array kinds, ids and ranks (with `rank` and no `key`, as rules.md section 13 also asks).
 - **spec/kernel-contracts.md sections 2.4, 2.9 and 3.2, and its coverage table:** "stable keys from B11" should read "spawn keys (things-and-players.md section 2.2)". B11's frame-list key is built from recipe ids, so ordering body pairs and grid claims by it would let a rename change the simulation; the spawn key is the column that pair order, grid claims and every other instance order already use.
 - **build-plan.md B11:** the frame-list item key stays a drawing label (the instance name of section 2.2 here, or the spawn key), and should say that nothing in the simulation orders by it.
-- **build-plan.md section 3.2:** paths reach nested elements by generated ids; `add` takes an optional `after`, and a `set` on `rank` with a position moves an element (section 7.1); the model-only `rename` op; SCH-2's acceptance includes the reachability test in section 7.6.
+- **build-plan.md section 3.2:** paths reach nested elements by generated ids; `add` takes an optional `after`, and a `set` on `rank` with a position moves an element (section 7.1); the model-only `rename` op; SCH-2b's acceptance includes the reachability test in section 7.6.
 - **engine-flexibility.md sections 5.3 and 5.4:** the Thing row says template, with `count`; the Stat row lists the owner kinds; the selector list becomes section 4.1, with `hero` meaning a player's controlled thing, and `tag:<name>` kept as the text form and stored as `{ "sel": "tag", "tag": ... }`.
 - **walkthrough-goose.md sections 3, 4 and 9.6:** use the forms in section 9 (no dotted stat ids, the States array, `hero` as a selector rather than a tag, `if` beside `when`, resolved layout stored with its provenance), and replace the two-player bullets with section 9.3.
 - **engine-flexibility.md section 6 (Ember Hill):** `bite` removes `self`, the beetle, under the convention that `self` is the party matched by `a`; the hearts stat becomes a game stat in solo and a `together` side in co-op.
@@ -814,5 +814,5 @@ Still to measure or settle elsewhere:
 
 - The tie policy for one side marked won and lost in the same step: rules.md section 4.5 proposes that the win stands, pending Naib. Outcome resolution sits in step phase 8 (rules.md section 4.1).
 - Per-seat camera rigs as simulation state: H4 and O10, kernel-contracts.md section 5.
-- The cost of selector fan-out and spawn queries in work units: rules.md section 9.1's budget, set from the stress suite on the tier 3 device profile once the block runtime (SIM-6) charges work units. The blocks spike's throwaway interpreter charges none, so it doesn't measure this (releases-and-turns.md section 7.2).
+- The cost of selector fan-out and spawn queries in work units: rules.md section 9.1's budget, set from the stress suite on the tier 3 device profile once the block runtime (SIM-6a) charges work units. The blocks spike's throwaway interpreter charges none, so it doesn't measure this (releases-and-turns.md section 7.2).
 - Whether models write the selector and stat-reference forms reliably, and how often validation's cardinality errors fire on the first draft: the blocks spike (P0-8, H6) measures both, on the named prompts of its plan, and reports the share of first drafts that validate, the errors by kind, and the repairs each draft needed. No pass mark is set here: releases-and-turns.md section 7 sets the spike's targets and what a miss does, and a miss reopens the selector forms before the schema freezes.

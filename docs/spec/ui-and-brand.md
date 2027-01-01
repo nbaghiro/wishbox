@@ -391,7 +391,7 @@ The Wishbox theme can be dark or light (the brand sheet has both) as an app sett
 | Overlay access | Every interactive widget in the corpus has an accessible name and is reachable by keyboard; axe and the scripted screen-reader check pass (extends G5) |
 | Navigation actions | Every overlay in the corpus can be completed with `move`, `confirm` and `back` alone, from a keyboard and from a gamepad fixture; focus opens on the record's `focus` and steps through `focus_order`; `@wishbox/overlays` reads no DOM key name outside its one mapping (APP-9) |
 | Placement | An `at` overlay follows its thing's `anchor(key)` and falls back to `else` when the thing is removed; changing `focus`, `order` or `place` changes `lookHash` only |
-| Controllers | Every Pad layout has a gamepad binding and every pointer scheme a cursor spec (SCH-9); a stick cursor tape and a tap tape at the same positions record identical bytes (SIM-5); `pad_playable` is recorded for every corpus game |
+| Controllers | Every Pad layout has a gamepad binding and every pointer scheme a cursor spec (SCH-9); a stick cursor tape and a tap tape at the same positions record identical bytes (SIM-5b); `pad_playable` is recorded for every corpus game |
 | No unchecked text | Every string in an overlay traces back to a `VisibleText` that passed E11 (extends E11's property test to the overlay path) |
 | IME | With a Japanese and a Chinese input method, Enter during composition doesn't send a chat message, typing in the chat doesn't move the hero, and full-width digits open the code lock |
 | Overlay contrast | Every starter world and 1,000 random worlds give overlay tokens that pass 5.3, or fall back to the finish's neutral set |
