@@ -1340,10 +1340,17 @@ name = "serves the web app on 8470 and the server on 8472"
 
 [[invariant]]
 id = "OPS-1.live-under-wrangler"
-statement = "pnpm dev runs apps/live under wrangler dev, in workerd, from apps/live on 8480, the port O16 gives it, which local.yaml names live.wishbox"
+statement = "pnpm dev runs wrangler dev from apps/live on 8480, the port O16 gives it, which local.yaml names live.wishbox; until LIV-3 creates apps/live this is checked against a stand-in package and wrangler, and the check that the real Worker runs in workerd under wrangler dev is owed at LIV-3"
 source = "build-plan.md 5.2 OPS-1, O16, 6.1 principle 1, monorepo.md"
 test = "harness/flows/tests/local-stack.spec.ts"
 name = "runs apps/live under wrangler dev on 8480, its O16 port"
+
+[[invariant]]
+id = "OPS-1.port-taken"
+statement = "When 8470 is taken, pnpm dev exits with an error naming the port and stops the processes it started, so the web watch build, the server and wrangler dev are not left running"
+source = "build-plan.md 5.2 OPS-1, O16"
+test = "harness/flows/tests/local-stack.spec.ts"
+name = "exits with an error and leaves none of its processes running"
 
 [[invariant]]
 id = "OPS-1.compose-up"

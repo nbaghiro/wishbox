@@ -10,7 +10,7 @@ import {
     rmSync,
     writeFileSync,
 } from "node:fs";
-import { connect } from "node:net";
+import { type Server, connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,7 +63,7 @@ function realCommand(command: string): string {
     return execFileSync("sh", ["-c", `command -v ${command}`], { encoding: "utf8" }).trim();
 }
 
-async function startDev(path: string): Promise<void> {
+function spawnDev(path: string): void {
     output = "";
     exited = undefined;
     const child = spawn("pnpm", ["run", "dev"], {
@@ -82,6 +82,10 @@ async function startDev(path: string): Promise<void> {
         exited = code;
     });
     dev = child;
+}
+
+async function startDev(path: string): Promise<void> {
+    spawnDev(path);
     await until("the web app on 8470", async () => {
         const response = await fetch(`http://${host}:8470/`);
         if (!response.ok) {
@@ -390,43 +394,55 @@ function descendants(top: number): { pid: number; command: string }[] {
     return found;
 }
 
+// The process's working folder, resolved, or "" once the process is gone.
 function workingFolder(pid: number): string {
-    const listing = execFileSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], {
-        encoding: "utf8",
-    });
-    return /^n(.+)$/m.exec(listing)?.[1] ?? "";
+    try {
+        const listing = execFileSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], {
+            encoding: "utf8",
+        });
+        const folder = /^n(.+)$/m.exec(listing)?.[1];
+        return folder === undefined ? "" : realpathSync(folder);
+    } catch {
+        return "";
+    }
+}
+
+const live = join(root, "apps/live");
+
+type StandIn = { path: string; undo: () => void };
+
+// Until apps/live exists (LIV-3), a bare package stands in for it and a wrangler on PATH that
+// waits stands in for the CLI, so the tests see what pnpm dev starts once the Worker lands. They
+// check the command, folder and port only: running the Worker in workerd is owed at LIV-3.
+function standInLive(): StandIn {
+    const manifest = join(live, "package.json");
+    if (existsSync(manifest)) {
+        return { path: process.env["PATH"] ?? "", undo: () => undefined };
+    }
+    const made = existsSync(live) ? "manifest" : "folder";
+    mkdirSync(live, { recursive: true });
+    writeFileSync(manifest, `${JSON.stringify({ name: "@wishbox/live", private: true })}\n`);
+    return {
+        path: recorded("wrangler", "sleep 3600").path,
+        undo: () => {
+            rmSync(made === "folder" ? live : manifest, { recursive: true, force: true });
+        },
+    };
 }
 
 test.describe("pnpm dev runs apps/live under wrangler dev (OPS-1)", () => {
     test.describe.configure({ mode: "serial", timeout: 600_000 });
 
-    const live = join(root, "apps/live");
-    const manifest = join(live, "package.json");
-    let made: "folder" | "manifest" | undefined;
+    let standIn: StandIn | undefined;
 
-    // Until apps/live exists, a bare package stands in for it and a wrangler on PATH that waits
-    // stands in for the CLI, so the test sees what pnpm dev starts once the Worker lands.
     test.beforeAll(async () => {
-        let path = process.env["PATH"] ?? "";
-        if (!existsSync(manifest)) {
-            made = existsSync(live) ? "manifest" : "folder";
-            mkdirSync(live, { recursive: true });
-            writeFileSync(
-                manifest,
-                `${JSON.stringify({ name: "@wishbox/live", private: true })}\n`,
-            );
-            path = recorded("wrangler", "sleep 3600").path;
-        }
-        await startDev(path);
+        standIn = standInLive();
+        await startDev(standIn.path);
     });
 
     test.afterAll(async () => {
         await stopDev();
-        if (made === "folder") {
-            rmSync(live, { recursive: true, force: true });
-        } else if (made === "manifest") {
-            rmSync(manifest, { force: true });
-        }
+        standIn?.undo();
     });
 
     test("runs apps/live under wrangler dev on 8480, its O16 port", () => {
@@ -434,12 +450,100 @@ test.describe("pnpm dev runs apps/live under wrangler dev (OPS-1)", () => {
         const wrangler = processes.find((p) => /wrangler\S*\s+dev\b/.test(p.command));
         const seen = processes.map((p) => p.command).join("\n");
         expect(wrangler, `pnpm dev's processes:\n${seen}`).toBeDefined();
-        expect(realpathSync(workingFolder(wrangler?.pid ?? 0))).toBe(realpathSync(live));
+        expect(workingFolder(wrangler?.pid ?? 0)).toBe(realpathSync(live));
         const port = Number(/--port[=\s]+(\d+)/.exec(wrangler?.command ?? "")?.[1] ?? Number.NaN);
         expect(port).toBe(LIVE_PORT);
         expect(text("local.yaml")).toMatch(
             new RegExp(String.raw`^\s+live\.wishbox:\s*${String(LIVE_PORT)}\b`, "m"),
         );
         alive();
+    });
+});
+
+// The processes pnpm dev starts, found by command and working folder so the search also sees
+// the ones left behind once pnpm dev itself has gone: the web app's watch build in apps/web, the
+// server from the root and wrangler dev in apps/live.
+function leftovers(): { pid: number; command: string }[] {
+    const folders = [root, join(root, "apps/web"), live].map((folder) =>
+        existsSync(folder) ? realpathSync(folder) : folder,
+    );
+    return execFileSync("ps", ["-A", "-o", "pid=,command="], { encoding: "utf8" })
+        .split("\n")
+        .map((line) => /^\s*(\d+)\s+(.*)$/.exec(line))
+        .filter((match) => match !== null)
+        .map((match) => ({ pid: Number(match[1]), command: match[2] ?? "" }))
+        .filter((entry) =>
+            /\bbuild\b.*--watch|apps\/server\/src\/main\.ts|wrangler\S*\s+dev\b|^sleep 3600$/.test(
+                entry.command,
+            ),
+        )
+        .filter((entry) => folders.includes(workingFolder(entry.pid)));
+}
+
+function answers(port: number): Promise<boolean> {
+    return new Promise((done) => {
+        const socket = connect(port, host);
+        socket.setTimeout(3_000, () => {
+            socket.destroy();
+            done(false);
+        });
+        socket.once("error", () => {
+            done(false);
+        });
+        socket.once("connect", () => {
+            socket.destroy();
+            done(true);
+        });
+    });
+}
+
+test.describe("pnpm dev stops what it started when 8470 is taken (OPS-1)", () => {
+    test.describe.configure({ mode: "serial", timeout: 600_000 });
+
+    let standIn: StandIn | undefined;
+    let holder: Server | undefined;
+
+    test.beforeAll(async () => {
+        standIn = standInLive();
+        const server = createServer((socket) => {
+            socket.destroy();
+        });
+        holder = server;
+        await new Promise<void>((done, fail) => {
+            server.once("error", fail);
+            server.listen(8470, host, done);
+        });
+        spawnDev(standIn.path);
+    });
+
+    test.afterAll(async () => {
+        for (const entry of leftovers()) {
+            process.kill(entry.pid, "SIGKILL");
+        }
+        await new Promise((done) => {
+            if (holder === undefined) {
+                done(undefined);
+            } else {
+                holder.close(done);
+            }
+        });
+        standIn?.undo();
+    });
+
+    test("exits with an error and leaves none of its processes running", async () => {
+        const deadline = Date.now() + 300_000;
+        while (exited === undefined && Date.now() < deadline) {
+            await new Promise((done) => setTimeout(done, 1_000));
+        }
+        expect(exited, `pnpm dev kept running with 8470 taken:\n${output}`).toBeDefined();
+        expect(exited).not.toBe(0);
+        expect(output).toContain("8470");
+        await expect
+            .poll(() => leftovers().map((entry) => `${String(entry.pid)} ${entry.command}`), {
+                message: "pnpm dev left these running",
+                timeout: 30_000,
+            })
+            .toEqual([]);
+        await expect.poll(() => answers(8472), { timeout: 30_000 }).toBe(false);
     });
 });
