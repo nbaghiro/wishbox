@@ -24,7 +24,7 @@ for `schema.wasm`.
 | `sim_wasm` | 58,842 | 64,727 |
 | `review_wasm` | 66,116 | 72,728 |
 | `render_wasm` | 12,527 | 13,780 |
-| `schema_wasm` | 82,144 | 90,359 |
+| `schema_wasm` | 90,017 | 99,019 |
 | `first_load_tier3` | 427,779 | 470,557 |
 | `live_worker_bundle` | 124,750 | 137,225 |
 
@@ -39,6 +39,14 @@ SIM-9 in M1 works `sim.wasm` and first load back down toward the P0-6 lines. The
 the re-baselined rows; P0-4's report gives how each was measured. The P0-6 measurements were
 `sim_wasm` 40,968, `review_wasm` 48,095, `first_load_tier3` 364,423 and `live_worker_bundle`
 81,936, with ceilings of 45,065, 52,905, 400,866 and 90,130.
+
+### Re-baseline at SCH-1
+
+SCH-1 added the full recipe validator to the schema build, which took `schema_wasm` past its
+P0-6 ceiling. On 2027-01-01 the founder set that line by the same rule, the measurement plus 10%
+rounded up. `schema.wasm` as SCH-1's branch builds it (`node build.ts` in `packages/engine`, on
+the device above) measured 220,731 raw bytes and 90,017 gzipped, giving the ceiling of 99,019 in
+the table. The P0-6 measurement was 82,144, with a ceiling of 90,359.
 
 ## How each line was measured
 

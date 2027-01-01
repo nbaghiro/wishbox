@@ -2,7 +2,7 @@
 sim_wasm = 64727
 review_wasm = 72728
 render_wasm = 13780
-schema_wasm = 95000
+schema_wasm = 99019
 first_load_tier3 = 470557
 live_worker_bundle = 137225     # live-play.md 6.2: every carried sim.wasm build plus the Worker
 
