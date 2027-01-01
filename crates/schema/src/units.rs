@@ -274,4 +274,37 @@ mod tests {
         assert!(in_level(-4096.0));
         assert!(!in_level(4097.0));
     }
+
+    #[test]
+    fn reads_whole_numbers_from_0_to_65535() {
+        for (n, want) in [
+            (0.0, 0),
+            (-0.0, 0),
+            (1.0, 1),
+            (2.0, 2),
+            (3.0, 3),
+            (255.0, 255),
+            (256.0, 256),
+            (1024.0, 1024),
+            (12_345.0, 12_345),
+            (65_534.0, 65_534),
+            (65_535.0, 65_535),
+        ] {
+            assert_eq!(whole(n), Some(want), "{want}");
+        }
+        for n in [
+            0.5,
+            1.5,
+            65_535.5,
+            65_536.0,
+            -1.0,
+            -0.5,
+            1e300,
+            f64::MIN_POSITIVE,
+            f64::INFINITY,
+            f64::NAN,
+        ] {
+            assert_eq!(whole(n), None);
+        }
+    }
 }
