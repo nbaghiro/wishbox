@@ -253,11 +253,15 @@ pub fn f32_value(bits: u32) -> f64 {
 /// A whole number from 0 to 65,535, or `None` for anything else.
 #[must_use]
 pub fn whole(n: f64) -> Option<u16> {
-    if n.trunc().to_bits() == n.to_bits() && (0.0..=65_535.0).contains(&n) {
-        format!("{n}").parse().ok()
-    } else {
-        None
+    if n.trunc().to_bits() != n.to_bits() || !(0.0..=65_535.0).contains(&n) {
+        return None;
     }
+    let exp = (n.to_bits() >> 52) & 0x7FF;
+    if exp < 1023 {
+        return Some(0);
+    }
+    let mantissa = (n.to_bits() & ((1u64 << 52) - 1)) | (1u64 << 52);
+    u16::try_from(mantissa >> (1075 - exp)).ok()
 }
 
 #[cfg(test)]
