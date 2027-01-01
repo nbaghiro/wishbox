@@ -1696,6 +1696,20 @@ test = "crates/schema/tests/domains.rs"
 name = "stored_discriminants_round_trip_by_name_and_number"
 
 [[invariant]]
+id = "SCH-1.a7-every-build"
+statement = "Every corpus recipe encoded in each build configuration decodes in every other with equal hashes: schema.wasm and wbx with no engine feature, each one and all four encode; sim.wasm, review.wasm, the native host and every wbx build decode"
+source = "build-plan.md 2 A7; adr/010-one-platform.md"
+test = "harness/determinism/tests/builds.test.ts"
+name = "encodes every corpus recipe in each build configuration and decodes it in every other with equal hashes"
+
+[[invariant]]
+id = "SCH-1.e9-every-build"
+statement = "A recipe made 3D by ops on its space, its hero's body mode and its camera validates and gives equal hashes in every build configuration"
+source = "build-plan.md 2 E9, D22"
+test = "harness/determinism/tests/builds.test.ts"
+name = "gives a heightfield, char3d and follow3d recipe equal hashes in every build configuration"
+
+[[invariant]]
 id = "SCH-1.rename-hashes"
 statement = "Renaming any id leaves every step's hash64 of a replayed tape unchanged and changes simHash"
 source = "build-plan.md 5.2 SCH-1"
