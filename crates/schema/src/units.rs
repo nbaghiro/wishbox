@@ -256,12 +256,9 @@ pub fn whole(n: f64) -> Option<u16> {
     if n.trunc().to_bits() != n.to_bits() || !(0.0..=65_535.0).contains(&n) {
         return None;
     }
-    let exp = (n.to_bits() >> 52) & 0x7FF;
-    if exp < 1023 {
-        return Some(0);
-    }
-    let mantissa = (n.to_bits() & ((1u64 << 52) - 1)) | (1u64 << 52);
-    u16::try_from(mantissa >> (1075 - exp)).ok()
+    let shift = u32::try_from(1075 - ((n.to_bits() >> 52) & 0x7FF)).unwrap_or(u32::MAX);
+    let mantissa = (n.to_bits() & ((1u64 << 52) - 1)) + (1u64 << 52);
+    u16::try_from(mantissa.checked_shr(shift).unwrap_or(0)).ok()
 }
 
 #[cfg(test)]
