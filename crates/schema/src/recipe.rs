@@ -774,7 +774,7 @@ fn check_viewer(doc: &Value, found: &mut Findings) {
 
 /// The declared keys of every closed record type (things-and-players.md 7.3, build-plan.md 3.1),
 /// as a path of sections and nested collections from the document root.
-const RECORDS: [(&[&str], &[&str]); 21] = [
+const RECORDS: [(&[&str], &[&str]); 29] = [
     (
         &[],
         &[
@@ -849,16 +849,42 @@ const RECORDS: [(&[&str], &[&str]); 21] = [
     ),
     (
         &["states"],
+        &["id", "rank", "on", "start", "states", "transitions"],
+    ),
+    (
+        &["spawners"],
         &[
-            "id",
-            "rank",
-            "on",
-            "start",
-            "initial",
-            "states",
-            "transitions",
+            "id", "rank", "make", "where", "at", "every", "schedule", "rule", "count", "limit",
+            "owner", "placed",
         ],
     ),
+    (
+        &["spawners", "where"],
+        &["anchor", "pick", "from", "clearance"],
+    ),
+    (&["spawners", "placed"], &["id", "at", "dragged"]),
+    (
+        &["controls"],
+        &[
+            "id", "rank", "scheme", "player", "options", "graph", "owner", "open", "holds",
+            "graded", "palette", "cells", "spend", "refuse", "symbols", "alphabet", "length",
+            "slots", "holder", "verbs",
+        ],
+    ),
+    (&["view"], &["camera", "hud", "overlays", "panels", "end"]),
+    (
+        &["view", "camera"],
+        &[
+            "kind", "target", "follow", "angle", "yaw", "pitch", "distance", "height", "fov",
+        ],
+    ),
+    (
+        &["look"],
+        &[
+            "world", "sky", "layers", "ground", "finish", "palette", "light", "cast",
+        ],
+    ),
+    (&["events"], &["id", "payload"]),
     (
         &["states", "states"],
         &["id", "rank", "behaviours", "rules", "leaveAfter"],

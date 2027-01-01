@@ -6,9 +6,9 @@ pub(crate) fn validate(recipe: &Recipe, found: &mut Findings) {
     let things = recipe.section("things");
     for spawner in recipe.section("spawners") {
         let at = [field("spawners"), keyed(spawner.id().unwrap_or(""))];
-        match spawner.get("thing").and_then(Value::as_str) {
+        match spawner.get("make") {
             None => found.add(&at, ValidationCode::MissingField),
-            Some(thing) if !things.iter().any(|t| t.id() == Some(thing)) => {
+            Some(Value::String(thing)) if !things.iter().any(|t| t.id() == Some(thing)) => {
                 found.add(&at, ValidationCode::DanglingRef);
             }
             Some(_) => {}
@@ -24,11 +24,11 @@ mod tests {
     #[test]
     fn checks_the_spawned_thing() {
         assert_eq!(
-            codes_with("spawners", r#"[{"id":"s","rank":"a0","thing":"box"}]"#),
+            codes_with("spawners", r#"[{"id":"s","rank":"a0","make":"box"}]"#),
             []
         );
         assert_eq!(
-            codes_with("spawners", r#"[{"id":"s","rank":"a0","thing":"cat"}]"#),
+            codes_with("spawners", r#"[{"id":"s","rank":"a0","make":"cat"}]"#),
             [ValidationCode::DanglingRef]
         );
         assert_eq!(

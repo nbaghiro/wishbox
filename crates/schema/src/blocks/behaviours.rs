@@ -190,7 +190,7 @@ mod tests {
         let box_thing = r#"{"kind":"thing","thing":"box"}"#;
         let machine = |behaviours: &str| {
             format!(
-                r#"[{{"id":"mind","rank":"a0","on":{{"kind":"thing","thing":"box"}},"initial":"idle","states":[{{"id":"idle","behaviours":{behaviours}}}]}}]"#
+                r#"[{{"id":"mind","rank":"a0","on":{{"kind":"thing","thing":"box"}},"start":"idle","states":[{{"id":"idle","behaviours":{behaviours}}}]}}]"#
             )
         };
         assert_eq!(

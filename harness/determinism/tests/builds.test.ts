@@ -63,7 +63,7 @@ function madeThreeD(skeleton: Recipe): Promise<Recipe> {
     return Schema.apply(skeleton, [
         { op: "set", path: ["spaces", { id: "yard" }, "kind"], value: "heightfield" },
         { op: "set", path: ["things", { id: "box" }, "body", "mode"], value: "char3d" },
-        { op: "set", path: ["view", "camera", "kind"], value: "follow3d" },
+        { op: "set", path: ["view", "camera", "kind"], value: "follow" },
     ]);
 }
 
@@ -178,7 +178,7 @@ describe("every build configuration (A7, E9)", () => {
         }
     }, 3_600_000);
 
-    it("gives a heightfield, char3d and follow3d recipe equal hashes in every build configuration", async () => {
+    it("gives a heightfield, char3d and follow recipe equal hashes in every build configuration", async () => {
         const skeleton = corpus().find((c) => c.id === "skeleton");
         if (skeleton === undefined) {
             throw new Error("the corpus has no skeleton recipe");

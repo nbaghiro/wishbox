@@ -10,8 +10,8 @@ pub(crate) fn validate(recipe: &Recipe, found: &mut Findings) {
             found.add(&at, ValidationCode::MissingField);
             continue;
         }
-        let initial = block.get("initial").and_then(Value::as_str);
-        if initial.is_none_or(|i| !states.iter().any(|s| s.id() == Some(i))) {
+        let start = block.get("start").and_then(Value::as_str);
+        if start.is_none_or(|i| !states.iter().any(|s| s.id() == Some(i))) {
             found.add(&at, ValidationCode::DanglingRef);
         }
     }
@@ -23,12 +23,12 @@ mod tests {
     use crate::testing::codes_with;
 
     #[test]
-    fn checks_states_and_the_initial_state() {
-        let ok = r#"[{"id":"m","rank":"a0","states":[{"id":"idle"}],"initial":"idle"}]"#;
+    fn checks_states_and_the_start_state() {
+        let ok = r#"[{"id":"m","rank":"a0","states":[{"id":"idle"}],"start":"idle"}]"#;
         assert_eq!(codes_with("states", ok), []);
         let empty = r#"[{"id":"m","rank":"a0","states":[]}]"#;
         assert_eq!(codes_with("states", empty), [ValidationCode::MissingField]);
-        let lost = r#"[{"id":"m","rank":"a0","states":[{"id":"idle"}],"initial":"run"}]"#;
+        let lost = r#"[{"id":"m","rank":"a0","states":[{"id":"idle"}],"start":"run"}]"#;
         assert_eq!(codes_with("states", lost), [ValidationCode::DanglingRef]);
     }
 }

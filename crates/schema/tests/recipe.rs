@@ -6,8 +6,9 @@
 #[cfg(test)]
 mod recipe {
     use schema::{
-        BinaryCount, BinaryRecipe, Recipe, Segment, ValidationCode, Value, canonical_json, hashes,
-        is_id, is_rank, parse_json, rank_between, to_binary, validate, visible_text,
+        BinaryCount, BinaryRecipe, Recipe, Scheme, Segment, ValidationCode, ValidationError, Value,
+        canonical_json, hashes, is_id, is_rank, parse_json, rank_between, to_binary, validate,
+        visible_text,
     };
     use std::path::{Path, PathBuf};
 
@@ -229,11 +230,60 @@ mod recipe {
         }
     }
 
+    // The camera kinds of kernel-contracts.md 5.3, which the registry carries (O7).
+    const CAMERA_KINDS: [&str; 9] = [
+        "side",
+        "topDown",
+        "fixed",
+        "iso",
+        "orbit",
+        "rail",
+        "follow",
+        "chase",
+        "firstPerson",
+    ];
+
+    // The errors whose check needs the registry entries SCH-9 adds (build-plan.md 5.2, SCH-1's
+    // row): the action and event atoms, and the control schemes and camera kinds past those the
+    // schema names. `follow` is E9's and is never excused.
+    fn needs_the_registry(doc: &Value, error: &ValidationError) -> bool {
+        match error.code {
+            ValidationCode::UnknownAction | ValidationCode::UnknownEvent => true,
+            ValidationCode::OutOfDomain => match error.path.0.as_slice() {
+                [Segment::Field(section), Segment::Id(id)] if section == "controls" => {
+                    let scheme = at(doc, &["controls", &format!("#{id}"), "scheme"]);
+                    !Scheme::ALL
+                        .iter()
+                        .any(|s| scheme.as_str() == Some(s.name()))
+                }
+                [Segment::Field(view), Segment::Field(camera)]
+                    if view == "view" && camera == "camera" =>
+                {
+                    let kind = at(doc, &["view", "camera", "kind"]).as_str();
+                    kind.is_some_and(|k| k != "follow" && CAMERA_KINDS.contains(&k))
+                }
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
     #[test]
     fn fixtures_parse_into_the_stored_types_and_round_trip() {
+        for text in ["{}", "[1]", "null", r#"{ "format": "wishbox/1" }"#] {
+            let recipe = Recipe::from_json(text).unwrap();
+            assert!(validate(&recipe).is_err(), "{text} validated");
+        }
         for name in FIXTURES {
             let text = fixture(name);
             let recipe = Recipe::from_json(&text).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+            let structural: Vec<ValidationError> = validate(&recipe)
+                .err()
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|e| !needs_the_registry(recipe.document(), e))
+                .collect();
+            assert_eq!(structural, [], "{name} doesn't validate");
             let once = recipe.to_json();
             let again = Recipe::from_json(&once).unwrap();
             assert_eq!(once, again.to_json(), "{name} isn't a fixed point");
@@ -271,20 +321,107 @@ mod recipe {
         let mut doc = base;
         *at_mut(&mut doc, &["spaces", "#meadow", "kind"]) = json("\"heightfield\"");
         *at_mut(&mut doc, &["things", "#runner", "body", "mode"]) = json("\"char3d\"");
-        *at_mut(&mut doc, &["view", "camera", "kind"]) = json("\"follow3d\"");
+        *at_mut(&mut doc, &["view", "camera", "kind"]) = json("\"follow\"");
         assert!(accepted(&doc));
         *field_mut(&mut doc, "dims") = json("3");
         assert!(!accepted(&doc));
     }
 
+    // The skeleton with a States block, a start spawner and a game event, in the shapes of
+    // build-plan.md 3.1 and things-and-players.md 7.4, 8.3 and 8.4.
+    fn with_every_record() -> Value {
+        let mut doc = skeleton();
+        push(
+            &mut doc,
+            &["things"],
+            r#"{ "id": "crate", "rank": "m", "count": "many", "tags": ["crate"],
+                "body": { "mode": "none", "r": 0.5 }, "look": { "shape": "box" } }"#,
+        );
+        push(
+            &mut doc,
+            &["states"],
+            r#"{ "id": "mood", "rank": "h", "on": { "kind": "game" }, "start": "calm",
+                "states": [{ "id": "calm", "rank": "h" }, { "id": "cross", "rank": "m" }],
+                "transitions": [] }"#,
+        );
+        push(
+            &mut doc,
+            &["spawners"],
+            r#"{ "id": "crates", "rank": "h", "make": "crate", "at": "start", "count": 2,
+                "where": { "anchor": "seat-starts", "pick": "even" },
+                "placed": [{ "id": "crates-1", "at": [2, 0, 1] }, { "id": "crates-2", "at": [3, 0, 1] }] }"#,
+        );
+        push(&mut doc, &["events"], r#"{ "id": "bumped" }"#);
+        doc
+    }
+
     #[test]
     fn rejects_undeclared_keys() {
-        let mut doc = skeleton();
-        *field_mut(at_mut(&mut doc, &["things", "#runner"]), "colour") = json("\"red\"");
-        assert!(!accepted(&doc));
-        let mut doc = skeleton();
+        let base = with_every_record();
+        assert_eq!(errors(&base), []);
+        for place in [
+            &[][..],
+            &["pins"],
+            &["meta"],
+            &["players"],
+            &["players", "seats", "#p1"],
+            &["spaces", "#meadow"],
+            &["things", "#runner"],
+            &["stats", "#clock"],
+            &["rules", "#out-of-time"],
+            &["states", "#mood"],
+            &["states", "#mood", "states", "#calm"],
+            &["spawners", "#crates"],
+            &["spawners", "#crates", "where"],
+            &["spawners", "#crates", "placed", "#crates-1"],
+            &["controls", "#steer"],
+            &["view"],
+            &["view", "camera"],
+            &["look"],
+            &["events", "#bumped"],
+            &["text", "#heading"],
+        ] {
+            let mut doc = base.clone();
+            *field_mut(at_mut(&mut doc, place), "colour") = json("\"red\"");
+            assert!(!accepted(&doc), "colour was accepted at {place:?}");
+        }
+        let mut doc = base.clone();
         *field_mut(at_mut(&mut doc, &["stats", "#clock"]), "hedgehog.apples") = json("1");
         assert!(!accepted(&doc));
+        // A States block names its first state `start` and a Spawner its template `make`; the
+        // older `initial` and `thing` aren't declared.
+        let mut doc = base.clone();
+        *field_mut(at_mut(&mut doc, &["states", "#mood"]), "initial") = json("\"calm\"");
+        assert!(!accepted(&doc));
+        let mut doc = base;
+        *field_mut(at_mut(&mut doc, &["spawners", "#crates"]), "thing") = json("\"crate\"");
+        assert!(!accepted(&doc));
+    }
+
+    #[test]
+    fn a_states_block_starts_at_start_and_a_spawner_makes_its_make() {
+        let base = with_every_record();
+        let mut doc = base.clone();
+        *at_mut(&mut doc, &["states", "#mood", "start"]) = json("\"gone\"");
+        assert_eq!(
+            errors(&doc),
+            [(path(&["states", "#mood"]), ValidationCode::DanglingRef)]
+        );
+        let mut doc = base.clone();
+        remove_field(&mut doc, &["states", "#mood"], "start");
+        assert!(!accepted(&doc));
+        let mut doc = base.clone();
+        *at_mut(&mut doc, &["spawners", "#crates", "make"]) = json("\"barrel\"");
+        assert_eq!(
+            errors(&doc),
+            [(path(&["spawners", "#crates"]), ValidationCode::DanglingRef)]
+        );
+        let mut doc = base;
+        remove_field(&mut doc, &["spawners", "#crates"], "make");
+        assert_eq!(
+            errors(&doc),
+            [(path(&["spawners", "#crates"]), ValidationCode::MissingField)]
+        );
     }
 
     #[test]

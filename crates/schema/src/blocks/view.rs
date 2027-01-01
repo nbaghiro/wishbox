@@ -4,7 +4,7 @@
 use crate::recipe::{Findings, Recipe, ValidationCode, Value, field, keyed};
 
 /// The camera kinds, numbered as `RigView.camera` stores them.
-pub const CAMERAS: [&str; 4] = ["topDown", "side", "follow3d", "first3d"];
+pub const CAMERAS: [&str; 4] = ["topDown", "side", "follow", "first3d"];
 
 /// A camera kind's registry number.
 #[must_use]

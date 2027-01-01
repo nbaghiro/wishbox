@@ -62,6 +62,15 @@ mod conditions {
             let printed = parse_condition(text).unwrap().to_text();
             assert_eq!(printed, text, "{text} isn't printed canonically");
         }
+        // The selector example, read where a selector goes.
+        let nearest = r#"{ "sel": "query", "query": "nearest", "among": { "sel": "hero" },
+            "from": { "sel": "self" } }"#;
+        same_tree(
+            "count(nearest(hero, from: self)) == 1",
+            &format!(r#"{{ "cmp": "eq", "l": {{ "agg": "count", "of": {nearest} }}, "r": 1 }}"#),
+        );
+        let read = Selector::from_value(&json(nearest)).unwrap();
+        assert_eq!(read.to_text(), "nearest(hero, from: self)");
         same_tree(
             "in-state(self, goose-mind, sneak) && apples of owner(other) > 0",
             r#"{ "and": [
