@@ -1699,7 +1699,7 @@ name = "stored_discriminants_round_trip_by_name_and_number"
 id = "SCH-1.rename-hashes"
 statement = "Renaming any id leaves every step's hash64 of a replayed tape unchanged and changes simHash"
 source = "build-plan.md 5.2 SCH-1"
-test = "crates/schema/tests/rename.rs"
+test = "crates/sim/tests/rename.rs"
 name = "a_rename_keeps_every_step_hash_and_changes_sim_hash"
 
 [[invariant]]

@@ -1,16 +1,16 @@
-//! Renames (things-and-players.md 7.6 step 6, ADR 002 "Renames"): nothing at run time reads an
-//! id, so renaming every declared id leaves the per-step state hash of a replayed tape unchanged,
-//! while `simHash` changes because ids are in the stored simulation projection. For the Slots and
-//! Graph blocks (slots-and-graphs.md 12, S14 and R11) renaming every Slots block, combine rule,
-//! node and edge changes `simHash` and never moves an element, since they are stored in rank
-//! order, and a recipe holding them stays a load error (A7) until the simulation runs them.
+//! Renames (things-and-players.md 7.6 step 6, ADR 002 "Renames"): a rename changes `simHash`,
+//! since ids are in the stored simulation projection, and never moves an element or a rank. The
+//! replayed step-hash half is in `crates/sim/tests/rename.rs`, since `schema` never depends on
+//! `sim`. For the Slots and Graph blocks (slots-and-graphs.md 12, S14 and R11) renaming every
+//! Slots block, combine rule, node and edge changes `simHash` and never moves an element, since
+//! they are stored in rank order, and a recipe holding them stays a load error (A7) until the
+//! simulation runs them.
 
 #[cfg(test)]
 mod rename {
     use schema::{
         BinaryError, Recipe, Value, canonical_json, hashes, parse_json, to_binary, validate,
     };
-    use sim::{Game, JOIN};
     use std::path::Path;
 
     fn fixture(name: &str) -> String {
@@ -44,27 +44,6 @@ mod rename {
         canonical_json(&doc)
     }
 
-    // The per-step `hash64()` of a short tape: seat 0 joins at step 0 and steers in a sweep.
-    fn replay(text: &str) -> Vec<u64> {
-        let recipe = Recipe::from_json(text).unwrap();
-        let binary = to_binary(&recipe).unwrap();
-        let mut game = Game::load(&binary, 11).unwrap();
-        let mut out = vec![game.hash64()];
-        for step in 0u8..40 {
-            if step == 0 {
-                game.seat_event(0, JOIN, 0).unwrap();
-            }
-            let mut pad = [0u8; 16];
-            pad[0] = 1;
-            pad[4] = step.wrapping_mul(37);
-            pad[5] = step.wrapping_mul(11);
-            game.pads_mut().copy_from_slice(&pad);
-            game.step(1);
-            out.push(game.hash64());
-        }
-        out
-    }
-
     const EVERY_ID: [(&str, &str); 7] = [
         ("runner", "sprinter"),
         ("clock", "timer"),
@@ -74,33 +53,6 @@ mod rename {
         ("meadow", "lawn"),
         ("clock-label", "timer-label"),
     ];
-
-    #[test]
-    fn a_rename_keeps_every_step_hash_and_changes_sim_hash() {
-        let base = stored(&fixture("rename-base.json"));
-        let before = replay(&base);
-        for one in EVERY_ID {
-            let text = stored(&renamed(&base, &[one]));
-            assert_ne!(text, base, "{one:?} changed nothing");
-            assert_eq!(
-                replay(&text),
-                before,
-                "renaming {one:?} changed a step hash"
-            );
-            let (a, b) = (
-                hashes(&Recipe::from_json(&base).unwrap()),
-                hashes(&Recipe::from_json(&text).unwrap()),
-            );
-            assert_ne!(a.sim, b.sim, "renaming {one:?} kept simHash");
-            assert_ne!(a.version, b.version);
-        }
-        let all = stored(&renamed(&base, &EVERY_ID));
-        assert_eq!(replay(&all), before);
-        assert_ne!(
-            hashes(&Recipe::from_json(&all).unwrap()).sim,
-            hashes(&Recipe::from_json(&base).unwrap()).sim
-        );
-    }
 
     // The rename base with a player pouch holding a combine rule, a game shelf, the three
     // templates the rule names, and a game graph with a timed edge and a condition edge.
