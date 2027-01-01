@@ -26,17 +26,26 @@ function stop(code: number): void {
     }
     stopping = true;
     for (const child of children) {
-        if (child.exitCode === null) {
-            child.kill("SIGTERM");
+        if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+            try {
+                process.kill(-child.pid, "SIGTERM");
+            } catch (error) {
+                // The group can empty between the exit check and the kill.
+                if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) {
+                    throw error;
+                }
+            }
         }
     }
     front.close();
     process.exitCode = code;
 }
 
+// Each child leads a process group of its own, so stopping it also stops what it started.
 function start(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}): void {
     const child = spawn(command, args, {
         cwd,
+        detached: true,
         env: { ...process.env, ...env },
         stdio: "inherit",
     });
@@ -105,13 +114,19 @@ execFileSync("docker", ["compose", "-f", "infra/compose.yaml", "up", "-d", "--wa
 execFileSync("pnpm", ["--dir", "packages/engine", "run", "build"], { cwd: root, stdio: "inherit" });
 execFileSync("pnpm", ["--dir", "apps/web", "run", "build"], { cwd: root, stdio: "inherit" });
 
-start("pnpm", ["run", "build", "--watch", "--emptyOutDir", "false"], join(root, "apps/web"));
-start("node", ["apps/server/src/main.ts"], root, { PORT: String(SERVER_PORT) });
-if (port === undefined) {
-    process.stdout.write("apps/live isn't there yet, so wrangler dev isn't running\n");
-} else {
-    start("pnpm", ["exec", "wrangler", "dev", "--ip", host, "--port", port], live);
-}
+front.once("error", (error) => {
+    process.stderr.write(
+        `wishbox web can't listen on ${host}:${String(WEB_PORT)}: ${error.message}\n`,
+    );
+    stop(1);
+});
 front.listen(WEB_PORT, host, () => {
+    start("pnpm", ["run", "build", "--watch", "--emptyOutDir", "false"], join(root, "apps/web"));
+    start("node", ["apps/server/src/main.ts"], root, { PORT: String(SERVER_PORT) });
+    if (port === undefined) {
+        process.stdout.write("apps/live isn't there yet, so wrangler dev isn't running\n");
+    } else {
+        start("pnpm", ["exec", "wrangler", "dev", "--ip", host, "--port", port], live);
+    }
     process.stdout.write(`wishbox web on http://${host}:${String(WEB_PORT)}\n`);
 });
