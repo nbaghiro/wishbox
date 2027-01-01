@@ -424,6 +424,33 @@ mod recipe {
         );
     }
 
+    // A Spawner's `make` may be a weighted list whose keyed entries each name a template
+    // (things-and-players.md 7.1, 7.2 and 8.4), and each one is a reference.
+    #[test]
+    fn every_entry_of_a_weighted_make_list_names_a_template() {
+        let base = with_every_record();
+        let mut doc = base.clone();
+        *at_mut(&mut doc, &["spawners", "#crates", "make"]) = json(
+            r#"[{ "id": "crate", "rank": "h", "make": "crate" },
+                { "id": "runner", "rank": "m", "make": "runner" }]"#,
+        );
+        assert_eq!(errors(&doc), []);
+        for missing in [0, 1] {
+            let mut doc = base.clone();
+            let mut entries = [
+                r#"{ "id": "crate", "rank": "h", "make": "crate" }"#,
+                r#"{ "id": "runner", "rank": "m", "make": "runner" }"#,
+            ];
+            entries[missing] = r#"{ "id": "barrel", "rank": "t", "make": "barrel" }"#;
+            *at_mut(&mut doc, &["spawners", "#crates", "make"]) =
+                json(&format!("[{}, {}]", entries[0], entries[1]));
+            assert_eq!(
+                errors(&doc),
+                [(path(&["spawners", "#crates"]), ValidationCode::DanglingRef)]
+            );
+        }
+    }
+
     #[test]
     fn a_3d_recipe_round_trips_with_stable_hashes() {
         let text = fixture("hill-3d.json");

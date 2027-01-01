@@ -8,10 +8,19 @@ pub(crate) fn validate(recipe: &Recipe, found: &mut Findings) {
         let at = [field("spawners"), keyed(spawner.id().unwrap_or(""))];
         match spawner.get("make") {
             None => found.add(&at, ValidationCode::MissingField),
-            Some(Value::String(thing)) if !things.iter().any(|t| t.id() == Some(thing)) => {
-                found.add(&at, ValidationCode::DanglingRef);
+            Some(make) => {
+                let named = match make {
+                    Value::Array(entries) => entries.iter().filter_map(|e| e.get("make")).collect(),
+                    one => vec![one],
+                };
+                let dangling = named
+                    .into_iter()
+                    .filter_map(Value::as_str)
+                    .any(|name| !things.iter().any(|t| t.id() == Some(name)));
+                if dangling {
+                    found.add(&at, ValidationCode::DanglingRef);
+                }
             }
-            Some(_) => {}
         }
     }
 }
