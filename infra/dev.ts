@@ -2,9 +2,10 @@
 // 8473, object storage on 8474 and 8475, Mailpit on 8476 and 8477 and the fault proxy on 8478.
 // The web app rebuilds on change, apps/server serves it with the api on 8472, and 8470 forwards
 // every request there. apps/live runs under `wrangler dev` (workerd) once it exists, on the port
-// local.yaml gives live.wishbox, so it never binds outside the block.
+// local.yaml gives live.wishbox. The block has no port left for wrangler's devtools inspector, so
+// it keeps wrangler's default port, bound to loopback only.
 
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { join, resolve } from "node:path";
@@ -107,13 +108,44 @@ process.once("SIGTERM", () => {
 const hasLive = existsSync(join(live, "package.json"));
 const port = hasLive ? livePort() : undefined;
 
-execFileSync("docker", ["compose", "-f", "infra/compose.yaml", "up", "-d", "--wait"], {
-    cwd: root,
-    stdio: "inherit",
-});
-execFileSync("pnpm", ["--dir", "packages/engine", "run", "build"], { cwd: root, stdio: "inherit" });
-execFileSync("pnpm", ["--dir", "apps/web", "run", "build"], { cwd: root, stdio: "inherit" });
+// A setup step, run to completion in a process group of its own so stop() can end it too.
+function run(command: string, args: string[]): Promise<void> {
+    return new Promise((done, fail) => {
+        const child = spawn(command, args, { cwd: root, detached: true, stdio: "inherit" });
+        children.push(child);
+        child.once("error", fail);
+        child.once("exit", (code, signal) => {
+            if (code === 0) {
+                done();
+            } else {
+                fail(new Error(`${command} ${args.join(" ")} stopped (${String(code ?? signal)})`));
+            }
+        });
+    });
+}
 
+async function bringUp(): Promise<void> {
+    await run("docker", ["compose", "-f", "infra/compose.yaml", "up", "-d", "--wait"]);
+    await run("pnpm", ["--dir", "packages/engine", "run", "build"]);
+    await run("pnpm", ["--dir", "apps/web", "run", "build"]);
+    if (stopping) {
+        return;
+    }
+    start("pnpm", ["run", "build", "--watch", "--emptyOutDir", "false"], join(root, "apps/web"));
+    start("node", ["apps/server/src/main.ts"], root, { PORT: String(SERVER_PORT) });
+    if (port === undefined) {
+        process.stdout.write("apps/live isn't there yet, so wrangler dev isn't running\n");
+    } else {
+        start(
+            "pnpm",
+            ["exec", "wrangler", "dev", "--ip", host, "--port", port, "--inspector-ip", host],
+            live,
+        );
+    }
+    process.stdout.write(`wishbox web on http://${host}:${String(WEB_PORT)}\n`);
+}
+
+// 8470 is bound first, so a taken port is reported before the compose stack and the builds run.
 front.once("error", (error) => {
     process.stderr.write(
         `wishbox web can't listen on ${host}:${String(WEB_PORT)}: ${error.message}\n`,
@@ -121,12 +153,10 @@ front.once("error", (error) => {
     stop(1);
 });
 front.listen(WEB_PORT, host, () => {
-    start("pnpm", ["run", "build", "--watch", "--emptyOutDir", "false"], join(root, "apps/web"));
-    start("node", ["apps/server/src/main.ts"], root, { PORT: String(SERVER_PORT) });
-    if (port === undefined) {
-        process.stdout.write("apps/live isn't there yet, so wrangler dev isn't running\n");
-    } else {
-        start("pnpm", ["exec", "wrangler", "dev", "--ip", host, "--port", port], live);
-    }
-    process.stdout.write(`wishbox web on http://${host}:${String(WEB_PORT)}\n`);
+    bringUp().catch((error: unknown) => {
+        if (!stopping) {
+            process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+            stop(1);
+        }
+    });
 });
