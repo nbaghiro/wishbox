@@ -35,18 +35,20 @@ pub fn count(thing: &Value) -> Option<Count> {
 
 /// The tags the recipe's templates declare, which `Ref<"tag">` fields may name.
 pub(crate) fn declared_tags(recipe: &Recipe) -> Vec<&str> {
-    let written: Vec<&str> = recipe
-        .section("things")
-        .iter()
-        .filter_map(|t| t.get("tags").and_then(Value::as_array))
-        .flatten()
-        .filter_map(Value::as_str)
-        .collect();
-    let mut tags: Vec<&str> = order(written.len(), &|a, b| written[a] > written[b])
-        .into_iter()
-        .map(|i| written[i])
-        .collect();
-    tags.dedup();
+    let mut written = Vec::new();
+    for thing in recipe.section("things") {
+        for tag in thing.get("tags").and_then(Value::as_array).unwrap_or(&[]) {
+            if let Some(tag) = tag.as_str() {
+                written.push(tag);
+            }
+        }
+    }
+    let mut tags: Vec<&str> = Vec::with_capacity(written.len());
+    for at in order(written.len(), &|a, b| written[a] > written[b]) {
+        if tags.last() != Some(&written[at]) {
+            tags.push(written[at]);
+        }
+    }
     tags
 }
 

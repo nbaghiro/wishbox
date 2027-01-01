@@ -56,27 +56,31 @@ enum Kind {
 enum Hint {
     /// Written by the model; never generated.
     Model = 1,
-    /// The value of the element's own field of this name.
-    Field = 2,
+    /// The value of the element's own field of the same name.
+    Stat = 2,
+    Use = 3,
+    Slots = 4,
+    Act = 5,
+    Make = 6,
+    Widget = 7,
     /// `<from>-to-<to>`.
-    FromTo = 3,
+    FromTo = 8,
     /// `<widget>-<stat>`.
-    WidgetStat = 4,
+    WidgetStat = 9,
     /// `at-<time>`.
-    At = 5,
+    At = 10,
     /// `<a>-with-<b>`.
-    Pair = 6,
+    Pair = 11,
     /// The id the `with` selector names.
-    With = 7,
+    With = 12,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Field {
     /// A keyed collection of `kind` records, ranked or not, with ids from the model.
     Keyed(Kind, bool),
-    /// A keyed collection whose ids come from `hint`, reading the field named last when it
-    /// takes one.
-    Named(Kind, bool, Hint, &'static str),
+    /// A keyed collection whose ids come from `hint`.
+    Named(Kind, bool, Hint),
     Record(Kind),
     List(Kind),
     Cond,
@@ -123,24 +127,24 @@ const FIELDS: [(Kind, &str, Field); 119] = [
     (
         Kind::Thing,
         "stats",
-        Field::Named(Kind::Plain, false, Hint::Field, "stat"),
+        Field::Named(Kind::Plain, false, Hint::Stat),
     ),
     (
         Kind::Thing,
         "behaviours",
-        Field::Named(Kind::Behaviour, true, Hint::Field, "use"),
+        Field::Named(Kind::Behaviour, true, Hint::Use),
     ),
     (
         Kind::Thing,
         "slots",
-        Field::Named(Kind::Plain, false, Hint::Field, "slots"),
+        Field::Named(Kind::Plain, false, Hint::Slots),
     ),
     (Kind::Thing, "body", Field::Record(Kind::Body)),
     (Kind::Thing, "label", Field::Text),
     (
         Kind::Body,
         "collide",
-        Field::Named(Kind::Collide, false, Hint::With, ""),
+        Field::Named(Kind::Collide, false, Hint::With),
     ),
     (Kind::Collide, "with", Field::Sel),
     (Kind::Stat, "label", Field::Text),
@@ -150,7 +154,7 @@ const FIELDS: [(Kind, &str, Field); 119] = [
     (
         Kind::Rule,
         "do",
-        Field::Named(Kind::Action, true, Hint::Field, "act"),
+        Field::Named(Kind::Action, true, Hint::Act),
     ),
     (Kind::Trigger, "becomes", Field::Cond),
     (Kind::Trigger, "each", Field::Sel),
@@ -170,12 +174,12 @@ const FIELDS: [(Kind, &str, Field); 119] = [
     (
         Kind::States,
         "transitions",
-        Field::Named(Kind::Transition, true, Hint::FromTo, ""),
+        Field::Named(Kind::Transition, true, Hint::FromTo),
     ),
     (
         Kind::State,
         "behaviours",
-        Field::Named(Kind::Behaviour, true, Hint::Field, "use"),
+        Field::Named(Kind::Behaviour, true, Hint::Use),
     ),
     (Kind::Transition, "if", Field::Cond),
     (Kind::Behaviour, "target", Field::Sel),
@@ -185,23 +189,23 @@ const FIELDS: [(Kind, &str, Field); 119] = [
     (
         Kind::Schedule,
         "rows",
-        Field::Named(Kind::Row, true, Hint::At, ""),
+        Field::Named(Kind::Row, true, Hint::At),
     ),
     (Kind::Row, "spawn", Field::Record(Kind::Spawn)),
     (
         Kind::Row,
         "stats",
-        Field::Named(Kind::Plain, false, Hint::Field, "stat"),
+        Field::Named(Kind::Plain, false, Hint::Stat),
     ),
     (
         Kind::Spawn,
         "bag",
-        Field::Named(Kind::Bag, true, Hint::Field, "make"),
+        Field::Named(Kind::Bag, true, Hint::Make),
     ),
     (
         Kind::Spawn,
         "make",
-        Field::Named(Kind::Plain, true, Hint::Field, "make"),
+        Field::Named(Kind::Plain, true, Hint::Make),
     ),
     (Kind::Spawn, "where", Field::Record(Kind::Where)),
     (Kind::Bag, "count", Field::Range),
@@ -209,14 +213,14 @@ const FIELDS: [(Kind, &str, Field); 119] = [
     (
         Kind::Bag,
         "stats",
-        Field::Named(Kind::Plain, false, Hint::Field, "stat"),
+        Field::Named(Kind::Plain, false, Hint::Stat),
     ),
     (Kind::Bag, "where", Field::Record(Kind::Where)),
     (Kind::Where, "from", Field::Sel),
     (
         Kind::Spawner,
         "make",
-        Field::Named(Kind::Plain, true, Hint::Field, "make"),
+        Field::Named(Kind::Plain, true, Hint::Make),
     ),
     (Kind::Spawner, "placed", Field::Keyed(Kind::Plain, false)),
     (Kind::Spawner, "where", Field::Record(Kind::Where)),
@@ -225,12 +229,12 @@ const FIELDS: [(Kind, &str, Field); 119] = [
     (
         Kind::Slots,
         "start",
-        Field::Named(Kind::Plain, true, Hint::Field, "make"),
+        Field::Named(Kind::Plain, true, Hint::Make),
     ),
     (
         Kind::Slots,
         "combine",
-        Field::Named(Kind::Combine, true, Hint::Pair, ""),
+        Field::Named(Kind::Combine, true, Hint::Pair),
     ),
     (Kind::Combine, "a", Field::Sel),
     (Kind::Combine, "b", Field::Sel),
@@ -239,7 +243,7 @@ const FIELDS: [(Kind, &str, Field); 119] = [
     (
         Kind::Graph,
         "edges",
-        Field::Named(Kind::Edge, true, Hint::FromTo, ""),
+        Field::Named(Kind::Edge, true, Hint::FromTo),
     ),
     (Kind::Node, "text", Field::Text),
     (Kind::Edge, "on", Field::Record(Kind::Trigger)),
@@ -260,17 +264,17 @@ const FIELDS: [(Kind, &str, Field); 119] = [
     (
         Kind::View,
         "hud",
-        Field::Named(Kind::Hud, true, Hint::WidgetStat, ""),
+        Field::Named(Kind::Hud, true, Hint::WidgetStat),
     ),
     (
         Kind::View,
         "overlays",
-        Field::Named(Kind::Overlay, false, Hint::Field, "widget"),
+        Field::Named(Kind::Overlay, false, Hint::Widget),
     ),
     (
         Kind::View,
         "panels",
-        Field::Named(Kind::Panel, true, Hint::Field, "widget"),
+        Field::Named(Kind::Panel, true, Hint::Widget),
     ),
     (Kind::View, "end", Field::Record(Kind::End)),
     (Kind::Camera, "follow", Field::Sel),
@@ -299,13 +303,13 @@ struct Texts {
 
 impl Texts {
     fn read(doc: &Value) -> Texts {
-        let entries = doc
-            .get("text")
-            .and_then(Value::as_array)
-            .unwrap_or(&[])
-            .iter()
-            .filter_map(|e| Some((e.id()?.to_owned(), e.get("text")?.as_str()?.to_owned())))
-            .collect();
+        let mut entries = Vec::new();
+        for entry in doc.get("text").and_then(Value::as_array).unwrap_or(&[]) {
+            if let (Some(id), Some(text)) = (entry.id(), entry.get("text").and_then(Value::as_str))
+            {
+                entries.push((id.to_owned(), text.to_owned()));
+            }
+        }
         Texts {
             entries,
             added: Vec::new(),
@@ -325,8 +329,9 @@ impl Texts {
         if let Some((id, _)) = self.all().find(|(_, text)| text == written) {
             return id.clone();
         }
-        let taken: Vec<String> = self.all().map(|(id, _)| id.clone()).collect();
-        let id = unique(&fit(&format!("{owner}-{field}")), &taken);
+        let id = unique(&fit(&format!("{owner}-{field}")), &|id| {
+            self.all().any(|(taken, _)| taken == id)
+        });
         self.added.push((id.clone(), written.to_owned()));
         id
     }
@@ -343,17 +348,18 @@ pub(crate) fn normalise(doc: &mut Value) {
     if texts.added.is_empty() {
         return;
     }
-    let added = texts.added.into_iter().map(|(id, text)| {
-        Value::Object(vec![
+    let mut added = Vec::with_capacity(texts.added.len());
+    for (id, text) in texts.added {
+        added.push(Value::Object(vec![
             ("id".to_owned(), Value::String(id)),
             ("text".to_owned(), Value::String(text)),
-        ])
-    });
+        ]));
+    }
     if let Value::Object(fields) = doc {
         match fields.iter_mut().find(|(k, _)| k == "text") {
-            Some((_, Value::Array(list))) => list.extend(added),
+            Some((_, Value::Array(list))) => list.append(&mut added),
             Some(_) => {}
-            None => fields.push(("text".to_owned(), Value::Array(added.collect()))),
+            None => fields.push(("text".to_owned(), Value::Array(added))),
         }
         if let Some((_, Value::Array(list))) = fields.iter_mut().find(|(k, _)| k == "text") {
             sort(list, "id");
@@ -386,10 +392,8 @@ fn record(value: &mut Value, kind: Kind, owner: &str, texts: &mut Texts) {
 
 fn apply(value: &mut Value, shape: Field, owner: &str, key: &str, texts: &mut Texts) {
     match shape {
-        Field::Keyed(kind, ranked) => collection(value, kind, ranked, Hint::Model, "", texts),
-        Field::Named(kind, ranked, hint, from) => {
-            collection(value, kind, ranked, hint, from, texts);
-        }
+        Field::Keyed(kind, ranked) => collection(value, kind, ranked, Hint::Model, texts),
+        Field::Named(kind, ranked, hint) => collection(value, kind, ranked, hint, texts),
         Field::Record(kind) => record(
             value,
             kind,
@@ -471,32 +475,27 @@ fn stat_ref(value: &mut Value) {
     }
 }
 
-fn collection(
-    value: &mut Value,
-    kind: Kind,
-    ranked: bool,
-    hint: Hint,
-    from: &str,
-    texts: &mut Texts,
-) {
+fn collection(value: &mut Value, kind: Kind, ranked: bool, hint: Hint, texts: &mut Texts) {
     let Value::Array(list) = value else {
         return;
     };
     if list.iter().any(|e| !matches!(e, Value::Object(_))) {
         return;
     }
-    let mut taken: Vec<String> = list
-        .iter()
-        .filter_map(|e| e.id().map(str::to_owned))
-        .collect();
+    let mut taken = Vec::new();
+    for element in list.iter() {
+        if let Some(id) = element.id() {
+            taken.push(id.to_owned());
+        }
+    }
     for element in list.iter_mut() {
         if element.id().is_some() || hint == Hint::Model {
             continue;
         }
-        let Some(base) = id_hint(element, hint, from) else {
+        let Some(base) = id_hint(element, hint) else {
             continue;
         };
-        let id = unique(&fit(&base), &taken);
+        let id = unique(&fit(&base), &|id| taken.iter().any(|t| t == id));
         taken.push(id.clone());
         if let Value::Object(fields) = element {
             fields.insert(0, ("id".to_owned(), Value::String(id)));
@@ -534,11 +533,16 @@ fn selector_name(value: &Value) -> Option<String> {
     })
 }
 
-fn id_hint(element: &Value, hint: Hint, from: &str) -> Option<String> {
+fn id_hint(element: &Value, hint: Hint) -> Option<String> {
     let text = |key: &str| element.get(key).and_then(Value::as_str).map(str::to_owned);
     match hint {
         Hint::Model => None,
-        Hint::Field => text(from),
+        Hint::Stat => text("stat"),
+        Hint::Use => text("use"),
+        Hint::Slots => text("slots"),
+        Hint::Act => text("act"),
+        Hint::Make => text("make"),
+        Hint::Widget => text("widget"),
         Hint::FromTo => Some(format!("{}-to-{}", text("from")?, text("to")?)),
         Hint::WidgetStat => {
             let widget = text("widget")?;
@@ -587,8 +591,8 @@ fn fit(hint: &str) -> String {
 }
 
 /// `base`, or `base-2`, `base-3` and so on, whichever is first free and a legal id.
-fn unique(base: &str, taken: &[String]) -> String {
-    let free = |id: &str| is_id(id) && !taken.iter().any(|t| t == id);
+fn unique(base: &str, taken: &dyn Fn(&str) -> bool) -> String {
+    let free = |id: &str| is_id(id) && !taken(id);
     if free(base) {
         return base.to_owned();
     }

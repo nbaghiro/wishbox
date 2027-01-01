@@ -955,7 +955,11 @@ fn conds(items: &[Condition]) -> Value {
 }
 
 fn object(fields: Vec<(&str, Value)>) -> Value {
-    Value::Object(fields.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    let mut out = Vec::with_capacity(fields.len());
+    for (key, value) in fields {
+        out.push((key.to_owned(), value));
+    }
+    Value::Object(out)
 }
 
 fn text(text: &str) -> Value {
@@ -991,7 +995,7 @@ fn read_cond(value: &Value) -> Option<Condition> {
     for key in ["and", "or"] {
         if let Some(items) = value.get(key) {
             let items = items.as_array().filter(|i| !i.is_empty())?;
-            let read: Vec<Condition> = items.iter().map(read_cond).collect::<Option<_>>()?;
+            let read = each(items, &|v| read_cond(v).ok_or(())).ok()?;
             return keys_are(value, &[key]).then(|| {
                 if key == "and" {
                     Condition::And(read)
@@ -1049,21 +1053,15 @@ fn read_num(value: &Value) -> Option<Num> {
         return keys_are(value, &["event"]).then(|| Num::Event(field.to_owned()));
     }
     if let Some(symbols) = value.get("code") {
-        let symbols: Vec<u8> = symbols
-            .as_array()?
-            .iter()
-            .map(|s| s.as_f64().and_then(symbol))
-            .collect::<Option<_>>()?;
+        let symbols = each(symbols.as_array()?, &|s| {
+            s.as_f64().and_then(symbol).ok_or(())
+        })
+        .ok()?;
         return (keys_are(value, &["code"]) && !symbols.is_empty()).then_some(Num::Code(symbols));
     }
     if let Some(op) = string_at(value, "math") {
         let op = MATH_OPS.into_iter().find(|o| o.stored() == op)?;
-        let args: Vec<Num> = value
-            .get("args")?
-            .as_array()?
-            .iter()
-            .map(read_num)
-            .collect::<Option<_>>()?;
+        let args = each(value.get("args")?.as_array()?, &|v| read_num(v).ok_or(())).ok()?;
         return (keys_are(value, &["math", "args"]) && args.len() >= 2)
             .then_some(Num::Math { op, args });
     }
@@ -1510,6 +1508,14 @@ fn syntax(text: &str) -> Parsed {
     Ok(tree)
 }
 
+fn each<T, U, E>(items: &[T], read: &dyn Fn(&T) -> Result<U, E>) -> Result<Vec<U>, E> {
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        out.push(read(item)?);
+    }
+    Ok(out)
+}
+
 fn mistyped(node: &Node) -> ConditionError {
     ConditionError::Unexpected { at: node.at }
 }
@@ -1517,16 +1523,8 @@ fn mistyped(node: &Node) -> ConditionError {
 fn resolve_cond(node: &Node) -> Result<Condition, ConditionError> {
     match &node.ast {
         Ast::Bool(b) => Ok(Condition::Literal(*b)),
-        Ast::And(items) => items
-            .iter()
-            .map(resolve_cond)
-            .collect::<Result<_, _>>()
-            .map(Condition::And),
-        Ast::Or(items) => items
-            .iter()
-            .map(resolve_cond)
-            .collect::<Result<_, _>>()
-            .map(Condition::Or),
+        Ast::And(items) => each(items, &resolve_cond).map(Condition::And),
+        Ast::Or(items) => each(items, &resolve_cond).map(Condition::Or),
         Ast::Not(inner) => Ok(Condition::Not(Box::new(resolve_cond(inner)?))),
         Ast::Cmp(op, l, r) => match event_match(*op, l, r).or_else(|| event_match(*op, r, l)) {
             Some(matched) => matched,
@@ -1605,19 +1603,17 @@ fn positional<'a>(
     node: &Node,
     args: &'a [(Option<String>, Node)],
 ) -> Result<Vec<&'a Node>, ConditionError> {
-    args.iter()
-        .map(|(name, arg)| match name {
-            None => Ok(arg),
-            Some(_) => Err(mistyped(arg)),
-        })
-        .collect::<Result<Vec<_>, _>>()
-        .and_then(|list| {
-            if list.is_empty() {
-                Err(mistyped(node))
-            } else {
-                Ok(list)
-            }
-        })
+    let mut list = Vec::new();
+    for (name, arg) in args {
+        if name.is_some() {
+            return Err(mistyped(arg));
+        }
+        list.push(arg);
+    }
+    if list.is_empty() {
+        return Err(mistyped(node));
+    }
+    Ok(list)
 }
 
 fn resolve_num(node: &Node) -> Result<Num, ConditionError> {
@@ -1627,7 +1623,7 @@ fn resolve_num(node: &Node) -> Result<Num, ConditionError> {
             Ast::Name(_) | Ast::Of(..) => resolve_stat(node).map(Num::Stat),
             Ast::Math(op, args) => Ok(Num::Math {
                 op: *op,
-                args: args.iter().map(resolve_num).collect::<Result<_, _>>()?,
+                args: each(args, &resolve_num)?,
             }),
             _ => Err(mistyped(node)),
         };
@@ -1645,22 +1641,16 @@ fn resolve_num(node: &Node) -> Result<Num, ConditionError> {
             } else {
                 MathOp::Max
             },
-            args: list()?
-                .into_iter()
-                .map(resolve_num)
-                .collect::<Result<_, _>>()?,
+            args: each(&list()?, &|a| resolve_num(a))?,
         }),
         ("event", _) => event_field(node)
             .map(|f| Num::Event(f.to_owned()))
             .ok_or_else(|| mistyped(node)),
-        ("code", _) => list()?
-            .into_iter()
-            .map(|a| match a.ast {
-                Ast::Number(n) => symbol(n).ok_or_else(|| mistyped(a)),
-                _ => Err(mistyped(a)),
-            })
-            .collect::<Result<Vec<u8>, _>>()
-            .map(Num::Code),
+        ("code", _) => each(&list()?, &|a| match a.ast {
+            Ast::Number(n) => symbol(n).ok_or_else(|| mistyped(a)),
+            _ => Err(mistyped(a)),
+        })
+        .map(Num::Code),
         _ => {
             let specs = atom(name, Returns::Num).ok_or_else(|| mistyped(node))?;
             Ok(Num::Query {
