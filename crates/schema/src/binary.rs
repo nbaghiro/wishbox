@@ -712,7 +712,7 @@ mod tests {
         );
         let walker = crate::testing::SKELETON.replace(
             r#""tags": ["box"],"#,
-            r#""behaviours": [{"kind":"wander"}],"#,
+            r#""behaviours": [{"use":"wander"}],"#,
         );
         assert_eq!(
             to_binary(&Recipe::from_json(&walker).unwrap()),

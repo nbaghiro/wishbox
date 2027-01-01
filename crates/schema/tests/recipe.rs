@@ -267,7 +267,12 @@ mod recipe {
             *field_mut(&mut doc, "dims") = json(dims);
             assert!(!accepted(&doc), "dims {dims} was accepted");
         }
-        let mut doc = json(&fixture("hill-3d.json"));
+        // A recipe is 3D through its space, its hero's body mode and its camera, never `dims`.
+        let mut doc = base;
+        *at_mut(&mut doc, &["spaces", "#meadow", "kind"]) = json("\"heightfield\"");
+        *at_mut(&mut doc, &["things", "#runner", "body", "mode"]) = json("\"char3d\"");
+        *at_mut(&mut doc, &["view", "camera", "kind"]) = json("\"follow3d\"");
+        assert!(accepted(&doc));
         *field_mut(&mut doc, "dims") = json("3");
         assert!(!accepted(&doc));
     }
@@ -596,6 +601,37 @@ mod recipe {
         let transitions = ids(at(&doc, &["states", "#goose-mind", "transitions"]));
         assert_eq!(transitions.last(), Some(&cut.as_str()));
         assert!(transitions.iter().all(|id| is_id(id)));
+    }
+
+    // things-and-players.md 7.2 and modules-and-blocks.md 4.3: a module behaviour entry takes its
+    // module's id as its hint, fitted to the id grammar and deduplicated like an atom's.
+    #[test]
+    fn module_behaviour_entries_are_named_by_their_module() {
+        let mut doc = json(&fixture("goose-solo-draft.json"));
+        push(
+            &mut doc,
+            &["modules"],
+            r#"{ "id": "mod:lie-in-wait", "rank": "h", "source": "lie-in-wait",
+                "on": { "kind": "thing", "thing": "goose" }, "params": [], "bind": [],
+                "probes": [] }"#,
+        );
+        let sneak = ["states", "#goose-mind", "states", "#sneak", "behaviours"];
+        push(
+            &mut doc,
+            &sneak,
+            r#"{ "module": "mod:lie-in-wait", "speed": 0.5 }"#,
+        );
+        push(
+            &mut doc,
+            &sneak,
+            r#"{ "module": "mod:lie-in-wait", "weight": 2 }"#,
+        );
+        let doc = stored(&canonical_json(&doc));
+        assert_eq!(
+            ids(at(&doc, &sneak)),
+            ["seek", "mod-lie-in-wait", "mod-lie-in-wait-2"]
+        );
+        assert!(ids(at(&doc, &sneak)).iter().all(|id| is_id(id)));
     }
 
     // things-and-players.md 7.2 and kernel-contracts.md 2.5: a `collide` entry takes the id its

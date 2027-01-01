@@ -7,8 +7,11 @@
 #[cfg(test)]
 mod rename {
     use schema::{Recipe, Value, canonical_json, hashes, parse_json, to_binary};
-    use sim::{Game, JOIN};
+    use sim::{Game, JOIN, Status};
+    use std::collections::BTreeSet;
     use std::path::Path;
+
+    const TAPE_STEPS: u8 = 60;
 
     fn fixture(name: &str) -> String {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -41,13 +44,32 @@ mod rename {
         canonical_json(&doc)
     }
 
-    // The per-step `hash64()` of a short tape: seat 0 joins at step 0 and steers in a sweep.
+    // The fixture with its clock started at `start` seconds, so the round runs for more steps.
+    fn with_clock(text: &str, start: f64) -> String {
+        let mut doc = parse_json(text).unwrap();
+        let Value::Object(fields) = &mut doc else {
+            panic!("the fixture is not an object");
+        };
+        let (_, Value::Array(stats)) = fields.iter_mut().find(|(k, _)| k == "stats").unwrap()
+        else {
+            panic!("the fixture has no stats");
+        };
+        let Value::Object(clock) = stats.iter_mut().find(|s| s.id() == Some("clock")).unwrap()
+        else {
+            panic!("the clock is not an object");
+        };
+        clock.iter_mut().find(|(k, _)| k == "start").unwrap().1 = Value::Number(start);
+        canonical_json(&doc)
+    }
+
+    // The per-step `hash64()` of a tape that outlasts the round: seat 0 joins at step 0 and steers
+    // in a sweep until the clock runs out and the round is lost, and the tape then keeps stepping.
     fn replay(text: &str) -> Vec<u64> {
         let recipe = Recipe::from_json(text).unwrap();
         let binary = to_binary(&recipe).unwrap();
         let mut game = Game::load(&binary, 11).unwrap();
         let mut out = vec![game.hash64()];
-        for step in 0u8..40 {
+        for step in 0u8..TAPE_STEPS {
             if step == 0 {
                 game.seat_event(0, JOIN, 0).unwrap();
             }
@@ -59,6 +81,7 @@ mod rename {
             game.step(1);
             out.push(game.hash64());
         }
+        assert_eq!(game.status(), Status::Lost);
         out
     }
 
@@ -74,8 +97,15 @@ mod rename {
 
     #[test]
     fn a_rename_keeps_every_step_hash_and_changes_sim_hash() {
-        let base = stored(&fixture("rename-base.json"));
+        let base = stored(&with_clock(&fixture("rename-base.json"), 9.0));
         let before = replay(&base);
+        let distinct: BTreeSet<u64> = before.iter().copied().collect();
+        assert!(
+            distinct.len() > usize::from(TAPE_STEPS) / 2,
+            "only {} distinct step hashes",
+            distinct.len()
+        );
+        assert_eq!(before[before.len() - 1], before[before.len() - 2]);
         for one in EVERY_ID {
             let text = stored(&renamed(&base, &[one]));
             assert_ne!(text, base, "{one:?} changed nothing");

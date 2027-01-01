@@ -58,6 +58,7 @@ enum Hint {
     Model = 1,
     /// The value of the element's own field of the same name.
     Stat = 2,
+    /// A behaviour's `use`, or a module entry's `module`.
     Use = 3,
     Slots = 4,
     Act = 5,
@@ -538,7 +539,7 @@ fn id_hint(element: &Value, hint: Hint) -> Option<String> {
     match hint {
         Hint::Model => None,
         Hint::Stat => text("stat"),
-        Hint::Use => text("use"),
+        Hint::Use => text("use").or_else(|| text("module")),
         Hint::Slots => text("slots"),
         Hint::Act => text("act"),
         Hint::Make => text("make"),
