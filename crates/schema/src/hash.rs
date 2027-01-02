@@ -423,8 +423,10 @@ pub fn projection(recipe: &Recipe, look: bool) -> Value {
         if partial(key) {
             out.push((key.clone(), project(value, key, look)));
         } else if key == "pins" {
-            if let Some(pins) = project_pins(value, look) {
-                out.push((key.clone(), pins));
+            if look {
+                out.extend(pack_hash_pin(value));
+            } else {
+                out.push((key.clone(), without_pack_hash(value)));
             }
         } else if whole_look(key) == look {
             out.push((key.clone(), value.clone()));
@@ -433,30 +435,33 @@ pub fn projection(recipe: &Recipe, look: bool) -> Value {
     Value::Object(out)
 }
 
-/// `pins.worldPack.hash` is look; the rest of `pins` is sim. The look side holds `pins` only when
-/// that hash is there.
-fn project_pins(pins: &Value, look: bool) -> Option<Value> {
+/// The look side of `pins`: only `pins.worldPack.hash`, when there is one.
+fn pack_hash_pin(pins: &Value) -> Option<(String, Value)> {
+    let hash = pins.get("worldPack")?.get("hash")?;
+    let pack = Value::Object(vec![("hash".to_owned(), hash.clone())]);
+    Some((
+        "pins".to_owned(),
+        Value::Object(vec![("worldPack".to_owned(), pack)]),
+    ))
+}
+
+/// The sim side of `pins`: everything but `pins.worldPack.hash`.
+fn without_pack_hash(pins: &Value) -> Value {
     let Value::Object(fields) = pins else {
-        return (!look).then(|| pins.clone());
+        return pins.clone();
     };
-    let mut out = Vec::new();
-    for (key, value) in fields {
-        match (key.as_str(), value) {
-            ("worldPack", Value::Object(pack)) => {
-                let kept: Vec<(String, Value)> = pack
-                    .iter()
-                    .filter(|(k, _)| (k == "hash") == look)
-                    .map(|(k, v)| (k.clone(), v.clone()))
-                    .collect();
-                if !look || !kept.is_empty() {
-                    out.push((key.clone(), Value::Object(kept)));
-                }
-            }
-            _ if !look => out.push((key.clone(), value.clone())),
-            _ => {}
-        }
-    }
-    (!look || !out.is_empty()).then_some(Value::Object(out))
+    Value::Object(
+        fields
+            .iter()
+            .map(|(key, value)| match value {
+                Value::Object(pack) if key == "worldPack" => (
+                    key.clone(),
+                    Value::Object(pack.iter().filter(|(k, _)| k != "hash").cloned().collect()),
+                ),
+                _ => (key.clone(), value.clone()),
+            })
+            .collect(),
+    )
 }
 
 /// `simHash`, `lookHash` and `versionHash`.
