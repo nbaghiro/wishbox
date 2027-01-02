@@ -19,6 +19,7 @@ mod pack;
 mod recipe;
 mod refs;
 mod registry;
+mod review;
 mod text;
 mod units;
 
@@ -55,18 +56,21 @@ pub use frame::{
     COUNT_BLOCK, DESCRIPTOR_LEN, DrawItem, FLAG_ENDED, FLAG_NON_FINITE, FLAG_TRUNCATED,
     FRAME_VERSION, FrameError, FrameLayout, FrameView, HEADER_LEN, SectionId,
 };
-pub use hash::{Hashes, blake3, canonical_bytes, canonical_json, hashes, hex, tagged_blake3};
+pub use hash::{
+    Hashes, blake3, canonical_bytes, canonical_json, hashes, hex, tagged_blake3, tape_hash,
+};
 pub use ids::{is_id, is_rank, rank_between};
 pub use index::{RecipeIndex, index};
 pub use layout::{Anchor, LayoutError, anchors};
 pub use migrate::{MigrateError, migrate};
 pub use ops::{Applied, OPS_PER_VERSION, Op, OpError, Path, Segment, apply};
-pub use pack::{PackError, PackSim, PackSpace, pack_sim_hash};
+pub use pack::{PackError, PackSim, PackSpace, pack_hash, pack_look_hash, pack_sim_hash};
 pub use recipe::{
     JsonError, JsonErrorKind, Recipe, SEATS_MAX, ValidationCode, ValidationError, Value,
     parse_json, validate,
 };
 pub use refs::{RefKind, selector_type};
 pub use registry::{Entry, Registry, RegistryKind, registry};
+pub use review::{LookReviewKey, ReviewConfig, SimReviewKey};
 pub use text::{VisibleText, visible_text};
 pub use units::{QuantityTag, STEPS_PER_SECOND, Stop, f32_bits, f32_value, per_step};

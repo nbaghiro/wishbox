@@ -2452,6 +2452,55 @@ impl<T> core::clone::CloneToUninit for schema::JsonError where T: core::clone::C
 pub unsafe fn schema::JsonError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for schema::JsonError
 pub fn schema::JsonError::from(T) -> T
+pub struct schema::LookReviewKey
+pub schema::LookReviewKey::check_versions: alloc::vec::Vec<(alloc::string::String, u32)>
+pub schema::LookReviewKey::look_hash: [u8; 32]
+pub schema::LookReviewKey::render_build_hash: [u8; 32]
+pub schema::LookReviewKey::route_tape_hash: [u8; 32]
+pub schema::LookReviewKey::sim_hash: [u8; 32]
+pub schema::LookReviewKey::tier: u8
+pub schema::LookReviewKey::viewports: alloc::vec::Vec<[u32; 2]>
+impl schema::LookReviewKey
+pub fn schema::LookReviewKey::digest(&self) -> [u8; 32]
+impl core::clone::Clone for schema::LookReviewKey
+pub fn schema::LookReviewKey::clone(&self) -> Self
+impl core::cmp::Eq for schema::LookReviewKey
+impl core::cmp::PartialEq for schema::LookReviewKey
+pub fn schema::LookReviewKey::eq(&self, &Self) -> bool
+impl core::fmt::Debug for schema::LookReviewKey
+pub fn schema::LookReviewKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for schema::LookReviewKey
+impl core::marker::Forget for schema::LookReviewKey
+impl core::marker::Freeze for schema::LookReviewKey
+impl core::marker::Move for schema::LookReviewKey
+impl core::marker::Send for schema::LookReviewKey
+impl core::marker::Sync for schema::LookReviewKey
+impl core::marker::Unpin for schema::LookReviewKey
+impl core::marker::UnsafeUnpin for schema::LookReviewKey
+impl core::panic::unwind_safe::RefUnwindSafe for schema::LookReviewKey
+impl core::panic::unwind_safe::UnwindSafe for schema::LookReviewKey
+impl<T, U> core::convert::Into<U> for schema::LookReviewKey where U: core::convert::From<T>
+pub fn schema::LookReviewKey::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for schema::LookReviewKey where U: core::convert::Into<T>
+pub type schema::LookReviewKey::Error = never
+pub fn schema::LookReviewKey::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for schema::LookReviewKey where U: core::convert::TryFrom<T>
+pub type schema::LookReviewKey::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn schema::LookReviewKey::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for schema::LookReviewKey where T: core::clone::Clone
+pub type schema::LookReviewKey::Owned = T
+pub fn schema::LookReviewKey::clone_into(&self, &mut T)
+pub fn schema::LookReviewKey::to_owned(&self) -> T
+impl<T> core::any::Any for schema::LookReviewKey where T: 'static + ?core::marker::Sized
+pub fn schema::LookReviewKey::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for schema::LookReviewKey where T: ?core::marker::Sized
+pub fn schema::LookReviewKey::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for schema::LookReviewKey where T: ?core::marker::Sized
+pub fn schema::LookReviewKey::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for schema::LookReviewKey where T: core::clone::Clone
+pub unsafe fn schema::LookReviewKey::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for schema::LookReviewKey
+pub fn schema::LookReviewKey::from(T) -> T
 pub struct schema::PackSim
 pub schema::PackSim::spaces: alloc::vec::Vec<schema::PackSpace>
 impl schema::PackSim
@@ -2752,6 +2801,100 @@ impl<T> core::borrow::BorrowMut<T> for schema::Registry where T: ?core::marker::
 pub fn schema::Registry::borrow_mut(&mut self) -> &mut T
 impl<T> core::convert::From<T> for schema::Registry
 pub fn schema::Registry::from(T) -> T
+pub struct schema::ReviewConfig
+pub schema::ReviewConfig::bot_profile_version: u32
+pub schema::ReviewConfig::seed_set: alloc::vec::Vec<u64>
+pub schema::ReviewConfig::verdict_policy_version: u32
+pub schema::ReviewConfig::work_unit_budget: u64
+impl schema::ReviewConfig
+pub fn schema::ReviewConfig::hash(&self) -> [u8; 32]
+impl core::clone::Clone for schema::ReviewConfig
+pub fn schema::ReviewConfig::clone(&self) -> Self
+impl core::cmp::Eq for schema::ReviewConfig
+impl core::cmp::PartialEq for schema::ReviewConfig
+pub fn schema::ReviewConfig::eq(&self, &Self) -> bool
+impl core::fmt::Debug for schema::ReviewConfig
+pub fn schema::ReviewConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for schema::ReviewConfig
+impl core::marker::Forget for schema::ReviewConfig
+impl core::marker::Freeze for schema::ReviewConfig
+impl core::marker::Move for schema::ReviewConfig
+impl core::marker::Send for schema::ReviewConfig
+impl core::marker::Sync for schema::ReviewConfig
+impl core::marker::Unpin for schema::ReviewConfig
+impl core::marker::UnsafeUnpin for schema::ReviewConfig
+impl core::panic::unwind_safe::RefUnwindSafe for schema::ReviewConfig
+impl core::panic::unwind_safe::UnwindSafe for schema::ReviewConfig
+impl<T, U> core::convert::Into<U> for schema::ReviewConfig where U: core::convert::From<T>
+pub fn schema::ReviewConfig::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for schema::ReviewConfig where U: core::convert::Into<T>
+pub type schema::ReviewConfig::Error = never
+pub fn schema::ReviewConfig::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for schema::ReviewConfig where U: core::convert::TryFrom<T>
+pub type schema::ReviewConfig::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn schema::ReviewConfig::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for schema::ReviewConfig where T: core::clone::Clone
+pub type schema::ReviewConfig::Owned = T
+pub fn schema::ReviewConfig::clone_into(&self, &mut T)
+pub fn schema::ReviewConfig::to_owned(&self) -> T
+impl<T> core::any::Any for schema::ReviewConfig where T: 'static + ?core::marker::Sized
+pub fn schema::ReviewConfig::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for schema::ReviewConfig where T: ?core::marker::Sized
+pub fn schema::ReviewConfig::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for schema::ReviewConfig where T: ?core::marker::Sized
+pub fn schema::ReviewConfig::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for schema::ReviewConfig where T: core::clone::Clone
+pub unsafe fn schema::ReviewConfig::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for schema::ReviewConfig
+pub fn schema::ReviewConfig::from(T) -> T
+pub struct schema::SimReviewKey
+pub schema::SimReviewKey::api_major: u32
+pub schema::SimReviewKey::compiler_build_hash: [u8; 32]
+pub schema::SimReviewKey::review_build_hash: [u8; 32]
+pub schema::SimReviewKey::review_config_hash: [u8; 32]
+pub schema::SimReviewKey::sim_hash: [u8; 32]
+impl schema::SimReviewKey
+pub fn schema::SimReviewKey::digest(&self) -> [u8; 32]
+impl core::clone::Clone for schema::SimReviewKey
+pub fn schema::SimReviewKey::clone(&self) -> Self
+impl core::cmp::Eq for schema::SimReviewKey
+impl core::cmp::PartialEq for schema::SimReviewKey
+pub fn schema::SimReviewKey::eq(&self, &Self) -> bool
+impl core::fmt::Debug for schema::SimReviewKey
+pub fn schema::SimReviewKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for schema::SimReviewKey
+impl core::marker::StructuralPartialEq for schema::SimReviewKey
+impl core::marker::Forget for schema::SimReviewKey
+impl core::marker::Freeze for schema::SimReviewKey
+impl core::marker::Move for schema::SimReviewKey
+impl core::marker::Send for schema::SimReviewKey
+impl core::marker::Sync for schema::SimReviewKey
+impl core::marker::Unpin for schema::SimReviewKey
+impl core::marker::UnsafeUnpin for schema::SimReviewKey
+impl core::panic::unwind_safe::RefUnwindSafe for schema::SimReviewKey
+impl core::panic::unwind_safe::UnwindSafe for schema::SimReviewKey
+impl<T, U> core::convert::Into<U> for schema::SimReviewKey where U: core::convert::From<T>
+pub fn schema::SimReviewKey::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for schema::SimReviewKey where U: core::convert::Into<T>
+pub type schema::SimReviewKey::Error = never
+pub fn schema::SimReviewKey::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for schema::SimReviewKey where U: core::convert::TryFrom<T>
+pub type schema::SimReviewKey::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn schema::SimReviewKey::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for schema::SimReviewKey where T: core::clone::Clone
+pub type schema::SimReviewKey::Owned = T
+pub fn schema::SimReviewKey::clone_into(&self, &mut T)
+pub fn schema::SimReviewKey::to_owned(&self) -> T
+impl<T> core::any::Any for schema::SimReviewKey where T: 'static + ?core::marker::Sized
+pub fn schema::SimReviewKey::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for schema::SimReviewKey where T: ?core::marker::Sized
+pub fn schema::SimReviewKey::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for schema::SimReviewKey where T: ?core::marker::Sized
+pub fn schema::SimReviewKey::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for schema::SimReviewKey where T: core::clone::Clone
+pub unsafe fn schema::SimReviewKey::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for schema::SimReviewKey
+pub fn schema::SimReviewKey::from(T) -> T
 pub struct schema::StatRef
 pub schema::StatRef::of: core::option::Option<schema::Selector>
 pub schema::StatRef::stat: alloc::string::String
@@ -2958,6 +3101,8 @@ pub fn schema::index(&schema::Recipe) -> schema::RecipeIndex
 pub fn schema::is_id(&str) -> bool
 pub fn schema::is_rank(&str) -> bool
 pub fn schema::migrate(schema::Value) -> core::result::Result<schema::Recipe, schema::MigrateError>
+pub fn schema::pack_hash(&schema::Value) -> [u8; 32]
+pub fn schema::pack_look_hash(&schema::Value) -> [u8; 32]
 pub fn schema::pack_sim_hash(&[u8]) -> [u8; 32]
 pub fn schema::parse_condition(&str) -> core::result::Result<schema::Condition, schema::ConditionError>
 pub fn schema::parse_json(&str) -> core::result::Result<schema::Value, schema::JsonError>
@@ -2967,6 +3112,7 @@ pub fn schema::registry() -> &'static schema::Registry
 pub fn schema::selector_type(&schema::Value) -> core::option::Option<schema::refs::SelectorType>
 pub fn schema::sides(&schema::Recipe) -> core::option::Option<schema::Sides>
 pub fn schema::tagged_blake3(&str, &[u8]) -> [u8; 32]
+pub fn schema::tape_hash(&[u8]) -> [u8; 32]
 pub fn schema::to_binary(&schema::Recipe) -> core::result::Result<alloc::vec::Vec<u8>, schema::BinaryError>
 pub fn schema::validate(&schema::Recipe) -> core::result::Result<(), alloc::vec::Vec<schema::ValidationError>>
 pub fn schema::visible_text(&schema::Recipe) -> alloc::vec::Vec<schema::VisibleText>

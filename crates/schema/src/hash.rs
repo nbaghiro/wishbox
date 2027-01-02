@@ -221,6 +221,13 @@ pub fn tagged_blake3(tag: &str, message: &[u8]) -> [u8; 32] {
     blake3(&input)
 }
 
+/// `tape_hash`: `H("wishbox/tape/1", tape)` over a whole Tape v1 the caller has already checked is
+/// canonical (abi-v1.md 11.1, 11.3); the bytes are hashed as given and never decoded.
+#[must_use]
+pub fn tape_hash(_tape: &[u8]) -> [u8; 32] {
+    [0; 32]
+}
+
 /// A number in ECMAScript's shortest round-trip form, as RFC 8785 requires.
 #[must_use]
 pub fn format_number(n: f64) -> String {

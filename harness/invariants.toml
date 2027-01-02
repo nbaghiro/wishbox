@@ -1743,3 +1743,136 @@ statement = "Renaming states, rules and stats in the goose game moves nothing"
 source = "build-plan.md 5.2 SCH-1; design/walkthrough-goose.md"
 test = "crates/schema/tests/rename.rs"
 name = "renaming_states_and_rules_in_the_goose_game_moves_nothing"
+
+[[invariant]]
+id = "SCH-3.rfc-8785-numbers"
+statement = "JCS writes every RFC 8785 Appendix B number in ECMAScript's shortest round-trip form"
+source = "build-plan.md 3.3, 5.2 SCH-3; RFC 8785 Appendix B"
+test = "crates/schema/tests/hashes.rs"
+name = "rfc_8785_serialises_the_appendix_b_numbers"
+
+[[invariant]]
+id = "SCH-3.rfc-8785-rejects-negative-zero"
+statement = "Negative zero, NaN and non-finite numbers are rejected before canonicalisation"
+source = "build-plan.md 3.3"
+test = "crates/schema/tests/hashes.rs"
+name = "rfc_8785_numbers_are_rejected_when_negative_zero_or_not_finite"
+
+[[invariant]]
+id = "SCH-3.rfc-8785-example"
+statement = "JCS canonicalises the RFC 8785 section 3.2.2 example to the bytes the RFC gives"
+source = "build-plan.md 5.2 SCH-3; RFC 8785 3.2.2"
+test = "crates/schema/tests/hashes.rs"
+name = "rfc_8785_canonicalises_the_section_3_2_2_example"
+
+[[invariant]]
+id = "SCH-3.rfc-8785-sorting"
+statement = "JCS sorts properties by UTF-16 code units and writes UTF-8, matching RFC 8785 3.2.3 and 3.2.4"
+source = "build-plan.md 5.2 SCH-3; RFC 8785 3.2.3, 3.2.4"
+test = "crates/schema/tests/hashes.rs"
+name = "rfc_8785_sorts_properties_by_utf16_code_units_and_writes_utf8"
+
+[[invariant]]
+id = "SCH-3.rfc-8785-test-data"
+statement = "JCS matches the RFC 8785 reference test data for arrays, locale-free sorting, nested structures, unnormalised Unicode and control escapes"
+source = "build-plan.md 5.2 SCH-3; RFC 8785 3.2"
+test = "crates/schema/tests/hashes.rs"
+name = "rfc_8785_matches_the_reference_test_data"
+
+[[invariant]]
+id = "E3.world-look-outside-sim-hash"
+statement = "Any WorldLook change leaves simHash unchanged over random edits on the corpus"
+source = "build-plan.md 2 E3, 5.2 SCH-3"
+test = "crates/schema/tests/hashes.rs"
+name = "world_look_edits_never_change_sim_hash"
+
+[[invariant]]
+id = "SCH-3.look-edits-outside-sim-hash"
+statement = "Random edits to look-projection fields never change simHash and always change lookHash and versionHash"
+source = "build-plan.md 3.3, 5.2 SCH-3; spec/art-pipeline.md 3.2"
+test = "crates/schema/tests/hashes.rs"
+name = "look_only_edits_never_change_sim_hash"
+
+[[invariant]]
+id = "SCH-3.sim-edits-in-sim-hash"
+statement = "Edits to the simulation projection change simHash and versionHash and leave lookHash unchanged"
+source = "build-plan.md 3.3"
+test = "crates/schema/tests/hashes.rs"
+name = "sim_edits_change_sim_hash_and_leave_look_hash"
+
+[[invariant]]
+id = "SCH-3.framing-look-rig-sim"
+statement = "Camera framing fields are look only, and the camera kind is in simHash"
+source = "build-plan.md 3.3; spec/kernel-contracts.md 1.6, 5.2"
+test = "crates/schema/tests/hashes.rs"
+name = "camera_framing_is_look_and_the_rig_is_sim"
+
+[[invariant]]
+id = "SCH-3.version-hash"
+statement = "versionHash is BLAKE3 of simHash followed by lookHash"
+source = "build-plan.md 3.3"
+test = "crates/schema/tests/hashes.rs"
+name = "version_hash_is_blake3_of_sim_hash_then_look_hash"
+
+[[invariant]]
+id = "SCH-3.tag-rule"
+statement = "Every tagged hash is BLAKE3 over the tag length byte, the tag and the message"
+source = "spec/abi-v1.md 9.1"
+test = "crates/schema/tests/hashes.rs"
+name = "tagged_hashes_prefix_the_tag_length_and_tag"
+
+[[invariant]]
+id = "SCH-3.tape-hash"
+statement = "tape_hash is the wishbox/tape/1 tagged BLAKE3 of the whole tape bytes"
+source = "build-plan.md 3.3; spec/abi-v1.md 11.1"
+test = "crates/schema/tests/hashes.rs"
+name = "tape_hash_is_the_tagged_blake3_of_the_whole_tape"
+
+[[invariant]]
+id = "SCH-3.pack-hashes"
+statement = "PackLookHash and PackHash are tagged BLAKE3 hashes of the JCS bytes of lookFiles and the manifest, distinct from PackSimHash"
+source = "spec/world-packs.md 3.2"
+test = "crates/schema/tests/hashes.rs"
+name = "pack_look_and_pack_hashes_are_tagged_jcs_hashes"
+
+[[invariant]]
+id = "SCH-3.look-only-pack-rebuild"
+statement = "A look-only pack rebuild keeps simHash and changes lookHash; a collision change changes simHash"
+source = "build-plan.md 3.3, 5.2 SCH-3; spec/world-packs.md 3.3"
+test = "crates/schema/tests/hashes.rs"
+name = "a_look_only_pack_rebuild_keeps_sim_hash"
+
+[[invariant]]
+id = "SCH-3.review-config-hash"
+statement = "review_config_hash changes with every field of review_config"
+source = "build-plan.md 3.3"
+test = "crates/schema/tests/hashes.rs"
+name = "review_config_hash_covers_every_field"
+
+[[invariant]]
+id = "D13.compiler-bump-misses-cache"
+statement = "Bumping the compiler build, the review build or the API major misses the review cache"
+source = "build-plan.md 2 D13, 5.2 SCH-3"
+test = "crates/schema/tests/hashes.rs"
+name = "bumping_the_compiler_build_misses_the_review_cache"
+
+[[invariant]]
+id = "D13.sim-review-key-parts"
+statement = "sim_review_key changes with each of simHash, review_build_hash, compiler_build_hash, api_major and review_config_hash"
+source = "build-plan.md 2 D13, 3.3"
+test = "crates/schema/tests/hashes.rs"
+name = "the_sim_review_key_changes_with_each_of_its_parts"
+
+[[invariant]]
+id = "SCH-3.look-review-key-parts"
+statement = "look_review_key changes with each of its parts, the device tier included"
+source = "build-plan.md 3.3; spec/world-packs.md 7.4"
+test = "crates/schema/tests/hashes.rs"
+name = "the_look_review_key_changes_with_each_of_its_parts"
+
+[[invariant]]
+id = "SCH-3.look-edit-keeps-sim-review-key"
+statement = "A look-only edit keeps the sim review key and changes the look review key; a sim edit changes both"
+source = "build-plan.md 3.3; spec/world-packs.md 3.3"
+test = "crates/schema/tests/hashes.rs"
+name = "a_look_only_edit_keeps_the_sim_review_key_and_misses_the_look_review_key"
