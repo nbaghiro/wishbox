@@ -461,11 +461,13 @@ selfCheck.`;
 
 // Founder decisions made while a run goes on (decided by Naib, 2027-01-01). The file is local and
 // uncommitted, in the main repo's git dir, so every worktree reads the same one and a decision
-// needs no relaunch. Rust target dirs live beside it, one per unit, so later rounds of a unit
-// build incrementally; the integrate step deletes them.
+// needs no relaunch. Rust target dirs live under args.cargoTargets, one per unit, so later rounds
+// of a unit build incrementally; the integrate step deletes them. Agents' sandboxes refuse paths
+// in the git dir, so pass a folder they may write to; without one, cargo uses each checkout's own.
 const GIT_DIR = REPO.startsWith("/") ? `${REPO}/.git` : "$(git rev-parse --git-common-dir)";
 const DECISIONS = `${GIT_DIR}/founder-decisions.md`;
-const cargoTarget = (u) => `${GIT_DIR}/cargo-targets/${u.id}`;
+const CARGO_TARGETS = (args && args.cargoTargets) || "";
+const cargoTarget = (u) => `${CARGO_TARGETS}/${u.id}`;
 
 function decisionsNote(ids) {
     return `First, read ${DECISIONS} if it exists. It is Naib's local, uncommitted file of founder
@@ -475,6 +477,9 @@ entries differ, follow the later one.`;
 }
 
 function cargoNote(u, reviewer) {
+    if (!CARGO_TARGETS) {
+        return "";
+    }
     return `For every cargo command you run in your own checkout, set
 CARGO_TARGET_DIR=${cargoTarget(u)} in your shell, so each round of this unit builds on the last
 one's output.${reviewer ? ` When you build the second checkout for the protected-files check,
@@ -800,8 +805,8 @@ last green merge and report the problem. Add each merged unit to "done" in
 .docs/plan-status.json and commit that.${followUpsNote(passed, followUps)} Then delete each merged
 unit branch (git branch -D) and push main to origin. main is the only branch that lives on: unit
 branches are temporary hand-offs between the tests, build and review agents and are never pushed.
-Delete each merged unit's Rust target dirs, to keep disk in check:
-${passed.map((u) => `rm -rf "${cargoTarget(u)}" "${cargoTarget(u)}-base"`).join("; ")}. ${CLEAN_WORKTREES}
+${CARGO_TARGETS ? `Delete each merged unit's Rust target dirs, to keep disk in check:
+${passed.map((u) => `rm -rf "${cargoTarget(u)}" "${cargoTarget(u)}-base"`).join("; ")}. ` : ""}${CLEAN_WORKTREES}
 Return the units merged and whether main is green. ${COMMITS}`;
 }
 
