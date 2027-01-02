@@ -350,8 +350,21 @@ const VERIFY_SCHEMA = {
             },
         },
         problems: { type: "array", items: { type: "string" } },
+        previous: {
+            type: "array",
+            items: {
+                type: "object",
+                properties: {
+                    problem: { type: "string" },
+                    fixed: { type: "boolean" },
+                    evidence: { type: "string" },
+                },
+                required: ["problem", "fixed", "evidence"],
+            },
+        },
+        followUps: { type: "array", items: { type: "string" } },
     },
-    required: ["pass", "criteria", "problems"],
+    required: ["pass", "criteria", "problems", "followUps"],
 };
 
 const INTEGRATE_SCHEMA = {
@@ -424,27 +437,149 @@ dependency, an account or a spend, a conflict between the plan and a spec, or a 
 entry file), put the question in founderQuestion, one sentence naming what you need, and otherwise
 follow these instructions as written.`;
 
-// The build agent runs the reviewer's commit tier checks before it hands over (decided by Naib,
-// 2026-12-31), so a review round isn't spent on what a command could have caught.
+// The tests, build and fix agents run the quick checks, and only the reviewer runs the heavy
+// ones, once per review (decided by Naib, 2027-01-01): a fix round used to wait up to two hours on
+// the commit tier and cargo mutants, and the reviewer ran them again anyway.
+const QUICK_CHECKS = `\`pnpm validate --tier quick --changed\`, the own tests of every crate and
+package you touched (for example \`cargo test --release -p <crate>\` or the package's \`pnpm test\`),
+the budgets suite (\`pnpm turbo run budgets\`) if your change could move a size or a budget, and
+any specific check the reviewer's problems name, run on just what it names (for a surviving
+mutant, \`cargo mutants --file <file>\` or that package's mutation chunk)`;
+const HEAVY_LEFT = `Leave the full commit tier, the planted violations, changed-line coverage,
+\`cargo mutants --in-diff\` and the mutation chunks to the reviewer, which runs them once, and
+name in your report each heavy check you left to it.`;
+
 function selfCheck(testsCommit) {
-    return `Before you finish, run the commit tier checks the reviewer will run and fix what fails,
-committing the fixes: changed-line coverage against budgets.toml [coverage] (the per-commit V8
-coverage command and \`cargo llvm-cov\` from CLAUDE.md, checked with
-\`node tools/guard/src/cli.ts --coverage <report.json>...\`), the mutation score on changed files
-against mutation_changed in budgets.toml (\`pnpm turbo run mutate\` in each package you changed,
-and \`cargo mutants --workspace --in-diff\` on \`git diff main...HEAD -- crates\` for crates you
-changed), the protected-files check \`guard --protected ${testsCommit}\` run as CLAUDE.md
-describes (from a worktree at ${testsCommit}, never the branch's own tools/guard/src), the guard
-(\`node tools/guard/src/cli.ts --all\` and \`--registry\`), the unit's acceptance tests and
-\`pnpm validate --tier quick --changed\`. A check you could pass only by editing a file you may
-not edit, such as a surviving mutant that needs a new test, stays failing: name it. Return each
-check's command and result in selfCheck.`;
+    return `Before you finish, run these checks and fix what fails, committing the fixes:
+${QUICK_CHECKS}, the guard (\`node tools/guard/src/cli.ts --all\` and \`--registry\`), the unit's
+acceptance tests and the protected-files check \`guard --protected ${testsCommit}\` run as
+CLAUDE.md describes (from a worktree at ${testsCommit}, never the branch's own tools/guard/src).
+${HEAVY_LEFT} A check you could pass only by editing a file you may not edit, such as a surviving
+mutant that needs a new test, stays failing: name it. Return each check's command and result in
+selfCheck.`;
+}
+
+// Founder decisions made while a run goes on (decided by Naib, 2027-01-01). The file is local and
+// uncommitted, in the main repo's git dir, so every worktree reads the same one and a decision
+// needs no relaunch. Rust target dirs live beside it, one per unit, so later rounds of a unit
+// build incrementally; the integrate step deletes them.
+const GIT_DIR = REPO.startsWith("/") ? `${REPO}/.git` : "$(git rev-parse --git-common-dir)";
+const DECISIONS = `${GIT_DIR}/founder-decisions.md`;
+const cargoTarget = (u) => `${GIT_DIR}/cargo-targets/${u.id}`;
+
+function decisionsNote(ids) {
+    return `First, read ${DECISIONS} if it exists. It is Naib's local, uncommitted file of founder
+decisions made during the run. Treat every entry there for ${ids.join(", ")} as a founder decision
+or approval, exactly like one given in the workflow's approved or repair args, and where two
+entries differ, follow the later one.`;
+}
+
+function cargoNote(u, reviewer) {
+    return `For every cargo command you run in your own checkout, set
+CARGO_TARGET_DIR=${cargoTarget(u)} in your shell, so each round of this unit builds on the last
+one's output.${reviewer ? ` When you build the second checkout for the protected-files check,
+use CARGO_TARGET_DIR=${cargoTarget(u)}-base there.` : ""} Set it only in your shell, never in a
+committed file or a Cargo config. Run cargo mutants without it (\`env -u CARGO_TARGET_DIR cargo
+mutants ...\`), since it builds in scratch copies of its own.`;
+}
+
+// Before a unit's tests agent starts, a cheap agent lists what will need Naib: protected files
+// the unit will likely change and places where its row and the specs disagree, each with a
+// recommended answer (decided by Naib, 2027-01-01). They are logged as founder stops, and the
+// unit's agents go ahead on the recommendations unless the decisions file says otherwise.
+const PREFLIGHT_SCHEMA = {
+    type: "object",
+    properties: {
+        protectedFiles: {
+            type: "array",
+            items: {
+                type: "object",
+                properties: { file: { type: "string" }, why: { type: "string" }, recommended: { type: "string" } },
+                required: ["file", "why", "recommended"],
+            },
+        },
+        ambiguities: {
+            type: "array",
+            items: {
+                type: "object",
+                properties: { question: { type: "string" }, recommended: { type: "string" } },
+                required: ["question", "recommended"],
+            },
+        },
+    },
+    required: ["protectedFiles", "ambiguities"],
+};
+
+function preflightPrompt(u) {
+    return `${CONTEXT}
+
+${unitBrief(u)}
+
+${decisionsNote([u.id])}
+
+You are the pre-flight check for this unit. It runs before the unit's tests agent, so Naib can
+answer its questions while the unit builds. Read the unit's row in the plan (section 5.2, or 4.1
+for Phase 0), the resolutions it cites and the specs it names, and look at the frozen entry files
+and API snapshots of the crates and packages it touches. Don't write code, tests or commits.
+Return in protectedFiles every file on CLAUDE.md's list of files agents may not edit that the unit
+will likely need to change, with why and the answer you recommend. Leave out what is approved in
+advance: the tests, oracles and invariants the tests agent writes, interface additions the row
+names (build-plan.md 7.1 item 1), a new package's registration (7.2), and anything the approved
+list below or ${DECISIONS} already settles. Return in ambiguities every place where the row and the
+specs disagree, or leave open a choice that changes what gets built or tested, each with the answer
+you recommend and the section that supports it. One sentence per question; empty lists if there is
+nothing.${approvalNote(u)}`;
+}
+
+const preflights = new Map();
+const preflightOpen = new Map();
+function runPreflight(u) {
+    if (!preflights.has(u.id)) {
+        const job = retrying(preflightPrompt(u), {
+            label: `${u.id} pre-flight`,
+            phase: u.phaseTitle || batchTitle,
+            schema: PREFLIGHT_SCHEMA,
+            effort: "low",
+        }).catch(() => null).then((found) => {
+            if (!found) {
+                log(`${u.id} pre-flight didn't return; the unit goes ahead without it.`);
+                return [];
+            }
+            const open = found.protectedFiles
+                .map((p) => ({ question: `may ${u.id} change the protected file ${p.file}? ${p.why}`, recommended: p.recommended }))
+                .concat(found.ambiguities);
+            for (const q of open) {
+                founderStop(u, `${q.question} (recommended: ${q.recommended})`);
+            }
+            preflightOpen.set(u.id, open);
+            return open;
+        });
+        preflights.set(u.id, job);
+    }
+    return preflights.get(u.id);
+}
+
+function preflightNote(u, reviewer = false) {
+    const open = preflightOpen.get(u.id);
+    if (!open || open.length === 0) {
+        return "";
+    }
+    const how = reviewer
+        ? `The unit's agents were told to use each recommendation unless ${DECISIONS} says otherwise,
+so a choice that follows one isn't a problem in itself. A change to a protected file still needs a
+line for this unit in ${DECISIONS} or an approved entry, even when it follows a recommendation.`
+        : `They are still open: use each recommendation unless ${DECISIONS} says otherwise. A change to a
+protected file still needs a line for this unit in ${DECISIONS} or an approved entry, even when it
+follows a recommendation; without one, don't make it, and put the question in founderQuestion.`;
+    return `\n\nOpen founder questions from the pre-flight check: ${JSON.stringify(open)}\n${how}`;
 }
 
 function testsPrompt(u) {
     return `${CONTEXT}
 
 ${unitBrief(u)}
+
+${decisionsNote([u.id])} ${cargoNote(u, false)}
 
 You write the tests for this unit before anyone implements it. Create branch unit/${u.id} from
 main (if it already exists from an earlier run, check it out and continue from it). Write the unit's tests and any new harness oracles named in its acceptance criteria and
@@ -463,13 +598,14 @@ tests compile and fail on their assertions. Only add: never remove or change an 
 or signature. Inline Rust tests in a src/ file go in this way too, beside the placeholders, so
 the build agent replaces only the bodies. Name the interface additions in your notes. Run the
 tests and confirm they fail for the right reason (an assertion inside this unit's files), not
-because something unrelated is broken. If the pre-commit hook rejects your commit only because
+because something unrelated is broken. Then run ${QUICK_CHECKS}, expecting only the tests you
+wrote to fail. ${HEAVY_LEFT} If the pre-commit hook rejects your commit only because
 a test you added or changed fails on purpose, don't use --no-verify: commit that test together
 with the smallest build change that makes it pass, name the change in your notes and report that
 commit as testsCommit (build-plan.md 7.1, item 2, decided by Naib, 2026-12-30). Before you finish, run
 git checkout --detach so the branch is free for the next agent. Return the branch, the files
 you wrote, whether they fail for the right reason, and the full SHA of your last commit as
-testsCommit. ${FOUNDER_QUESTION} ${COMMITS}`;
+testsCommit. ${FOUNDER_QUESTION}${approvalNote(u)}${preflightNote(u)} ${COMMITS}`;
 }
 
 function buildPrompt(u, tests) {
@@ -477,21 +613,24 @@ function buildPrompt(u, tests) {
 
 ${unitBrief(u)}
 
+${decisionsNote([u.id])} ${cargoNote(u, false)}
+
 Tests for this unit are committed on unit/${u.id}: ${tests.files.join(", ")}. Check out that
-branch and implement the unit until its tests and every applicable CI tier pass (the plan's
-section 6.9: run the pre-commit and per-commit tiers for what you touched). You may not edit
+branch and implement the unit until its tests and the quick checks below pass. You may not edit
 the tests, budgets.toml, corpus expectations, cassettes, known-failures.toml or
 tools/guard/exceptions.toml. If the unit can't be done without changing a frozen interface,
 stop, commit what you have, and report interfaceChangeNeeded with the change you need. Commit
 with single-line imperative messages. If the branch has a work-in-progress commit from a stopped
 run, keep what is sound in it and finish from there. ${selfCheck(tests.testsCommit)} Last, run
-git checkout --detach. ${FOUNDER_QUESTION}${approvalNote(u)} ${COMMITS}`;
+git checkout --detach. ${FOUNDER_QUESTION}${approvalNote(u)}${preflightNote(u)} ${COMMITS}`;
 }
 
 function spikePrompt(u) {
     return `${CONTEXT}
 
 ${unitBrief(u)}
+
+${cargoNote(u, false)}
 
 This unit is a throwaway spike (the plan's section 4.1 row for ${u.id}, and the spec it names).
 Create branch unit/${u.id} from main, or if it already exists, check it out and continue from the work in progress a stopped run left on it. Put all code under spikes/${u.id}/; nothing outside that
@@ -524,6 +663,8 @@ function testsFixPrompt(u, problems) {
 
 ${unitBrief(u)}
 
+${decisionsNote([u.id])} ${cargoNote(u, false)}
+
 A reviewer rejected this unit. Its problems: ${JSON.stringify(problems)}
 You are the tests agent. Check out unit/${u.id}. Fix only the problems that belong to the tests,
 harness oracles or invariants: test files that fail lint (fix the test file, never loosen a
@@ -535,9 +676,11 @@ and placeholder bodies that compile and pass lint, adding only. Derive every exp
 plan and the ADRs. Leave implementation code alone, except as build-plan.md 7.1 item 2 allows
 when the hook rejects a test that fails on purpose (decided by Naib, 2026-12-30): then commit
 that test with the smallest build change that makes it pass and name the change in your notes.
+Before you finish, run ${QUICK_CHECKS}. Fix what fails on the test side, and name in your notes
+any failure only the build agent can fix. ${HEAVY_LEFT}
 Commit with single-line messages, then run
 git checkout --detach. Return whether you changed anything, what, and the full SHA of the
-branch's last commit after yours as testsCommit. ${FOUNDER_QUESTION}`;
+branch's last commit after yours as testsCommit. ${FOUNDER_QUESTION}${approvalNote(u)}${preflightNote(u)}`;
 }
 
 function fixPrompt(u, problems, testsCommit) {
@@ -545,20 +688,38 @@ function fixPrompt(u, problems, testsCommit) {
 
 ${unitBrief(u)}
 
+${decisionsNote([u.id])} ${cargoNote(u, false)}
+
 A reviewer rejected this unit. Its problems: ${JSON.stringify(problems)}
 The tests agent has already fixed the test side. You are the build agent. Check out
 unit/${u.id} and fix every remaining problem in the implementation and config until its tests
-and every applicable CI tier pass. Remove any suppression rather than adding one. You may not
+and the checks below pass. Remove any suppression rather than adding one. You may not
 edit the tests, budgets.toml, corpus expectations, cassettes, known-failures.toml or
 tools/guard/exceptions.toml. If a problem can't be fixed without changing a frozen interface,
 report interfaceChangeNeeded. Commit with single-line imperative messages. ${selfCheck(testsCommit)}
-Last, run git checkout --detach. ${FOUNDER_QUESTION}${approvalNote(u)} ${COMMITS}`;
+Last, run git checkout --detach. ${FOUNDER_QUESTION}${approvalNote(u)}${preflightNote(u)} ${COMMITS}`;
 }
 
-function verifyPrompt(u, testsCommit) {
+// Each review re-checks the previous review's problems and sorts its new findings, so rounds
+// converge: only blocking findings fail the unit, and the rest go to .docs/follow-ups.md at merge
+// (decided by Naib, 2027-01-01).
+function previousNote(previous) {
+    return previous.length === 0
+        ? ""
+        : `
+
+The previous review's problems: ${JSON.stringify(previous)}
+Re-check each one first and return it in previous, with fixed true or false and the evidence. One
+that isn't fixed stays in problems if it is blocking as defined below, and otherwise moves to
+followUps. Then review the whole branch as usual.`;
+}
+
+function verifyPrompt(u, testsCommit, previous = []) {
     return `${CONTEXT}
 
 ${unitBrief(u)}
+
+${decisionsNote([u.id])} ${cargoNote(u, true)}
 
 You are the reviewer for this unit. You didn't write its tests or its code, and your job is to
 find where it falls short. Check out unit/${u.id} detached. Check every acceptance criterion in
@@ -576,7 +737,26 @@ list no test file, harness oracle, budgets.toml, corpus expectation, cassette,
 known-failures.toml or tools/guard/exceptions.toml (tools/guard's --protected mode does this
 check; run it with ${testsCommit} as the base). The tests agent's commits end at ${testsCommit};
 any later change to those files is a fail. Give evidence for each criterion (a command and its
-result, or a file and line). Pass only if every criterion is met. Don't commit anything.${REVIEW_NOTE ? `\n\n${REVIEW_NOTE}` : ""}${approvalNote(u)}`;
+result, or a file and line).
+
+You are the only agent that runs the heavy checks, once per review: the tests, build and fix
+agents ran only the quick tier with --changed, the touched crates' and packages' tests and, where
+sizes could move, the budgets suite, so their reports are no evidence for the rest. Run in your
+checkout \`pnpm validate --tier commit\` (or, before HAR-10 has landed, the per-commit tier of
+section 6.9 by hand), the planted violations (\`bash tools/guard/plants/plant.sh\`), changed-line
+coverage against budgets.toml [coverage] (the per-commit V8 coverage command and \`cargo llvm-cov\`
+from CLAUDE.md, checked with \`node tools/guard/src/cli.ts --coverage <report.json>...\`),
+\`cargo mutants --workspace --in-diff\` on \`git diff main...HEAD -- crates\` for the crates the
+branch changed, and the mutation chunks of every package it changed (\`pnpm turbo run mutate\` in
+each) against mutation_changed in budgets.toml. Any of them red fails the unit.
+
+Sort every finding. Put in problems only what blocks: an acceptance item of the unit's row that
+is unmet, a check or budget that is red, a protected file changed without approval, a regression
+in something that worked on main, or a correctness bug in the unit's own code. Put everything else
+in followUps, one sentence each: nits, test weaknesses that leave no acceptance item untested,
+wording, and gaps that belong to a later unit (name it). Follow-ups don't fail the unit, and a
+criterion whose only shortfalls are follow-ups counts as met. Pass only if every criterion is met
+and problems is empty. Don't commit anything.${previousNote(previous)}${REVIEW_NOTE ? `\n\n${REVIEW_NOTE}` : ""}${approvalNote(u)}${preflightNote(u, true)}`;
 }
 
 // Agents leave a worktree under .claude/worktrees whenever they changed anything. The integrate
@@ -593,8 +773,23 @@ $(git rev-parse --git-common-dir)/worktree-archive/<today>/, then \`git worktree
 it. Finish with \`git worktree prune\`. Never touch a locked worktree or one outside
 .claude/worktrees.`;
 
-function integratePrompt(passed) {
+function followUpsNote(passed, followUps) {
+    const found = passed.filter((u) => (followUps[u.id] || []).length > 0);
+    if (found.length === 0) {
+        return "";
+    }
+    const list = Object.fromEntries(found.map((u) => [u.id, followUps[u.id]]));
+    return ` In the same commit, append the reviewers' follow-ups to .docs/follow-ups.md: if the file
+is missing, create it with the one line "Findings that didn't block a unit's review, kept for a
+later unit or a cleanup pass, one section per unit." Add a "## <unit id>" section for each unit
+below, one bullet per follow-up, and leave earlier sections as they are. Follow-ups:
+${JSON.stringify(list)}`;
+}
+
+function integratePrompt(passed, followUps = {}) {
     return `${CONTEXT}
+
+${decisionsNote(passed.map((u) => u.id))}
 
 These unit branches passed review: ${passed.map((u) => "unit/" + u.id).join(", ")}.
 In the main checkout, check out main, then rebase each onto main in this order and merge it, running
@@ -602,9 +797,11 @@ only \`pnpm validate --tier quick --changed\` after each merge (build-plan.md se
 HAR-10 has landed, run the pre-commit checks and the merged units' own tests instead). Don't run
 the full suite here; it runs once at the end of the milestone. If a merge conflicts or main goes red, stop, leave main at the
 last green merge and report the problem. Add each merged unit to "done" in
-.docs/plan-status.json and commit that. Then delete each merged unit branch (git branch -D) and
-push main to origin. main is the only branch that lives on: unit branches are temporary
-hand-offs between the tests, build and review agents and are never pushed. ${CLEAN_WORKTREES}
+.docs/plan-status.json and commit that.${followUpsNote(passed, followUps)} Then delete each merged
+unit branch (git branch -D) and push main to origin. main is the only branch that lives on: unit
+branches are temporary hand-offs between the tests, build and review agents and are never pushed.
+Delete each merged unit's Rust target dirs, to keep disk in check:
+${passed.map((u) => `rm -rf "${cargoTarget(u)}" "${cargoTarget(u)}-base"`).join("; ")}. ${CLEAN_WORKTREES}
 Return the units merged and whether main is green. ${COMMITS}`;
 }
 
@@ -804,10 +1001,15 @@ const CHAIN_LENGTH = (() => {
 // (decided by Naib, 2026-12-31). Set to false to lift the hold.
 const HOLD_UNTIL_FIRST_VERSION = true;
 const heldForFirstVersion = (u) => HOLD_UNTIL_FIRST_VERSION && u.m !== "M0" && u.m !== "M1" && !done.has(FIRST_VERSION);
+// Until FIRST_VERSION has merged, only units on its chain start, and the rest of M1 is parked,
+// including units already in progress; their branches and any repair or approved args stay for
+// when they resume (decided by Naib, 2027-01-01). args.pathOnly false lifts it.
+const PATH_ONLY = !(args && args.pathOnly === false);
+const parkedOffPath = (u) => PATH_ONLY && !FIRST.has(u.id) && !done.has(FIRST_VERSION);
 
 function canStart(u, gate) {
     return u.m === gate.milestone && !done.has(u.id) && !BY_HAND.has(u.kind) && !HELD.has(u.id)
-        && adrsMissing(u).length === 0 && !heldForFirstVersion(u);
+        && adrsMissing(u).length === 0 && !heldForFirstVersion(u) && !parkedOffPath(u);
 }
 
 // When a unit makes something the family can play, check it runs and tell the founder how to start it
@@ -897,6 +1099,8 @@ function refreshTestsPrompt(u, depId, early) {
 
 ${unitBrief(u)}
 
+${decisionsNote([u.id])} ${cargoNote(u, false)}
+
 You are the tests agent. This unit's tests were written early, while ${depId} was in review: they
 are on unit/${u.id}, ending at ${early.testsCommit} (${early.files.join(", ")}). The early agent's
 notes: ${early.notes || "none"}. ${depId} has now merged into main. Check out unit/${u.id} and
@@ -904,11 +1108,12 @@ rebase it onto main, resolving any conflict on the test side only. Compare the e
 snapshots on main with what the tests assume. If ${depId}'s review changed an interface, fix the
 tests to match, and write any test the early agent left out, deriving every expectation from the
 plan and the ADRs; add interface items the way a first tests agent would. Then run the tests and
-confirm they fail for the right reason. If the pre-commit hook rejects a commit only because a test
+confirm they fail for the right reason, and run ${QUICK_CHECKS}, expecting only this unit's tests
+to fail. ${HEAVY_LEFT} If the pre-commit hook rejects a commit only because a test
 fails on purpose, follow build-plan.md 7.1 item 2 as the first tests agent did, never --no-verify.
 Before you finish, run git checkout --detach. Return the branch, the test files, whether they fail
 for the right reason, and the full SHA of the branch's last commit as testsCommit.
-${FOUNDER_QUESTION} ${COMMITS}`;
+${FOUNDER_QUESTION}${approvalNote(u)}${preflightNote(u)} ${COMMITS}`;
 }
 
 async function runUnit(u) {
@@ -928,6 +1133,7 @@ async function runUnit(u) {
             return { unit: u, pass: false, problems: ["spike agent failed"] };
         }
     } else {
+        await runPreflight(u);
         let tests = null;
         const early = earlyTests.get(u.id);
         if (early) {
@@ -969,7 +1175,7 @@ async function runUnit(u) {
         }
     }
     onReview(u);
-    const verdict = await retrying(verifyPrompt(u, base), {
+    const verdict = await retrying(verifyPrompt(u, base, []), {
         label: `${u.id} verify`,
         phase: u.phaseTitle || batchTitle,
         schema: VERIFY_SCHEMA,
@@ -985,6 +1191,7 @@ async function runUnit(u) {
 async function repairUnit(u, verdict, firstBase) {
     let base = firstBase;
     let current = verdict;
+    const followUps = new Set(verdict.followUps || []);
     for (let round = 1; !current.pass && round <= REPAIR_ROUNDS; round++) {
         log(`${u.id} failed review; repair round ${round} of ${REPAIR_ROUNDS}.`);
         const testsFixed = await retrying(testsFixPrompt(u, current.problems), {
@@ -1008,7 +1215,7 @@ async function repairUnit(u, verdict, firstBase) {
         if (!fixed || fixed.interfaceChangeNeeded) {
             return { unit: u, pass: false, problems: ["repair stopped: " + (fixed ? fixed.notes : "agent failed")] };
         }
-        const again = await retrying(verifyPrompt(u, base), {
+        const again = await retrying(verifyPrompt(u, base, current.problems), {
             label: `${u.id} verify ${round + 1}`,
             phase: u.phaseTitle || batchTitle,
             schema: VERIFY_SCHEMA,
@@ -1019,8 +1226,9 @@ async function repairUnit(u, verdict, firstBase) {
             return { unit: u, pass: false, problems: ["reviewer failed"] };
         }
         current = again;
+        (again.followUps || []).forEach((f) => followUps.add(f));
     }
-    return { unit: u, pass: current.pass, problems: current.problems, criteria: current.criteria };
+    return { unit: u, pass: current.pass, problems: current.problems, criteria: current.criteria, followUps: [...followUps] };
 }
 
 let batchTitle = "Build batch";
@@ -1070,6 +1278,11 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
     }
 
     const units = readyUnits(gate);
+    const parked = open.filter((u) => !BY_HAND.has(u.kind) && !HELD.has(u.id) && parkedOffPath(u));
+    if (parked.length > 0) {
+        const repairs = parked.filter((u) => args && args.repair && args.repair[u.id]).map((u) => u.id);
+        log(`Parked until ${FIRST_VERSION} merges (pathOnly): ${parked.map((u) => u.id).join(", ")}.${repairs.length > 0 ? ` Their repair args are kept for when they resume: ${repairs.join(", ")}.` : ""}`);
+    }
     const byHand = open.filter((u) => BY_HAND.has(u.kind));
     if (units.length === 0 && byHand.length > 0) {
         log(`Waiting for the founder to record ${byHand.map((u) => u.id).join(", ")} in .docs/plan-status.json.`);
@@ -1082,6 +1295,10 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
     if (units.length === 0 && waitingOnAdrs.length === 0 && waitingOnFirst.length > 0) {
         log(`Holding ${waitingOnFirst.map((u) => u.id).join(", ")} until ${FIRST_VERSION} merges (HOLD_UNTIL_FIRST_VERSION).`);
         return { waitingFor: FIRST_VERSION, open: waitingOnFirst.map((u) => u.id), history };
+    }
+    if (units.length === 0 && waitingOnAdrs.length === 0 && parked.length > 0) {
+        log(`No unit on ${FIRST_VERSION}'s chain can start now, and ${parked.length} are parked until it merges. Run with pathOnly false to start them.`);
+        return { waitingFor: FIRST_VERSION, parked: parked.map((u) => u.id), open: open.map((u) => u.id), history };
     }
     if (units.length === 0 && waitingOnAdrs.length > 0) {
         const adrs = [...new Set(waitingOnAdrs.flatMap(adrsMissing))];
@@ -1117,12 +1334,13 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
                     return;
                 }
                 const key = `${d.id} early tests`;
-                const result = retrying(earlyTestsPrompt(d, dep), {
+                d.phaseTitle = `${gate.milestone} ${d.id}`;
+                const result = runPreflight(d).then(() => retrying(earlyTestsPrompt(d, dep), {
                     label: key,
-                    phase: `${gate.milestone} ${d.id}`,
+                    phase: d.phaseTitle,
                     schema: TESTS_SCHEMA,
                     isolation: "worktree",
-                }).catch(() => null);
+                })).catch(() => null);
                 earlyTests.set(d.id, { dep: depId, result });
                 running.set(key, result.then(() => key));
                 log(`${d.id} tests started early while ${depId} is in review.`);
@@ -1156,7 +1374,7 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
                     if (!ok) {
                         return false;
                     }
-                    const merge = await retrying(integratePrompt([u]), {
+                    const merge = await retrying(integratePrompt([u], { [u.id]: r.followUps || [] }), {
                         label: `${u.id} integrate`,
                         phase: u.phaseTitle,
                         schema: INTEGRATE_SCHEMA,
