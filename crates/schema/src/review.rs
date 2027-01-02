@@ -1,7 +1,7 @@
 //! Review cache keys (build-plan.md 3.3, D13): the simulation and look review keys and the review
-//! config they cover.
+//! config they cover. Each is hashed as the JCS bytes of its parts under its own tag.
 
-use crate::hash::{canonical_json, tagged_blake3};
+use crate::hash::{canonical_json, hex, tagged_blake3};
 use crate::recipe::Value;
 
 /// `review_config`: what a review run depends on beyond the recipe and the builds.
@@ -19,30 +19,40 @@ fn wide(n: u64) -> Value {
     Value::String(n.to_string())
 }
 
-fn push_len(bytes: &mut Vec<u8>, len: usize) {
-    bytes.extend_from_slice(&u32::try_from(len).unwrap_or(u32::MAX).to_le_bytes());
+fn number(n: u32) -> Value {
+    Value::Number(f64::from(n))
+}
+
+fn hash_field(name: &str, hash: &[u8; 32]) -> (String, Value) {
+    (name.to_owned(), Value::String(hex(hash)))
+}
+
+fn jcs_hash(tag: &str, fields: Vec<(String, Value)>) -> [u8; 32] {
+    tagged_blake3(tag, canonical_json(&Value::Object(fields)).as_bytes())
 }
 
 impl ReviewConfig {
-    /// `review_config_hash`: the JCS bytes of the config, tagged `wishbox/review-config/1`.
+    /// `review_config_hash`, tagged `wishbox/review-config/1`.
     #[must_use]
     pub fn hash(&self) -> [u8; 32] {
-        let doc = Value::Object(vec![
-            (
-                "seed_set".to_owned(),
-                Value::Array(self.seed_set.iter().copied().map(wide).collect()),
-            ),
-            ("work_unit_budget".to_owned(), wide(self.work_unit_budget)),
-            (
-                "bot_profile_version".to_owned(),
-                Value::Number(f64::from(self.bot_profile_version)),
-            ),
-            (
-                "verdict_policy_version".to_owned(),
-                Value::Number(f64::from(self.verdict_policy_version)),
-            ),
-        ]);
-        tagged_blake3("wishbox/review-config/1", canonical_json(&doc).as_bytes())
+        jcs_hash(
+            "wishbox/review-config/1",
+            vec![
+                (
+                    "seed_set".to_owned(),
+                    Value::Array(self.seed_set.iter().copied().map(wide).collect()),
+                ),
+                ("work_unit_budget".to_owned(), wide(self.work_unit_budget)),
+                (
+                    "bot_profile_version".to_owned(),
+                    number(self.bot_profile_version),
+                ),
+                (
+                    "verdict_policy_version".to_owned(),
+                    number(self.verdict_policy_version),
+                ),
+            ],
+        )
     }
 }
 
@@ -57,16 +67,20 @@ pub struct SimReviewKey {
 }
 
 impl SimReviewKey {
-    /// The key's cache identity: equal only when every part is equal.
+    /// The key's cache identity, tagged `wishbox/sim-review-key/1`: equal only when every part is
+    /// equal.
     #[must_use]
     pub fn digest(&self) -> [u8; 32] {
-        let mut bytes = Vec::with_capacity(4 * 32 + 4);
-        bytes.extend_from_slice(&self.sim_hash);
-        bytes.extend_from_slice(&self.review_build_hash);
-        bytes.extend_from_slice(&self.compiler_build_hash);
-        bytes.extend_from_slice(&self.api_major.to_le_bytes());
-        bytes.extend_from_slice(&self.review_config_hash);
-        tagged_blake3("wishbox/sim-review-key/1", &bytes)
+        jcs_hash(
+            "wishbox/sim-review-key/1",
+            vec![
+                hash_field("sim_hash", &self.sim_hash),
+                hash_field("review_build_hash", &self.review_build_hash),
+                hash_field("compiler_build_hash", &self.compiler_build_hash),
+                ("api_major".to_owned(), number(self.api_major)),
+                hash_field("review_config_hash", &self.review_config_hash),
+            ],
+        )
     }
 }
 
@@ -83,27 +97,33 @@ pub struct LookReviewKey {
 }
 
 impl LookReviewKey {
-    /// The key's cache identity: equal only when every part is equal. Each list is written with
-    /// its length first, and each check name with its byte length, so no two keys share bytes.
+    /// The key's cache identity, tagged `wishbox/look-review-key/1`: equal only when every part is
+    /// equal.
     #[must_use]
     pub fn digest(&self) -> [u8; 32] {
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(&self.look_hash);
-        bytes.extend_from_slice(&self.sim_hash);
-        bytes.extend_from_slice(&self.route_tape_hash);
-        bytes.extend_from_slice(&self.render_build_hash);
-        push_len(&mut bytes, self.check_versions.len());
-        for (name, version) in &self.check_versions {
-            push_len(&mut bytes, name.len());
-            bytes.extend_from_slice(name.as_bytes());
-            bytes.extend_from_slice(&version.to_le_bytes());
-        }
-        push_len(&mut bytes, self.viewports.len());
-        for [width, height] in &self.viewports {
-            bytes.extend_from_slice(&width.to_le_bytes());
-            bytes.extend_from_slice(&height.to_le_bytes());
-        }
-        bytes.push(self.tier);
-        tagged_blake3("wishbox/look-review-key/1", &bytes)
+        let checks = self
+            .check_versions
+            .iter()
+            .map(|(name, version)| {
+                Value::Array(vec![Value::String(name.clone()), number(*version)])
+            })
+            .collect();
+        let viewports = self
+            .viewports
+            .iter()
+            .map(|[width, height]| Value::Array(vec![number(*width), number(*height)]))
+            .collect();
+        jcs_hash(
+            "wishbox/look-review-key/1",
+            vec![
+                hash_field("look_hash", &self.look_hash),
+                hash_field("sim_hash", &self.sim_hash),
+                hash_field("route_tape_hash", &self.route_tape_hash),
+                hash_field("render_build_hash", &self.render_build_hash),
+                ("check_versions".to_owned(), Value::Array(checks)),
+                ("viewports".to_owned(), Value::Array(viewports)),
+                ("tier".to_owned(), number(u32::from(self.tier))),
+            ],
+        )
     }
 }
