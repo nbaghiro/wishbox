@@ -1,6 +1,6 @@
 //! The world pack format's sim part, `sim.bin` (world-packs.md 3).
 
-use crate::hash::tagged_blake3;
+use crate::hash::{canonical_json, tagged_blake3};
 use crate::recipe::Value;
 
 pub const PACK_MAGIC: [u8; 4] = *b"WBPK";
@@ -95,15 +95,15 @@ pub fn pack_sim_hash(bytes: &[u8]) -> [u8; 32] {
 /// `PackLookHash`: BLAKE3-256 of the JCS bytes of a manifest's `lookFiles` with the tag
 /// `wishbox/pack-look/1` (world-packs.md 3.2).
 #[must_use]
-pub fn pack_look_hash(_look_files: &Value) -> [u8; 32] {
-    [0; 32]
+pub fn pack_look_hash(look_files: &Value) -> [u8; 32] {
+    tagged_blake3("wishbox/pack-look/1", canonical_json(look_files).as_bytes())
 }
 
 /// `PackHash`: BLAKE3-256 of the JCS bytes of a whole `wishbox-pack/1` manifest with the tag
 /// `wishbox/pack/1` (world-packs.md 3.2).
 #[must_use]
-pub fn pack_hash(_manifest: &Value) -> [u8; 32] {
-    [0; 32]
+pub fn pack_hash(manifest: &Value) -> [u8; 32] {
+    tagged_blake3("wishbox/pack/1", canonical_json(manifest).as_bytes())
 }
 
 #[cfg(test)]

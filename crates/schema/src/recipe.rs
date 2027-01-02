@@ -387,7 +387,7 @@ impl Reader<'_> {
         let n: f64 = text
             .parse()
             .map_err(|_| self.error(JsonErrorKind::BadNumber))?;
-        if n.is_finite() {
+        if n.is_finite() && !(n == 0.0 && n.is_sign_negative()) {
             Ok(Value::Number(n))
         } else {
             Err(JsonError {

@@ -224,8 +224,39 @@ pub fn tagged_blake3(tag: &str, message: &[u8]) -> [u8; 32] {
 /// `tape_hash`: `H("wishbox/tape/1", tape)` over a whole Tape v1 the caller has already checked is
 /// canonical (abi-v1.md 11.1, 11.3); the bytes are hashed as given and never decoded.
 #[must_use]
-pub fn tape_hash(_tape: &[u8]) -> [u8; 32] {
-    [0; 32]
+pub fn tape_hash(tape: &[u8]) -> [u8; 32] {
+    tagged_blake3("wishbox/tape/1", tape)
+}
+
+fn split_exp(form: &str) -> (String, i32) {
+    let (mantissa, exponent) = form.split_once('e').unwrap_or((form, "0"));
+    let digits = mantissa.chars().filter(char::is_ascii_digit).collect();
+    (digits, exponent.parse().unwrap_or(0))
+}
+
+/// The shortest digits that read back as `n`, and the exponent of the first. Rust rounds a tie
+/// between two shortest candidates up; ECMAScript takes the one nearer `n` and, at an exact tie,
+/// the even one (ECMA-262 `Number::toString`).
+fn shortest_digits(n: f64) -> (String, i32) {
+    let (digits, e) = split_exp(&format!("{n:e}"));
+    let (exact, exact_e) = split_exp(&format!("{n:.1100e}"));
+    let k = digits.len();
+    let tail = exact.get(k..).unwrap_or("");
+    let tie = exact_e == e && tail.starts_with('5') && tail[1..].bytes().all(|b| b == b'0');
+    let odd = digits.bytes().last().is_some_and(|b| (b - b'0') % 2 == 1);
+    if !(tie && odd && digits.as_str() != &exact[..k]) {
+        return (digits, e);
+    }
+    let even = &exact[..k];
+    let back: Option<f64> = format!("{even}e{}", e + 1 - i32::try_from(k).unwrap_or(0))
+        .parse()
+        .ok();
+    if back == Some(n) {
+        let trimmed = even.trim_end_matches('0');
+        (trimmed.to_owned(), e)
+    } else {
+        (digits, e)
+    }
 }
 
 /// A number in ECMAScript's shortest round-trip form, as RFC 8785 requires.
@@ -234,10 +265,7 @@ pub fn format_number(n: f64) -> String {
     if n == 0.0 {
         return "0".to_owned();
     }
-    let exp_form = format!("{:e}", n.abs());
-    let (mantissa, exponent) = exp_form.split_once('e').unwrap_or((&exp_form, "0"));
-    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let e: i32 = exponent.parse().unwrap_or(0);
+    let (digits, e) = shortest_digits(n.abs());
     let k = i32::try_from(digits.len()).unwrap_or(0);
     let point = e + 1;
     let sign = if n < 0.0 { "-" } else { "" };
@@ -394,11 +422,41 @@ pub fn projection(recipe: &Recipe, look: bool) -> Value {
     for (key, value) in fields {
         if partial(key) {
             out.push((key.clone(), project(value, key, look)));
+        } else if key == "pins" {
+            if let Some(pins) = project_pins(value, look) {
+                out.push((key.clone(), pins));
+            }
         } else if whole_look(key) == look {
             out.push((key.clone(), value.clone()));
         }
     }
     Value::Object(out)
+}
+
+/// `pins.worldPack.hash` is look; the rest of `pins` is sim. The look side holds `pins` only when
+/// that hash is there.
+fn project_pins(pins: &Value, look: bool) -> Option<Value> {
+    let Value::Object(fields) = pins else {
+        return (!look).then(|| pins.clone());
+    };
+    let mut out = Vec::new();
+    for (key, value) in fields {
+        match (key.as_str(), value) {
+            ("worldPack", Value::Object(pack)) => {
+                let kept: Vec<(String, Value)> = pack
+                    .iter()
+                    .filter(|(k, _)| (k == "hash") == look)
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect();
+                if !look || !kept.is_empty() {
+                    out.push((key.clone(), Value::Object(kept)));
+                }
+            }
+            _ if !look => out.push((key.clone(), value.clone())),
+            _ => {}
+        }
+    }
+    (!look || !out.is_empty()).then_some(Value::Object(out))
 }
 
 /// `simHash`, `lookHash` and `versionHash`.
