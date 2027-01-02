@@ -893,7 +893,7 @@ const TOOLS: ToolDef[] = [
 ];
 
 function specSection(file: string, heading: string): string {
-    const text = readFileSync(new URL(`../../../docs/spec/${file}`, import.meta.url), "utf8");
+    const text = readFileSync(new URL(`../../../.docs/spec/${file}`, import.meta.url), "utf8");
     const at = text.indexOf(heading);
     if (at < 0) {
         return "";

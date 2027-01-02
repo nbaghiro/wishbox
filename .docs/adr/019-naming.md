@@ -56,9 +56,9 @@ also changes the committed API snapshots.
 
 - The name Ghosties survives only as the name of the ghost cast, an art set. It isn't the
   product, a package, a tag, a magic or a folder.
-- The archived design-doc and eng-doc snapshots in `docs/design/` keep the old name, including
+- The archived design-doc and eng-doc snapshots in `.docs/design/` keep the old name, including
   their PDF file names. They're the record of what was written then and aren't edited.
-- Every live doc (build-plan.md, monorepo.md and `docs/spec/`) was renamed on 2026-12-25.
+- Every live doc (build-plan.md, monorepo.md and `.docs/spec/`) was renamed on 2026-12-25.
 
 ### 4. A neutral Wishbox platform (D26)
 
@@ -133,6 +133,6 @@ build against the default until they answer.
 |---|---|---|---|
 | 1 | Trademark, domain and app-store name checks | Needed for Wishbox and Nova before the public launch; none is recorded yet | ui-and-brand 6, 9 item 16 |
 | 2 | Brand sheet colours and display face as production tokens | Used once reviewed; APP-1 builds 6 of its 8 days before the Wishbox design lands (estimate) | ui-and-brand 5.4, 9 item 17 |
-| 3 | A guard for leftover Ghosties identifiers | Proposed here: `tools/guard` (P0-2) rejects `ghosties` in any path or file outside `docs/design/`, case ignored | this ADR |
+| 3 | A guard for leftover Ghosties identifiers | Proposed here: `tools/guard` (P0-2) rejects `ghosties` in any path or file outside `.docs/design/`, case ignored | this ADR |
 | 4 | The pack `sim.bin` magic | world-packs.md 2.4 still gives `GPSB`, which looks like a leftover of the old name. Proposed here: `WBPS`, fixed before WPK-1 freezes the pack format | world-packs.md 2.4 |
 | 5 | `@wishbox/review` | ui-and-brand.md 6 used to name it, but the approved tree has no such package; review runs in `crates/lumen` through `@wishbox/engine`. Default: no `@wishbox/review` package. ui-and-brand.md 6 was corrected on 2026-12-25 | ui-and-brand 6; monorepo.md |

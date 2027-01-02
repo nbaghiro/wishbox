@@ -30,7 +30,7 @@ const lines = [
 // and the one before it.
 const carriedSimBuilds = 2;
 
-const reportPath = "docs/reports/P0-6-sizes-and-budgets.md";
+const reportPath = ".docs/reports/P0-6-sizes-and-budgets.md";
 
 function text(path: string): string {
     return readFileSync(join(root, path), "utf8");

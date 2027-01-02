@@ -175,7 +175,7 @@ describe("the Rust toolchain (P0-2, D1 as amended)", () => {
     // abi-v1.md is the founder's spec, so the check runs from it to clippy.toml: every method a
     // 2.4 list item names is banned on both float types. clippy.toml may ban more, like sin_cos.
     it("bans in clippy.toml every float method abi-v1.md 2.4 names, on both float types", () => {
-        const spec = text("docs/spec/abi-v1.md");
+        const spec = text(".docs/spec/abi-v1.md");
         const start = spec.indexOf("### 2.4 Enforcement");
         const end = spec.indexOf("### 2.5", start);
         expect(start).toBeGreaterThan(-1);
@@ -467,7 +467,7 @@ describe("the TypeScript workspace (P0-2, D8, monorepo.md)", () => {
             "harness/corpus/known-failures.toml",
             ".github/workflows/ci.yml",
             ".githooks/pre-commit",
-            "docs/spec/abi-v1.md",
+            ".docs/spec/abi-v1.md",
             "infra/compose.yaml",
             "crates/sim/src/step.rs",
         ]) {
@@ -481,7 +481,7 @@ describe("the TypeScript workspace (P0-2, D8, monorepo.md)", () => {
 
 describe("the founder-owned files (sections 6.8 and 7.2, G1, A8)", () => {
     it("holds every budget section and line of section 6.8", () => {
-        const plan = text("docs/build-plan.md");
+        const plan = text(".docs/build-plan.md");
         const start = plan.indexOf("### 6.8 Budgets as tests");
         const block = /```toml\n([\s\S]*?)```/.exec(plan.slice(start));
         expect(block).not.toBeNull();
@@ -543,7 +543,7 @@ describe("the founder-owned files (sections 6.8 and 7.2, G1, A8)", () => {
             "harness/corpus/known-failures.toml",
             "harness/corpus/verdicts/goose-solo.json",
             "harness/cassettes/turns/abc.json",
-            "docs/adr/001-plan-of-record.md",
+            ".docs/adr/001-plan-of-record.md",
             "pnpm-lock.yaml",
             "Cargo.lock",
             "CODEOWNERS",
@@ -641,8 +641,8 @@ describe("hooks, agents and the local stack (D19, section 7.4, O16)", () => {
     it("has a CLAUDE.md that points to the plan and names the files agents may not edit", () => {
         const claude = text("CLAUDE.md");
         for (const needle of [
-            "docs/build-plan.md",
-            "docs/monorepo.md",
+            ".docs/build-plan.md",
+            ".docs/monorepo.md",
             "budgets.toml",
             "known-failures.toml",
             "exceptions.toml",
@@ -701,7 +701,7 @@ describe("hooks, agents and the local stack (D19, section 7.4, O16)", () => {
 
     // monorepo.md's layout puts a network shaper in infra/compose.yaml beside the fault proxy.
     it("runs a network shaper beside the fault proxy in the local stack (monorepo.md)", () => {
-        const layout = text("docs/monorepo.md");
+        const layout = text(".docs/monorepo.md");
         expect(layout).toMatch(/fault proxy, network\s+shaper/);
         const compose = parseYaml(text("infra/compose.yaml")) as {
             services: Record<string, { image?: string }>;
@@ -1478,7 +1478,7 @@ describe("CI tiers (sections 6.9 and 6.10, A1, A5)", () => {
         const claude = text("CLAUDE.md");
         const usage = /pnpm validate --tier <([^>]+)>/.exec(claude)?.[1] ?? "";
         expect(usage.split(/\\?\|/).sort()).toEqual([...tierNames].sort());
-        const plan = text("docs/build-plan.md");
+        const plan = text(".docs/build-plan.md");
         const start = plan.indexOf("### 6.9 CI tiers");
         expect(start).toBeGreaterThan(0);
         const section = plan.slice(start, plan.indexOf("\n### ", start + 1));
@@ -1717,7 +1717,7 @@ describe("the root configs keep every check switched on (A8, D8, section 7.2)", 
 
     it("leaves knip's ignore list to docs", () => {
         const knip = json("packages/config/knip.json");
-        expect(knip["ignore"] ?? []).toEqual(["docs/**"]);
+        expect(knip["ignore"] ?? []).toEqual([".docs/**"]);
         for (const key of [
             "ignoreDependencies",
             "ignoreExportsUsedInFile",

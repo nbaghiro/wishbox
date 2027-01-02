@@ -26,23 +26,23 @@ engine defaults (engine-readiness section 7), and this ADR records it with the r
 
 | Document | Authoritative for |
 |---|---|
-| `docs/adr/NNN-<slug>.md` | The decisions Naib has merged, each with its reasons, what it rules out, its tests and what's still open |
-| `docs/spec/*.md` | The formats and semantics each one defines: abi-v1, art-pipeline, kernel-contracts, live-play, lumen-composed, modules-and-blocks, releases-and-turns, rules, slots-and-graphs, things-and-players, ui-and-brand, world-packs |
-| `docs/build-plan.md` | The plan of record: the decision tables (D1 to D26, O1 to O28), the resolutions in section 2, the top-level formats in section 3 and where each part is defined, Phase 0, units and gates, the test strategy and agent execution |
-| `docs/monorepo.md` | The repo layout Naib approved on 2026-12-25, the crate graph, package and import rules, the toolchain |
-| `docs/design/rust-core-structure.md` | What lives in Rust and why, and the crate responsibilities; code in it is illustrative |
+| `.docs/adr/NNN-<slug>.md` | The decisions Naib has merged, each with its reasons, what it rules out, its tests and what's still open |
+| `.docs/spec/*.md` | The formats and semantics each one defines: abi-v1, art-pipeline, kernel-contracts, live-play, lumen-composed, modules-and-blocks, releases-and-turns, rules, slots-and-graphs, things-and-players, ui-and-brand, world-packs |
+| `.docs/build-plan.md` | The plan of record: the decision tables (D1 to D26, O1 to O28), the resolutions in section 2, the top-level formats in section 3 and where each part is defined, Phase 0, units and gates, the test strategy and agent execution |
+| `.docs/monorepo.md` | The repo layout Naib approved on 2026-12-25, the crate graph, package and import rules, the toolchain |
+| `.docs/design/rust-core-structure.md` | What lives in Rust and why, and the crate responsibilities; code in it is illustrative |
 | `budgets.toml` (created by P0-2) | Every number a test enforces. Documents quote it and don't restate it |
-| `docs/plan-status.json` | Which ADRs, units and gates are done |
-| The rest of `docs/design/` | The archive: rationale and history. engine-flexibility.md is the record of the 2026-12-24 decisions and their reasons, and engine-readiness-2026-12-25.md section 7 records Naib's answers of 2026-12-25 |
-| `docs/design/eng-doc/`, `docs/design/design-doc/` | Snapshots, kept under the old name. Not a reference where they carry a stale or superseded notice |
+| `.docs/plan-status.json` | Which ADRs, units and gates are done |
+| The rest of `.docs/design/` | The archive: rationale and history. engine-flexibility.md is the record of the 2026-12-24 decisions and their reasons, and engine-readiness-2026-12-25.md section 7 records Naib's answers of 2026-12-25 |
+| `.docs/design/eng-doc/`, `.docs/design/design-doc/` | Snapshots, kept under the old name. Not a reference where they carry a stale or superseded notice |
 
 ### 2. The order when documents disagree
 
-1. The specs in `docs/spec/`, for what they define.
+1. The specs in `.docs/spec/`, for what they define.
 2. build-plan.md.
 3. monorepo.md.
 4. rust-core-structure.md.
-5. The rest of `docs/design/`, the archive.
+5. The rest of `.docs/design/`, the archive.
 6. The engineering design (`eng-doc/`) never wins a disagreement.
 
 How the order is applied:
@@ -98,12 +98,12 @@ How the order is applied:
 ### 4. The gate and the record
 
 - ADRs are written outside the build workflow, in drafting sessions Naib reviews, as
-  `docs/adr/NNN-<slug>.md` for the 22 records in build-plan.md section 4.2.
+  `.docs/adr/NNN-<slug>.md` for the 22 records in build-plan.md section 4.2.
 - **The start gate is split** (Naib, 2026-12-25). The engine ADRs are 001 to 005, 010, 011 and
   019, the naming freeze. P0-1 is done when all eight ids (`ADR-001` and so on) are in
-  `done` in `docs/plan-status.json`. The workflow refuses to start before then, and Phase 0
+  `done` in `.docs/plan-status.json`. The workflow refuses to start before then, and Phase 0
   freezes no interface before then. Every other ADR gates only its own lane.
-- Approving an ADR or a gate means adding its id to `docs/plan-status.json` and committing.
+- Approving an ADR or a gate means adding its id to `.docs/plan-status.json` and committing.
 - `build-workflow.js` mirrors build-plan.md sections 4.1, 5.2 and 7.2. Any edit to those sections
   updates it in the same change, and each run starts with a sync check that stops on a
   difference (section 7.6 step 3).

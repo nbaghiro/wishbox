@@ -919,7 +919,7 @@ function ownRepo(status: (name: string) => number, extra = ""): string {
     const files: Record<string, string> = {
         ".gitignore": "ran.log\nharness/reports/\n",
         "crates/sim/src/lib.rs": "\n",
-        "docs/notes.md": "a\n",
+        ".docs/notes.md": "a\n",
     };
     for (const path of needs) {
         files[/\.\w+$/.test(path) ? path : `${path}/.keep`] = "";
@@ -979,7 +979,7 @@ describe("the repo's own suites under the HAR-10 runner (build-plan.md 5.2)", ()
         }
         const dir = ownRepo(() => 0);
         git(dir, ["checkout", "-q", "-b", "unit/X-2"]);
-        write(dir, { "docs/notes.md": "b\n" });
+        write(dir, { ".docs/notes.md": "b\n" });
         commit(dir, "docs");
 
         const docs = validate(dir, ["--tier", "quick", "--changed"]);

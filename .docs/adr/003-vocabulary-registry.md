@@ -122,7 +122,7 @@ Rules for entries:
 - Every family is in scope (D21). The allowlist limits entries, not families.
 - **A family's presets join the allowlist only when** its acceptance script passes (ui-and-brand.md
   section 4.2) and its Lumen providers pass (plan-review H12). CON-7 writes the scripts, each a table
-  in `docs/acceptance/<family>.md` beside a Playwright flow in `harness/flows/families/<family>.ts`
+  in `.docs/acceptance/<family>.md` beside a Playwright flow in `harness/flows/families/<family>.ts`
   with recorded responses in `harness/cassettes`.
 - Every script runs the eight steps of ui-and-brand.md section 4.2, from the first sentence to undo
   and the share card, and asserts that card numbers match the engine, axe reports nothing, the run
@@ -196,7 +196,7 @@ against the default.
    the art library's catalogues with the nearest name as the fix, not new `Ref` kinds. Default: as
    written.
 5. **Where acceptance tables live** (ui-and-brand.md section 9, item 8). Default:
-   `docs/acceptance/<family>.md`, which the tree Naib approved on 2026-12-25 already includes.
+   `.docs/acceptance/<family>.md`, which the tree Naib approved on 2026-12-25 already includes.
 6. **Whether presets are visible to kids** as starting points, or only to the model
    (engine-flexibility.md section 13, open item 2). The source gives no default. Default here:
    presets are catalogue data for the model and for `new-game` version 1 bases, and no kid-facing

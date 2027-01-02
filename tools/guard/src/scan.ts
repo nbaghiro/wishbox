@@ -1869,7 +1869,7 @@ function scanManifest(
 
 export function scanFile(path: string, content: string, exceptions: Exception[]): Violation[] {
     const found: Violation[] = [];
-    if (inside(path, "docs/design")) {
+    if (inside(path, ".docs/design")) {
         return found;
     }
     const add = (index: number, rule: string, message: string): void => {
@@ -1885,7 +1885,7 @@ export function scanFile(path: string, content: string, exceptions: Exception[])
             message: "the old name is retired (ADR 019)",
         });
     }
-    if (!inside(path, "docs")) {
+    if (!inside(path, ".docs")) {
         const at = content.search(legacyName);
         if (at !== -1) {
             add(at, "legacy-name", "the old name is retired (ADR 019)");

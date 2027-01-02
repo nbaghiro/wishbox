@@ -1,10 +1,10 @@
 export const meta = {
     name: "wishbox-build",
     description: "Build Wishbox from build-plan.md, unit by unit, tests first, stopping at each founder gate",
-    whenToUse: "Run from the wishbox repo root after the founder approves the previous gate in docs/plan-status.json",
+    whenToUse: "Run from the wishbox repo root after the founder approves the previous gate in .docs/plan-status.json",
     phases: [
         { title: "Sync", detail: "check the unit and gate lists against build-plan.md; stop on any difference" },
-        { title: "Status", detail: "read docs/plan-status.json: units done, gates approved" },
+        { title: "Status", detail: "read .docs/plan-status.json: units done, gates approved" },
         { title: "Build batch", detail: "up to three units in parallel: tests, build, verify, then integrate" },
         { title: "Gate report", detail: "write the milestone report for the founder and stop" },
     ],
@@ -42,8 +42,8 @@ const GATES = [
 
 // kind "build": tests first, then build, then verify.
 // kind "spike": throwaway code and measurements written into a report, then verify.
-// kind "outside": done outside this workflow and recorded in docs/plan-status.json (the ADRs).
-// kind "founder": Naib's own actions, recorded in docs/plan-status.json.
+// kind "outside": done outside this workflow and recorded in .docs/plan-status.json (the ADRs).
+// kind "founder": Naib's own actions, recorded in .docs/plan-status.json.
 // Later-wave units (suffix L) are done wave by wave in the order of build-plan.md 5.3.3,
 // and count as done only when every wave from 2 to 5 has passed.
 // The units that start M1 (and APP-1) wait on Phase 0 without the late founder actions, so M1 can
@@ -51,7 +51,7 @@ const GATES = [
 const P0 = ["P0-1", "P0-2", "P0-3", "P0-4", "P0-5", "P0-6", "P0-7", "P0-8", "P0-9"].filter((id) => !LATE.has(id));
 
 // The start gate is split (build-plan.md 7.6, decided by Naib on 2026-12-25). Naib records each
-// merged ADR in docs/plan-status.json as "ADR-NNN". The engine ADRs start Phase 0 and the engine
+// merged ADR in .docs/plan-status.json as "ADR-NNN". The engine ADRs start Phase 0 and the engine
 // lanes, and P0-1 counts as done once all of them are recorded. Every other ADR gates only its
 // own lane, and ADR 020 (the calendar) gates M2 onward. The lane mapping is in 7.6 (decided 2026-12-31).
 const ENGINE_ADRS = ["ADR-001", "ADR-002", "ADR-003", "ADR-004", "ADR-005", "ADR-010", "ADR-011", "ADR-019"];
@@ -401,8 +401,8 @@ MCP server for the unit's own tools in a multi-turn loop; meter cost from \`tota
 its token counts at list price, only where a judge must not be Claude. Keep each run inside its
 budgets.toml [cost_usd] cap, pace runs so the build agents keep enough of the shared usage
 limits, and mark latency measured through the CLIs as not representative.
-The plan of record is docs/build-plan.md; the layout and rules are docs/monorepo.md and
-CLAUDE.md. The live specs are in docs/spec/; docs/design/ is the archive of older design docs.
+The plan of record is .docs/build-plan.md; the layout and rules are .docs/monorepo.md and
+CLAUDE.md. The live specs are in .docs/spec/; .docs/design/ is the archive of older design docs.
 Read the plan's row for your unit in section 5.2, the resolutions it cites in
 section 2, the formats in section 3 and the rules in section 7. Follow the code principles in
 the plan's decision D8 exactly: one longer file per concept, one entry file per crate or
@@ -496,7 +496,7 @@ ${unitBrief(u)}
 This unit is a throwaway spike (the plan's section 4.1 row for ${u.id}, and the spec it names).
 Create branch unit/${u.id} from main, or if it already exists, check it out and continue from the work in progress a stopped run left on it. Put all code under spikes/${u.id}/; nothing outside that
 folder may import it. Build what the row lists, run every measurement its exit criteria name,
-and write the results to docs/reports/${u.id}.md, naming the machine, the network and the
+and write the results to .docs/reports/${u.id}.md, naming the machine, the network and the
 workload for every number. Stay inside the live spend cap the row or its spec sets. Say which
 targets were met and which were missed, and for a miss, quote the rule the plan gives for it.
 Keep claims inside the evidence. Commit, then run git checkout --detach. ${COMMITS}`;
@@ -602,7 +602,7 @@ only \`pnpm validate --tier quick --changed\` after each merge (build-plan.md se
 HAR-10 has landed, run the pre-commit checks and the merged units' own tests instead). Don't run
 the full suite here; it runs once at the end of the milestone. If a merge conflicts or main goes red, stop, leave main at the
 last green merge and report the problem. Add each merged unit to "done" in
-docs/plan-status.json and commit that. Then delete each merged unit branch (git branch -D) and
+.docs/plan-status.json and commit that. Then delete each merged unit branch (git branch -D) and
 push main to origin. main is the only branch that lives on: unit branches are temporary
 hand-offs between the tests, build and review agents and are never pushed. ${CLEAN_WORKTREES}
 Return the units merged and whether main is green. ${COMMITS}`;
@@ -635,7 +635,7 @@ function fixIntegratePrompt(gate) {
 
 In the main checkout, check out main, rebase fix/${gate.id} onto it and merge it, then run
 \`pnpm validate --tier quick --changed\`. If the merge conflicts or main goes red, stop, leave main
-at its previous commit and report the problem. Don't change docs/plan-status.json. Then delete
+at its previous commit and report the problem. Don't change .docs/plan-status.json. Then delete
 fix/${gate.id} and push main to origin. ${CLEAN_WORKTREES} Return the branch merged and whether
 main is green. ${COMMITS}`;
 }
@@ -654,13 +654,13 @@ function gatePrompt(gate) {
     return `${CONTEXT}
 
 Every unit of milestone ${gate.milestone} is merged: ${units.join(", ")}.
-Write the gate report for ${gate.id} ("${gate.title}") at docs/reports/${gate.id}.md for the
+Write the gate report for ${gate.id} ("${gate.title}") at .docs/reports/${gate.id}.md for the
 founder. Run \`pnpm validate --tier release\` (build-plan.md section 6.10), or the release tier of
 section 6.9 by hand before HAR-10 has landed, and report what it measured, naming the device or profile and the workload for every number. Say what was built,
 what each gate criterion measured, what failed and was fixed, what is still open, and which
 decisions in section 1.3 are now due. Link a preview deployment if one exists. Keep claims
-inside the evidence. Commit the report.${BLOCKING_GATES.has(gate.id) ? "" : ` This gate doesn't block: also add "${gate.id}" to "reported" in docs/plan-status.json (create the key if it's missing), commit, and push main.`}
-Don't approve the gate; only the founder does that in docs/plan-status.json.${lateNote(gate)} ${COMMITS}`;
+inside the evidence. Commit the report.${BLOCKING_GATES.has(gate.id) ? "" : ` This gate doesn't block: also add "${gate.id}" to "reported" in .docs/plan-status.json (create the key if it's missing), commit, and push main.`}
+Don't approve the gate; only the founder does that in .docs/plan-status.json.${lateNote(gate)} ${COMMITS}`;
 }
 
 // An agent that comes back null died on an API error after its own retries, which so far has meant
@@ -687,8 +687,8 @@ phase("Sync");
 const sync = await retrying(
     `${CONTEXT}
 
-Compare this workflow's unit and gate lists with docs/build-plan.md: every unit in sections 4.1
-and 5.2 (including the IMG rows, whose dependencies are in docs/spec/art-pipeline.md section 14),
+Compare this workflow's unit and gate lists with .docs/build-plan.md: every unit in sections 4.1
+and 5.2 (including the IMG rows, whose dependencies are in .docs/spec/art-pipeline.md section 14),
 its milestone, its dependencies and its lane against
 section 5.1, the gate names in section 7.2, and the ADR gate (engine ADRs, per-lane ADRs and the
 calendar ADR) against section 7.6. TRN-11 is
@@ -719,7 +719,7 @@ phase("Status");
 const status = await retrying(
     `${CONTEXT}
 
-Read docs/plan-status.json and git log on main. Return the ids recorded as done (units, and
+Read .docs/plan-status.json and git log on main. Return the ids recorded as done (units, and
 merged ADRs as ADR-NNN), the gate ids the founder has approved ("gates"), the gate ids whose
 report was written without blocking ("reported"), the gate ids the founder rejected
 ("rejected"; empty lists if a key is missing), and whether the working tree is clean. Don't
@@ -737,7 +737,7 @@ const approved = new Set(status.gates);
 const reported = new Set(status.reported);
 const rejected = status.rejected;
 if (rejected.length > 0) {
-    log(`The founder rejected ${rejected.join(", ")}. Stopping until the rejection is resolved and removed from docs/plan-status.json.`);
+    log(`The founder rejected ${rejected.join(", ")}. Stopping until the rejection is resolved and removed from .docs/plan-status.json.`);
     return { stopped: "rejected", rejected };
 }
 
@@ -830,7 +830,7 @@ const PLAY_SCHEMA = {
 };
 
 function playPrompt(u) {
-    return `${u.id} is merged into main, so ${PLAYABLE[u.id]} can now be played. In the main checkout at ${REPO}, on main, start it exactly as a person would, from a clean shell, with the commands docs/ and the unit's README give. Check it works: a typed wish becomes a game, the game plays to a win and a loss, and one edit replays${u.id === "TRN-11c2" ? "; open it on the Playwright descriptors for an iPhone, the foldable in both postures and a MacBook through the home-network address, and play one game by touch; record one session and run \`wbx sessions export\` on it" : ""}. Then stop everything you started, leaving the compose volumes. Return the exact commands to start and stop it, the address to open${u.id === "TRN-11c2" ? " on each device and how the grown-up's code is shown" : ""}, what worked, and anything that didn't. Change no files and commit nothing.`;
+    return `${u.id} is merged into main, so ${PLAYABLE[u.id]} can now be played. In the main checkout at ${REPO}, on main, start it exactly as a person would, from a clean shell, with the commands .docs/ and the unit's README give. Check it works: a typed wish becomes a game, the game plays to a win and a loss, and one edit replays${u.id === "TRN-11c2" ? "; open it on the Playwright descriptors for an iPhone, the foldable in both postures and a MacBook through the home-network address, and play one game by touch; record one session and run \`wbx sessions export\` on it" : ""}. Then stop everything you started, leaving the compose volumes. Return the exact commands to start and stop it, the address to open${u.id === "TRN-11c2" ? " on each device and how the grown-up's code is shown" : ""}, what worked, and anything that didn't. Change no files and commit nothing.`;
 }
 
 // Chain units come first, longest chain to go first; off-chain units then fill what is left,
@@ -1060,7 +1060,7 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
         }
         const report = await retrying(gatePrompt(gate), { label: `${gate.id} report`, schema: GATE_SCHEMA });
         if (BLOCKING_GATES.has(gate.id)) {
-            log(`${gate.id} report written. Approve it in docs/plan-status.json to continue.`);
+            log(`${gate.id} report written. Approve it in .docs/plan-status.json to continue.`);
             return { waitingFor: gate.id, report, history };
         }
         reported.add(gate.id);
@@ -1072,7 +1072,7 @@ for (let batch = 1; batch <= MAX_BATCHES; batch++) {
     const units = readyUnits(gate);
     const byHand = open.filter((u) => BY_HAND.has(u.kind));
     if (units.length === 0 && byHand.length > 0) {
-        log(`Waiting for the founder to record ${byHand.map((u) => u.id).join(", ")} in docs/plan-status.json.`);
+        log(`Waiting for the founder to record ${byHand.map((u) => u.id).join(", ")} in .docs/plan-status.json.`);
         return { waitingFor: "founder", open: byHand.map((u) => u.id), history };
     }
     const waitingOnAdrs = open.filter(

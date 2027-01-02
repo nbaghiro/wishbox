@@ -73,7 +73,7 @@ export default defineConfig(
             "**/reports/mutation/**",
             "**/.stryker-tmp/**",
             "**/stryker-setup-*.js",
-            "docs/**",
+            ".docs/**",
             "packages/spec/**",
         ],
     },

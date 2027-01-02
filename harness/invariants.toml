@@ -101,7 +101,7 @@ name = "rejects each import outside its allowed package"
 
 [[invariant]]
 id = "ADR-019.no-old-name"
-statement = "The old product name appears in no code or path outside docs/design"
+statement = "The old product name appears in no code or path outside .docs/design"
 source = "ADR 019 still open item 9"
 test = "tools/guard/tests/guard.test.ts"
 name = "rejects the old name in code and in paths, case ignored"

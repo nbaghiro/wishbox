@@ -42,8 +42,8 @@ in review even where the guard is silent.
 8. **Feature sets.** Clippy runs with `--all-features` and tests with the defaults, so code behind
    `cfg(not(feature = ...))` or a file-level `#![cfg(feature = ...)]` escapes one or the other. Run
    both feature sets in both, or ban features in the core crates until one is needed.
-9. **`docs/design/` can be compiled in.** The guard skips the folder, but `#[path]` and TypeScript
-   imports can reach it. Ban any import or module path into `docs/`.
+9. **`.docs/design/` can be compiled in.** The guard skips the folder, but `#[path]` and TypeScript
+   imports can reach it. Ban any import or module path into `.docs/`.
 10. **Compiler and test-result variables.** `RUSTC`, `RUSTDOC`, `CARGO_BUILD_RUSTDOC`,
     `CARGO_PROFILE_*`, `INSTA_FORCE_PASS` and `INSTA_UPDATE` aren't banned.
 11. **Dependency replacement.** pnpm `patchedDependencies`, `overrides` and `packageExtensions`,

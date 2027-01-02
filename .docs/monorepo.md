@@ -16,8 +16,8 @@ Revised 2026-12-25. The tree under "Layout" is the one Naib approved that day
 ([engine-readiness-2026-12-25.md](engine-readiness-2026-12-25.md) section 5.2, with the root
 named `wishbox/`), and the rule changes that go with it are applied below: feature folders
 inside `src/`, `schema` ← `art` ← `render` in the crate graph, the catalogue at the top,
-`apps/builds` renamed `apps/packs`, `harness/sim` renamed `harness/sessions`, `docs/spec/`
-promoted out of `docs/design/`, and the file moves the layout review found (section 5.1 there).
+`apps/builds` renamed `apps/packs`, `harness/sim` renamed `harness/sessions`, `.docs/spec/`
+promoted out of `.docs/design/`, and the file moves the layout review found (section 5.1 there).
 
 Revised 2026-12-25 for the console changes Naib adopted that day
 ([console-release.md](console-release.md) section 6): `engine` gains `native.rs` and `live.rs`,
@@ -221,7 +221,7 @@ wishbox/
                            shaper), Dockerfile, IaC, runbooks
   spikes/                  throwaway Phase 0 code, one folder per spike (spikes/P0-8/); nothing
                            outside it may import it
-  docs/
+  .docs/
     adr/                   the decision records, NNN-<slug>.md
     spec/                  the live specs, promoted out of design/
     design/                the archive: older design docs, kept as written

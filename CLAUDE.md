@@ -1,8 +1,8 @@
 # Working in the Wishbox repo
 
-The plan of record is [docs/build-plan.md](docs/build-plan.md), and the layout, toolchain and
-rules are in [docs/monorepo.md](docs/monorepo.md). The live specs are in `docs/spec/`, and
-`docs/design/` is an archive that is kept as written. This file only adds what an agent needs
+The plan of record is [.docs/build-plan.md](.docs/build-plan.md), and the layout, toolchain and
+rules are in [.docs/monorepo.md](.docs/monorepo.md). The live specs are in `.docs/spec/`, and
+`.docs/design/` is an archive that is kept as written. This file only adds what an agent needs
 day to day; where it and the plan differ, the plan wins.
 
 ## Files agents may not edit

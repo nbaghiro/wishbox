@@ -286,7 +286,7 @@ production-plan.md section 8, part 5, uses the walkthrough's Lantern Peaks scrip
 
 ### 4.2 The gate
 
-**Contract.** A family is added to O7's allowlist only when its acceptance script passes, in addition to the Lumen checker gate H12 proposes. Each script is a table in the style of the Lantern Peaks script, kept beside a Playwright flow in `harness/flows/families/<family>.ts` with recorded model responses in `harness/cassettes`. **Proposed (pending Naib):** the table lives in the repo at `docs/acceptance/<family>.md`.
+**Contract.** A family is added to O7's allowlist only when its acceptance script passes, in addition to the Lumen checker gate H12 proposes. Each script is a table in the style of the Lantern Peaks script, kept beside a Playwright flow in `harness/flows/families/<family>.ts` with recorded model responses in `harness/cassettes`. **Proposed (pending Naib):** the table lives in the repo at `.docs/acceptance/<family>.md`.
 
 Every script has these steps, adapted to the family:
 
@@ -365,7 +365,7 @@ The Wishbox theme can be dark or light (the brand sheet has both) as an app sett
 | Wishbox | The product, the app and the brand | everything kids, parents and the site see; `packages/brand` | Decided |
 | Nova | The one kid-facing helper. Nova talks with the kid, builds the game and makes each change, then plays every version first and says what got in the way ("I played it, and the last jump is too high") | the chat, the home page, claim cards, the play page, the share card; name and art in `packages/brand` | Decided (Naib, 2026-12-25); trademark and app-store name check pending |
 | Lumen | The engineering name of the review system: the `lumen` crate, the LUM work units, verdicts and claims in docs. Nova's findings come from Lumen's claims, but the kid never sees the name | code and docs only, never kid-facing copy | Decided (Naib, 2026-12-25) |
-| Boo, Hatch, Tick | Retired. Boo was the builder voice in older docs, and Hatch and Tick were the proposed builder and playtester. Docs that say "Boo says" mean Nova | archived docs in `docs/design/` | Decided (Naib, 2026-12-25) |
+| Boo, Hatch, Tick | Retired. Boo was the builder voice in older docs, and Hatch and Tick were the proposed builder and playtester. Docs that say "Boo says" mean Nova | archived docs in `.docs/design/` | Decided (Naib, 2026-12-25) |
 | Wishbox | The product and the project name everywhere: the repo, the `@wishbox/*` package scope, and format identifiers (the tape magic `WBTP`, hash domain tags such as `wishbox/tape/1`, `wishbox-mechanics.d.ts`). Ghosties was the codename until 2026-12-25 and survives only as the name of the ghost cast, an art set | everywhere | Decided (Naib, 2026-12-25) |
 | The ghost cast | Wisp, Mallow, Peaches, Fern, Pages, Penny and the rest are only an art set that games can use for heroes and characters, in their three finishes, like any other cast. None of them is shown in the app, and the progress card names steps ("Writing the rule", "Checking it") rather than helpers | inside games only | Decided (Naib, 2026-12-25) |
 
@@ -419,7 +419,7 @@ These are for the owners of those files; this spec doesn't edit them. Status 202
 - **production-plan.md:** replace section 6.1's card list with section 3 of this spec; change part 5's gate from the Lantern Peaks script to the family scripts.
 - **model-language.md:** remove the last paragraph of section 5, change section 8's "a whole new look for the app" row to "a whole new look for the game, including its panels", and change section 9's first bullet to say the app's look is Wishbox's and in-game overlays take tokens derived from the game's palette and finish.
 - **monorepo.md:** move finish palettes from `packages/brand` to `crates/art`, and add the brand import rule.
-- **Kid-facing names, as a sweep (applied 2026-12-25 to build-plan.md, monorepo.md and `docs/spec/`).** Every live doc that quotes or describes kid-facing copy with Boo, Hatch, Tick or Lumen as the speaker changes its subject to Nova. Where a doc means the internal turn agent or the review system, it uses role words ("the builder agent", "Lumen"). Engineering uses of Lumen (the crate, verdicts, LUM units) stay. A search for `\bBoo\b` and for "Lumen" followed by a verb of speech or play finds them. The ones in current specs and plans at the time of writing:
+- **Kid-facing names, as a sweep (applied 2026-12-25 to build-plan.md, monorepo.md and `.docs/spec/`).** Every live doc that quotes or describes kid-facing copy with Boo, Hatch, Tick or Lumen as the speaker changes its subject to Nova. Where a doc means the internal turn agent or the review system, it uses role words ("the builder agent", "Lumen"). Engineering uses of Lumen (the crate, verdicts, LUM units) stay. A search for `\bBoo\b` and for "Lumen" followed by a verb of speech or play finds them. The ones in current specs and plans at the time of writing:
   - **spec/releases-and-turns.md** sections 3, 4, 5 and 6: "Boo says", "Boo offers", "Boo's line", "Boo is building".
   - **build-plan.md:** D17, O6, O17, B1 ("Boo says something broke and Lumen is looking"), F6, the conflict table's "Boo's line" row, the claim table in section 3.6 ("Lumen finished it", "Lumen won N of M runs", see 3.3), step 7 of the turn pipeline, TRN-10, the turns invariant and the budget row 13.
   - **production-plan.md** sections 1, 2, 3, 5, 6, 7 and 9, including the progress line "Boo is writing the rule", "Lumen is testing it", which section 6's ADR replaces with step names.
@@ -439,7 +439,7 @@ These are for the owners of those files; this spec doesn't edit them. Status 202
 5. **Announcement rate:** at most one live-region announcement per HUD widget every 2 seconds (2.7).
 6. **No free text inside games** in the pilot; naming comes from a vetted list or through the chat (2.8).
 7. **Claim cards per turn:** at most three, failing first, the rest under "more checks" (3.3).
-8. **Where acceptance tables live:** `docs/acceptance/<family>.md` in the repo (4.2).
+8. **Where acceptance tables live:** `.docs/acceptance/<family>.md` in the repo (4.2).
 9. **Overlay fonts:** one per finish, from a short vetted list (5.3).
 10. **Decided (Naib, 2026-12-25):** Nova plays every version to check it, and claim card copy is Nova speaking ("I finished it") (3.3, 6). Tick is retired.
 11. **Decided (Naib, 2026-12-25):** Lumen as the review system's engineering name only, never kid-facing (6).

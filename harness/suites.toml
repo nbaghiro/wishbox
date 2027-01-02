@@ -21,12 +21,12 @@
 [[suite]]
 name = "format, staged"
 tiers = ["pre-commit"]
-command = "s=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' '*.json' '*.yml' '*.yaml' ':!docs' ':!packages/spec'); [ -z \"$s\" ] || printf '%s\\n' \"$s\" | xargs pnpm exec prettier --check --ignore-path packages/config/prettierignore"
+command = "s=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' '*.json' '*.yml' '*.yaml' ':!.docs' ':!packages/spec'); [ -z \"$s\" ] || printf '%s\\n' \"$s\" | xargs pnpm exec prettier --check --ignore-path packages/config/prettierignore"
 
 [[suite]]
 name = "lint and types, staged"
 tiers = ["pre-commit"]
-command = "s=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' ':!docs' ':!packages/spec'); [ -z \"$s\" ] || { printf '%s\\n' \"$s\" | xargs pnpm exec eslint --max-warnings 0 && pnpm run --silent typecheck; }"
+command = "s=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' ':!.docs' ':!packages/spec'); [ -z \"$s\" ] || { printf '%s\\n' \"$s\" | xargs pnpm exec eslint --max-warnings 0 && pnpm run --silent typecheck; }"
 
 [[suite]]
 name = "rust format and clippy, staged members"
@@ -67,7 +67,7 @@ command = "node tools/guard/src/cli.ts --registry"
 [[suite]]
 name = "rust"
 tiers = ["quick", "commit"]
-paths = ["crates/**", "fuzz/**", "tools/guard/plants/**", "harness/corpus/**", "docs/spec/**", "packages/engine/**", "packages/mechanics/**", "packages/spec/**", "spikes/**", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "clippy.toml", "rustfmt.toml", ".cargo/**"]
+paths = ["crates/**", "fuzz/**", "tools/guard/plants/**", "harness/corpus/**", ".docs/spec/**", "packages/engine/**", "packages/mechanics/**", "packages/spec/**", "spikes/**", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "clippy.toml", "rustfmt.toml", ".cargo/**"]
 command = "cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features --locked -- -D warnings && cargo clippy --workspace --all-targets --all-features --release --locked -- -D warnings && cargo clippy -Zpanic-abort-tests --workspace --all-targets --all-features --target wasm32-unknown-unknown --release --locked -- -D warnings && cargo test --workspace --release --locked"
 
 [[suite]]

@@ -9,11 +9,11 @@
 /harness/suites.toml                    @nbaghiro
 /harness/corpus/                        @nbaghiro
 /harness/cassettes/                     @nbaghiro
-/docs/adr/                              @nbaghiro
-/docs/build-plan.md                     @nbaghiro
-/docs/monorepo.md                       @nbaghiro
-/docs/plan-status.json                  @nbaghiro
-/docs/spec/                             @nbaghiro
+/.docs/adr/                             @nbaghiro
+/.docs/build-plan.md                    @nbaghiro
+/.docs/monorepo.md                      @nbaghiro
+/.docs/plan-status.json                 @nbaghiro
+/.docs/spec/                            @nbaghiro
 
 /crates/*/src/lib.rs                    @nbaghiro
 /crates/*/public-api.txt                @nbaghiro

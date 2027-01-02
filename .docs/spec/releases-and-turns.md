@@ -424,7 +424,7 @@ When P0-4's compiler is ready and the spike does run probes, it records each pro
 
 On a miss, the schema, the index and the examples change first, as P0-4's rule for (e) already says. If version 1 misses, the base and preset set grows. If version 2's validity on the open set falls well short (below 50%), Naib chooses between more presets and a stronger reinterpretation rung, or opening families in smaller waves (the H12 cut). The spike's report, with its measured numbers, goes into the Phase 0 report that G0 reads.
 
-**Estimate:** about three weeks of agent work, run alongside P0-4: two for the pieces above as first planned, and about one more for writing the twenty demos as block recipes (estimate, about a day for each two demos). That still fits inside Phase 0's four weeks. **Decided (2026-12-29, ADR 018):** a live spend cap of US$150 for the spike's model calls, recorded in `docs/plan-status.json`.
+**Estimate:** about three weeks of agent work, run alongside P0-4: two for the pieces above as first planned, and about one more for writing the twenty demos as block recipes (estimate, about a day for each two demos). That still fits inside Phase 0's four weeks. **Decided (2026-12-29, ADR 018):** a live spend cap of US$150 for the spike's model calls, recorded in `.docs/plan-status.json`.
 
 ---
 

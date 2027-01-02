@@ -1928,10 +1928,10 @@ describe("the old name (ADR 019, still open item 9)", () => {
     });
 
     it("allows it in the design archive", () => {
-        expect(rules("docs/design/engine.md", j("The GHOS", "TIES engine\n"))).toEqual([]);
-        expect(rules(j("docs/design/ghos", "ties-engine.md"), "notes\n")).toEqual([]);
-        expect(rules("docs/designs/notes.md", "notes\n")).toEqual([]);
-        expect(rules(j("docs/designs/ghos", "ties.md"), "notes\n")).toContain("legacy-name");
+        expect(rules(".docs/design/engine.md", j("The GHOS", "TIES engine\n"))).toEqual([]);
+        expect(rules(j(".docs/design/ghos", "ties-engine.md"), "notes\n")).toEqual([]);
+        expect(rules(".docs/designs/notes.md", "notes\n")).toEqual([]);
+        expect(rules(j(".docs/designs/ghos", "ties.md"), "notes\n")).toContain("legacy-name");
     });
 });
 
